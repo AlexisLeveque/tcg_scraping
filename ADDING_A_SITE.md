@@ -1,0 +1,71 @@
+# Adding a new site
+
+This is the full contract for writing a site scraper. The core engine in
+`scraper/` handles HTTP, keyword/game filtering, dedup, change detection, and
+Discord/console notifications. **You only write `fetch()`.**
+
+Reference example: [`sites/ultrajeux.py`](sites/ultrajeux.py) — copy it.
+
+## Steps
+
+1. **Create `sites/<yoursite>.py`.** Copy `ultrajeux.py` as a starting point.
+2. **Subclass `BaseScraper` and decorate with `@register`:**
+   ```python
+   from scraper.base import BaseScraper
+   from scraper.models import Product, Availability
+   from scraper.registry import register
+
+   @register
+   class MySite(BaseScraper):
+       name = "mysite"                     # unique, lowercase, stable
+       base_url = "https://www.mysite.com"
+
+       def fetch(self):
+           html = self.get(f"{self.base_url}/precommandes")
+           soup = self.soup(html)
+           for block in soup.select("div.product"):
+               yield Product(
+                   id=...,                  # stable & unique within this site
+                   name=...,
+                   url=self.absolute(href), # resolves relative links
+                   price=...,               # raw string, or None if no price yet
+                   release=...,             # raw date/availability text, or None
+                   availability=Availability.PREORDER,  # best guess; see below
+               )
+   ```
+3. **Enable it** by adding `"mysite"` to `SITES` in [`config.py`](config.py).
+4. **Add a test** (optional but recommended): save a page to `fixtures/mysite.html`
+   and assert your parser produces the expected products offline. See
+   `tests/test_ultrajeux.py`.
+
+## The `Product` fields
+
+| field          | required | notes |
+|----------------|----------|-------|
+| `id`           | ✅       | Stable & unique within the site (e.g. the product id from its URL). This is the dedup key. |
+| `name`         | ✅       | Product title. |
+| `url`          | ✅       | Absolute link — use `self.absolute(href)`. |
+| `price`        | —        | Raw string e.g. `"29,90 €"`. `None` (or "coming soon" wording) = no price yet. |
+| `release`      | —        | Raw release/date text as shown. |
+| `availability` | —        | One of `Availability.{COMING_SOON, PREORDER, IN_STOCK, OUT_OF_STOCK, UNKNOWN}`. Drives pre-order/restock events. |
+| `category`     | —        | Helps game detection and shows in the embed. |
+| `image_url`    | —        | Optional. |
+| `game`         | —        | Usually leave default — the engine detects it from name/category. Set `game_hint` on the class if the whole site is one game. |
+
+## What you do NOT do
+
+- ❌ No keyword filtering — `config.KEYWORDS` / `EXCLUDE_KEYWORDS` are applied centrally.
+- ❌ No dedup / state — handled by `scraper/state.py`.
+- ❌ No Discord / console code — handled by `scraper/notify/`.
+- ❌ No `requests` setup — fetch via `self.get(url)` (shared session, retries, throttle).
+
+## Develop & test loop
+
+```bash
+.venv/bin/python run.py --list                    # confirm your site registered
+.venv/bin/python run.py --site mysite --dry-run   # scrape + print events, no writes
+.venv/bin/python -m pytest tests/test_mysite.py   # offline parser test
+```
+
+`--dry-run` never writes state and never sends Discord — iterate on it freely.
+When the output looks right, drop `--dry-run` for a real run.

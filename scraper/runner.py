@@ -1,0 +1,130 @@
+"""Orchestration: fetch -> filter -> diff -> notify -> save.
+
+One broken site must never abort the whole run, so each scraper is wrapped in a
+try/except. Returns all events so callers (CLI, tests) can inspect them.
+"""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+
+from .base import BaseScraper
+from .diff import diff
+from .events import Event
+from .filters import detect_game, is_target
+from .http import HttpClient
+from .models import Game
+from .notify.base import Notifier
+from .registry import get_enabled
+from .state import StateStore
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass
+class RunResult:
+    events: list[Event]
+    errors: dict[str, str]  # site name -> error message
+
+
+def _load_previous(scraper: BaseScraper, store: StateStore, config, dry_run: bool) -> dict:
+    """Previous snapshots for diffing, seeding from legacy state on first run."""
+    if store.has_state(scraper.name):
+        return store.load(scraper.name)
+    legacy = getattr(config, "LEGACY_STATE", {}).get(scraper.name)
+    if not legacy:
+        return {}
+    seed = store.legacy_snapshots(legacy)
+    if seed and not dry_run:
+        store.save(scraper.name, seed)  # persist the one-time seed
+    return seed
+
+
+def _run_one(
+    scraper: BaseScraper,
+    store: StateStore,
+    config,
+    dry_run: bool,
+) -> list[Event]:
+    products = list(scraper.fetch())
+
+    # Fill in site + game, then keyword-filter centrally.
+    kept = []
+    for p in products:
+        p.site = scraper.name
+        if p.game == Game.OTHER:
+            p.game = detect_game(
+                f"{p.name} {p.category}", config.GAME_KEYWORDS
+            )
+        if p.game == Game.OTHER and scraper.game_hint:
+            p.game = scraper.game_hint
+        if is_target(p, config.KEYWORDS, config.EXCLUDE_KEYWORDS):
+            kept.append(p)
+
+    previous = _load_previous(scraper, store, config, dry_run)
+    events = [e for e in diff(previous, kept) if e.type in config.ENABLED_EVENTS]
+
+    logger.info(
+        "[%s] fetched %d, %d tracked, %d event(s)%s",
+        scraper.name, len(products), len(kept), len(events),
+        " (dry-run)" if dry_run else "",
+    )
+    for e in events:
+        logger.info(
+            "[%s] %s: %s (%s)",
+            scraper.name, e.type.value, e.product.name, e.product.price or "no price",
+        )
+
+    if not dry_run:
+        snapshots = {p.id: p.snapshot() for p in kept}
+        # Preserve products not seen this run (e.g. transient fetch gaps) so we
+        # don't lose dedup history; current products overwrite their entries.
+        merged = {**previous, **snapshots}
+        store.save(scraper.name, merged)
+
+    return events
+
+
+def run(
+    config,
+    *,
+    sites: list[str] | None = None,
+    notifiers: list[Notifier] | None = None,
+    dry_run: bool = False,
+) -> RunResult:
+    http = HttpClient(
+        timeout=config.REQUEST_TIMEOUT,
+        retries=config.RETRIES,
+        rate_limit_delay=config.RATE_LIMIT_DELAY,
+    )
+    store = StateStore(config.STATE_DIR)
+    site_names = sites if sites is not None else config.SITES
+
+    logger.info(
+        "Run start: sites=%s dry_run=%s", ",".join(site_names) or "(none)", dry_run
+    )
+
+    all_events: list[Event] = []
+    errors: dict[str, str] = {}
+
+    for scraper_cls in get_enabled(site_names):
+        scraper = scraper_cls(http)
+        try:
+            events = _run_one(scraper, store, config, dry_run)
+            all_events.extend(events)
+        except Exception as exc:  # isolate per-site failures
+            errors[scraper.name] = str(exc)
+            logger.exception("[%s] scrape failed", scraper.name)
+
+    if notifiers:
+        for notifier in notifiers:
+            try:
+                notifier.notify(all_events)
+            except Exception:
+                logger.exception("Notifier %s failed", type(notifier).__name__)
+
+    logger.info(
+        "Run done: %d event(s), %d site error(s)", len(all_events), len(errors)
+    )
+    return RunResult(events=all_events, errors=errors)

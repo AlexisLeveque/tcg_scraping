@@ -1,0 +1,123 @@
+# card_scraping
+
+Scrapes TCG retailer sites for **new Pokémon & One Piece releases / pre-orders** and
+sends **Discord** alerts. Designed to run daily (cron). Built as a pluggable framework:
+the core engine is written once; each site is a small plugin.
+
+## Architecture
+
+Two layers — keep them separate.
+
+- **`scraper/` — the core engine ("the factory"). Stable; rarely touched.**
+  - `models.py` — `Product` (the data unit), `Game`, `Availability` enums.
+  - `base.py` — `BaseScraper` ABC: the contract a site implements. Helpers: `self.get(url)`,
+    `self.soup(html)`, `self.absolute(href)`. Optional `game_hint` class attr.
+  - `registry.py` — `@register` decorator + auto-discovery; imports every module in
+    `sites/` so dropping a file in is enough (no manual wiring).
+  - `http.py` — shared `requests` session: retries, timeout, polite rate-limit. All
+    fetching goes through this.
+  - `filters.py` — central keyword targeting + game detection (driven by `config`).
+  - `state.py` — per-site JSON dedup in `state/<name>.json`; legacy-state seeding.
+  - `diff.py` / `events.py` — change detection → events.
+  - `notify/` — `ConsoleNotifier`, `DiscordNotifier` (+ `Notifier` ABC). Add a channel = one class.
+  - `runner.py` — orchestrates fetch → filter → diff → notify → save. **Per-site
+    exceptions are caught**, so one broken site never kills the run.
+  - `cli.py` — argparse entrypoint (see Commands).
+- **`sites/ — one file per site. This is what gets added over time.**
+  - `ultrajeux.py` — the reference scraper. Copy its structure for new sites.
+  - `kyzuna.py` — Swiss TCG shop (kyzuna.store); server-rendered HTML, prices in CHF.
+
+Other paths: `config.py` (settings), `run.py` (entrypoint), `.env` (secrets, gitignored),
+`state/` (runtime, gitignored), `fixtures/` (saved HTML for tests), `specs/` (recon
+output), `tests/` (pytest).
+
+## The contract (what a site must do)
+
+A site is a `@register`ed `BaseScraper` subclass that sets `name` + `base_url` and
+implements `fetch()` to **yield `Product` objects**. That's it — the core handles game
+detection, keyword filtering, dedup, change detection, and notifications. A scraper must
+**not** add its own `requests`/filtering/dedup/notify code.
+
+`Product` required fields: `id` (stable & unique within the site — the dedup key),
+`name`, `url`. Optional but valuable: `price` (raw string, `None` if no price yet),
+`release`, `availability`, `image_url`, `category`. Leave `game`/`site` default — the
+runner fills them.
+
+Full how-to with the field table: **`ADDING_A_SITE.md`**.
+
+## Detection events
+
+Generic change detection (`scraper/diff.py`), gated by `config.ENABLED_EVENTS`:
+`NEW`, `PRICE_APPEARED`, `PRICE_CHANGED`, `PREORDER_OPEN`, `RELEASED`, `BACK_IN_STOCK`.
+On a site's first run, legacy `presales_state.json` is auto-seeded so already-seen
+products don't re-fire.
+
+## Commands
+
+Always use the project venv — **never install system-wide** (user preference).
+
+```bash
+.venv/bin/pip install -r requirements.txt        # setup
+.venv/bin/python run.py --list                   # list registered scrapers
+.venv/bin/python run.py                           # run all enabled sites (notify + save)
+.venv/bin/python run.py --site ultrajeux          # run one site
+.venv/bin/python run.py --site ultrajeux --dry-run   # scrape + print; NO state, NO Discord
+.venv/bin/python run.py --no-notify               # save state, console only (no Discord)
+.venv/bin/python -m pytest -q                     # tests
+```
+
+`--dry-run` is the dev loop for new sites: it never writes state and never sends Discord.
+
+## Config & secrets
+
+- `config.py` — `SITES` (enabled), `KEYWORDS`, `EXCLUDE_KEYWORDS`, `GAME_KEYWORDS`,
+  `ENABLED_EVENTS`, HTTP settings, paths, `LEGACY_STATE`.
+- `.env` (gitignored) — `DISCORD_WEBHOOK`. Loaded via python-dotenv. Never hardcode
+  secrets in source. If unset, Discord is skipped with a warning (console still works).
+  `LOG_LEVEL` (e.g. `DEBUG`) can also be set in `.env`.
+
+## Logging
+
+`scraper/log.py` configures logging at startup (`setup_logging`, called by the CLI).
+Persistent, rotating log of record: **`logs/scraper.log`** (rotates at ~1 MB, keeps 5
+backups; tune via `LOG_*` in `config.py`). Module code just uses
+`logging.getLogger(__name__)`. The runner logs run start/end, per-site fetch/tracked/event
+counts, each event, and full tracebacks on failure; the Discord notifier logs sends and
+the unset-webhook warning. The console handler is attached only when running on a TTY, so
+under cron the file is the single source of truth (cron's stderr goes to `logs/cron.err`).
+First place to look when something breaks: `tail -f logs/scraper.log`.
+
+## Adding a new site — the agent pipeline
+
+Two project agents in `.claude/agents/` automate it:
+1. **`site-recon`** — inspects the live site, captures `fixtures/<name>.html`, writes a
+   validated `specs/<name>.md` (selectors, pagination, availability mapping, gotchas).
+   Recon/docs only.
+2. **`site-implement`** — consumes the spec + fixture, writes `sites/<name>.py` +
+   `tests/test_<name>.py`, enables the site in `config.py`, verifies with pytest +
+   live `--dry-run`. Implements one site only.
+
+Flow: run `site-recon` with the URL → review the spec → run `site-implement`. (Agents
+created mid-session aren't selectable until the next session; until then run them via a
+general-purpose agent with their instructions embedded.)
+
+## Conventions & gotchas
+
+- Match the reference scraper's style/structure (`sites/ultrajeux.py`) for new sites.
+- Skip blocks with no derivable stable `id` (return/continue) rather than emitting junk.
+- Tests parse a saved fixture **offline** (`BaseScraper(http=None)` is fine).
+- **Encoding:** some sites (UltraJeux) serve ISO-8859-1. `self.get` handles it (requests
+  honors the charset), but when reading a fixture from disk in tests, read **bytes**
+  (`FIXTURE.read_bytes()`) and let BeautifulSoup sniff — a UTF-8 `read_text()` crashes.
+- UI/notification wording is French (matches the audience).
+
+## Current state / known gaps
+
+- Implemented sites: **UltraJeux** and **Kyzuna** (kyzuna.store — Swiss shop, CHF prices,
+  scrapes `?preorder=1` + the pokemon/one-piece catalogues).
+- **Discord** is configured via `DISCORD_WEBHOOK` in `.env` (gitignored). If unset,
+  notifications are skipped and output is console/log only.
+- Legacy `scrape_presales.py` (the old monolith) is still present but superseded by this
+  framework; it can be removed once the new pipeline is trusted.
+- Cron: `cd <project> && .venv/bin/python run.py >/dev/null 2>>logs/cron.err` (all enabled
+  sites; app output goes to `logs/scraper.log`). Schedule is whatever's in `crontab -l`.

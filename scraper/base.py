@@ -1,0 +1,63 @@
+"""The scraper contract.
+
+A site is a subclass of :class:`BaseScraper` that sets ``name`` / ``base_url`` and
+implements :meth:`fetch`. That is the *only* thing a site author writes — game
+detection, filtering, dedup, change detection, and notification are all handled by
+the core engine. See ADDING_A_SITE.md for the step-by-step.
+"""
+
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from collections.abc import Iterable
+from urllib.parse import urljoin
+
+from bs4 import BeautifulSoup
+
+from .http import HttpClient
+from .models import Game, Product
+
+
+class BaseScraper(ABC):
+    #: Unique, stable site id, e.g. "ultrajeux". Used in state files and config.
+    name: str = ""
+    #: Site root, used to resolve relative links via :meth:`absolute`.
+    base_url: str = ""
+    #: If the whole site/section is a single game, set this and the runner will
+    #: apply it to every product whose game is left as OTHER.
+    game_hint: Game | None = None
+
+    def __init__(self, http: HttpClient):
+        self.http = http
+
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        # Catch misconfigured scrapers early (concrete subclasses must set name).
+        if not getattr(cls, "__abstractmethods__", None) and not cls.name:
+            raise TypeError(f"{cls.__name__} must define a non-empty `name`")
+
+    # --- helpers available to every scraper -------------------------------
+
+    def get(self, url: str, **kwargs) -> str:
+        """Fetch a URL and return its text body."""
+        return self.http.get_text(url, **kwargs)
+
+    def soup(self, html: str) -> BeautifulSoup:
+        return BeautifulSoup(html, "html.parser")
+
+    def absolute(self, href: str) -> str:
+        """Resolve a possibly-relative href against ``base_url``."""
+        return urljoin(self.base_url + "/", href)
+
+    # --- the one method site authors implement ----------------------------
+
+    @abstractmethod
+    def fetch(self) -> Iterable[Product]:
+        """Scrape the site and yield :class:`Product` instances.
+
+        Just scrape and parse. Return everything you find that looks like a
+        product; the core engine filters by keyword/game. Set ``id``, ``name``
+        and ``url`` at minimum, and ``price`` / ``availability`` when available
+        so change detection works.
+        """
+        raise NotImplementedError

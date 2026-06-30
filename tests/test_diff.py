@@ -1,0 +1,51 @@
+from scraper.diff import diff_product
+from scraper.events import EventType
+from scraper.models import Availability, Product
+
+
+def _p(**kw):
+    base = dict(id="1", name="Booster", url="http://x")
+    base.update(kw)
+    return Product(**base)
+
+
+def test_new_product():
+    events = diff_product(None, _p())
+    assert [e.type for e in events] == [EventType.NEW]
+
+
+def test_no_change():
+    prev = {"price": "29,90 €", "availability": "preorder"}
+    p = _p(price="29,90 €", availability=Availability.PREORDER)
+    assert diff_product(prev, p) == []
+
+
+def test_price_appeared():
+    prev = {"price": "Prix Bientôt Disponible", "availability": "coming_soon"}
+    p = _p(price="29,90 €", availability=Availability.COMING_SOON)
+    assert any(e.type == EventType.PRICE_APPEARED for e in diff_product(prev, p))
+
+
+def test_price_changed():
+    prev = {"price": "29,90 €", "availability": "preorder"}
+    p = _p(price="24,90 €", availability=Availability.PREORDER)
+    assert any(e.type == EventType.PRICE_CHANGED for e in diff_product(prev, p))
+
+
+def test_preorder_open():
+    prev = {"price": None, "availability": "coming_soon"}
+    p = _p(price="29,90 €", availability=Availability.PREORDER)
+    types = [e.type for e in diff_product(prev, p)]
+    assert EventType.PREORDER_OPEN in types
+
+
+def test_released():
+    prev = {"price": "29,90 €", "availability": "preorder"}
+    p = _p(price="29,90 €", availability=Availability.IN_STOCK)
+    assert any(e.type == EventType.RELEASED for e in diff_product(prev, p))
+
+
+def test_back_in_stock():
+    prev = {"price": "29,90 €", "availability": "out_of_stock"}
+    p = _p(price="29,90 €", availability=Availability.IN_STOCK)
+    assert any(e.type == EventType.BACK_IN_STOCK for e in diff_product(prev, p))
