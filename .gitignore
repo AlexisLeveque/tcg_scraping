@@ -6,3 +6,6 @@ __pycache__/
 *.pyc
 .venv/
 .pytest_cache/
+
+# Legacy monolith runtime/dedup state (local only)
+presales_state.json

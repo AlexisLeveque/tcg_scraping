@@ -121,3 +121,37 @@ general-purpose agent with their instructions embedded.)
   framework; it can be removed once the new pipeline is trusted.
 - Cron: `cd <project> && .venv/bin/python run.py >/dev/null 2>>logs/cron.err` (all enabled
   sites; app output goes to `logs/scraper.log`). Schedule is whatever's in `crontab -l`.
+
+## Repo management
+
+Solo project, hosted privately at `AlexisLeveque/card_scraping`, driven through Claude
+Code. Keep it light — just enough to stay safe and reproducible.
+
+**Workflow (direct-to-main)**
+- Commit straight to `main`; no long-lived branches. CI runs on every push — a red build
+  means fix forward immediately.
+- For any change touching code, run `.venv/bin/python -m pytest -q` and commit **only when
+  green**. Docs/config-only changes don't need the gate.
+- For larger changes (new sites, anything in `scraper/`), run `/code-review` on the working
+  diff before committing.
+- Commit only when asked.
+
+**Commits**
+- Small and focused; imperative subject line; body explains *why* for non-trivial changes.
+- Claude-authored commits end with the `Co-Authored-By: Claude ...` trailer.
+- A new site lands as one logical commit: `specs/<name>.md` + `fixtures/<name>.html` +
+  `sites/<name>.py` + `tests/test_<name>.py` + the `config.SITES` enablement.
+
+**Never commit**
+- Secrets — `.env` stays gitignored; keep `.env.example` current as the documented shape.
+- Runtime/generated state — `state/`, `logs/`, `*.log`, `presales_state.json`, caches
+  (all in `.gitignore`).
+
+**CI** — `.github/workflows/ci.yml` runs `pytest -q` on Python 3.11 for every push/PR.
+Tests parse saved fixtures offline, so CI needs no network and no secrets.
+
+**New sites** — use the agent pipeline (`site-recon` → review `specs/<name>.md` →
+`site-implement`); see "Adding a new site" above.
+
+**Backups** — the private GitHub repo is the offsite backup; push after each working
+session so the cron box is never the only copy.
