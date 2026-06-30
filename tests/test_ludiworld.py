@@ -1,0 +1,116 @@
+"""Offline tests for the Ludiworld scraper.
+
+The fixture ``fixtures/ludiworld.html`` was captured from:
+  https://www.ludiworld.com/nouveaux-produits?n=120
+
+It is page 1 of the new-products listing and contains 48 ``li.ajax_block_product``
+blocks (no ``display-title`` dividers on this page).  The mix includes:
+
+- 46 IN_STOCK products (``label-success``)
+- 1  PREORDER product (``label-warning``)
+- 1  OUT_OF_STOCK product (``label-danger``)
+
+All tests call ``_parse_block()`` directly — no network access is required.
+"""
+
+from pathlib import Path
+
+from scraper.models import Availability
+from sites.ludiworld import Ludiworld
+
+FIXTURE = Path(__file__).resolve().parent.parent / "fixtures" / "ludiworld.html"
+
+
+def _parse_fixture() -> list:
+    """Parse every product block in the fixture through the scraper."""
+    scraper = Ludiworld(http=None)
+    # Read as bytes; BeautifulSoup sniffs the declared charset (UTF-8 here).
+    soup = scraper.soup(FIXTURE.read_bytes())
+    return [
+        p
+        for block in soup.select("li.ajax_block_product")
+        if "display-title" not in block.get("class", [])
+        if (p := scraper._parse_block(block)) is not None
+    ]
+
+
+def test_parses_all_products_on_page():
+    """All 48 product blocks in the fixture are parsed successfully."""
+    products = _parse_fixture()
+    assert len(products) == 48
+
+
+def test_full_name_from_title_attribute():
+    """Name is taken from the ``title`` attribute, not the truncated link text."""
+    products = _parse_fixture()
+    p = next(p for p in products if p.id == "69889")
+    # The title attr gives the full name; get_text() would be truncated with "…"
+    assert p.name == "[VF] Coffret Premium Méga-Amphinobi ex - Pokémon TCG"
+
+
+def test_id_extracted_via_url_regex():
+    """Product id is extracted from the URL, not data-id-product (absent on OOS)."""
+    products = _parse_fixture()
+    # Verify the numeric segment before the slug is extracted correctly.
+    p = next(p for p in products if p.id == "69889")
+    assert p.id == "69889"
+    # OOS product also gets a valid id (data-id-product is absent on its block).
+    p_oos = next(p for p in products if p.id == "69834")
+    assert p_oos.id == "69834"
+
+
+def test_in_stock_product_fields():
+    """A label-success block maps to IN_STOCK with correct url and price."""
+    products = _parse_fixture()
+    p = next(p for p in products if p.id == "69889")
+    assert p.availability == Availability.IN_STOCK
+    assert p.price == "44,50 €"
+    assert p.url == (
+        "https://www.ludiworld.com/coffrets-collectors-packs-de-boosters/"
+        "69889-vf-coffret-premium-mega-amphinobi-ex-pokemon-tcg-0196214141964.html"
+    )
+    # Release field stores the full availability text (may embed a date).
+    assert p.release == "En stock. Expéditions et retraits boutiques pour le 03 juillet."
+
+
+def test_preorder_product_fields():
+    """A label-warning block maps to PREORDER."""
+    products = _parse_fixture()
+    p = next(p for p in products if p.id == "69858")
+    assert p.name == "Coffret Premium Card Set - Ensemble Summer Edition Vol.1 - Shadowverse Evolve"
+    assert p.availability == Availability.PREORDER
+    assert p.price == "69,99 €"
+    assert p.release == "Précommande"
+
+
+def test_out_of_stock_product_fields():
+    """A label-danger block maps to OUT_OF_STOCK."""
+    products = _parse_fixture()
+    p = next(p for p in products if p.id == "69834")
+    assert p.name == "[ANG] Extension The Crimson Veil - G.I. JOE Deckbuilding Game"
+    assert p.availability == Availability.OUT_OF_STOCK
+    assert p.price == "25,90 €"
+    assert p.release == "Rupture de stock"
+
+
+def test_image_url_is_absolute():
+    """Image URLs are resolved to absolute form via self.absolute()."""
+    products = _parse_fixture()
+    p = next(p for p in products if p.id == "69889")
+    assert p.image_url == (
+        "https://www.ludiworld.com/119329-home_default/"
+        "vf-coffret-premium-mega-amphinobi-ex-pokemon-tcg.webp"
+    )
+
+
+def test_second_pokemon_product_parses():
+    """A second Pokémon product in the fixture also parses correctly."""
+    products = _parse_fixture()
+    p = next(p for p in products if p.id == "69888")
+    assert p.name == "Collection des 5 Mini tin Pokémon Juin 2026 - Pokémon TCG"
+    assert p.availability == Availability.IN_STOCK
+    assert p.price == "59,99 €"
+    assert p.url == (
+        "https://www.ludiworld.com/pokebox/"
+        "69888-collection-des-5-mini-tin-pokemon-juin-2026-pokemon-tcg.html"
+    )
