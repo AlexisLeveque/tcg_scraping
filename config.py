@@ -25,6 +25,7 @@ SITES: list[str] = [
     "ultrajeux",
     "kyzuna",
     "ludisphere",
+    "ludiworld",
 ]
 
 # --- what to track ---------------------------------------------------------
@@ -76,12 +77,6 @@ LOG_DIR = BASE_DIR / "logs"
 LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO")  # override via .env for debugging
 LOG_MAX_BYTES = 1_000_000   # rotate the log file at ~1 MB
 LOG_BACKUP_COUNT = 5        # keep this many rotated files
-
-# One-time import of the old monolithic scraper's state, keyed by site name.
-# Prevents re-notifying products that were already seen before the rewrite.
-LEGACY_STATE: dict[str, Path] = {
-    "ultrajeux": BASE_DIR / "presales_state.json",
-}
 
 # --- secrets (from .env) ---------------------------------------------------
 # Main channel: card products (CARD_KEYWORDS). Secondary channel: everything

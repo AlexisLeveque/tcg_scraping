@@ -28,17 +28,11 @@ class RunResult:
     errors: dict[str, str]  # site name -> error message
 
 
-def _load_previous(scraper: BaseScraper, store: StateStore, config, dry_run: bool) -> dict:
-    """Previous snapshots for diffing, seeding from legacy state on first run."""
+def _load_previous(scraper: BaseScraper, store: StateStore) -> dict:
+    """Previous snapshots for diffing; empty on a site's first run."""
     if store.has_state(scraper.name):
         return store.load(scraper.name)
-    legacy = getattr(config, "LEGACY_STATE", {}).get(scraper.name)
-    if not legacy:
-        return {}
-    seed = store.legacy_snapshots(legacy)
-    if seed and not dry_run:
-        store.save(scraper.name, seed)  # persist the one-time seed
-    return seed
+    return {}
 
 
 def _run_one(
@@ -62,7 +56,7 @@ def _run_one(
         if is_target(p, config.KEYWORDS, config.EXCLUDE_KEYWORDS):
             kept.append(p)
 
-    previous = _load_previous(scraper, store, config, dry_run)
+    previous = _load_previous(scraper, store)
     events = [e for e in diff(previous, kept) if e.type in config.ENABLED_EVENTS]
 
     logger.info(

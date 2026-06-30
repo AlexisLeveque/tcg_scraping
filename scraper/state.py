@@ -39,31 +39,3 @@ class StateStore:
 
     def has_state(self, site: str) -> bool:
         return self._path(site).exists()
-
-    @staticmethod
-    def legacy_snapshots(legacy_file: Path) -> dict[str, dict]:
-        """Build snapshots from the old ``presales_state.json`` format.
-
-        The legacy file stored ``{"products": {id: {"price": ...}}}``. We rebuild
-        snapshots so already-seen products don't re-fire on the first run of the
-        new engine. Availability is inferred from the legacy price using the same
-        heuristic as the diff engine, so already-priced pre-orders stay quiet
-        instead of firing a spurious PREORDER_OPEN. Pure: writes nothing.
-        """
-        from .diff import _has_price  # local import to avoid a cycle
-
-        legacy_file = Path(legacy_file)
-        if not legacy_file.exists():
-            return {}
-        with open(legacy_file, encoding="utf-8") as f:
-            legacy = json.load(f)
-        snapshots = {}
-        for pid, info in legacy.get("products", {}).items():
-            price = info.get("price")
-            snapshots[pid] = {
-                "name": "",
-                "price": price,
-                "availability": "preorder" if _has_price(price) else "coming_soon",
-                "release": None,
-            }
-        return snapshots

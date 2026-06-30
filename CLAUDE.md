@@ -117,8 +117,8 @@ general-purpose agent with their instructions embedded.)
   scrapes `?preorder=1` + the pokemon/one-piece catalogues).
 - **Discord** is configured via `DISCORD_WEBHOOK` in `.env` (gitignored). If unset,
   notifications are skipped and output is console/log only.
-- Legacy `scrape_presales.py` (the old monolith) is still present but superseded by this
-  framework; it can be removed once the new pipeline is trusted.
+- The old monolith (`scrape_presales.py`) and its one-time state seeding have been
+  removed; `state/<name>.json` is now the sole source of dedup/diff state.
 - Cron: `cd <project> && .venv/bin/python run.py >/dev/null 2>>logs/cron.err` (all enabled
   sites; app output goes to `logs/scraper.log`). Schedule is whatever's in `crontab -l`.
 
