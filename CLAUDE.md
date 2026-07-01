@@ -1,7 +1,10 @@
 # card_scraping
 
 Scrapes TCG retailer sites for **new Pokémon & One Piece releases / pre-orders** and
-sends **Discord** alerts. Designed to run daily (cron). Built as a pluggable framework:
+sends **Discord** alerts. Designed to run **frequently** (every ~5 min via cron) so hot
+pre-orders are caught before they sell out — with the current hype, desirable products go
+out of stock within minutes, so being first to alert is the whole point. Built as a
+pluggable framework:
 the core engine is written once; each site is a small plugin.
 
 ## Architecture
@@ -120,7 +123,16 @@ general-purpose agent with their instructions embedded.)
 - The old monolith (`scrape_presales.py`) and its one-time state seeding have been
   removed; `state/<name>.json` is now the sole source of dedup/diff state.
 - Cron: `cd <project> && .venv/bin/python run.py >/dev/null 2>>logs/cron.err` (all enabled
-  sites; app output goes to `logs/scraper.log`). Schedule is whatever's in `crontab -l`.
+  sites; app output goes to `logs/scraper.log`). Runs **every 5 minutes** (`*/5 * * * *` in
+  `crontab -l`) — intentional: pre-orders sell out in minutes, so we trade extra requests
+  for speed-to-alert. The high cadence is deliberate and stays.
+- **Because we run ~288×/day, per-run request leanness is the efficiency lever, not run
+  frequency.** Each scraper should make as few requests per run as possible while keeping
+  full coverage. Current per-run cost (measured): ultrajeux 25, kyzuna 8, ludisphere 4
+  (Shopify JSON API — the gold standard), ludiworld 32 (≈69 total, ~1 req/s, shared
+  session). When adding/editing a site, prefer a JSON API over HTML, request the max page
+  size, dedupe any dynamically-discovered URLs, and drop redundant listings — see the
+  "Request efficiency" rules the `site-recon` agent now bakes into every spec.
 
 ## Repo management
 

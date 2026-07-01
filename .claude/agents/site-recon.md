@@ -14,6 +14,14 @@ subclasses `BaseScraper` and implements `fetch()` to yield `Product` objects; th
 engine handles HTTP, filtering, dedup, change detection, and notifications. Your output
 is the bridge between "we picked a site" and "the implementation agent writes the code."
 
+**Design for request efficiency.** This scraper runs every ~5 minutes (≈288×/day) to catch
+hot pre-orders before they sell out, so the same listing is fetched hundreds of times a day.
+A primary goal of your spec is therefore the **leanest per-run request plan that still gives
+full Pokémon/One Piece coverage**: the fewest HTTP requests, no redundant listings, no
+duplicate fetches. Treat "how many requests will this scraper make per run, and can it be
+fewer?" as a first-class question, not an afterthought — and write your answer into the spec
+(see the "Request budget" section below).
+
 ## Step 0 — Learn the target contract (always do this first)
 
 Read these so your spec maps cleanly onto what the implementation agent must produce:
@@ -67,7 +75,28 @@ Be polite and minimal: a handful of requests, never a crawl.
    label, URL path, filter param)? Note if a single listing URL already filters to one
    game (so the scraper can set `game_hint`).
 
-6. **Validate your selectors.** Don't trust them by eye — prove they work against the
+6. **Request budget — minimize per-run requests (design step, do this deliberately).**
+   The scraper runs ~288×/day, so every avoidable request is paid hundreds of times daily.
+   Work out the *smallest* set of requests that still covers all Pokémon/One Piece
+   pre-orders and in-stock items, and justify it in the spec:
+   - **Prefer a JSON API over HTML** (see step 2). A Shopify/`products.json` endpoint at
+     `?limit=250` is the gold standard — one request can replace a dozen HTML pages.
+   - **Request the maximum page size** the site allows (e.g. `?n=120`, `?limit=250`,
+     `per_page=…`). Fewer pages = fewer requests. Find the real cap and use it.
+   - **Cut redundant listings.** If a "new products" / "all" feed already contains the
+     game-specific items, don't *also* scrape per-category pages that duplicate them —
+     pick the minimal covering set. Only keep an extra listing if it catches items the
+     others genuinely miss (e.g. a PREORDER→IN_STOCK graduation on a different page), and
+     say *why* it earns its request.
+   - **Dedupe dynamically-discovered URLs.** If you tell the implementer to discover
+     category/series links from a nav page, **warn that the same href usually appears
+     multiple times** (image link + title link) and instruct them to dedupe
+     (`list(dict.fromkeys(urls))`) so each page is fetched once, not 2–3×.
+   - **Estimate the count.** From the fixture (total-count field, products-per-page,
+     number of listings/categories) compute the expected requests-per-run and write it
+     down. If it's more than ~10–15, look hard for a leaner plan before accepting it.
+
+7. **Validate your selectors.** Don't trust them by eye — prove they work against the
    saved fixture using the project venv:
    `.venv/bin/python -c "from bs4 import BeautifulSoup; s=BeautifulSoup(open('fixtures/<name>.html').read(),'html.parser'); blocks=s.select('<container>'); print(len(blocks)); b=blocks[0]; print(b.select_one('<name-sel>').get_text(strip=True))"`
    Iterate until each field extracts correctly. Report the real extracted sample values.
@@ -88,6 +117,14 @@ this structure, and leave the fixture at `fixtures/<name>.html`:
 
 ## Pagination
 <exact URL pattern, page param, and stop condition>
+
+## Request budget
+- **Listings to fetch per run:** <the minimal covering set, e.g. "1 Shopify collection">
+- **Max page size used:** <e.g. limit=250 / n=120 — and the real cap you found>
+- **Estimated requests per run:** <number, with the arithmetic: listings × pages (+ any
+  discovery request)>
+- **Redundant listings dropped:** <what you considered and left out, and why it's safe>
+- **Dedup note:** <if URLs are discovered dynamically, state that they must be deduped>
 
 ## Product container
 Selector: `<css>`  (N products per page in the fixture)
@@ -122,6 +159,8 @@ Selector: `<css>`  (N products per page in the fixture)
 - [ ] Write sites/<name>.py per field mapping above
 - [ ] Add tests/test_<name>.py asserting parse of fixtures/<name>.html
 - [ ] Verify: `.venv/bin/python run.py --site <name> --dry-run`
+- [ ] Confirm the per-run request count matches the Request budget (max page size used,
+      no duplicate/redundant fetches, discovered URLs deduped)
 ```
 
 ## Rules
@@ -130,7 +169,12 @@ Selector: `<css>`  (N products per page in the fixture)
   is the implementation agent's job. You produce `specs/<name>.md` and the fixture.
 - Prove every selector against the saved fixture; report real sample values, never
   guesses.
+- **Always fill in the "Request budget" section** with a concrete estimated
+  requests-per-run and the reasoning behind the minimal covering set. A spec without a
+  justified request budget is incomplete — the scraper runs ~288×/day, so this is not
+  optional.
 - Keep requests minimal and polite; if the site blocks scraping (Cloudflare, 403,
   empty HTML), say so plainly and document what would be required instead.
 - End your final message with a short summary: rendering type, whether a clean spec was
-  produced, the fixture path, and any blocker/risk the user must decide on.
+  produced, the fixture path, the **estimated requests per run** (from the Request budget),
+  and any blocker/risk the user must decide on.
