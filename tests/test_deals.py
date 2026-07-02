@@ -1,0 +1,143 @@
+import config
+from scraper.deals import (
+    DealInfo,
+    deal_info,
+    format_price,
+    pack_count,
+    parse_price,
+)
+from scraper.events import Event, EventType
+from scraper.models import Game, Product
+from scraper.notify.discord import DEAL_COLOR, DiscordNotifier
+
+DEFAULTS = config.DEAL_PACK_DEFAULTS
+THRESHOLDS = config.GREAT_DEAL_THRESHOLD
+
+
+def _p(**kw):
+    base = dict(id="1", name="X", url="https://x/p", site="s")
+    base.update(kw)
+    return Product(**base)
+
+
+# --- parse_price -----------------------------------------------------------
+
+def test_parse_price_formats():
+    assert parse_price("149,90 €") == (149.90, "EUR")
+    assert parse_price("1 799,00 €") == (1799.0, "EUR")   # space thousands sep
+    assert parse_price("179.99 €") == (179.99, "EUR")     # Shopify dot decimal
+    assert parse_price("120.00 CHF") == (120.0, "CHF")
+    assert parse_price("1.799,00 €") == (1799.0, "EUR")   # dot thousands sep
+
+
+def test_parse_price_no_usable_value():
+    assert parse_price(None) is None
+    assert parse_price("") is None
+    assert parse_price("0,00 €") is None
+    assert parse_price("Prix Bientôt Disponible") is None
+
+
+# --- pack_count ------------------------------------------------------------
+
+def test_pack_count_explicit_number():
+    assert pack_count(_p(name="Boîte de 24 boosters"), DEFAULTS) == (24, False)
+    assert pack_count(_p(name="Boîte de 10 boosters Labubu"), DEFAULTS) == (10, False)
+
+
+def test_pack_count_carton_multiplies_boxes_by_boosters():
+    p = _p(name="CARTON de 12 Boîtes de 24 Boosters Set 1 2nde Edition - Naruto")
+    assert pack_count(p, DEFAULTS) == (288, False)
+
+
+def test_pack_count_word_tokens():
+    assert pack_count(_p(name="Duopack Dracaufeu"), DEFAULTS) == (2, False)
+    assert pack_count(_p(name="Heros Transcendants - Tri-Pack"), DEFAULTS) == (3, False)
+
+
+def test_pack_count_single_recognised():
+    assert pack_count(_p(name="1 Booster de 6 cartes Labubu"), DEFAULTS) == (1, False)
+
+
+def test_pack_count_table_fallback_when_no_number():
+    poke = _p(name="Display - Pokémon - Rivalités Destinées FR", game=Game.POKEMON)
+    assert pack_count(poke, DEFAULTS) == (36, True)
+    op = _p(name="Display One Piece OP-11", game=Game.ONE_PIECE)
+    assert pack_count(op, DEFAULTS) == (24, True)
+    etb = _p(name="ETB - ME05 Nuit Noire", game=Game.POKEMON)
+    assert pack_count(etb, DEFAULTS) == (9, True)
+
+
+def test_pack_count_none_when_untracked_or_unknown():
+    # Numberless display for a non-tracked game -> no table rule matches.
+    assert pack_count(_p(name="Display Lorcana", game=Game.OTHER), DEFAULTS) is None
+    # A coffret with no number and no matching default rule.
+    assert pack_count(_p(name="Coffret Premium Méga Amphinobi", game=Game.POKEMON),
+                      DEFAULTS) is None
+
+
+# --- deal_info -------------------------------------------------------------
+
+def test_deal_info_great_deal_exact_count():
+    p = _p(name="One Piece OP17 Display 24 boosters", game=Game.ONE_PIECE,
+           price="138.00 €")
+    info = deal_info(p, THRESHOLDS, DEFAULTS)
+    assert info.pack_count == 24 and info.estimated is False
+    assert round(info.price_per_pack, 2) == 5.75
+    assert info.currency == "EUR" and info.is_great_deal is True
+
+
+def test_deal_info_estimated_count_and_great_flag():
+    p = _p(name="Display - Pokémon - Rivalités Destinées FR", game=Game.POKEMON,
+           price="149,90 €")
+    info = deal_info(p, THRESHOLDS, DEFAULTS)
+    assert info.pack_count == 36 and info.estimated is True
+    assert round(info.price_per_pack, 2) == 4.16 and info.is_great_deal is True
+
+
+def test_deal_info_not_a_deal_above_threshold():
+    p = _p(name="Display - Pokémon - Coûteux FR", game=Game.POKEMON, price="300,00 €")
+    info = deal_info(p, THRESHOLDS, DEFAULTS)
+    assert info.pack_count == 36 and info.is_great_deal is False
+
+
+def test_deal_info_chf_uses_chf_threshold():
+    p = _p(name="Boîte de 24 boosters", game=Game.ONE_PIECE, price="120.00 CHF")
+    info = deal_info(p, THRESHOLDS, DEFAULTS)
+    assert info.currency == "CHF" and info.price_per_pack == 5.0
+    assert info.is_great_deal is True
+
+
+def test_deal_info_none_for_single_or_no_price():
+    single = _p(name="1 Booster de 6 cartes", game=Game.POKEMON, price="5,00 €")
+    assert deal_info(single, THRESHOLDS, DEFAULTS) is None            # count < 2
+    no_price = _p(name="Boîte de 24 boosters", game=Game.ONE_PIECE, price=None)
+    assert deal_info(no_price, THRESHOLDS, DEFAULTS) is None
+
+
+# --- format_price ----------------------------------------------------------
+
+def test_format_price():
+    assert format_price(4.163, "EUR") == "4,16 €"
+    assert format_price(5.0, "CHF") == "5.00 CHF"
+
+
+# --- discord rendering -----------------------------------------------------
+
+def test_embed_shows_deal_field_and_marks_great_deal():
+    p = _p(name="Display Pokémon Rivalités FR", game=Game.POKEMON,
+           category="Pokémon", price="149,90 €", site="ludiworld")
+    p.raw["deal"] = DealInfo(price_per_pack=4.163, currency="EUR", pack_count=36,
+                             estimated=True, is_great_deal=True)
+    embed = DiscordNotifier(None)._embed(Event(EventType.NEW, p))
+
+    field = next(f for f in embed["fields"] if f["name"] == "💰 Prix / booster")
+    assert field["value"] == "**4,16 €** / booster (≈ est.) 🔥 **BON PLAN**"
+    assert embed["title"].startswith("🔥 ")
+    assert embed["color"] == DEAL_COLOR
+
+
+def test_embed_no_deal_field_when_absent():
+    p = _p(name="Sleeves Pokémon", game=Game.POKEMON, price="9,90 €")
+    embed = DiscordNotifier(None)._embed(Event(EventType.NEW, p))
+    assert all(f["name"] != "💰 Prix / booster" for f in embed["fields"])
+    assert not embed["title"].startswith("🔥")

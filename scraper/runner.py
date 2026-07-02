@@ -10,6 +10,7 @@ import logging
 from dataclasses import dataclass
 
 from .base import BaseScraper
+from .deals import deal_info
 from .diff import diff
 from .events import Event
 from .filters import detect_game, is_target
@@ -54,6 +55,11 @@ def _run_one(
         if p.game == Game.OTHER and scraper.game_hint:
             p.game = scraper.game_hint
         if is_target(p, config.KEYWORDS, config.EXCLUDE_KEYWORDS):
+            info = deal_info(p, config.GREAT_DEAL_THRESHOLD, config.DEAL_PACK_DEFAULTS)
+            if info:
+                # Derived, display-only; snapshot() ignores raw so it never enters
+                # dedup/diff state. Travels with the Product into the notifiers.
+                p.raw["deal"] = info
             kept.append(p)
 
     previous = _load_previous(scraper, store)

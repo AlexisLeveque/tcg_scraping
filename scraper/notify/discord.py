@@ -15,11 +15,14 @@ from urllib.parse import urlparse
 
 import requests
 
+from ..deals import format_price
 from ..events import Event, EventType
 from ..models import Availability, Game
 from .base import Notifier
 
 logger = logging.getLogger(__name__)
+
+DEAL_COLOR = 0x2ECC71           # green — overrides the game color for great deals
 
 GAME_COLORS: dict[Game, int] = {
     Game.POKEMON: 0xF1C40F,    # yellow
@@ -119,18 +122,30 @@ class DiscordNotifier(Notifier):
             },
             {"name": "💴 Prix", "value": price, "inline": True},
         ]
+        deal = p.raw.get("deal")
+        if deal:
+            ppp = format_price(deal.price_per_pack, deal.currency)
+            est = " (≈ est.)" if deal.estimated else ""
+            value = f"**{ppp}** / booster{est}"
+            if deal.is_great_deal:
+                value += " 🔥 **BON PLAN**"
+            fields.append(
+                {"name": "💰 Prix / booster", "value": value, "inline": True}
+            )
         if p.release:
             fields.append({"name": "📅 Sortie", "value": p.release, "inline": True})
         fields.append(
             {"name": "🔗 Lien", "value": f"[Voir le produit]({p.url})", "inline": False}
         )
 
-        title = f"{emoji} {flag + ' ' if flag else ''}{p.name}".strip()
+        great_deal = bool(deal and deal.is_great_deal)
+        fire = "🔥 " if great_deal else ""
+        title = f"{fire}{emoji} {flag + ' ' if flag else ''}{p.name}".strip()
         embed = {
             "author": {"name": f"{site} — {event.label} !"},
             "title": title[:256],
             "url": p.url,
-            "color": GAME_COLORS.get(p.game, DEFAULT_COLOR),
+            "color": DEAL_COLOR if great_deal else GAME_COLORS.get(p.game, DEFAULT_COLOR),
             "fields": fields,
             "footer": {"text": f"{site} • {_domain(p.url)}"},
             "timestamp": datetime.now(timezone.utc).isoformat(),

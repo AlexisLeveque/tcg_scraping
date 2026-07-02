@@ -1,0 +1,157 @@
+"""Good-deal detection: price per booster + a great-deal flag.
+
+For sealed multi-pack products (displays, boîtes de boosters, cartons, duo/tri-packs)
+the useful signal is the **price per booster**, not the sticker price. This module works
+out how many boosters an item holds, divides the price by that count, and flags items
+whose per-booster price is below a (per-currency) threshold as great deals.
+
+Everything here is pure and offline-testable: no HTTP, no state, no config import.
+Config values (thresholds, the pack-default table) are passed in by the runner, mirroring
+how :func:`scraper.filters.is_target` takes its keyword lists as arguments.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+from .filters import normalize
+from .models import Product
+
+# Numeric pack-count patterns, matched against accent-stripped, lowercased text.
+_BOOSTERS_RE = re.compile(r"(\d+)\s*boosters?")   # "24 boosters", "1 booster"
+_BOXES_RE = re.compile(r"(\d+)\s*boites?")        # "12 boites" (a carton of boxes)
+
+# Word tokens that encode a count directly in the name. Order: most specific first.
+# Values are the booster count they imply.
+_WORD_COUNTS: list[tuple[tuple[str, ...], int]] = [
+    (("tripack", "tri-pack", "tri pack"), 3),
+    (("duopack", "duo-pack", "duo pack"), 2),
+    (("single",), 1),
+]
+
+
+@dataclass
+class DealInfo:
+    """Derived per-booster pricing for a product (never persisted to state)."""
+
+    price_per_pack: float
+    currency: str          # "EUR" | "CHF"
+    pack_count: int        # >= 2 (single-pack items yield no DealInfo)
+    estimated: bool        # True when the count came from the type-default table
+    is_great_deal: bool
+
+
+def parse_price(raw: str | None) -> tuple[float, str] | None:
+    """Parse a raw price string into ``(amount, currency)`` or ``None``.
+
+    Handles every format the sites emit: ``"149,90 €"``, ``"1 799,00 €"``,
+    ``"179.99 €"`` (Shopify sites append ``" €"``) and ``"120.00 CHF"``. Returns
+    ``None`` when there is no usable price (``None``, empty, or ``"0,00 €"``).
+    """
+    if not raw:
+        return None
+
+    low = raw.lower()
+    currency = "CHF" if "chf" in low else "EUR"
+
+    # Strip everything except digits and the separators, then remove thousands
+    # separators. Python's Unicode ``\s`` covers plain / NBSP / thin spaces.
+    num = re.sub(r"[^\d.,\s]", "", raw)
+    num = re.sub(r"\s", "", num)
+    if not num:
+        return None
+
+    if "," in num and "." in num:
+        # The rightmost separator is the decimal point; the other is thousands.
+        if num.rfind(",") > num.rfind("."):
+            num = num.replace(".", "").replace(",", ".")
+        else:
+            num = num.replace(",", "")
+    elif "," in num:
+        num = num.replace(",", ".")
+
+    try:
+        amount = float(num)
+    except ValueError:
+        return None
+    if amount <= 0:
+        return None
+    return amount, currency
+
+
+def pack_count(
+    product: Product,
+    pack_defaults: list[tuple[object, list[str], int]],
+) -> tuple[int, bool] | None:
+    """Return ``(count, estimated)`` boosters for a product, or ``None``.
+
+    Precedence:
+      1. Explicit number in the name — ``"boîte de 24 boosters"`` -> 24, and a carton
+         ``"12 boîtes de 24 boosters"`` -> 12 x 24 = 288.
+      2. Word token — ``duopack`` -> 2, ``tripack`` -> 3, ``single`` -> 1.
+      3. Type-default table (``pack_defaults``) keyed by game + a keyword in the
+         name/category, marked ``estimated=True``.
+    """
+    text = normalize(f"{product.name} {product.category}")
+
+    boosters = _BOOSTERS_RE.search(text)
+    boxes = _BOXES_RE.search(text)
+    if boosters:
+        n = int(boosters.group(1))
+        # "N boîtes de M boosters" is a carton: multiply boxes by boosters-per-box.
+        if boxes:
+            n *= int(boxes.group(1))
+        return n, False
+
+    for tokens, count in _WORD_COUNTS:
+        if any(tok in text for tok in tokens):
+            return count, False
+
+    for game, keywords, count in pack_defaults:
+        if product.game == game and any(normalize(kw) in text for kw in keywords):
+            return count, True
+
+    return None
+
+
+def deal_info(
+    product: Product,
+    thresholds: dict[str, float],
+    pack_defaults: list[tuple[object, list[str], int]],
+) -> DealInfo | None:
+    """Compute per-booster pricing for a product, or ``None`` when not applicable.
+
+    Returns ``None`` unless the product has a usable price and a booster count of at
+    least 2 (for a single booster, price-per-booster equals the price — nothing gained).
+    """
+    parsed = parse_price(product.price)
+    if parsed is None:
+        return None
+    amount, currency = parsed
+
+    counted = pack_count(product, pack_defaults)
+    if counted is None:
+        return None
+    count, estimated = counted
+    if count < 2:
+        return None
+
+    ppp = amount / count
+    threshold = thresholds.get(currency)
+    is_great_deal = threshold is not None and ppp < threshold
+    return DealInfo(
+        price_per_pack=ppp,
+        currency=currency,
+        pack_count=count,
+        estimated=estimated,
+        is_great_deal=is_great_deal,
+    )
+
+
+def format_price(amount: float, currency: str) -> str:
+    """Format a per-booster amount for display: ``"4,16 €"`` / ``"5.00 CHF"``."""
+    s = f"{amount:.2f}"
+    if currency == "EUR":
+        return f"{s.replace('.', ',')} €"
+    return f"{s} {currency}"

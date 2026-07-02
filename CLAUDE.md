@@ -55,6 +55,22 @@ Generic change detection (`scraper/diff.py`), gated by `config.ENABLED_EVENTS`:
 On a site's first run, legacy `presales_state.json` is auto-seeded so already-seen
 products don't re-fire.
 
+## Deal detection (price per booster)
+
+`scraper/deals.py` computes a **price per booster** for sealed multi-pack items and
+flags **great deals**. The runner attaches it to `product.raw["deal"]` (derived only —
+`snapshot()` ignores `raw`, so it never enters dedup/diff state); both notifiers render a
+"Prix / booster" line, with 🔥 + a green Discord embed for great deals.
+
+Pack count is derived from the **name** (no descriptions are scraped): an explicit number
+(`"boîte de 24 boosters"` → 24; a carton `"12 boîtes de 24 boosters"` → 12×24 = 288), a
+word token (`duopack`/`tripack`/`single`), or — when the name has no number — a fallback
+by game+type from `config.DEAL_PACK_DEFAULTS` (Pokémon display=36, One Piece display=24,
+Pokémon ETB=9), shown as "≈ est.". A deal is *great* when price/booster is below
+`config.GREAT_DEAL_THRESHOLD` for its currency (`EUR`/`CHF`, no FX; default 7). Only items
+with a count ≥ 2 get a per-booster line. Tune the thresholds and the pack table in
+`config.py`.
+
 ## Commands
 
 Always use the project venv — **never install system-wide** (user preference).

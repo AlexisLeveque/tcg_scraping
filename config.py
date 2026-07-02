@@ -54,6 +54,22 @@ GAME_KEYWORDS: dict[Game, list[str]] = {
     Game.ONE_PIECE: ["one piece", "one-piece"],
 }
 
+# --- deal detection --------------------------------------------------------
+# Per-booster price at/below which a multi-pack item is flagged as a great deal
+# (🔥 in the alert). Keyed by currency; items in a currency with no entry are
+# never flagged. No FX conversion — each item is judged in its own currency.
+GREAT_DEAL_THRESHOLD: dict[str, float] = {"EUR": 7.0, "CHF": 7.0}
+
+# Fallback booster counts when the product name carries no explicit number
+# (many Pokémon displays are just "Display - Pokémon - <set> FR"). Each rule is
+# (game, [type keywords matched in name/category], booster count); first match
+# wins. Price/booster from these is shown as an estimate ("≈ est.") in alerts.
+DEAL_PACK_DEFAULTS: list[tuple[Game, list[str], int]] = [
+    (Game.POKEMON,   ["display", "presentoir", "boite de boosters", "booster box"], 36),
+    (Game.ONE_PIECE, ["display", "presentoir", "boite de boosters", "booster box"], 24),
+    (Game.POKEMON,   ["etb", "elite trainer"], 9),
+]
+
 # Which change events trigger a notification.
 ENABLED_EVENTS: set[EventType] = {
     EventType.NEW,
