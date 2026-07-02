@@ -55,7 +55,21 @@ def test_pack_count_word_tokens():
 
 
 def test_pack_count_single_recognised():
+    # A literal "1 booster" is caught by the numeric rule (not a word token).
     assert pack_count(_p(name="1 Booster de 6 cartes Labubu"), DEFAULTS) == (1, False)
+
+
+def test_pack_count_word_single_does_not_suppress_table():
+    # "Single Strike" is a set name — the word must NOT force count 1 and skip
+    # the display table (regression for the dropped "single" token).
+    p = _p(name="Display Pokémon Single Strike Master FR", game=Game.POKEMON)
+    assert pack_count(p, DEFAULTS) == (36, True)
+
+
+def test_pack_count_does_not_multiply_unrelated_boxes():
+    # Storage boxes mentioned after the boosters must not multiply the count.
+    p = _p(name="Coffret 4 boosters + 2 boîtes de rangement", game=Game.POKEMON)
+    assert pack_count(p, DEFAULTS) == (4, False)
 
 
 def test_pack_count_table_fallback_when_no_number():

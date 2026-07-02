@@ -23,11 +23,12 @@ _BOOSTERS_RE = re.compile(r"(\d+)\s*boosters?")   # "24 boosters", "1 booster"
 _BOXES_RE = re.compile(r"(\d+)\s*boites?")        # "12 boites" (a carton of boxes)
 
 # Word tokens that encode a count directly in the name. Order: most specific first.
-# Values are the booster count they imply.
+# Values are the booster count they imply. (No "single" token: it yields count 1,
+# which never produces a deal, and the bare word matches set names like "Single
+# Strike" — pure downside. A literal "1 booster" is still caught by _BOOSTERS_RE.)
 _WORD_COUNTS: list[tuple[tuple[str, ...], int]] = [
     (("tripack", "tri-pack", "tri pack"), 3),
     (("duopack", "duo-pack", "duo pack"), 2),
-    (("single",), 1),
 ]
 
 
@@ -89,7 +90,7 @@ def pack_count(
     Precedence:
       1. Explicit number in the name — ``"boîte de 24 boosters"`` -> 24, and a carton
          ``"12 boîtes de 24 boosters"`` -> 12 x 24 = 288.
-      2. Word token — ``duopack`` -> 2, ``tripack`` -> 3, ``single`` -> 1.
+      2. Word token — ``duopack`` -> 2, ``tripack`` -> 3.
       3. Type-default table (``pack_defaults``) keyed by game + a keyword in the
          name/category, marked ``estimated=True``.
     """
@@ -99,8 +100,11 @@ def pack_count(
     boxes = _BOXES_RE.search(text)
     if boosters:
         n = int(boosters.group(1))
-        # "N boîtes de M boosters" is a carton: multiply boxes by boosters-per-box.
-        if boxes:
+        # Carton "N boîtes de M boosters": multiply boxes × boosters-per-box, but
+        # only when the box count precedes the booster count. This is the carton
+        # word order; requiring it avoids over-counting unrelated boxes mentioned
+        # after the boosters (e.g. "4 boosters + 2 boîtes de rangement").
+        if boxes and boxes.start() < boosters.start():
             n *= int(boxes.group(1))
         return n, False
 

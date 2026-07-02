@@ -64,7 +64,7 @@ flags **great deals**. The runner attaches it to `product.raw["deal"]` (derived 
 
 Pack count is derived from the **name** (no descriptions are scraped): an explicit number
 (`"boîte de 24 boosters"` → 24; a carton `"12 boîtes de 24 boosters"` → 12×24 = 288), a
-word token (`duopack`/`tripack`/`single`), or — when the name has no number — a fallback
+word token (`duopack`/`tripack`), or — when the name has no number — a fallback
 by game+type from `config.DEAL_PACK_DEFAULTS` (Pokémon display=36, One Piece display=24,
 Pokémon ETB=9), shown as "≈ est.". A deal is *great* when price/booster is below
 `config.GREAT_DEAL_THRESHOLD` for its currency (`EUR`/`CHF`, no FX; default 7). Only items
