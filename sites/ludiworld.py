@@ -86,14 +86,20 @@ class Ludiworld(BaseScraper):
         ``/874-serie-op01-romance-dawn``).  Discovering them at runtime means newly
         created series categories (OP-15, OP-16, …) are picked up automatically
         without requiring a code change.
+
+        Each series tile links to the same page twice (image link + title link),
+        so the raw selection contains every URL 2×.  Dedupe (order-preserving) so
+        each series page is fetched exactly once per run — this scraper runs every
+        ~5 min, so a duplicate fetch is paid hundreds of times a day for nothing.
         """
         html = self.get(ONE_PIECE_BASE)
         soup = self.soup(html)
-        return [
+        urls = [
             self.absolute(a["href"])
             for a in soup.select("div#center_column a[href]")
             if re.search(r"/\d+-serie-op\d+", a.get("href", ""))
         ]
+        return list(dict.fromkeys(urls))
 
     def _scrape_listing(self, base_url: str) -> Iterable[Product]:
         """Paginate through ``base_url`` and yield one Product per block.
