@@ -62,7 +62,15 @@ Be polite and minimal: a handful of requests, never a crawl.
      (e.g. "Bientôt disponible", "Coming soon", "Sold out")
    - `release` / date text and its format
    - availability/stock wording → map to `Availability` (COMING_SOON / PREORDER /
-     IN_STOCK / OUT_OF_STOCK)
+     IN_STOCK / OUT_OF_STOCK). **Pre-orders have two distinct states — separate them.**
+     A pre-order can be *announced but not yet orderable* (often shown "out of
+     stock"/"unavailable", or `available:false` on a Shopify product still tagged
+     `Preorder`) versus *open — orderable now*. These are **different `Availability`
+     values**: pending → `COMING_SOON`, open → `PREORDER`. Find the exact signal that
+     flips one to the other (a stock/`available` boolean, an "add to cart" vs "sold out"
+     button, a badge) and document it — that transition is the whole point of the site
+     (see the availability-mapping warning below). Do **not** collapse both into
+     `PREORDER` just because a pre-order tag/price is present.
    - `image_url`, `category` if present
    - **`id`**: how to derive a stable unique id (usually from the product URL — give
      the exact regex or URL segment).
@@ -142,10 +150,22 @@ Selector: `<css>`  (N products per page in the fixture)
 | category      | `<css>`         | "..."        | |
 
 ## Availability mapping
-- "<site wording>" -> Availability.COMING_SOON
-- has real price on pre-order page -> Availability.PREORDER
+- "<announced / not-yet-orderable wording>" -> Availability.COMING_SOON  (pre-order pending)
+- "<open / orderable-now signal>" -> Availability.PREORDER  (pre-order open)
 - "<in-stock wording>" -> Availability.IN_STOCK
 - "<sold-out wording>" -> Availability.OUT_OF_STOCK
+
+**Orderability signal (state which field decides it):** `<the exact boolean/button/badge
+that flips pending → open, e.g. Shopify variant `available`>`
+
+> ⚠️ **Reserve `PREORDER` for pre-orders you can actually order right now.** A pre-order
+> that's merely announced (shown out of stock / `available:false` / no "add to cart") is
+> `COMING_SOON`, **not** `PREORDER` — even when it already has a price and a `Preorder`
+> tag. The engine fires the "Précommande ouverte" (`PREORDER_OPEN`) alert **only** on the
+> `COMING_SOON → PREORDER` transition (see `scraper/diff.py`); if you classify a pending
+> pre-order as `PREORDER` up front, its value never changes when it opens, no event fires,
+> and the user is never told it became orderable. A real price alone does **not** mean a
+> pre-order is open — verify orderability from the stock signal, not the price.
 
 ## Implementation notes / gotchas
 - <anti-bot, encoding, duplicate listings, JS, auth, anything tricky>
@@ -159,6 +179,8 @@ Selector: `<css>`  (N products per page in the fixture)
 - [ ] Write sites/<name>.py per field mapping above
 - [ ] Add tests/test_<name>.py asserting parse of fixtures/<name>.html
 - [ ] Verify: `.venv/bin/python run.py --site <name> --dry-run`
+- [ ] Confirm pre-order states are split: announced/not-yet-orderable -> COMING_SOON,
+      open/orderable -> PREORDER (so the COMING_SOON -> PREORDER flip fires PREORDER_OPEN)
 - [ ] Confirm the per-run request count matches the Request budget (max page size used,
       no duplicate/redundant fetches, discovered URLs deduped)
 ```
