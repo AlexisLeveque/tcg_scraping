@@ -72,25 +72,25 @@ Validated against the saved fixtures (`fixtures/outpost_precommande_pokemon.json
 
 ## Availability mapping
 
-Priority order (check tags first — `available` alone is not reliable for pre-orders, see gotcha #2):
+Priority order (for pre-orders, `available` is the "orderable now?" signal — see gotcha #2):
 
-- `"preorder"` or `"preorders"` in `[t.lower() for t in tags]` **and** a real price is present → `Availability.PREORDER`
-- `"preorder"`/`"preorders"` in tags **and** price is missing/`"0.00"` → `Availability.COMING_SOON` (defensive fallback; **not observed** in the fixtures — every pre-order product sampled already had a real price, so this branch may never fire on this site, but keep it per the project's `Availability` contract)
+- `"preorder"`/`"preorders"` in `[t.lower() for t in tags]` **and** `variants[0]["available"] == true` → `Availability.PREORDER` (pre-order **open** — orderable now, has a real price)
+- `"preorder"`/`"preorders"` in tags **and** `variants[0]["available"] == false` → `Availability.COMING_SOON` (announced but **not yet orderable**; the site shows it as out of stock). This is what makes `PREORDER_OPEN` fire on the later `COMING_SOON → PREORDER` flip — without it the pre-order-open alert never happens.
 - no preorder tag, `variants[0]["available"] == true` → `Availability.IN_STOCK`
 - no preorder tag, `variants[0]["available"] == false` → `Availability.OUT_OF_STOCK`
 
 Observed on the fixtures:
-- `fixtures/outpost_precommande_pokemon.json` (14 products): **14 × PREORDER** — all have a real price; `available` is `true` for 4, `false` for 10 (inventory not yet arrived), but the `Preorder` tag overrides — do **not** treat `available: false` here as OUT_OF_STOCK.
-- `fixtures/outpost_one_piece.json` (67 products): 2 × PREORDER (the OP-17 displays, tagged `Preorder`), rest split between IN_STOCK/OUT_OF_STOCK by `available`.
-- `fixtures/outpost_pokemon_catalog.json` (15-product sample of the 498-item full catalogue): 0 × PREORDER (confirms pre-order items are absent from the `pokemon` collection until released), mix of IN_STOCK/OUT_OF_STOCK by `available`.
+- `fixtures/outpost_precommande_pokemon.json` (14 products): all tagged `Preorder` with a real price; `available` is `true` for 4 (→ PREORDER, open) and `false` for 10 (→ COMING_SOON, announced/pending).
+- `fixtures/outpost_one_piece.json` (67 products): the 2 OP-17 displays are tagged `Preorder` with `available: false` (→ COMING_SOON, pending), rest split between IN_STOCK/OUT_OF_STOCK by `available`.
+- `fixtures/outpost_pokemon_catalog.json` (15-product sample of the 498-item full catalogue): 0 pre-order tags (confirms pre-order items are absent from the `pokemon` collection until released), mix of IN_STOCK/OUT_OF_STOCK by `available`.
 
 ```python
 @staticmethod
-def _availability(tags: list[str], price: str | None, available: bool) -> Availability:
+def _availability(tags: list[str], available: bool) -> Availability:
     norm_tags = {t.lower() for t in tags}
     is_preorder = "preorder" in norm_tags or "preorders" in norm_tags
     if is_preorder:
-        return Availability.PREORDER if price else Availability.COMING_SOON
+        return Availability.PREORDER if available else Availability.COMING_SOON
     return Availability.IN_STOCK if available else Availability.OUT_OF_STOCK
 ```
 
@@ -98,7 +98,7 @@ def _availability(tags: list[str], price: str | None, available: bool) -> Availa
 
 1. **Same-run duplicate product ids across listings.** During a Pokémon item's release week it can appear in both `precommande-pokemon` (as PREORDER) and `pokemon` (as IN_STOCK) within the *same* `fetch()` call — `diff()` iterates the `kept` list in yield order and would otherwise fire two (possibly conflicting) events for the same id in one run, and the final saved snapshot would be whichever listing was yielded last. **Fix in `fetch()`**: accumulate into a `dict[str, Product]` keyed by product id across all three listings before yielding (later listings overwrite earlier ones — since `pokemon`/`one-piece-1` reflect the more current/authoritative state, fetch `precommande-pokemon` first and the catalogue listings after, so the catalogue's view wins on the rare overlap day). Then `yield from that_dict.values()`.
 
-2. **`available: false` does not mean out of stock for pre-orders.** 10 of the 14 items in `precommande-pokemon` have `variants[0]["available"] == false` (physical stock hasn't arrived) yet are legitimately open for pre-order with a real price. Always check the `Preorder`/`Preorders` tag **before** falling back to the `available` boolean — see Availability mapping.
+2. **For pre-orders, `available` distinguishes "open" from "announced".** A `Preorder`-tagged item sits at `variants[0]["available"] == false` while it is merely *announced* (the site shows it as out of stock / not orderable), then flips to `true` when the pre-order actually opens. Map `false` → `COMING_SOON` (pending) and `true` → `PREORDER` (open), so a `PREORDER_OPEN` event fires on the transition and the user is alerted the moment it becomes orderable. (Earlier recon wrongly treated all `Preorder`-tagged items as open regardless of `available`; that suppressed the open alert entirely — corrected here.)
 
 3. **Tag hygiene is unverified over time.** It's unconfirmed (can't be from a single snapshot) whether the store reliably strips the `Preorder`/`Preorders` tag the moment a product releases and becomes purchasable in the `pokemon` collection. If the tag lingers, a released product would be misclassified as PREORDER forever (and RELEASED would never fire). Flag as a risk to watch after a few weeks of live runs; no static fix possible from recon alone.
 
@@ -203,11 +203,11 @@ class Outpost(BaseScraper):
         )
 
     @staticmethod
-    def _availability(tags: list[str], price: str | None, available: bool) -> Availability:
+    def _availability(tags: list[str], available: bool) -> Availability:
         norm_tags = {t.lower() for t in tags}
         is_preorder = "preorder" in norm_tags or "preorders" in norm_tags
         if is_preorder:
-            return Availability.PREORDER if price else Availability.COMING_SOON
+            return Availability.PREORDER if available else Availability.COMING_SOON
         return Availability.IN_STOCK if available else Availability.OUT_OF_STOCK
 ```
 

@@ -119,28 +119,31 @@ class Outpost(BaseScraper):
             url=f"{self.base_url}/products/{p.get('handle', '')}",
             price=price,
             release=release,
-            availability=self._availability(tags, price, available),
+            availability=self._availability(tags, available),
             image_url=image_url,
             category=p.get("product_type", ""),
         )
 
     @staticmethod
-    def _availability(tags: list[str], price: str | None, available: bool) -> Availability:
-        """Map Shopify ``tags``/``price``/``available`` to an Availability value.
+    def _availability(tags: list[str], available: bool) -> Availability:
+        """Map Shopify ``tags``/``available`` to an Availability value.
 
-        Priority order (per site spec — check the pre-order tag *before*
-        falling back to ``available``, since 10/14 pre-order items in the
-        ``precommande-pokemon`` fixture have ``available: false`` despite
-        being legitimately open for pre-order with a real price):
+        For pre-order items, ``available`` is the "can I order it *now*" signal:
+        a ``Preorder``-tagged product sits at ``available: false`` while it is
+        merely *announced* (the site shows it as out of stock), then flips to
+        ``available: true`` when the pre-order actually opens. We split those
+        two states so a notification fires on the transition (``COMING_SOON`` →
+        ``PREORDER`` yields a ``PREORDER_OPEN`` event in ``scraper.diff``):
 
-        - ``Preorder``/``Preorders`` in tags + real price  → ``PREORDER``
-        - ``Preorder``/``Preorders`` in tags + no price     → ``COMING_SOON``
-          (defensive fallback; not observed on this site)
+        - ``Preorder``/``Preorders`` in tags, ``available == True``  → ``PREORDER``
+          (pre-order open — orderable now, has a real price)
+        - ``Preorder``/``Preorders`` in tags, ``available == False`` → ``COMING_SOON``
+          (announced but not yet orderable; shown "out of stock" on the site)
         - no pre-order tag, ``available == True``  → ``IN_STOCK``
         - no pre-order tag, ``available == False`` → ``OUT_OF_STOCK``
         """
         norm_tags = {t.lower() for t in tags}
         is_preorder = "preorder" in norm_tags or "preorders" in norm_tags
         if is_preorder:
-            return Availability.PREORDER if price else Availability.COMING_SOON
+            return Availability.PREORDER if available else Availability.COMING_SOON
         return Availability.IN_STOCK if available else Availability.OUT_OF_STOCK
