@@ -178,6 +178,26 @@ Code. Keep it light — just enough to stay safe and reproducible.
 **CI** — `.github/workflows/ci.yml` runs `pytest -q` on Python 3.11 for every push/PR.
 Tests parse saved fixtures offline, so CI needs no network and no secrets.
 
+**Changelog channel** — `.github/workflows/changelog.yml` posts a one-message summary of
+every push to `main` into a dedicated Discord **changelog** channel, so what lands in the
+repo is visible without watching git. This is separate from the scraper's product alerts:
+- Alerts (`DISCORD_WEBHOOK` / `DISCORD_WEBHOOK_OTHER`) live in local `.env` on the cron box
+  and are sent by the app at runtime.
+- The changelog webhook is a **GitHub Actions repo secret** named `DISCORD_CHANGELOG_WEBHOOK`,
+  sent by CI on push — never put it in `.env` or in source.
+The workflow builds a linked bullet list of the pushed commits (first line each, merge
+commits skipped) as a green Discord embed. If the secret is unset the job is a **no-op** —
+it logs and exits 0, so it can never turn a build red. **One-time setup** (only the repo
+owner can do it, since it needs a Discord webhook URL from the changelog channel):
+```bash
+# 1. In Discord: changelog channel → Edit Channel → Integrations → Webhooks → New Webhook → Copy URL
+# 2. Register it as the repo secret CI reads:
+gh secret set DISCORD_CHANGELOG_WEBHOOK --repo AlexisLeveque/card_scraping
+#    (paste the webhook URL when prompted)
+```
+After that, every push to `main` auto-posts. To disable, delete the secret
+(`gh secret delete DISCORD_CHANGELOG_WEBHOOK`) — the job harmlessly no-ops again.
+
 **New sites** — use the agent pipeline (`site-recon` → review `specs/<name>.md` →
 `site-implement`); see "Adding a new site" above.
 

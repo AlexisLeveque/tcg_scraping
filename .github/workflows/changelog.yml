@@ -1,0 +1,73 @@
+name: Changelog to Discord
+
+# Posts every push to main to a dedicated Discord changelog channel, so the
+# team sees what landed in the repo without watching git. This is separate from
+# the scraper's product alerts (DISCORD_WEBHOOK in .env) — it uses the repo
+# secret DISCORD_CHANGELOG_WEBHOOK instead. If that secret is unset, the job is
+# a harmless no-op (it won't fail the build).
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  changelog:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post commits to Discord
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_CHANGELOG_WEBHOOK }}
+          EVENT_PATH: ${{ github.event_path }}
+          REPO: ${{ github.repository }}
+          COMPARE: ${{ github.event.compare }}
+          PUSHER: ${{ github.event.pusher.name }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${WEBHOOK:-}" ]; then
+            echo "DISCORD_CHANGELOG_WEBHOOK not set — skipping changelog post."
+            exit 0
+          fi
+
+          # Build a bullet list of the commits in this push (first line only,
+          # linked to the commit). Skip commits whose message starts with
+          # "Merge " so merge noise stays out of the changelog.
+          lines=$(jq -r '
+            .commits[]
+            | select(.message | startswith("Merge ") | not)
+            | "- [`" + (.id[0:7]) + "`](" + .url + ") "
+              + (.message | split("\n")[0])
+              + " — " + .author.name
+          ' "$EVENT_PATH")
+
+          if [ -z "$lines" ]; then
+            echo "No non-merge commits in this push — skipping."
+            exit 0
+          fi
+
+          # Discord embed descriptions cap at 4096 chars; truncate defensively.
+          description=$(printf '%s\n' "$lines" | head -c 3800)
+
+          payload=$(jq -n \
+            --arg desc "$description" \
+            --arg repo "$REPO" \
+            --arg compare "$COMPARE" \
+            --arg pusher "$PUSHER" \
+            '{
+              embeds: [{
+                title: ("📦 " + $repo + " — new changes on main"),
+                url: $compare,
+                description: $desc,
+                color: 5763719,
+                footer: { text: ("pushed by " + $pusher) }
+              }]
+            }')
+
+          curl -fsS -X POST \
+            -H "Content-Type: application/json" \
+            -d "$payload" \
+            "$WEBHOOK"
+          echo "Changelog posted to Discord."
