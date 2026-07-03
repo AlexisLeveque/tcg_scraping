@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 
 from .filters import normalize
 from .models import Product
@@ -30,6 +31,22 @@ _WORD_COUNTS: list[tuple[tuple[str, ...], int]] = [
     (("tripack", "tri-pack", "tri pack"), 3),
     (("duopack", "duo-pack", "duo pack"), 2),
 ]
+
+
+@lru_cache(maxsize=None)
+def _keyword_pattern(keyword: str) -> re.Pattern[str]:
+    """Compile a pack-default keyword into a word-boundary matcher.
+
+    Anchors the match at a word boundary (leading ``\\b``) so a short keyword
+    like "tin" matches "tin"/"tins" but not set names that merely contain it
+    ("destined", "platinum"); the trailing side stays open so plurals/suffixes
+    still match ("display" -> "displays"). Between the tokens of a multi-word
+    keyword, any run of non-word characters is accepted, so "mini tin" matches
+    "mini tin", "mini-tin" and "mini  tin" alike — this keeps the "mini tin"
+    (2) rule winning over "tin" (4) no matter how a site punctuates the name.
+    """
+    tokens = normalize(keyword).split()
+    return re.compile(r"\b" + r"\W+".join(re.escape(t) for t in tokens))
 
 
 @dataclass
@@ -112,14 +129,11 @@ def pack_count(
         if any(tok in text for tok in tokens):
             return count, False
 
-    # Type-default keywords are matched at a word boundary (a leading ``\b``)
-    # rather than as bare substrings, so a short keyword like "tin" matches
-    # "tin"/"tins" but not set names that merely contain it ("destined",
-    # "platinum"). The trailing side is left open so plurals/suffixes still
-    # match ("display" -> "displays", "tin" -> "tins").
+    # Type-default keywords match at a word boundary (see _keyword_pattern),
+    # not as bare substrings, so "tin" doesn't fire on "destined"/"platinum".
     for game, keywords, count in pack_defaults:
         if product.game == game and any(
-            re.search(rf"\b{re.escape(normalize(kw))}", text) for kw in keywords
+            _keyword_pattern(kw).search(text) for kw in keywords
         ):
             return count, True
 
