@@ -48,8 +48,12 @@ def test_parses_all_pokemon_catalog_products():
     assert len(products) == 15
 
 
-def test_preorder_product_with_available_false_still_preorder():
-    """`available: false` must not override the Preorder tag (gotcha #2)."""
+def test_preorder_product_with_available_false_is_pending():
+    """A Preorder-tagged item at `available: false` is announced but not yet
+    orderable (shown "out of stock" on the site) → COMING_SOON, not PREORDER.
+
+    This is what lets a PREORDER_OPEN event fire when it later flips to
+    `available: true` (COMING_SOON → PREORDER); see scraper/diff.py."""
     products = _load(PRECOMMANDE_POKEMON)
     p = next(p for p in products if p.id == "15842936389966")
     assert p.name == "Pokémon - ME05 - Display Boosters Nuit Noire (36) - FR"
@@ -58,12 +62,13 @@ def test_preorder_product_with_available_false_still_preorder():
         "pokemon-me05-display-boosters-nuit-noire-36-fr"
     )
     assert p.price == "204.99 €"
-    assert p.availability == Availability.PREORDER
+    assert p.availability == Availability.COMING_SOON
     assert p.release == "2026-07-17"
     assert p.category == "Pokemon"
 
 
-def test_preorder_product_with_available_true():
+def test_preorder_product_with_available_true_is_open():
+    """Preorder tag + `available: true` = pre-order open (orderable now)."""
     products = _load(PRECOMMANDE_POKEMON)
     p = next(p for p in products if p.id == "15842803319118")
     assert p.name == "Pokémon - Mega Greninja ex Premium Collection Box - EN"
@@ -72,13 +77,14 @@ def test_preorder_product_with_available_true():
     assert p.release == "2026-07-03"
 
 
-def test_one_piece_preorder_product():
-    """One Piece pre-orders live inside one-piece-1 itself (no dedicated collection)."""
+def test_one_piece_pending_preorder_product():
+    """One Piece pre-orders live inside one-piece-1 itself (no dedicated
+    collection); this one is announced but not yet orderable → COMING_SOON."""
     products = _load(ONE_PIECE)
     p = next(p for p in products if p.id == "10891331436878")
     assert p.name == "One Piece - OP-17 - The World's Strongest Warriors Booster Display (24) - EN"
     assert p.price == "99.99 €"
-    assert p.availability == Availability.PREORDER
+    assert p.availability == Availability.COMING_SOON
     assert p.category == "One Piece"
 
 
@@ -191,3 +197,32 @@ def test_fetch_dedupes_same_run_duplicate_ids(monkeypatch):
     assert products[0].id == str(duplicate_id)
     assert products[0].name == "Duplicate Product (catalogue view)"
     assert products[0].availability == Availability.IN_STOCK
+
+
+def test_pending_preorder_opening_fires_preorder_open_event():
+    """End-to-end guard: a pending pre-order (available:false → COMING_SOON)
+    that opens (available:true → PREORDER) must emit a PREORDER_OPEN event, so
+    the user is alerted the moment it becomes orderable."""
+    from scraper.diff import diff_product
+    from scraper.events import EventType
+
+    scraper = Outpost(http=None)
+    base = {
+        "id": 222,
+        "title": "Pokémon - ME05 - Booster Display (36) - FR",
+        "handle": "me05-display",
+        "body_html": "",
+        "product_type": "Pokemon",
+        "tags": ["Preorder", "pokemon"],
+        "images": [],
+    }
+    pending = scraper._parse_product({**base, "variants": [{"price": "204.99", "available": False}]})
+    opened = scraper._parse_product({**base, "variants": [{"price": "204.99", "available": True}]})
+    assert pending.availability == Availability.COMING_SOON
+    assert opened.availability == Availability.PREORDER
+
+    # No event while it stays pending (COMING_SOON → COMING_SOON is silent).
+    assert diff_product(pending.snapshot(), pending) == []
+    # The open transition fires exactly PREORDER_OPEN.
+    events = diff_product(pending.snapshot(), opened)
+    assert [e.type for e in events] == [EventType.PREORDER_OPEN]

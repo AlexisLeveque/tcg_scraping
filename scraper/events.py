@@ -14,7 +14,7 @@ class EventType(str, Enum):
     NEW = "new"                       # never seen before
     PRICE_APPEARED = "price_appeared" # had no price, now has one
     PRICE_CHANGED = "price_changed"   # price string changed
-    PREORDER_OPEN = "preorder_open"   # coming_soon/unknown -> preorder
+    PREORDER_OPEN = "preorder_open"   # coming_soon/unknown/out_of_stock -> preorder
     RELEASED = "released"             # coming_soon/preorder -> in_stock
     BACK_IN_STOCK = "back_in_stock"   # out_of_stock -> in_stock
 
