@@ -112,8 +112,15 @@ def pack_count(
         if any(tok in text for tok in tokens):
             return count, False
 
+    # Type-default keywords are matched at a word boundary (a leading ``\b``)
+    # rather than as bare substrings, so a short keyword like "tin" matches
+    # "tin"/"tins" but not set names that merely contain it ("destined",
+    # "platinum"). The trailing side is left open so plurals/suffixes still
+    # match ("display" -> "displays", "tin" -> "tins").
     for game, keywords, count in pack_defaults:
-        if product.game == game and any(normalize(kw) in text for kw in keywords):
+        if product.game == game and any(
+            re.search(rf"\b{re.escape(normalize(kw))}", text) for kw in keywords
+        ):
             return count, True
 
     return None

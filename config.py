@@ -68,6 +68,11 @@ DEAL_PACK_DEFAULTS: list[tuple[Game, list[str], int]] = [
     (Game.POKEMON,   ["display", "presentoir", "boite de boosters", "booster box"], 36),
     (Game.ONE_PIECE, ["display", "presentoir", "boite de boosters", "booster box"], 24),
     (Game.POKEMON,   ["etb", "elite trainer"], 9),
+    # Tins (Pokémon). "mini tin" must precede "tin" — first match wins, and a
+    # mini tin's name also contains "tin". Counts are typical, not exact (tin
+    # contents vary), so they surface as estimates ("≈ est.").
+    (Game.POKEMON,   ["mini tin"], 2),
+    (Game.POKEMON,   ["tin"], 4),
 ]
 
 # Which change events trigger a notification.
