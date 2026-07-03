@@ -55,6 +55,11 @@ def diff_product(previous: dict | None, product: Product) -> list[Event]:
         if new_av == Availability.PREORDER and old_av in (
             Availability.UNKNOWN,
             Availability.COMING_SOON,
+            # A pre-order can also become orderable from OUT_OF_STOCK: sites that
+            # map a sold-out / quota-exhausted / not-yet-opened pre-order to
+            # OUT_OF_STOCK (e.g. Ludisphere) re-open it by flipping back to
+            # PREORDER, and that "slots available again" moment is worth alerting.
+            Availability.OUT_OF_STOCK,
         ):
             events.append(Event(EventType.PREORDER_OPEN, product, previous))
         elif new_av == Availability.IN_STOCK:

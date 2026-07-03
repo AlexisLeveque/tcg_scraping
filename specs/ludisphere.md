@@ -136,6 +136,8 @@ def _availability_json(tags: list[str], available: bool) -> Availability:
 
 Note: The site uses a third-party Shopify preorder app ("SD PreOrder"). The app controls the "Précommande" badge and button independently of Shopify's native `available` inventory flag. The `available: true` in the JSON means the preorder app has pre-order slots open; `available: false` means the preorder quota is exhausted or the product is not yet open.
 
+A pre-order that is sold out / not yet open therefore maps to `OUT_OF_STOCK` (not `COMING_SOON` — it may already have a price and have been orderable). When its slots re-open (`OUT_OF_STOCK → PREORDER`), `scraper/diff.py` fires `PREORDER_OPEN` — the engine treats `OUT_OF_STOCK` as one of the pre-PREORDER states for that event, so the "Précommande ouverte" alert still fires here.
+
 ## Implementation notes / gotchas
 
 1. **Pokémon TCG not sold here.** The site sells Magic: The Gathering, One Piece, Star Wars Unlimited, Dragon Ball Super, Final Fantasy TCG, and Riftbound (League of Legends). The only Pokémon SKUs are Ultra Pro portfolio accessories in a clearance collection. Do not add a Pokémon listing URL — the engine's keyword filter will produce zero relevant hits. Only `one-piece-card-game-precommande` and `precommandes-1` are needed.

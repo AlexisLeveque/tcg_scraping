@@ -92,6 +92,35 @@ def test_preorder_availability_mapping():
     assert p.category == "One Piece"
 
 
+def test_sold_out_preorder_reopening_fires_preorder_open_event():
+    """End-to-end guard: a quota-exhausted pre-order (available:false →
+    OUT_OF_STOCK) whose SD PreOrder slots re-open (available:true → PREORDER)
+    must emit a PREORDER_OPEN event, so the user is alerted it's orderable
+    again."""
+    from scraper.diff import diff_product
+    from scraper.events import EventType
+
+    scraper = Ludisphere(http=None)
+    base = {
+        "id": 777777777,
+        "title": "One Piece OP-17 Booster Display",
+        "handle": "one-piece-op17-display",
+        "product_type": "JCC/JCE",
+        "tags": ["One Piece", "precommande", "tcg"],
+        "images": [],
+    }
+    sold_out = scraper._parse_product({**base, "variants": [{"price": "89.90", "available": False}]})
+    reopened = scraper._parse_product({**base, "variants": [{"price": "89.90", "available": True}]})
+    assert sold_out.availability == Availability.OUT_OF_STOCK
+    assert reopened.availability == Availability.PREORDER
+
+    # No event while it stays sold out (OUT_OF_STOCK → OUT_OF_STOCK is silent).
+    assert diff_product(sold_out.snapshot(), sold_out) == []
+    # The re-open transition fires exactly PREORDER_OPEN.
+    events = diff_product(sold_out.snapshot(), reopened)
+    assert [e.type for e in events] == [EventType.PREORDER_OPEN]
+
+
 def test_in_stock_availability_mapping():
     """Synthetic: no precommande tag + available=true → IN_STOCK."""
     scraper = Ludisphere(http=None)

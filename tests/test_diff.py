@@ -39,6 +39,15 @@ def test_preorder_open():
     assert EventType.PREORDER_OPEN in types
 
 
+def test_preorder_open_from_out_of_stock():
+    """A sold-out / quota-exhausted pre-order (OUT_OF_STOCK) that re-opens its
+    slots (back to PREORDER) fires PREORDER_OPEN — e.g. a Ludisphere pre-order
+    whose SD PreOrder quota frees up."""
+    prev = {"price": "49,90 €", "availability": "out_of_stock"}
+    p = _p(price="49,90 €", availability=Availability.PREORDER)
+    assert [e.type for e in diff_product(prev, p)] == [EventType.PREORDER_OPEN]
+
+
 def test_released():
     prev = {"price": "29,90 €", "availability": "preorder"}
     p = _p(price="29,90 €", availability=Availability.IN_STOCK)
