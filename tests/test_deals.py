@@ -81,6 +81,27 @@ def test_pack_count_table_fallback_when_no_number():
     assert pack_count(etb, DEFAULTS) == (9, True)
 
 
+def test_pack_count_tin_defaults():
+    tin = _p(name="Pokémon - Mega Forces - Tin Mega Darkrai ex - EN", game=Game.POKEMON)
+    assert pack_count(tin, DEFAULTS) == (4, True)
+    # "mini tin" must win over "tin" (it appears first in the table), and the
+    # win must survive any separator between "mini" and "tin" — otherwise the
+    # bare "tin" rule would mis-count a mini tin as a 4-pack.
+    for name in ("Pokémon - Poké Ball Mini Tin",
+                 "Pokémon - Poké Ball Mini-Tin",
+                 "Pokémon - Poké Ball Mini  Tin"):
+        assert pack_count(_p(name=name, game=Game.POKEMON), DEFAULTS) == (2, True), name
+
+
+def test_pack_count_tin_word_boundary_no_false_positive():
+    # "tin" is a word boundary match, so set names that merely contain the
+    # substring must not be counted as tins.
+    assert pack_count(_p(name="Pokémon - Platinum Collection", game=Game.POKEMON),
+                      DEFAULTS) is None
+    assert pack_count(_p(name="Pokémon - Destined Rivals Promo", game=Game.POKEMON),
+                      DEFAULTS) is None
+
+
 def test_pack_count_none_when_untracked_or_unknown():
     # Numberless display for a non-tracked game -> no table rule matches.
     assert pack_count(_p(name="Display Lorcana", game=Game.OTHER), DEFAULTS) is None
