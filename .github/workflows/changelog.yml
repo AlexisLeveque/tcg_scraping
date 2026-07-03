@@ -20,7 +20,6 @@ jobs:
       - name: Post commits to Discord
         env:
           WEBHOOK: ${{ secrets.DISCORD_CHANGELOG_WEBHOOK }}
-          EVENT_PATH: ${{ github.event_path }}
           REPO: ${{ github.repository }}
           COMPARE: ${{ github.event.compare }}
           PUSHER: ${{ github.event.pusher.name }}
@@ -41,7 +40,7 @@ jobs:
             | "- [`" + (.id[0:7]) + "`](" + .url + ") "
               + (.message | split("\n")[0])
               + " — " + .author.name
-          ' "$EVENT_PATH")
+          ' "$GITHUB_EVENT_PATH")
 
           if [ -z "$lines" ]; then
             echo "No non-merge commits in this push — skipping."
