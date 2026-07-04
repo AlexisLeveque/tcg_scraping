@@ -47,7 +47,8 @@ def is_card_product(product: Product, card_keywords: list[str]) -> bool:
     ETB, coffret, deck…) rather than a single, accessory, or other item.
 
     Deliberately broad: used only to route notifications between Discord
-    channels, so a false positive merely lands an item in the main channel.
+    channels (card products split by game; non-card products to the "other"
+    channel), so a false positive merely lands an item in a game channel.
     """
     text = normalize(f"{product.name} {product.category}")
     return any(normalize(kw) in text for kw in card_keywords)

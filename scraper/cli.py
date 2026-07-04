@@ -14,6 +14,7 @@ import sys
 
 import config
 from .filters import is_card_product
+from .models import Game
 from .log import setup_logging
 from .notify import ConsoleNotifier, DiscordNotifier
 from .registry import all_scrapers
@@ -63,18 +64,32 @@ def main(argv: list[str] | None = None) -> int:
 
     notifiers = [ConsoleNotifier()]
     if not args.dry_run and not args.no_notify:
-        # Route card products (displays, boosters, ETBs…) to the main channel
-        # and everything else to the secondary channel.
+        # Three channels: card products (displays, boosters, ETBs…) split by
+        # game, and every non-card product (singles, accessories…) to "other",
+        # regardless of game.
         def is_card(event):
             return is_card_product(event.product, config.CARD_KEYWORDS)
 
         notifiers.append(
-            DiscordNotifier(config.DISCORD_WEBHOOK, event_filter=is_card)
+            DiscordNotifier(
+                config.DISCORD_WEBHOOK_OTHER,
+                username="TCG Watch • Autres",
+                event_filter=lambda e: not is_card(e),
+            )
         )
         notifiers.append(
             DiscordNotifier(
-                config.DISCORD_WEBHOOK_OTHER,
-                event_filter=lambda e: not is_card(e),
+                config.DISCORD_WEBHOOK_ONE_PIECE,
+                username="TCG Watch • One Piece",
+                event_filter=lambda e: is_card(e) and e.product.game is Game.ONE_PIECE,
+            )
+        )
+        # Pokémon channel also catches card products with no clear game.
+        notifiers.append(
+            DiscordNotifier(
+                config.DISCORD_WEBHOOK_POKEMON,
+                username="TCG Watch • Pokémon",
+                event_filter=lambda e: is_card(e) and e.product.game is not Game.ONE_PIECE,
             )
         )
 

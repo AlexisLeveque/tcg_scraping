@@ -28,7 +28,7 @@ Two layers — keep them separate.
   - `cli.py` — argparse entrypoint (see Commands).
 - **`sites/ — one file per site. This is what gets added over time.**
   - `ultrajeux.py` — the reference scraper. Copy its structure for new sites.
-  - `kyzuna.py` — Swiss TCG shop (kyzuna.store); server-rendered HTML, prices in CHF.
+  - The rest are the live sites; `run.py --list` shows every registered scraper.
 
 Other paths: `config.py` (settings), `run.py` (entrypoint), `.env` (secrets, gitignored),
 `state/` (runtime, gitignored), `fixtures/` (saved HTML for tests), `specs/` (recon
@@ -91,8 +91,11 @@ Always use the project venv — **never install system-wide** (user preference).
 
 - `config.py` — `SITES` (enabled), `KEYWORDS`, `EXCLUDE_KEYWORDS`, `GAME_KEYWORDS`,
   `ENABLED_EVENTS`, HTTP settings, paths, `LEGACY_STATE`.
-- `.env` (gitignored) — `DISCORD_WEBHOOK`. Loaded via python-dotenv. Never hardcode
-  secrets in source. If unset, Discord is skipped with a warning (console still works).
+- `.env` (gitignored) — three channels: `DISCORD_WEBHOOK_POKEMON` /
+  `DISCORD_WEBHOOK_ONE_PIECE` (card products split by game; Pokémon falls back to legacy
+  `DISCORD_WEBHOOK`) and `DISCORD_WEBHOOK_OTHER` (all non-card products). Loaded via
+  python-dotenv. Never hardcode secrets in source. If a channel's webhook is unset, that
+  channel is skipped with a warning (console still works).
   `LOG_LEVEL` (e.g. `DEBUG`) can also be set in `.env`.
 
 ## Logging
@@ -132,10 +135,14 @@ general-purpose agent with their instructions embedded.)
 
 ## Current state / known gaps
 
-- Implemented sites: **UltraJeux** and **Kyzuna** (kyzuna.store — Swiss shop, CHF prices,
-  scrapes `?preorder=1` + the pokemon/one-piece catalogues).
-- **Discord** is configured via `DISCORD_WEBHOOK` in `.env` (gitignored). If unset,
-  notifications are skipped and output is console/log only.
+- Implemented sites live in `sites/`; run `.venv/bin/python run.py --list` to see every
+  registered scraper and which are enabled (avoids an enumeration that goes stale here).
+- **Discord** alerts use three channels, routed in `cli.py`: card products
+  (`CARD_KEYWORDS`) split by `product.game` into `DISCORD_WEBHOOK_POKEMON` /
+  `DISCORD_WEBHOOK_ONE_PIECE` (Pokémon channel also catches card products with no clear
+  game), and every non-card product into `DISCORD_WEBHOOK_OTHER`. Pokémon falls back to
+  the legacy `DISCORD_WEBHOOK`. If a channel's webhook is unset, that channel is skipped
+  with a warning and output is console/log only.
 - The old monolith (`scrape_presales.py`) and its one-time state seeding have been
   removed; `state/<name>.json` is now the sole source of dedup/diff state.
 - Cron: `cd <project> && .venv/bin/python run.py >/dev/null 2>>logs/cron.err` (all enabled
@@ -144,9 +151,9 @@ general-purpose agent with their instructions embedded.)
   for speed-to-alert. The high cadence is deliberate and stays.
 - **Because we run ~288×/day, per-run request leanness is the efficiency lever, not run
   frequency.** Each scraper should make as few requests per run as possible while keeping
-  full coverage. Current per-run cost (measured): ultrajeux 25, kyzuna 8, ludisphere 4
-  (Shopify JSON API — the gold standard), ludiworld 32 (≈69 total, ~1 req/s, shared
-  session). When adding/editing a site, prefer a JSON API over HTML, request the max page
+  full coverage. As a yardstick, a lean Shopify JSON-API site costs ~4 requests/run while
+  a paginated HTML site can cost 25–35; the whole run should stay around ~1 req/s on the
+  shared session. When adding/editing a site, prefer a JSON API over HTML, request the max page
   size, dedupe any dynamically-discovered URLs, and drop redundant listings — see the
   "Request efficiency" rules the `site-recon` agent now bakes into every spec.
 
@@ -181,7 +188,7 @@ Tests parse saved fixtures offline, so CI needs no network and no secrets.
 **Changelog channel** — `.github/workflows/changelog.yml` posts a one-message summary of
 every push to `main` into a dedicated Discord **changelog** channel, so what lands in the
 repo is visible without watching git. This is separate from the scraper's product alerts:
-- Alerts (`DISCORD_WEBHOOK` / `DISCORD_WEBHOOK_OTHER`) live in local `.env` on the cron box
+- Alerts (`DISCORD_WEBHOOK_POKEMON` / `DISCORD_WEBHOOK_ONE_PIECE` / `DISCORD_WEBHOOK_OTHER`) live in local `.env` on the cron box
   and are sent by the app at runtime.
 - The changelog webhook is a **GitHub Actions repo secret** named `DISCORD_CHANGELOG_WEBHOOK`,
   sent by CI on push — never put it in `.env` or in source.
