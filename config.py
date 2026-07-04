@@ -27,6 +27,7 @@ SITES: list[str] = [
     "ludisphere",
     "ludiworld",
     "outpost",
+    "givet",
 ]
 
 # --- what to track ---------------------------------------------------------
