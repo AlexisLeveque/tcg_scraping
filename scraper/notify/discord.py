@@ -1,8 +1,9 @@
 """Discord webhook notifier: one embed per product, grouped by event type.
 
-The webhook URL comes from the ``DISCORD_WEBHOOK`` environment variable (loaded
-from ``.env`` by config). If it's unset the notifier is a no-op with a warning,
-so the rest of the run still works (console output, state) without a webhook.
+The webhook URL is supplied per channel (alerts are split by game — see
+``cli.py``), loaded from ``.env`` by config. If it's unset the notifier is a
+no-op with a warning, so the rest of the run still works (console output,
+state) without a webhook.
 """
 
 from __future__ import annotations
@@ -161,7 +162,8 @@ class DiscordNotifier(Notifier):
             return
         if not self.webhook_url:
             logger.warning(
-                "DISCORD_WEBHOOK not set — skipping Discord notification (%d event(s)).",
+                "No webhook for %s — skipping Discord notification (%d event(s)).",
+                self.username,
                 len(events),
             )
             return

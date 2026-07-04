@@ -1,9 +1,5 @@
-from scraper.filters import detect_game, is_card_product, is_target, normalize
+from scraper.filters import detect_game, is_target, normalize
 from scraper.models import Game, Product
-
-CARD_KEYWORDS = [
-    "display", "booster", "box", "etb", "coffret", "deck", "tin", "presentoir",
-]
 
 GAME_KEYWORDS = {
     Game.POKEMON: ["pokemon", "pokémon"],
@@ -37,18 +33,3 @@ def test_is_target_excludes():
 
 def test_is_target_rejects_unrelated():
     assert not is_target(_p("Magic booster"), ["pokemon", "one piece"], [])
-
-
-def test_is_card_product_matches_sealed():
-    assert is_card_product(_p("Pokémon EV08 Display 36 boosters"), CARD_KEYWORDS)
-    assert is_card_product(_p("Coffret Dresseur d'Élite"), CARD_KEYWORDS)
-    assert is_card_product(_p("One Piece OP-09 Booster Box"), CARD_KEYWORDS)
-    assert is_card_product(_p("Présentoir vide"), CARD_KEYWORDS)
-    # matches via category, not just name
-    assert is_card_product(_p("Surprise", category="Displays"), CARD_KEYWORDS)
-
-
-def test_is_card_product_rejects_non_card():
-    assert not is_card_product(_p("Pokémon Pikachu single card"), CARD_KEYWORDS)
-    assert not is_card_product(_p("Tapis de jeu One Piece"), CARD_KEYWORDS)
-    assert not is_card_product(_p("Protège-cartes (sleeves)"), CARD_KEYWORDS)

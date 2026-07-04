@@ -33,22 +33,6 @@ SITES: list[str] = [
 KEYWORDS: list[str] = ["one piece", "pokemon"]
 EXCLUDE_KEYWORDS: list[str] = ["event", "evenement", "tournoi"]
 
-# Sealed "card" products (displays, boosters, ETBs, coffrets, decks…) versus
-# everything else (singles, sleeves, playmats, accessories, plushes…).
-# Deliberately BROAD: a product matching any of these is treated as a card
-# product and routed to the main Discord channel; everything else goes to the
-# secondary channel (DISCORD_WEBHOOK_OTHER). Accent-insensitive — see
-# scraper.filters.is_card_product. Err on the side of including a keyword: a
-# false positive only sends an item to the main channel, a miss loses it there.
-CARD_KEYWORDS: list[str] = [
-    # English
-    "display", "booster", "box", "etb", "elite trainer", "bundle", "tin",
-    "blister", "collection", "deck", "pack", "carton", "premium",
-    "upc", "ultra premium", "build deck", "starter",
-    # French / generic
-    "coffret", "boite", "presentoir", "tri-pack", "tripack", "demarrage",
-]
-
 GAME_KEYWORDS: dict[Game, list[str]] = {
     Game.POKEMON: ["pokemon", "pokémon"],
     Game.ONE_PIECE: ["one piece", "one-piece"],
@@ -101,8 +85,12 @@ LOG_MAX_BYTES = 1_000_000   # rotate the log file at ~1 MB
 LOG_BACKUP_COUNT = 5        # keep this many rotated files
 
 # --- secrets (from .env) ---------------------------------------------------
-# Main channel: card products (CARD_KEYWORDS). Secondary channel: everything
-# else. If DISCORD_WEBHOOK_OTHER is unset, non-card events are skipped with a
-# warning (the main channel still works).
-DISCORD_WEBHOOK: str | None = os.environ.get("DISCORD_WEBHOOK")
-DISCORD_WEBHOOK_OTHER: str | None = os.environ.get("DISCORD_WEBHOOK_OTHER")
+# Alerts are split by game, one Discord channel each: Pokémon products go to
+# DISCORD_WEBHOOK_POKEMON, One Piece products to DISCORD_WEBHOOK_ONE_PIECE.
+# For backward compatibility the Pokémon channel falls back to the legacy
+# DISCORD_WEBHOOK if the game-specific var is unset. A channel whose webhook is
+# unset is skipped with a warning (the other channel still works).
+DISCORD_WEBHOOK_POKEMON: str | None = os.environ.get(
+    "DISCORD_WEBHOOK_POKEMON"
+) or os.environ.get("DISCORD_WEBHOOK")
+DISCORD_WEBHOOK_ONE_PIECE: str | None = os.environ.get("DISCORD_WEBHOOK_ONE_PIECE")

@@ -91,8 +91,10 @@ Always use the project venv — **never install system-wide** (user preference).
 
 - `config.py` — `SITES` (enabled), `KEYWORDS`, `EXCLUDE_KEYWORDS`, `GAME_KEYWORDS`,
   `ENABLED_EVENTS`, HTTP settings, paths, `LEGACY_STATE`.
-- `.env` (gitignored) — `DISCORD_WEBHOOK`. Loaded via python-dotenv. Never hardcode
-  secrets in source. If unset, Discord is skipped with a warning (console still works).
+- `.env` (gitignored) — `DISCORD_WEBHOOK_POKEMON` / `DISCORD_WEBHOOK_ONE_PIECE` (alerts
+  are split by game, one channel each; Pokémon falls back to legacy `DISCORD_WEBHOOK`).
+  Loaded via python-dotenv. Never hardcode secrets in source. If a channel's webhook is
+  unset, that channel is skipped with a warning (console still works).
   `LOG_LEVEL` (e.g. `DEBUG`) can also be set in `.env`.
 
 ## Logging
@@ -134,8 +136,11 @@ general-purpose agent with their instructions embedded.)
 
 - Implemented sites: **UltraJeux** and **Kyzuna** (kyzuna.store — Swiss shop, CHF prices,
   scrapes `?preorder=1` + the pokemon/one-piece catalogues).
-- **Discord** is configured via `DISCORD_WEBHOOK` in `.env` (gitignored). If unset,
-  notifications are skipped and output is console/log only.
+- **Discord** alerts are split by game: `DISCORD_WEBHOOK_POKEMON` and
+  `DISCORD_WEBHOOK_ONE_PIECE` in `.env` (gitignored), routed on `product.game` in
+  `cli.py` (Pokémon channel also catches the rare unclassified product). Pokémon falls
+  back to the legacy `DISCORD_WEBHOOK`. If a channel's webhook is unset, that channel is
+  skipped with a warning and output is console/log only.
 - The old monolith (`scrape_presales.py`) and its one-time state seeding have been
   removed; `state/<name>.json` is now the sole source of dedup/diff state.
 - Cron: `cd <project> && .venv/bin/python run.py >/dev/null 2>>logs/cron.err` (all enabled
@@ -181,7 +186,7 @@ Tests parse saved fixtures offline, so CI needs no network and no secrets.
 **Changelog channel** — `.github/workflows/changelog.yml` posts a one-message summary of
 every push to `main` into a dedicated Discord **changelog** channel, so what lands in the
 repo is visible without watching git. This is separate from the scraper's product alerts:
-- Alerts (`DISCORD_WEBHOOK` / `DISCORD_WEBHOOK_OTHER`) live in local `.env` on the cron box
+- Alerts (`DISCORD_WEBHOOK_POKEMON` / `DISCORD_WEBHOOK_ONE_PIECE`) live in local `.env` on the cron box
   and are sent by the app at runtime.
 - The changelog webhook is a **GitHub Actions repo secret** named `DISCORD_CHANGELOG_WEBHOOK`,
   sent by CI on push — never put it in `.env` or in source.

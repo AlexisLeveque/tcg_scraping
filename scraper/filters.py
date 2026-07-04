@@ -40,14 +40,3 @@ def is_target(
     if any(normalize(kw) in text for kw in exclude_keywords):
         return False
     return any(normalize(kw) in text for kw in keywords)
-
-
-def is_card_product(product: Product, card_keywords: list[str]) -> bool:
-    """True if the product looks like a sealed card product (display, booster,
-    ETB, coffret, deck…) rather than a single, accessory, or other item.
-
-    Deliberately broad: used only to route notifications between Discord
-    channels, so a false positive merely lands an item in the main channel.
-    """
-    text = normalize(f"{product.name} {product.category}")
-    return any(normalize(kw) in text for kw in card_keywords)
