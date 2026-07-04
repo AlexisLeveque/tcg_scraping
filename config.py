@@ -28,6 +28,7 @@ SITES: list[str] = [
     "ludiworld",
     "outpost",
     "givet",
+    "philibert",
     "derivegeek",
 ]
 
