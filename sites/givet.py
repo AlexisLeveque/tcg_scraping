@@ -18,6 +18,7 @@ import re
 from collections.abc import Iterable
 
 from scraper.base import BaseScraper
+from scraper.filters import normalize
 from scraper.models import Availability, Game, Product
 from scraper.registry import register
 
@@ -100,16 +101,19 @@ class Givet(BaseScraper):
 
         - No price at all → ``COMING_SOON`` (defensive fallback; not observed
           live on this site, kept for parity with other sites).
-        - Ribbon == "Précommande" and cart button present → ``PREORDER``
+        - Ribbon contains "précommande" and cart button present → ``PREORDER``
           (pre-order open — orderable now).
-        - Ribbon == "Précommande" and cart button absent → ``COMING_SOON``
+        - Ribbon contains "précommande" and cart button absent → ``COMING_SOON``
           (pre-order announced but not yet orderable).
         - Any other ribbon (or none) and cart button present → ``IN_STOCK``.
         - Any other ribbon (or none) and cart button absent → ``OUT_OF_STOCK``.
         """
         if not price:
             return Availability.COMING_SOON
-        is_preorder = ribbon.strip().lower() == "précommande"
+        # Accent/case-insensitive substring match (per filters.normalize), so a
+        # ribbon wording variant ("Précommandes", extra text) can't silently
+        # disable PREORDER detection — the whole point of this site.
+        is_preorder = "precommande" in normalize(ribbon)
         if is_preorder:
             return Availability.PREORDER if cart_present else Availability.COMING_SOON
         return Availability.IN_STOCK if cart_present else Availability.OUT_OF_STOCK
