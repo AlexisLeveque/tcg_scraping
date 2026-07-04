@@ -188,6 +188,39 @@ def test_product_with_no_variants_returns_none():
     assert scraper._parse_product(bad, forced_category="Pokémon") is None
 
 
+def test_product_with_no_handle_returns_none():
+    """No handle -> no working product URL, so skip rather than emit an item
+    that links to a dead /products/ page."""
+    scraper = DeriveGeek(http=None)
+    bad = {
+        "id": 12345,
+        "title": "Handleless product",
+        "handle": "",
+        "body_html": "",
+        "variants": [{"price": "9.99", "available": True}],
+        "images": [],
+    }
+    assert scraper._parse_product(bad, forced_category="Pokémon") is None
+
+
+def test_product_with_malformed_image_does_not_crash():
+    """An image entry missing "src" must not raise — image_url falls back to
+    None (only json decode errors are caught in fetch(), so a KeyError here
+    would kill the whole site for the run)."""
+    scraper = DeriveGeek(http=None)
+    p = {
+        "id": 12345,
+        "title": "Imageless product",
+        "handle": "imageless",
+        "body_html": "",
+        "variants": [{"price": "9.99", "available": True}],
+        "images": [{}],
+    }
+    product = scraper._parse_product(p, forced_category="Pokémon")
+    assert product is not None
+    assert product.image_url is None
+
+
 # --- classifier -------------------------------------------------------------
 
 
@@ -209,6 +242,16 @@ def test_classifier_eb_fallback_collision_resolved_as_pokemon():
     checks (ETB/Dresseur d'Elite) run first, so this resolves correctly."""
     title = "Coffret Dresseur D'Elite V2 - ETB Evolution Céleste - EB07 - FR"
     assert _classify(title) == "Pokémon"
+
+
+def test_classifier_accented_dresseur_delite_is_pokemon():
+    """Regression: the standard French accented spelling "Dresseur d'Élite"
+    must classify as Pokémon. Matching the raw title would miss it (IGNORECASE
+    folds case but not accents) and let the "EB<digits>" One Piece fallback
+    mislabel it — the patterns run against the accent-stripped title instead."""
+    assert _classify("Coffret Dresseur d'Élite - EB07 - FR") == "Pokémon"
+    # ... and without any other game signal, still Pokémon (not dropped).
+    assert _classify("Coffret Dresseur d'Élite - FR") == "Pokémon"
 
 
 def test_classifier_ambiguous_title_left_unclassified():

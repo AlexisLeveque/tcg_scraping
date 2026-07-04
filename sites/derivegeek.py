@@ -32,10 +32,10 @@ from __future__ import annotations
 import json
 import logging
 import re
-import unicodedata
 from collections.abc import Iterable
 
 from scraper.base import BaseScraper
+from scraper.filters import normalize
 from scraper.models import Availability, Product
 from scraper.registry import register
 
@@ -74,10 +74,6 @@ ONEPIECE_CODE_RE = re.compile(r"\bOP\d{1,2}\b|\bPRB\d{1,2}\b|\bST\d{1,2}\b", re.
 ONEPIECE_EB_FALLBACK_RE = re.compile(r"\bEB\d{1,2}\b", re.IGNORECASE)
 
 
-def _normalize(s: str) -> str:
-    return unicodedata.normalize("NFD", s).encode("ascii", "ignore").decode("ascii").lower()
-
-
 def _classify(title: str) -> str:
     """Best-effort Pokémon/One Piece classifier for full-catalogue-only items.
 
@@ -85,17 +81,24 @@ def _classify(title: str) -> str:
     collection (those are authoritative). Returns ``""`` (unclassified) when
     no game signal is found at all — the safe default, which the central
     engine filter then silently drops.
+
+    All patterns are matched against the accent-stripped, lowercased title
+    (via ``scraper.filters.normalize``, the same helper the central filter
+    uses). Matching the raw title would miss the standard French accented
+    spelling — e.g. "Dresseur d'Élite" — since ``re.IGNORECASE`` folds case
+    but not accents; such a title would then fall through to the One Piece
+    ``EB<digits>`` fallback and be mislabelled.
     """
-    norm = _normalize(title)
+    norm = normalize(title)
     if (
-        POKEMON_WORD_RE.search(title)
-        or POKEMON_CODE_RE.search(title)
+        POKEMON_WORD_RE.search(norm)
+        or POKEMON_CODE_RE.search(norm)
         or any(stem in norm for stem in POKEMON_EXPANSION_STEMS)
     ):
         return "Pokémon"
-    if ONEPIECE_WORD_RE.search(title) or ONEPIECE_CODE_RE.search(title):
+    if ONEPIECE_WORD_RE.search(norm) or ONEPIECE_CODE_RE.search(norm):
         return "One Piece"
-    if ONEPIECE_EB_FALLBACK_RE.search(title):
+    if ONEPIECE_EB_FALLBACK_RE.search(norm):
         return "One Piece"
     return ""
 
@@ -175,6 +178,12 @@ class DeriveGeek(BaseScraper):
         if not product_id:
             return None
 
+        # No handle -> we can't build a working product URL; skip rather than
+        # emit an item that links to a dead /products/ page.
+        handle = p.get("handle")
+        if not handle:
+            return None
+
         variants = p.get("variants") or []
         if not variants:
             return None
@@ -189,12 +198,12 @@ class DeriveGeek(BaseScraper):
         release = m.group(1) if m else None
 
         images = p.get("images") or []
-        image_url = images[0]["src"] if images else None
+        image_url = images[0].get("src") if images else None
 
         return Product(
             id=product_id,
             name=p.get("title", "").strip(),
-            url=f"{self.base_url}/products/{p.get('handle', '')}",
+            url=f"{self.base_url}/products/{handle}",
             price=price,
             release=release,
             availability=self._availability(has_preorder_text, available),
