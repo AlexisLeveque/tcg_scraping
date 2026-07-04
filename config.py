@@ -29,6 +29,7 @@ SITES: list[str] = [
     "outpost",
     "givet",
     "philibert",
+    "derivegeek",
 ]
 
 # --- what to track ---------------------------------------------------------
