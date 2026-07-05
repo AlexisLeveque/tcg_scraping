@@ -28,8 +28,11 @@ SITES: list[str] = [
     "ludiworld",
     "outpost",
     "givet",
-    "philibert",
     "derivegeek",
+    # "philibert" disabled 2026-07-05: Akamai placed this host's IP on its
+    # client-reputation denylist (even robots.txt 403s from our IP) after the
+    # 5-min cadence flagged it. Re-enabling needs a different egress (proxy /
+    # unblocker) or a much gentler, decoupled schedule — see specs/philibert.md.
 ]
 
 # --- what to track ---------------------------------------------------------
