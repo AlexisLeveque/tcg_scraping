@@ -1,4 +1,10 @@
-from scraper.filters import detect_game, is_card_product, is_target, normalize
+from scraper.filters import (
+    detect_game,
+    is_card_product,
+    is_french,
+    is_target,
+    normalize,
+)
 from scraper.models import Game, Product
 
 CARD_KEYWORDS = [
@@ -52,3 +58,17 @@ def test_is_card_product_rejects_non_card():
     assert not is_card_product(_p("Pokémon Pikachu single card"), CARD_KEYWORDS)
     assert not is_card_product(_p("Tapis de jeu One Piece"), CARD_KEYWORDS)
     assert not is_card_product(_p("Protège-cartes (sleeves)"), CARD_KEYWORDS)
+
+
+def test_is_french_defaults_true_and_excludes_imports():
+    # Untagged (the common case on French retailers) -> French.
+    assert is_french("Pokémon EV08 Display 36 boosters")
+    assert is_french("Coffret Dresseur d'Élite FR")
+    # The French word "en" (lowercase) must NOT read as the English tag "EN".
+    assert is_french("Display Pokémon EV08 en français")
+    assert is_french("Coffret en stock")
+    # Import versions carry a language tag -> not French.
+    assert not is_french("Pokémon 151 Booster Bundle (EN)")
+    assert not is_french("One Piece OP-09 Display JAP")
+    assert not is_french("Display Écarlate & Violet VO")
+    assert not is_french("Pokémon EV08 Display en anglais")

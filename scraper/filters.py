@@ -6,9 +6,20 @@ product and which game it belongs to, driven entirely by ``config``.
 
 from __future__ import annotations
 
+import re
 import unicodedata
 
 from .models import Game, Product
+
+# Tags that mark a listing as *not* French (import versions). These French
+# retailers list French products by default and only tag foreign ones, so the
+# absence of a tag means French.
+# Short codes (EN, VO, JP…) are matched CASE-SENSITIVELY on purpose: their
+# lowercase forms are ordinary French words ("en", "vo") that pepper product
+# names ("en français", "en stock"), while the real language tags are uppercase.
+_LANG_CODE_RE = re.compile(r"\b(EN|VO|ENG|JP|JAP|JPN)\b")
+# Full language words are unambiguous, so match them case-insensitively.
+_LANG_WORD_RE = re.compile(r"\b(english|anglais|japanese|japonais)\b", re.I)
 
 
 def normalize(text: str) -> str:
@@ -40,6 +51,16 @@ def is_target(
     if any(normalize(kw) in text for kw in exclude_keywords):
         return False
     return any(normalize(kw) in text for kw in keywords)
+
+
+def is_french(text: str) -> bool:
+    """True unless the text explicitly tags a non-French language (EN/JP…).
+
+    Heuristic for French retailers: they list French products untagged and only
+    mark import versions, so a product is French unless its name/category says
+    otherwise. Used to keep the curated deal channels French-only.
+    """
+    return _LANG_CODE_RE.search(text) is None and _LANG_WORD_RE.search(text) is None
 
 
 def is_card_product(product: Product, card_keywords: list[str]) -> bool:

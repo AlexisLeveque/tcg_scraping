@@ -81,6 +81,27 @@ DEAL_PACK_DEFAULTS: list[tuple[Game, list[str], int]] = [
     (Game.POKEMON,   ["tin"], 4),
 ]
 
+# --- curated deal channels -------------------------------------------------
+# Two extra Discord channels (one per game) that surface ONLY the products the
+# owner actively wants to buy. A product is routed here — in ADDITION to its
+# normal per-game card channel — when it is orderable (preorder / in stock),
+# French, and matches a rule below. Each rule is (product-type, max price) where
+# the type is one of: "display", "etb", "upc", "booster6" (a 6-booster pack),
+# "duopack" (a 2-booster pack); a ``None`` max price means "at any price".
+# Prices are compared 1:1 across EUR and CHF (no FX). See scraper/deal_alert.py.
+DEAL_ALERT_RULES: dict[Game, list[tuple[str, float | None]]] = {
+    Game.POKEMON: [
+        ("display", 210.0),
+        ("etb", 65.0),
+        ("upc", None),        # every UPC, at any price
+        ("booster6", 37.0),
+    ],
+    Game.ONE_PIECE: [
+        ("display", 160.0),
+        ("duopack", 12.0),
+    ],
+}
+
 # Which change events trigger a notification.
 ENABLED_EVENTS: set[EventType] = {
     EventType.NEW,
@@ -118,3 +139,11 @@ DISCORD_WEBHOOK_POKEMON: str | None = os.environ.get(
 ) or os.environ.get("DISCORD_WEBHOOK")
 DISCORD_WEBHOOK_ONE_PIECE: str | None = os.environ.get("DISCORD_WEBHOOK_ONE_PIECE")
 DISCORD_WEBHOOK_OTHER: str | None = os.environ.get("DISCORD_WEBHOOK_OTHER")
+# Two curated "deal" channels (one per game): a matching product (see
+# DEAL_ALERT_RULES) is ALSO posted here. Optional — an unset webhook is skipped.
+DISCORD_WEBHOOK_POKEMON_DEALS: str | None = os.environ.get(
+    "DISCORD_WEBHOOK_POKEMON_DEALS"
+)
+DISCORD_WEBHOOK_ONE_PIECE_DEALS: str | None = os.environ.get(
+    "DISCORD_WEBHOOK_ONE_PIECE_DEALS"
+)
