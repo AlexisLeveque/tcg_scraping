@@ -13,6 +13,7 @@ import argparse
 import sys
 
 import config
+from .deal_alert import is_deal_alert
 from .filters import is_card_product
 from .models import Game
 from .log import setup_logging
@@ -90,6 +91,24 @@ def main(argv: list[str] | None = None) -> int:
                 config.DISCORD_WEBHOOK_POKEMON,
                 username="TCG Watch • Pokémon",
                 event_filter=lambda e: is_card(e) and e.product.game is not Game.ONE_PIECE,
+            )
+        )
+        # Two curated deal channels: matching products are ALSO posted here (on
+        # top of the per-game channels above). See config.DEAL_ALERT_RULES.
+        notifiers.append(
+            DiscordNotifier(
+                config.DISCORD_WEBHOOK_POKEMON_DEALS,
+                username="TCG Watch • Pokémon 🔥 Bons plans",
+                event_filter=lambda e: e.product.game is Game.POKEMON
+                and is_deal_alert(e.product, config.DEAL_ALERT_RULES),
+            )
+        )
+        notifiers.append(
+            DiscordNotifier(
+                config.DISCORD_WEBHOOK_ONE_PIECE_DEALS,
+                username="TCG Watch • One Piece 🔥 Bons plans",
+                event_filter=lambda e: e.product.game is Game.ONE_PIECE
+                and is_deal_alert(e.product, config.DEAL_ALERT_RULES),
             )
         )
 
