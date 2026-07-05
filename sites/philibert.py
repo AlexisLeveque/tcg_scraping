@@ -106,12 +106,21 @@ class Philibert(BaseScraper):
 
     @staticmethod
     def _availability(block) -> Availability:
-        """Derive availability from the exact badge/stock-label class present.
+        """Derive availability from the badge, stock-label, and add-to-cart button.
 
         Sale/discount badges (``bg-badge-sale``, ``bg-badge-redprice``) share
         the same *position* classes as availability badges — always match the
         specific ``bg-badge-comingsoon``/``bg-badge-preorder`` class, never
         position alone, or a discounted in-stock item gets misread.
+
+        A visible price is **not** a reliable in-stock signal: Philibert renders
+        the add-to-cart control (``<a data-action="add">``) server-side only for
+        orderable items, replacing it with a plain "see product page" link when
+        the item is out of stock — the price stays on the card either way. So an
+        item with a price but no add-to-cart button is out of stock, not in
+        stock (e.g. marketplace "Vendu par Philibert" items that have sold out).
+        Conversely the add-to-cart button means it is buyable now, even if the
+        listing card happens not to render a price.
         """
         if block.select_one(".badge.bg-badge-comingsoon"):
             return Availability.COMING_SOON
@@ -119,6 +128,8 @@ class Philibert(BaseScraper):
             return Availability.PREORDER
         if block.select_one(".stock-label.out-of-stock"):
             return Availability.OUT_OF_STOCK
-        if block.select_one("p.product-card__price"):
+        if block.select_one("a[data-action='add']"):
             return Availability.IN_STOCK
+        if block.select_one("p.product-card__price"):
+            return Availability.OUT_OF_STOCK
         return Availability.UNKNOWN
