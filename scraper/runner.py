@@ -62,6 +62,14 @@ def _run_one(
                 p.raw["deal"] = info
             kept.append(p)
 
+    # Dedupe by id (the dedup key): a product can appear in more than one listing
+    # pool (e.g. Ludiworld lists an item under both /nouveaux-produits and its
+    # category page), so fetch() may yield it several times. Without this, diff()
+    # emits one event per occurrence — inflating the notifier's "N ×" count while
+    # Discord collapses the same-URL embeds into a single card. Keep the last
+    # occurrence to match the state snapshot's last-wins behaviour below.
+    kept = list({p.id: p for p in kept}.values())
+
     previous = _load_previous(scraper, store)
     events = [e for e in diff(previous, kept) if e.type in config.ENABLED_EVENTS]
 
