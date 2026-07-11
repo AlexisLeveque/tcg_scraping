@@ -19,6 +19,11 @@ Two layers — keep them separate.
     `sites/` so dropping a file in is enough (no manual wiring).
   - `http.py` — shared `requests` session: retries, timeout, polite rate-limit. All
     fetching goes through this.
+  - `render.py` — **optional** headless-browser capability (Playwright), for the rare
+    JS-rendered site whose data only exists after JS runs. Lazy-imported, so CI and
+    every requests-only site are unaffected; raises `RenderUnavailable` when the browser
+    is absent (the scraper then warns + yields nothing). Only `sites/play_in.py` uses it —
+    prefer `requests` for everything else. Install per `requirements-headless.txt`.
   - `filters.py` — central keyword targeting + game detection (driven by `config`).
   - `state.py` — per-site JSON dedup in `state/<name>.json`; legacy-state seeding.
   - `diff.py` / `events.py` — change detection → events.

@@ -1,0 +1,14 @@
+# Optional dependency for JS-rendered sites (currently only play-in).
+#
+# Install this ONLY on a machine that will actually run a headless-browser
+# scraper (e.g. the cron box) — it is deliberately kept out of requirements.txt
+# so CI and requests-only setups stay lean and network-free.
+#
+#   .venv/bin/pip install -r requirements-headless.txt
+#   .venv/bin/python -m playwright install --with-deps chromium
+#
+# `--with-deps` installs the system libraries Chromium needs and requires root;
+# omit it if those libraries are already present. Without Playwright/Chromium the
+# play-in scraper logs a warning and yields nothing — the rest of the run is
+# unaffected (see scraper/render.py).
+playwright>=1.40

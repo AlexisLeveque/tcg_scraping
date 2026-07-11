@@ -29,6 +29,12 @@ SITES: list[str] = [
     "outpost",
     "givet",
     "derivegeek",
+    # play-in is JS-rendered: its scraper drives a headless Chromium (Playwright)
+    # instead of plain requests — the ONLY such site. The cron box must have the
+    # browser installed (.venv/bin/pip install playwright && .venv/bin/python -m
+    # playwright install --with-deps chromium); if it's absent the scraper logs a
+    # warning and yields nothing (the run still succeeds). See specs/play-in.md.
+    "play-in",
     # "philibert" disabled 2026-07-05: Akamai placed this host's IP on its
     # client-reputation denylist (even robots.txt 403s from our IP) after the
     # 5-min cadence flagged it. Re-enabling needs a different egress (proxy /
