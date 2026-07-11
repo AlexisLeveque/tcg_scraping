@@ -62,7 +62,7 @@ GAME_KEYWORDS: dict[Game, list[str]] = {
 # Per-booster price at/below which a multi-pack item is flagged as a great deal
 # (🔥 in the alert). Keyed by currency; items in a currency with no entry are
 # never flagged. No FX conversion — each item is judged in its own currency.
-GREAT_DEAL_THRESHOLD: dict[str, float] = {"EUR": 7.0, "CHF": 7.0}
+GREAT_DEAL_THRESHOLD: dict[str, float] = {"EUR": 6.1, "CHF": 6.1}
 
 # Fallback booster counts when the product name carries no explicit number
 # (many Pokémon displays are just "Display - Pokémon - <set> FR"). Each rule is
