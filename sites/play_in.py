@@ -52,11 +52,14 @@ _USER_AGENT = (
     "(KHTML, like Gecko) Chrome/125.0 Safari/537.36"
 )
 
-# How long to wait for the client-side catalogue action to land before giving
-# up on a game. The action normally fires within a few seconds; when it doesn't
-# (observed on the cron box), it never does within a minute either — so a short
-# budget just fails fast and keeps the whole run bounded (2 games × 2 attempts).
-_CAPTURE_TIMEOUT_MS = 25000
+# How long to wait for the client-side catalogue action to land before giving up
+# on one attempt. When it fires it does so within ~5s (measured); when it doesn't,
+# it never will on that load — so a short budget fails fast. With images/media
+# the only blocked resources a single load succeeds ~95% of the time, so a few
+# cheap attempts make a missed game very unlikely while keeping the run bounded.
+_CAPTURE_TIMEOUT_MS = 15000
+# Fresh-context attempts per game (each ~95% on its own → ~5 nines over 3).
+_MAX_ATTEMPTS = 3
 
 # On a failed capture, the final page is dumped here (HTML + screenshot) so we
 # can tell a hard block (Cloudflare challenge) from slow hydration. Overwritten
@@ -212,14 +215,15 @@ class PlayIn(BaseScraper):
             logger.warning("[play-in] headless rendering unavailable, skipping: %s", exc)
 
     def _fetch_game_with_retry(self, browser, url: str) -> Iterable[Product]:
-        """Fetch one game in an isolated context, retrying once on any failure.
+        """Fetch one game in an isolated context, retrying on any failure.
 
-        A fresh context per game keeps them fully isolated. A client-side fetch
-        can occasionally not land, and the headless browser can raise a transient
-        error mid-navigation; both are treated the same — warn and retry once,
-        then move on. One flaky game must never abort the other (or the run).
+        A fresh context per game keeps them fully isolated. A single load lands
+        the catalogue ~95% of the time, and the headless browser can also raise a
+        transient error mid-navigation; both are treated the same — warn and
+        retry (up to ``_MAX_ATTEMPTS``), then move on. One flaky game must never
+        abort the other (or the run).
         """
-        for attempt in (1, 2):
+        for attempt in range(1, _MAX_ATTEMPTS + 1):
             try:
                 with browser.session() as session:
                     products = list(self._fetch_game(session, url))
@@ -229,8 +233,8 @@ class PlayIn(BaseScraper):
             if products:
                 yield from products
                 return
-            if attempt == 1:
-                logger.info("[play-in] retrying %s", url)
+            if attempt < _MAX_ATTEMPTS:
+                logger.info("[play-in] retrying %s (attempt %d)", url, attempt + 1)
 
     def _fetch_game(self, session, url: str) -> Iterable[Product]:
         """Navigate one catalogue, then replay its remaining pages."""

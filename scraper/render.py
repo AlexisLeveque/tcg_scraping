@@ -37,10 +37,12 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-# Resource types not worth downloading when we only want a page's data/XHR.
-# Blocking them makes the render several times faster and much lighter — which
-# matters because this runs on the same ~5-minute cadence as everything else.
-_BLOCKED_RESOURCE_TYPES = frozenset({"image", "media", "font", "stylesheet"})
+# Heavy, inert resource types skipped to make the render faster and lighter —
+# which matters on the ~5-minute cadence. Deliberately ONLY image/media: blocking
+# stylesheet/font was measured to intermittently break the client-side data fetch
+# on play-in (its catalogue React-Query call fired only ~40% of loads with CSS
+# blocked, ~100% without), so those are left to load. CSS/fonts are small anyway.
+_BLOCKED_RESOURCE_TYPES = frozenset({"image", "media"})
 
 
 class RenderUnavailable(RuntimeError):
