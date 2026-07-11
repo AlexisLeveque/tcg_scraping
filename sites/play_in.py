@@ -36,6 +36,7 @@ import re
 import unicodedata
 from collections.abc import Iterable
 from datetime import datetime
+from pathlib import Path
 
 from scraper.base import BaseScraper
 from scraper.models import Availability, Game, Product
@@ -50,6 +51,17 @@ _USER_AGENT = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/125.0 Safari/537.36"
 )
+
+# How long to wait for the client-side catalogue action to land before giving
+# up on a game. The action normally fires within a few seconds; when it doesn't
+# (observed on the cron box), it never does within a minute either — so a short
+# budget just fails fast and keeps the whole run bounded (2 games × 2 attempts).
+_CAPTURE_TIMEOUT_MS = 25000
+
+# On a failed capture, the final page is dumped here (HTML + screenshot) so we
+# can tell a hard block (Cloudflare challenge) from slow hydration. Overwritten
+# each failure, so at most two files linger (one per game). logs/ is gitignored.
+_DIAG_DIR = Path(__file__).resolve().parent.parent / "logs"
 
 # Pull the encrypted bound-arg (form field name="1") out of the captured
 # multipart Server Action body so we can replay it for later pages verbatim.
@@ -222,6 +234,7 @@ class PlayIn(BaseScraper):
 
     def _fetch_game(self, session, url: str) -> Iterable[Product]:
         """Navigate one catalogue, then replay its remaining pages."""
+        game = "pokemon" if "pokemon" in url else "one-piece"
         captured = session.capture(
             url,
             keep=self._is_catalog_action,
@@ -230,10 +243,17 @@ class PlayIn(BaseScraper):
             # timing varies (and differs between the two games). Match on raw
             # bytes so the poll never re-decodes bodies while waiting.
             until=lambda caps: any(b"SealedProduct" in c.body for c in caps),
+            timeout_ms=_CAPTURE_TIMEOUT_MS,
+            # On failure, dump the page so we can see why (Cloudflare vs. slow).
+            diagnostic_path=str(_DIAG_DIR / f"play-in-fail-{game}"),
         )
         action = next((c for c in captured if b"SealedProduct" in c.body), None)
         if action is None:
-            logger.warning("[play-in] no catalogue data captured for %s", url)
+            logger.warning(
+                "[play-in] no catalogue data captured for %s "
+                "(diagnostic: logs/play-in-fail-%s.html)",
+                url, game,
+            )
             return
 
         env = _parse_catalog(action.text)

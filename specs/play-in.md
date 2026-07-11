@@ -50,6 +50,16 @@
 > the run still succeeds. **Cron box setup:**
 > `.venv/bin/pip install -r requirements-headless.txt && .venv/bin/python -m playwright install --with-deps chromium`.
 >
+> **Reliability / diagnostics.** On the cron box the Pokémon catalogue's
+> client-side action intermittently doesn't land; each game is retried once and,
+> if it still fails, skipped that cycle (no error, no false alerts). The wait is
+> capped at `_CAPTURE_TIMEOUT_MS` (25s) so a failure fails fast — worst case
+> ≈2 games × 2 attempts. On a failed capture the final page is dumped to
+> `logs/play-in-fail-<game>.html`/`.png` (overwritten each time). A captured
+> failure confirmed it is **not** a Cloudflare block (the real catalogue page
+> loads, no challenge) — the client Server-Action fetch just doesn't fire in the
+> window; a follow-up may need to nudge it (e.g. scroll to trigger the grid).
+>
 > **Fixtures:** `fixtures/play-in_catalog.txt` (real page-1 Server Action flight
 > response, raw bytes — the offline parse test reads this). The bulky recon HTML
 > captures (`play-in.html` / `play-in_product.html`) referenced in the history
