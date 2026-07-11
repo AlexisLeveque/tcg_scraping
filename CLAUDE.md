@@ -91,11 +91,11 @@ Always use the project venv — **never install system-wide** (user preference).
 
 - `config.py` — `SITES` (enabled), `KEYWORDS`, `EXCLUDE_KEYWORDS`, `GAME_KEYWORDS`,
   `ENABLED_EVENTS`, HTTP settings, paths, `LEGACY_STATE`.
-- `.env` (gitignored) — three channels: `DISCORD_WEBHOOK_POKEMON` /
-  `DISCORD_WEBHOOK_ONE_PIECE` (card products split by game; Pokémon falls back to legacy
-  `DISCORD_WEBHOOK`) and `DISCORD_WEBHOOK_OTHER` (all non-card products). Loaded via
-  python-dotenv. Never hardcode secrets in source. If a channel's webhook is unset, that
-  channel is skipped with a warning (console still works).
+- `.env` (gitignored) — two per-game channels: `DISCORD_WEBHOOK_POKEMON` /
+  `DISCORD_WEBHOOK_ONE_PIECE`. Every product is routed by game (Pokémon channel also
+  catches anything with no clear game); Pokémon falls back to legacy `DISCORD_WEBHOOK`.
+  Loaded via python-dotenv. Never hardcode secrets in source. If a channel's webhook is
+  unset, that channel is skipped with a warning (console still works).
   `LOG_LEVEL` (e.g. `DEBUG`) can also be set in `.env`.
 
 ## Logging
@@ -137,12 +137,11 @@ general-purpose agent with their instructions embedded.)
 
 - Implemented sites live in `sites/`; run `.venv/bin/python run.py --list` to see every
   registered scraper and which are enabled (avoids an enumeration that goes stale here).
-- **Discord** alerts use three channels, routed in `cli.py`: card products
-  (`CARD_KEYWORDS`) split by `product.game` into `DISCORD_WEBHOOK_POKEMON` /
-  `DISCORD_WEBHOOK_ONE_PIECE` (Pokémon channel also catches card products with no clear
-  game), and every non-card product into `DISCORD_WEBHOOK_OTHER`. Pokémon falls back to
-  the legacy `DISCORD_WEBHOOK`. If a channel's webhook is unset, that channel is skipped
-  with a warning and output is console/log only.
+- **Discord** alerts use two per-game channels, routed in `cli.py`: every product is
+  routed by `product.game` into `DISCORD_WEBHOOK_POKEMON` / `DISCORD_WEBHOOK_ONE_PIECE`
+  (the Pokémon channel also catches anything with no clear game), regardless of product
+  type. Pokémon falls back to the legacy `DISCORD_WEBHOOK`. If a channel's webhook is
+  unset, that channel is skipped with a warning and output is console/log only.
 - The old monolith (`scrape_presales.py`) and its one-time state seeding have been
   removed; `state/<name>.json` is now the sole source of dedup/diff state.
 - Cron: `cd <project> && .venv/bin/python run.py >/dev/null 2>>logs/cron.err` (all enabled
@@ -188,7 +187,7 @@ Tests parse saved fixtures offline, so CI needs no network and no secrets.
 **Changelog channel** — `.github/workflows/changelog.yml` posts a one-message summary of
 every push to `main` into a dedicated Discord **changelog** channel, so what lands in the
 repo is visible without watching git. This is separate from the scraper's product alerts:
-- Alerts (`DISCORD_WEBHOOK_POKEMON` / `DISCORD_WEBHOOK_ONE_PIECE` / `DISCORD_WEBHOOK_OTHER`) live in local `.env` on the cron box
+- Alerts (`DISCORD_WEBHOOK_POKEMON` / `DISCORD_WEBHOOK_ONE_PIECE`) live in local `.env` on the cron box
   and are sent by the app at runtime.
 - The changelog webhook is a **GitHub Actions repo secret** named `DISCORD_CHANGELOG_WEBHOOK`,
   sent by CI on push — never put it in `.env` or in source.

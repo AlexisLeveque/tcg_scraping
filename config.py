@@ -41,11 +41,9 @@ EXCLUDE_KEYWORDS: list[str] = ["event", "evenement", "tournoi"]
 
 # Sealed "card" products (displays, boosters, ETBs, coffrets, decks…) versus
 # everything else (singles, sleeves, playmats, accessories, plushes…).
-# Deliberately BROAD: a product matching any of these is a card product, routed
-# to its game's Discord channel; everything else goes to the "other" channel
-# (DISCORD_WEBHOOK_OTHER). Accent-insensitive — see scraper.filters.is_card_product.
-# Err on the side of including a keyword: a false positive only sends an item to
-# a game channel, a miss drops it into "other".
+# Deliberately BROAD and accent-insensitive — see scraper.filters.is_card_product.
+# No longer used for Discord routing (all products now route by game), but kept
+# as a reusable "is this a sealed product?" predicate (see tests/test_filters.py).
 CARD_KEYWORDS: list[str] = [
     # English
     "display", "booster", "box", "etb", "elite trainer", "bundle", "tin",
@@ -128,17 +126,16 @@ LOG_MAX_BYTES = 1_000_000   # rotate the log file at ~1 MB
 LOG_BACKUP_COUNT = 5        # keep this many rotated files
 
 # --- secrets (from .env) ---------------------------------------------------
-# Three Discord channels. Card products (CARD_KEYWORDS) are split by game:
-# Pokémon → DISCORD_WEBHOOK_POKEMON, One Piece → DISCORD_WEBHOOK_ONE_PIECE.
-# Everything else (singles, accessories…) goes to DISCORD_WEBHOOK_OTHER,
-# regardless of game. For backward compatibility the Pokémon channel falls back
-# to the legacy DISCORD_WEBHOOK if its game-specific var is unset. A channel
-# whose webhook is unset is skipped with a warning (the others still work).
+# Two per-game Discord channels. Every product is routed by game, regardless of
+# type: Pokémon (and anything with no clear game) → DISCORD_WEBHOOK_POKEMON,
+# One Piece → DISCORD_WEBHOOK_ONE_PIECE. For backward compatibility the Pokémon
+# channel falls back to the legacy DISCORD_WEBHOOK if its game-specific var is
+# unset. A channel whose webhook is unset is skipped with a warning (the other
+# still works).
 DISCORD_WEBHOOK_POKEMON: str | None = os.environ.get(
     "DISCORD_WEBHOOK_POKEMON"
 ) or os.environ.get("DISCORD_WEBHOOK")
 DISCORD_WEBHOOK_ONE_PIECE: str | None = os.environ.get("DISCORD_WEBHOOK_ONE_PIECE")
-DISCORD_WEBHOOK_OTHER: str | None = os.environ.get("DISCORD_WEBHOOK_OTHER")
 # Two curated "deal" channels (one per game): a matching product (see
 # DEAL_ALERT_RULES) is ALSO posted here. Optional — an unset webhook is skipped.
 DISCORD_WEBHOOK_POKEMON_DEALS: str | None = os.environ.get(
