@@ -29,13 +29,6 @@ class RunResult:
     errors: dict[str, str]  # site name -> error message
 
 
-def _load_previous(scraper: BaseScraper, store: StateStore) -> dict:
-    """Previous snapshots for diffing; empty on a site's first run."""
-    if store.has_state(scraper.name):
-        return store.load(scraper.name)
-    return {}
-
-
 def _run_one(
     scraper: BaseScraper,
     store: StateStore,
@@ -70,13 +63,26 @@ def _run_one(
     # occurrence to match the state snapshot's last-wins behaviour below.
     kept = list({p.id: p for p in kept}.values())
 
-    previous = _load_previous(scraper, store)
-    events = [e for e in diff(previous, kept) if e.type in config.ENABLED_EVENTS]
+    had_state = store.has_state(scraper.name)
+    previous = store.load(scraper.name) if had_state else {}
+
+    # First real run of a site: seed the baseline silently. Without this, a
+    # brand-new site has no prior state, so every product diffs as NEW and
+    # floods Discord with its entire catalogue. We save the snapshot below but
+    # emit no events, so only genuine *changes* on later runs alert. Dry-run is
+    # exempt: it never saves state (so every dry-run looks like a first run) and
+    # is the dev inspection loop, where seeing the products is the point.
+    first_run = not dry_run and not had_state
+    if first_run:
+        events: list[Event] = []
+    else:
+        events = [e for e in diff(previous, kept) if e.type in config.ENABLED_EVENTS]
 
     logger.info(
         "[%s] fetched %d, %d tracked, %d event(s)%s",
         scraper.name, len(products), len(kept), len(events),
-        " (dry-run)" if dry_run else "",
+        " (first run: seeded, no alerts)" if first_run
+        else " (dry-run)" if dry_run else "",
     )
     for e in events:
         logger.info(

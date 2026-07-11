@@ -57,8 +57,11 @@ Full how-to with the field table: **`ADDING_A_SITE.md`**.
 
 Generic change detection (`scraper/diff.py`), gated by `config.ENABLED_EVENTS`:
 `NEW`, `PRICE_APPEARED`, `PRICE_CHANGED`, `PREORDER_OPEN`, `RELEASED`, `BACK_IN_STOCK`.
-On a site's first run, legacy `presales_state.json` is auto-seeded so already-seen
-products don't re-fire.
+**First-run seeding:** a site's first *real* run (no `state/<name>.json` yet) is
+silent — the runner saves the baseline snapshot but emits no events, so a brand-new
+site never floods Discord with its whole catalogue. Only genuine changes on later runs
+alert. `--dry-run` is exempt (it never writes state, so it always looks like a first
+run) so the dev loop still shows products.
 
 ## Deal detection (price per booster)
 
