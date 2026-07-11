@@ -100,6 +100,27 @@ def test_out_of_stock_sealed_product_with_partial_release_date():
     assert p.availability == Availability.OUT_OF_STOCK
 
 
+def test_impossible_release_date_does_not_crash():
+    """A hand-typed impossible date (day 35 / month 25) matches RELEASE_RE but
+    is rejected by strptime; the guard must treat it as no release instead of
+    raising and aborting the whole run. release passes through raw for display."""
+    scraper = JaponDemande(http=None)
+    bad_date = {
+        "id": 9999999999999,
+        "title": "Display Pokemon Broken Date Sv99 Pokemon",
+        "handle": "display-pokemon-broken-date",
+        "body_html": "<ul><li><b> Date de sortie : 35/07/2026</b></li></ul>",
+        "product_type": "Cartes",
+        "tags": ["Cards", "Pokemon"],
+        "variants": [{"price": "99.90", "available": True}],
+        "images": [],
+    }
+    p = scraper._parse_product(bad_date)
+    assert p is not None
+    assert p.release == "35/07/2026"  # raw string still surfaced for display
+    assert p.availability == Availability.IN_STOCK  # not PREORDER — date unparseable
+
+
 def test_single_card_entries_excluded_by_sealed_filter():
     """Single-card titles (e.g. "Pokemon M2 013/080 RR Pokemon Mega Inferno X",
     "ST30-001 L One Piece Card Game") also contain "Pokemon"/"One Piece", so
