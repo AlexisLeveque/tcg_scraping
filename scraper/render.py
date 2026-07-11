@@ -33,13 +33,16 @@ import logging
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-# Resource types not worth downloading when we only want a page's data/XHR.
-# Blocking them makes the render several times faster and much lighter — which
-# matters because this runs on the same ~5-minute cadence as everything else.
-_BLOCKED_RESOURCE_TYPES = frozenset({"image", "media", "font", "stylesheet"})
+# Heavy, inert resource types skipped to make the render faster and lighter —
+# which matters on the ~5-minute cadence. Deliberately ONLY image/media: blocking
+# stylesheet/font was measured to intermittently break the client-side data fetch
+# on play-in (its catalogue React-Query call fired only ~40% of loads with CSS
+# blocked, ~100% without), so those are left to load. CSS/fonts are small anyway.
+_BLOCKED_RESOURCE_TYPES = frozenset({"image", "media"})
 
 
 class RenderUnavailable(RuntimeError):
@@ -92,6 +95,7 @@ class Session:
         settle_ms: int = 2000,
         poll_ms: int = 250,
         timeout_ms: int = 60000,
+        diagnostic_path: str | None = None,
     ) -> list[Captured]:
         """Navigate to ``url`` and return the requests matching ``keep``.
 
@@ -104,6 +108,12 @@ class Session:
         poll until it returns ``True`` (the data has arrived) or ``timeout_ms``
         elapses — far more reliable than a fixed delay for a client-side fetch.
         Without ``until``, fall back to a fixed ``settle_ms`` wait.
+
+        If ``diagnostic_path`` is set and an ``until``-gated wait times out
+        without its data, the final page HTML (``<path>.html``) and a
+        best-effort screenshot (``<path>.png``) are dumped there before the page
+        closes — so an operator can tell a real block (e.g. a Cloudflare
+        challenge) from slow hydration. Never raises on the diagnostic path.
         """
         captured: list[Captured] = []
 
@@ -139,9 +149,32 @@ class Session:
                 while waited < timeout_ms and not until(captured):
                     page.wait_for_timeout(poll_ms)
                     waited += poll_ms
+                if diagnostic_path and not until(captured):
+                    self._save_diagnostic(page, diagnostic_path)
         finally:
             page.close()
         return captured
+
+    @staticmethod
+    def _save_diagnostic(page, path_base: str) -> None:
+        """Dump the final page (HTML + best-effort screenshot) on a failed wait.
+
+        Best-effort only — a diagnostic dump must never break a run, so every
+        step is guarded. Files are overwritten each time, so at most one
+        snapshot per path lingers on disk.
+        """
+        try:
+            Path(f"{path_base}.html").write_text(page.content(), encoding="utf-8")
+            logger.warning(
+                "capture failed; saved diagnostic %s.html (final url=%s, title=%r)",
+                path_base, page.url, page.title(),
+            )
+        except Exception:
+            logger.debug("diagnostic HTML dump failed", exc_info=True)
+        try:
+            page.screenshot(path=f"{path_base}.png", timeout=5000)
+        except Exception:
+            logger.debug("diagnostic screenshot failed", exc_info=True)
 
     def post(self, url: str, *, headers: dict[str, str], data: str | bytes) -> Captured:
         """Replay a POST through the context's request API (shares cookies)."""

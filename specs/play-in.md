@@ -50,6 +50,19 @@
 > the run still succeeds. **Cron box setup:**
 > `.venv/bin/pip install -r requirements-headless.txt && .venv/bin/python -m playwright install --with-deps chromium`.
 >
+> **Reliability (root cause found & fixed).** Early on, the Pokémon catalogue
+> action fired on only ~40% of loads. A captured failure ruled out Cloudflare
+> (the real page loads, no challenge), and an A/B sweep pinned the cause:
+> **blocking `stylesheet`/`font` requests broke the client-side React-Query
+> fetch**. Blocking only `image`/`media` (see `_BLOCKED_RESOURCE_TYPES` in
+> `scraper/render.py`) restored **~95%/load** — measured 15/16 Pokémon, 8/8 One
+> Piece — and when it fires it does so within ~5s. Each game then gets up to
+> `_MAX_ATTEMPTS` (3) fresh-context attempts with a `_CAPTURE_TIMEOUT_MS` (15s)
+> cap, so a miss is very unlikely and, if it still happens, the game is just
+> skipped that cycle (no error, no false alerts). Typical full run ≈6s.
+> On a timed-out capture the final page is dumped to
+> `logs/play-in-fail-<game>.html`/`.png` (overwritten each time) for diagnosis.
+>
 > **Fixtures:** `fixtures/play-in_catalog.txt` (real page-1 Server Action flight
 > response, raw bytes — the offline parse test reads this). The bulky recon HTML
 > captures (`play-in.html` / `play-in_product.html`) referenced in the history
