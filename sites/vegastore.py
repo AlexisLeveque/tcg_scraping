@@ -20,14 +20,14 @@ announcement (see the spec's gotcha #1).
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Iterable
-from datetime import date
+from datetime import date, datetime
 
 from scraper.base import BaseScraper
 from scraper.models import Availability, Product
 from scraper.registry import register
+from scraper.shopify import iter_collection_products
 
 RELEASE_RE = re.compile(
     r"(?:sortie|disponible|dispo)\s*(?:le|:|pr[ée]vue(?:\s*le)?)?\s*:?\s*"
@@ -41,8 +41,6 @@ _MONTHS_FR = {
     "juin": 6, "juillet": 7, "aout": 8, "août": 8, "septembre": 9,
     "octobre": 10, "novembre": 11, "decembre": 12, "décembre": 12,
 }
-
-PAGE_SIZE = 250  # Shopify's confirmed hard cap for products.json
 
 
 @register
@@ -68,22 +66,15 @@ class VegaStore(BaseScraper):
             yield from self._scrape_collection(handle)
 
     def _scrape_collection(self, handle: str) -> Iterable[Product]:
-        """Fetch and paginate ``handle``'s products.json (loop-until-short-page)."""
-        page = 1
-        while True:
-            url = (
-                f"{self.base_url}/collections/{handle}/products.json"
-                f"?limit={PAGE_SIZE}&page={page}"
-            )
-            data = json.loads(self.get(url))
-            products = data.get("products", [])
-            for p in products:
-                product = self._parse_product(p)
-                if product is not None:
-                    yield product
-            if len(products) < PAGE_SIZE:
-                break
-            page += 1
+        """Fetch, paginate, and parse one collection's products.json.
+
+        The guarded pagination loop (page cap + non-JSON handling) lives in the
+        shared ``scraper.shopify`` helper; here we just parse each raw product.
+        """
+        for p in iter_collection_products(self, handle):
+            product = self._parse_product(p)
+            if product is not None:
+                yield product
 
     def _parse_product(self, p: dict) -> Product | None:
         product_id = str(p.get("id") or "")
@@ -130,15 +121,16 @@ def _is_future(release: str) -> bool:
     still ahead of today.
 
     Two shapes come out of the regex: ``DD/MM/YYYY`` (or ``DD.MM.YYYY``,
-    2-digit year allowed) and ``DD <month name>`` (no year — the site writes
-    these for announcements made within the current year). For the bare-month
-    form, assume the current year, rolling over to next year if that date has
-    already passed this year (an announcement made in December for a January
-    release, say). Any unparseable text degrades gracefully to "not future"
-    (falls back to IN_STOCK/OUT_OF_STOCK) rather than raising.
+    2-digit year allowed) and ``DD <month name>`` (no year). For the bare-month
+    form we assume the current year and require the date to be later *this*
+    year — we deliberately do **not** roll a past-this-year date over to next
+    year: a product page whose ``body_html`` still says "disponible le 5
+    janvier" months after that release would otherwise be reported as a future
+    pre-order forever (and eventually fire a spurious ``PREORDER_OPEN``). The
+    cost is missing a rare December-announced-for-January pre-order, which is
+    the safer trade-off (no false alert). Any unparseable text degrades
+    gracefully to "not future" (falls back to IN_STOCK/OUT_OF_STOCK).
     """
-    from datetime import datetime
-
     release = release.strip()
     today = date.today()
 
@@ -154,11 +146,8 @@ def _is_future(release: str) -> bool:
         month = _MONTHS_FR.get(m.group(2).lower())
         if month:
             try:
-                candidate = date(today.year, month, day)
+                return date(today.year, month, day) > today
             except ValueError:
                 return False
-            if candidate < today:
-                candidate = date(today.year + 1, month, day)
-            return candidate > today
 
     return False

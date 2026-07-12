@@ -24,8 +24,6 @@ the pre-order announce → open workflow, exactly mirroring the pattern in
 
 from __future__ import annotations
 
-import json
-import logging
 import re
 from collections.abc import Iterable
 from datetime import datetime
@@ -35,20 +33,9 @@ from scraper.base import BaseScraper
 from scraper.filters import is_card_product
 from scraper.models import Availability, Product
 from scraper.registry import register
-
-logger = logging.getLogger(__name__)
+from scraper.shopify import iter_collection_products
 
 RELEASE_RE = re.compile(r"Date de sortie\s*:\s*([0-9]{2}/[0-9]{2}/[0-9]{4})", re.I)
-
-# Shopify's hard cap for products.json; also our stop signal — a page that
-# comes back shorter than this is the last one, so we never spend an extra
-# request confirming an empty page.
-PAGE_SIZE = 250
-
-# Hard ceiling on pages per collection: normal collections are 1–4 pages, so
-# this is generous headroom (5000 items) while bounding the request loop if the
-# endpoint ever ignores ?page and keeps returning a full page (WAF, edge cache).
-MAX_PAGES = 20
 
 
 @register
@@ -68,40 +55,15 @@ class JaponDemande(BaseScraper):
             yield from self._scrape_collection(handle)
 
     def _scrape_collection(self, handle: str) -> Iterable[Product]:
-        """Paginate through a Shopify collection JSON API and yield Products.
+        """Fetch, paginate, and parse one collection's products.json.
 
-        Stops as soon as a page returns fewer than ``PAGE_SIZE`` products (the
-        last page), so a single-page collection costs exactly one request
-        rather than two. Bounded by ``MAX_PAGES`` so a misbehaving endpoint
-        can't spin an unbounded request loop.
+        The guarded pagination loop (page cap + non-JSON handling) lives in the
+        shared ``scraper.shopify`` helper; here we just parse each raw product.
         """
-        for page in range(1, MAX_PAGES + 1):
-            url = (
-                f"{self.base_url}/collections/{handle}"
-                f"/products.json?limit={PAGE_SIZE}&page={page}"
-            )
-            try:
-                data = json.loads(self.get(url))
-            except json.JSONDecodeError:
-                # A non-JSON body (Cloudflare interstitial, HTML error page)
-                # would otherwise abort the whole site run; warn and give up on
-                # this collection so the other collection still yields.
-                logger.warning(
-                    "[japondemande] non-JSON response for %s; skipping rest of collection",
-                    url,
-                )
-                return
-            products = data.get("products", [])
-            for p in products:
-                product = self._parse_product(p)
-                if product is not None:
-                    yield product
-            if len(products) < PAGE_SIZE:
-                return
-        logger.warning(
-            "[japondemande] collection %s hit the %d-page cap; results may be truncated",
-            handle, MAX_PAGES,
-        )
+        for p in iter_collection_products(self, handle):
+            product = self._parse_product(p)
+            if product is not None:
+                yield product
 
     def _parse_product(self, p: dict) -> Product | None:
         """Parse a single Shopify product dict and return a Product.
