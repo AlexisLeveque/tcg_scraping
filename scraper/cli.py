@@ -10,15 +10,19 @@
 from __future__ import annotations
 
 import argparse
+import logging
 import sys
 
 import config
+from . import alarm
 from .deal_alert import is_deal_alert
 from .models import Game
 from .log import setup_logging
 from .notify import ConsoleNotifier, DiscordNotifier
 from .registry import all_scrapers
 from .runner import run
+
+logger = logging.getLogger(__name__)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -63,7 +67,12 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     notifiers = [ConsoleNotifier()]
+    # Alarms go to a dedicated channel and follow the same gate as the product
+    # webhooks: Discord is on only for a real, notifying run (not --dry-run /
+    # --no-notify).
+    alarm_webhook = None
     if not args.dry_run and not args.no_notify:
+        alarm_webhook = config.DISCORD_WEBHOOK_ALARM
         # Two per-game channels: every product is routed by game, regardless of
         # whether it's a sealed "card" product or something else (singles,
         # accessories…). The Pokémon channel also catches products with no clear
@@ -101,12 +110,24 @@ def main(argv: list[str] | None = None) -> int:
             )
         )
 
-    result = run(
-        config,
-        sites=args.sites,
-        notifiers=notifiers,
-        dry_run=args.dry_run,
-    )
+    try:
+        result = run(
+            config,
+            sites=args.sites,
+            notifiers=notifiers,
+            dry_run=args.dry_run,
+            alarm_webhook=alarm_webhook,
+        )
+    except Exception as exc:
+        # A crash outside the per-site guard (setup, notifier loop, …) would
+        # otherwise die silently under cron. Alarm on it, then re-raise.
+        logger.exception("Run crashed")
+        alarm.post(
+            alarm_webhook,
+            title="💥 Run planté",
+            description=f"Le run s'est arrêté sur une exception :\n```{str(exc)[:1500]}```",
+        )
+        raise
     return 1 if result.errors else 0
 
 
