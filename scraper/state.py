@@ -7,6 +7,7 @@ engine to detect changes between runs.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 
@@ -34,8 +35,16 @@ class StateStore:
             "last_run": datetime.now().isoformat(),
             "products": snapshots,
         }
-        with open(self._path(site), "w", encoding="utf-8") as f:
+        # Write-then-rename so a crash mid-write can never leave a truncated
+        # JSON file behind (which would make this site error on every later
+        # run — and, since the file exists, it would never re-seed). The temp
+        # file lives in the same directory so os.replace stays atomic (same
+        # filesystem).
+        path = self._path(site)
+        tmp = path.with_suffix(".json.tmp")
+        with open(tmp, "w", encoding="utf-8") as f:
             json.dump(payload, f, indent=2, ensure_ascii=False)
+        os.replace(tmp, path)
 
     def has_state(self, site: str) -> bool:
         return self._path(site).exists()
