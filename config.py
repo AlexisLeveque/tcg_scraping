@@ -153,3 +153,11 @@ DISCORD_WEBHOOK_POKEMON_DEALS: str | None = os.environ.get(
 DISCORD_WEBHOOK_ONE_PIECE_DEALS: str | None = os.environ.get(
     "DISCORD_WEBHOOK_ONE_PIECE_DEALS"
 )
+# Operational alarm channel: when a site's scrape errors (or the whole run
+# crashes) an alert is posted here — separate from the product channels above.
+# Optional: if unset, alarms are logged only. See scraper/alarm.py.
+DISCORD_WEBHOOK_ALARM: str | None = os.environ.get("DISCORD_WEBHOOK_ALARM")
+# Re-alert the *same* persistent failure at most once per this many hours (a
+# new/changed error alarms immediately). Keeps a stuck site from flooding the
+# alarm channel across the ~288 runs/day.
+ALARM_THROTTLE_HOURS: float = 6.0

@@ -83,6 +83,24 @@ def _domain(url: str) -> str:
     return urlparse(url).netloc.removeprefix("www.")
 
 
+def send_embeds(
+    webhook_url: str,
+    username: str,
+    embeds: list[dict],
+    *,
+    content: str | None = None,
+) -> None:
+    """POST one Discord message (``username`` + up to 10 ``embeds``, optional
+    ``content`` header). Raises on HTTP failure — the single place the raw
+    webhook call lives, shared by the product notifier and the alarm channel
+    (``scraper/alarm.py``), which wraps it best-effort."""
+    payload: dict = {"username": username, "embeds": embeds}
+    if content is not None:
+        payload["content"] = content
+    resp = requests.post(webhook_url, json=payload, timeout=10)
+    resp.raise_for_status()
+
+
 class DiscordNotifier(Notifier):
     def __init__(
         self,
@@ -176,11 +194,10 @@ class DiscordNotifier(Notifier):
             embeds = [self._embed(e) for e in group]
             for i in range(0, len(embeds), MAX_EMBEDS_PER_MESSAGE):
                 chunk = embeds[i : i + MAX_EMBEDS_PER_MESSAGE]
-                payload = {"username": self.username, "embeds": chunk}
-                if i == 0:
-                    payload["content"] = header
-                resp = requests.post(self.webhook_url, json=payload, timeout=10)
-                resp.raise_for_status()
+                send_embeds(
+                    self.webhook_url, self.username, chunk,
+                    content=header if i == 0 else None,
+                )
                 messages += 1
         logger.info(
             "Discord: sent %d event(s) in %d message(s).", len(events), messages

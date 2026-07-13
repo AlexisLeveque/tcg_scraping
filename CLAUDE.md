@@ -105,6 +105,13 @@ Always use the project venv — **never install system-wide** (user preference).
   Loaded via python-dotenv. Never hardcode secrets in source. If a channel's webhook is
   unset, that channel is skipped with a warning (console still works).
   `LOG_LEVEL` (e.g. `DEBUG`) can also be set in `.env`.
+- **Operational alarm** — `DISCORD_WEBHOOK_ALARM` (optional) is a *separate* channel for
+  when the scraper itself breaks (a site's `fetch()` errors, or the whole run crashes),
+  not product alerts. Dispatched from `scraper/alarm.py`; throttled via
+  `config.ALARM_THROTTLE_HOURS` (default 6h) so a persistently-failing site alarms once,
+  not every 5-min run, and posts a one-off "rétabli" notice when it recovers. State in
+  `state/.alarms.json`. Best-effort: a failed alarm send never breaks the run. Unset ⇒
+  alarms are logged only.
 
 ## Logging
 

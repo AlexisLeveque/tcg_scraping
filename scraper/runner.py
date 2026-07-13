@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 
+from . import alarm
 from .base import BaseScraper
 from .deals import deal_info
 from .diff import diff
@@ -106,6 +107,7 @@ def run(
     sites: list[str] | None = None,
     notifiers: list[Notifier] | None = None,
     dry_run: bool = False,
+    alarm_webhook: str | None = None,
 ) -> RunResult:
     http = HttpClient(
         timeout=config.REQUEST_TIMEOUT,
@@ -121,9 +123,11 @@ def run(
 
     all_events: list[Event] = []
     errors: dict[str, str] = {}
+    ran: list[str] = []
 
     for scraper_cls in get_enabled(site_names):
         scraper = scraper_cls(http)
+        ran.append(scraper.name)
         try:
             events = _run_one(scraper, store, config, dry_run)
             all_events.extend(events)
@@ -137,6 +141,18 @@ def run(
                 notifier.notify(all_events)
             except Exception:
                 logger.exception("Notifier %s failed", type(notifier).__name__)
+
+    # Operational alarm: a broken site (or a recovery) posts to the dedicated
+    # alarm channel, throttled so a persistent failure doesn't flood it. Never
+    # on dry-run (no state) and self-contained so it can't break the run.
+    if alarm_webhook and not dry_run:
+        try:
+            alarm.dispatch(
+                errors, ran, alarm_webhook, config.STATE_DIR,
+                throttle_hours=config.ALARM_THROTTLE_HOURS,
+            )
+        except Exception:
+            logger.exception("Alarm dispatch failed")
 
     logger.info(
         "Run done: %d event(s), %d site error(s)", len(all_events), len(errors)
