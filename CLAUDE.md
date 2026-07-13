@@ -176,17 +176,38 @@ general-purpose agent with their instructions embedded.)
 Solo project, hosted privately at `AlexisLeveque/card_scraping`, driven through Claude
 Code. Keep it light — just enough to stay safe and reproducible.
 
-**Workflow (direct-to-main)**
-- Commit straight to `main`; no long-lived branches. CI runs on every push — a red build
-  means fix forward immediately.
-- For any change touching code, run `.venv/bin/python -m pytest -q` and commit **only when
-  green**. Docs/config-only changes don't need the gate.
-- For larger changes (new sites, anything in `scraper/`), run `/code-review` on the working
-  diff before committing.
-- Commit only when asked.
+**Workflow — the standard loop (this is how the owner works; follow it by default)**
 
-**Commits**
-- Small and focused; imperative subject line; body explains *why* for non-trivial changes.
+A normal request ("add site X", "fix Y", "harden Z") authorizes the change **all the way
+to a merged, clean `main`** — branch → PR → CI → squash-merge → cleanup. The owner is
+asked for input at exactly **two** points, and nowhere else:
+1. **The request itself** — what to build.
+2. **Which `/code-review` findings to fix** — the one mid-flow gate.
+
+Concretely, once a code change is written, run this end-to-end without pausing for
+confirmation between steps:
+- Run `.venv/bin/python -m pytest -q`; it must be green before anything ships.
+  (Docs/config-only changes skip the pytest + review gates.)
+- Proactively run `/code-review` on the working diff — **invoke it yourself so the owner
+  doesn't have to** — and present the findings. **Stop here and wait**: the owner selects
+  which to fix (possibly none). This is the *only* point to stop mid-flow.
+- Apply the chosen fixes, re-run pytest, then **close out autonomously**: create a
+  short-lived branch, commit, push, open the PR, watch CI (`gh pr checks <n> --watch`), and
+  **only if green** squash-merge (`gh pr merge <n> --squash --delete-branch`).
+- Leave the repo clean: back on `main`, `git pull --ff-only`, `git fetch --prune`, and
+  confirm the working tree is clean and the feature branch is gone. Report the result.
+- If CI is **red**, do not merge — fix forward and re-push, or report if blocked.
+
+Do **not** ask "should I commit / open the PR / merge?" between these steps — the request
+already authorized them. Only stop for the two decision points above, or if something
+genuinely ambiguous, risky, or destructive surfaces. (Overriding the global "commit only
+when asked" default is deliberate here: the request *is* the standing authorization.)
+
+**Commits & branches**
+- One short-lived branch per change (descriptive name, e.g. `alarm-flow`); delete on merge.
+  No long-lived branches. `main` stays linear via squash-merge.
+- Small, focused commits; imperative subject line; body explains *why* for non-trivial
+  changes.
 - Claude-authored commits end with the `Co-Authored-By: Claude ...` trailer.
 - A new site lands as one logical commit: `specs/<name>.md` + `fixtures/<name>.html` +
   `sites/<name>.py` + `tests/test_<name>.py` + the `config.SITES` enablement.
