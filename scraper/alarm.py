@@ -2,15 +2,21 @@
 itself* breaks — a site's ``fetch()`` raises, or the whole run crashes — as
 opposed to the product alerts other channels carry.
 
-Two things make this safe to run under the 5-min cron:
+Three things make this safe to run under the 5-min cron:
 
 * **Best-effort.** Sending an alarm never raises: a failed webhook is logged
   and swallowed, so the alarm path can't turn a working run into a failed one.
+* **Debounced.** Retailer sites blip constantly (a timeout, a 5xx, a slow
+  CDN) and recover on the next run five minutes later. A site must fail
+  ``min_consecutive_failures`` runs *in a row* before it alarms at all; a
+  single blip is recorded in ``state/.alarms.json`` and forgotten silently
+  when the next run succeeds.
 * **Throttled.** A persistently-broken site (e.g. an IP-level block that 403s
   every run) would otherwise alarm 288×/day. We remember each site's last
   alarm in ``state/.alarms.json`` and re-alert the *same* error at most once
-  per ``throttle_hours``; a *new* or *changed* error alarms immediately, and a
-  site that starts succeeding again sends a one-off "rétabli" notice.
+  per ``throttle_hours``; a *new* or *changed* error alarms immediately (once
+  past the debounce), and a site that starts succeeding again sends a one-off
+  "rétabli" notice — but only if it had actually alarmed.
 """
 
 from __future__ import annotations
@@ -81,30 +87,55 @@ def dispatch(
     state_dir: Path,
     *,
     throttle_hours: float,
+    min_consecutive_failures: int = 1,
 ) -> None:
-    """Emit throttled failure alarms for ``errors`` and recovery notices for
-    sites that were failing but ran cleanly this time.
+    """Emit debounced+throttled failure alarms for ``errors`` and recovery
+    notices for sites that were failing but ran cleanly this time.
 
     ``errors`` maps site name -> message (from ``RunResult.errors``);
     ``ran_sites`` is every site actually attempted this run (needed to tell a
-    recovery apart from a site that simply wasn't run)."""
+    recovery apart from a site that simply wasn't run).
+
+    ``min_consecutive_failures`` is how many runs in a row a site must fail
+    before it alarms (1 = alarm on the first failure). The streak counts
+    *failed runs*, not identical errors: two different errors back to back are
+    still a site that is down twice."""
     if not webhook_url:
         return
 
     tracked = _load(state_dir)
     now = datetime.now(timezone.utc)
     window = timedelta(hours=throttle_hours)
+    threshold = max(1, min_consecutive_failures)
 
     for site, msg in errors.items():
-        prev = tracked.get(site)
+        prev = tracked.get(site) or {}
         sig = _signature(msg)
-        if prev and prev.get("signature") == sig:
-            last = _parse(prev.get("last_alerted"))
-            if last is not None and now - last < window:
-                continue  # same error, still inside the throttle window
-            first_seen = prev.get("first_seen") or now.isoformat()
-        else:
-            first_seen = now.isoformat()  # new site, or its error changed
+        same_error = prev.get("signature") == sig
+        # Streak survives a change of error message; the throttle window does
+        # not (a new symptom is worth re-alerting immediately).
+        failures = int(prev.get("failures") or 0) + 1
+        first_seen = (prev.get("first_seen") or now.isoformat()) if same_error else now.isoformat()
+        last_alerted = prev.get("last_alerted") if same_error else None
+
+        entry = {
+            "error": msg,
+            "signature": sig,
+            "first_seen": first_seen,
+            "failures": failures,
+            "last_alerted": last_alerted,
+        }
+        # Persist the streak before deciding — that's what makes the debounce
+        # work at all, and a run that stays below the threshold records nothing
+        # else.
+        tracked[site] = entry
+
+        if failures < threshold:
+            continue  # not (yet) a real outage — could be a one-run blip
+
+        last = _parse(last_alerted)
+        if last is not None and now - last < window:
+            continue  # same error, still inside the throttle window
 
         since = _parse(first_seen) or now
         sent = post(
@@ -115,40 +146,42 @@ def dispatch(
             fields=[
                 {"name": "Site", "value": site, "inline": True},
                 {"name": "Depuis", "value": _fmt(since), "inline": True},
+                {"name": "Échecs consécutifs", "value": str(failures), "inline": True},
             ],
         )
         # Only record the alarm as delivered if it actually went out. A failed
         # send (Discord/network down) must NOT start the throttle window, or the
         # site would stay silent for `throttle_hours` — exactly when we needed
-        # the alert. Leaving `tracked` untouched retries on the next run.
+        # the alert. The streak is still kept, so the next run retries.
         if sent:
-            tracked[site] = {
-                "error": msg,
-                "signature": sig,
-                "first_seen": first_seen,
-                "last_alerted": now.isoformat(),
-            }
+            entry["last_alerted"] = now.isoformat()
 
-    # Recovery: a tracked site that ran this time and no longer errors. Forget
-    # it only once the "rétabli" notice is delivered, so a failed send retries
-    # instead of dropping the recovery silently.
+    # Recovery: a tracked site that ran this time and no longer errors. A site
+    # we never alarmed about (a blip that stayed under the threshold) is just
+    # forgotten — announcing a recovery nobody was told about would be noise.
+    # When a notice *is* due, forget the site only once it's delivered, so a
+    # failed send retries instead of dropping the recovery silently.
     ran = set(ran_sites)
     for site in list(tracked):
-        if site in ran and site not in errors:
-            since = _parse(tracked[site].get("first_seen"))
-            sent = post(
-                webhook_url,
-                title=f"✅ {site} rétabli",
-                description=f"Le scraping de **{site}** fonctionne à nouveau.",
-                color=GREEN,
-                fields=(
-                    [{"name": "En échec depuis", "value": _fmt(since), "inline": True}]
-                    if since
-                    else None
-                ),
-            )
-            if sent:
-                tracked.pop(site)
+        if site not in ran or site in errors:
+            continue
+        if not tracked[site].get("last_alerted"):
+            tracked.pop(site)
+            continue
+        since = _parse(tracked[site].get("first_seen"))
+        sent = post(
+            webhook_url,
+            title=f"✅ {site} rétabli",
+            description=f"Le scraping de **{site}** fonctionne à nouveau.",
+            color=GREEN,
+            fields=(
+                [{"name": "En échec depuis", "value": _fmt(since), "inline": True}]
+                if since
+                else None
+            ),
+        )
+        if sent:
+            tracked.pop(site)
 
     _save(state_dir, tracked)
 
