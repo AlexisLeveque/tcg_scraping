@@ -75,7 +75,7 @@ Pack count is derived from the **name** (no descriptions are scraped): an explic
 word token (`duopack`/`tripack`), or — when the name has no number — a fallback
 by game+type from `config.DEAL_PACK_DEFAULTS` (Pokémon display=36, One Piece display=24,
 Pokémon ETB=9), shown as "≈ est.". A deal is *great* when price/booster is below
-`config.GREAT_DEAL_THRESHOLD` for its currency (`EUR`/`CHF`, no FX; default 7). Only items
+`config.GREAT_DEAL_THRESHOLD` for its currency (`EUR`/`CHF`, no FX; currently 6.4). Only items
 with a count ≥ 2 get a per-booster line. Tune the thresholds and the pack table in
 `config.py`.
 
