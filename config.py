@@ -161,3 +161,9 @@ DISCORD_WEBHOOK_ALARM: str | None = os.environ.get("DISCORD_WEBHOOK_ALARM")
 # new/changed error alarms immediately). Keeps a stuck site from flooding the
 # alarm channel across the ~288 runs/day.
 ALARM_THROTTLE_HOURS: float = 6.0
+# Debounce: a site must fail this many runs *in a row* before it alarms. Sites
+# blip constantly (a timeout, a 5xx) and are fine again five minutes later; at
+# 1 that noise reached the alarm channel daily. 2 means "still broken on the
+# next run" — ~5 min later — which costs nothing in speed-to-alert. Set to 1 to
+# alarm on the first failure.
+ALARM_MIN_CONSECUTIVE_FAILURES: int = 2

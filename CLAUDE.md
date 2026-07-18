@@ -107,7 +107,10 @@ Always use the project venv — **never install system-wide** (user preference).
   `LOG_LEVEL` (e.g. `DEBUG`) can also be set in `.env`.
 - **Operational alarm** — `DISCORD_WEBHOOK_ALARM` (optional) is a *separate* channel for
   when the scraper itself breaks (a site's `fetch()` errors, or the whole run crashes),
-  not product alerts. Dispatched from `scraper/alarm.py`; throttled via
+  not product alerts. Dispatched from `scraper/alarm.py`; **debounced** via
+  `config.ALARM_MIN_CONSECUTIVE_FAILURES` (default 2) — a site must fail that many runs
+  *in a row* before it alarms, so the routine once-a-day blip that fixes itself on the
+  next run stays silent (no failure alert, and no "rétabli" either); and **throttled** via
   `config.ALARM_THROTTLE_HOURS` (default 6h) so a persistently-failing site alarms once,
   not every 5-min run, and posts a one-off "rétabli" notice when it recovers. State in
   `state/.alarms.json`. Best-effort: a failed alarm send never breaks the run. Unset ⇒
