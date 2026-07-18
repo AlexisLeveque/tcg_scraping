@@ -13,6 +13,7 @@ from dotenv import load_dotenv
 
 from scraper.events import EventType
 from scraper.models import Game
+from scraper.watchlist import load_watchlist
 
 # Load .env from this file's directory, so it works regardless of the working
 # directory (e.g. when run from cron with cwd=/home/alex).
@@ -136,6 +137,15 @@ RATE_LIMIT_DELAY = 1.0    # seconds between requests (be polite)
 BASE_DIR = Path(__file__).parent
 STATE_DIR = BASE_DIR / "state"
 LOG_DIR = BASE_DIR / "logs"
+
+# --- watchlist -------------------------------------------------------------
+# Specific one-off items to hunt for by name, ADDITIVE to the type-based
+# DEAL_ALERT_RULES above. Edit watchlist.json (one JSON object per line:
+# keyword + optional game / max_price / language) to add an item — a match is
+# routed to its game's curated deal channel, alongside the deal_alert rules.
+# See scraper/watchlist.py.
+WATCHLIST_FILE = BASE_DIR / "watchlist.json"
+WATCHLIST = load_watchlist(WATCHLIST_FILE)
 
 # --- logging ---------------------------------------------------------------
 LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO")  # override via .env for debugging

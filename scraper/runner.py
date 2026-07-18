@@ -20,6 +20,7 @@ from .models import Game
 from .notify.base import Notifier
 from .registry import get_enabled
 from .state import StateStore
+from .watchlist import matched_watchlist
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +49,13 @@ def _run_one(
             )
         if p.game == Game.OTHER and scraper.game_hint:
             p.game = scraper.game_hint
-        if is_target(p, config.KEYWORDS, config.EXCLUDE_KEYWORDS):
+        # A watchlist keyword also tracks the product, even if the general
+        # KEYWORDS wouldn't — so a specific item named without "pokemon"/"one
+        # piece" is still followed. Scoped to the owner's curated watchlist, so
+        # unlike the broad type keywords it can't drag in other games' catalogues.
+        if is_target(p, config.KEYWORDS, config.EXCLUDE_KEYWORDS) or matched_watchlist(
+            p, config.WATCHLIST
+        ):
             info = deal_info(
                 p,
                 config.GREAT_DEAL_THRESHOLD,

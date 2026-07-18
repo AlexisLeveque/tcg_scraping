@@ -21,6 +21,7 @@ from .log import setup_logging
 from .notify import ConsoleNotifier, DiscordNotifier
 from .registry import all_scrapers
 from .runner import run
+from .watchlist import is_watch_match
 
 logger = logging.getLogger(__name__)
 
@@ -92,13 +93,18 @@ def main(argv: list[str] | None = None) -> int:
             )
         )
         # Two curated deal channels: matching products are ALSO posted here (on
-        # top of the per-game channels above). See config.DEAL_ALERT_RULES.
+        # top of the per-game channels above). A product qualifies via the
+        # type-based rules (config.DEAL_ALERT_RULES) OR a by-name watchlist entry
+        # (config.WATCHLIST / watchlist.json).
         notifiers.append(
             DiscordNotifier(
                 config.DISCORD_WEBHOOK_POKEMON_DEALS,
                 username="TCG Watch • Pokémon 🔥 Bons plans",
                 event_filter=lambda e: e.product.game is Game.POKEMON
-                and is_deal_alert(e.product, config.DEAL_ALERT_RULES),
+                and (
+                    is_deal_alert(e.product, config.DEAL_ALERT_RULES)
+                    or is_watch_match(e.product, config.WATCHLIST)
+                ),
             )
         )
         notifiers.append(
@@ -106,7 +112,10 @@ def main(argv: list[str] | None = None) -> int:
                 config.DISCORD_WEBHOOK_ONE_PIECE_DEALS,
                 username="TCG Watch • One Piece 🔥 Bons plans",
                 event_filter=lambda e: e.product.game is Game.ONE_PIECE
-                and is_deal_alert(e.product, config.DEAL_ALERT_RULES),
+                and (
+                    is_deal_alert(e.product, config.DEAL_ALERT_RULES)
+                    or is_watch_match(e.product, config.WATCHLIST)
+                ),
             )
         )
 
