@@ -142,6 +142,34 @@ def test_deal_info_chf_uses_chf_threshold():
     assert info.is_great_deal is True
 
 
+FLOORS = config.GREAT_DEAL_MIN
+
+
+def test_deal_info_floor_discards_implausible_per_booster():
+    # A bundle mis-parsed as a 288-booster carton: 149,90 / 288 = 0,52 €/booster,
+    # well below the 4,5 € floor -> not flagged, but the DealInfo (and its line)
+    # is still returned so the miscalc stays visible.
+    p = _p(name="12 boîtes de 24 boosters", game=Game.ONE_PIECE, price="149,90 €")
+    info = deal_info(p, THRESHOLDS, DEFAULTS, FLOORS)
+    assert info is not None and info.pack_count == 288
+    assert round(info.price_per_pack, 2) == 0.52
+    assert info.is_great_deal is False
+
+
+def test_deal_info_floor_keeps_plausible_deal():
+    # 120 CHF / 24 = 5,00 €/booster: below threshold and above the floor -> great.
+    p = _p(name="Boîte de 24 boosters", game=Game.ONE_PIECE, price="120.00 CHF")
+    info = deal_info(p, THRESHOLDS, DEFAULTS, FLOORS)
+    assert info.price_per_pack == 5.0 and info.is_great_deal is True
+
+
+def test_deal_info_floor_is_inclusive_lower_bound():
+    # Exactly at the floor (3,00 €/booster) still counts as a great deal.
+    p = _p(name="Boîte de 24 boosters", game=Game.ONE_PIECE, price="72,00 €")
+    info = deal_info(p, THRESHOLDS, DEFAULTS, FLOORS)
+    assert info.price_per_pack == 3.0 and info.is_great_deal is True
+
+
 def test_deal_info_none_for_single_or_no_price():
     single = _p(name="1 Booster de 6 cartes", game=Game.POKEMON, price="5,00 €")
     assert deal_info(single, THRESHOLDS, DEFAULTS) is None            # count < 2

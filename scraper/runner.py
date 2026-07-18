@@ -49,7 +49,12 @@ def _run_one(
         if p.game == Game.OTHER and scraper.game_hint:
             p.game = scraper.game_hint
         if is_target(p, config.KEYWORDS, config.EXCLUDE_KEYWORDS):
-            info = deal_info(p, config.GREAT_DEAL_THRESHOLD, config.DEAL_PACK_DEFAULTS)
+            info = deal_info(
+                p,
+                config.GREAT_DEAL_THRESHOLD,
+                config.DEAL_PACK_DEFAULTS,
+                config.GREAT_DEAL_MIN,
+            )
             if info:
                 # Derived, display-only; snapshot() ignores raw so it never enters
                 # dedup/diff state. Travels with the Product into the notifiers.

@@ -144,11 +144,17 @@ def deal_info(
     product: Product,
     thresholds: dict[str, float],
     pack_defaults: list[tuple[object, list[str], int]],
+    floors: dict[str, float] | None = None,
 ) -> DealInfo | None:
     """Compute per-booster pricing for a product, or ``None`` when not applicable.
 
     Returns ``None`` unless the product has a usable price and a booster count of at
     least 2 (for a single booster, price-per-booster equals the price — nothing gained).
+
+    A per-booster price below ``floors[currency]`` is treated as implausible (an
+    over-derived pack count) and is **not** flagged as a great deal — the DealInfo
+    is still returned so the (suspect) per-booster line stays visible, but with
+    ``is_great_deal=False``.
     """
     parsed = parse_price(product.price)
     if parsed is None:
@@ -164,7 +170,12 @@ def deal_info(
 
     ppp = amount / count
     threshold = thresholds.get(currency)
-    is_great_deal = threshold is not None and ppp < threshold
+    floor = (floors or {}).get(currency)
+    is_great_deal = (
+        threshold is not None
+        and ppp < threshold
+        and (floor is None or ppp >= floor)
+    )
     return DealInfo(
         price_per_pack=ppp,
         currency=currency,

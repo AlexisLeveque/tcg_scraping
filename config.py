@@ -73,6 +73,14 @@ GAME_KEYWORDS: dict[Game, list[str]] = {
 # never flagged. No FX conversion — each item is judged in its own currency.
 GREAT_DEAL_THRESHOLD: dict[str, float] = {"EUR": 6.1, "CHF": 6.1}
 
+# Implausibility floor: a per-booster price *below* this is treated as a false
+# positive (a real booster never sells this cheap — it means the pack count was
+# over-derived, e.g. a bundle mis-parsed as a carton) and is NOT flagged 🔥. The
+# per-booster line still renders so the miscalc is visible; only the great-deal
+# flag/green embed is withheld. Keyed by currency; a currency with no entry has
+# no floor. No FX conversion.
+GREAT_DEAL_MIN: dict[str, float] = {"EUR": 3.0, "CHF": 3.0}
+
 # Fallback booster counts when the product name carries no explicit number
 # (many Pokémon displays are just "Display - Pokémon - <set> FR"). Each rule is
 # (game, [type keywords matched in name/category], booster count); first match
