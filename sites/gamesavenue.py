@@ -15,14 +15,16 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
-from datetime import date
 
 from scraper.base import BaseScraper
+from scraper.dates_fr import is_future
 from scraper.filters import normalize
 from scraper.models import Availability, Product
 from scraper.registry import register
 from scraper.shopify import iter_collection_products
 
+# Label-anchored and site-specific; the date shapes it captures are the ones
+# `scraper.dates_fr` can parse.
 RELEASE_RE = re.compile(
     r"Date de sortie[^0-9]{0,40}?"
     r"(\d{1,2}[/\-.]\d{1,2}[/\-.]\d{2,4}|"
@@ -30,22 +32,10 @@ RELEASE_RE = re.compile(
     r"septembre|octobre|novembre|d[ée]cembre)\s+\d{4})",
     re.I,
 )
-MONTHS_FR = {
-    "janvier": 1, "fevrier": 2, "mars": 3, "avril": 4, "mai": 5,
-    "juin": 6, "juillet": 7, "aout": 8, "septembre": 9,
-    "octobre": 10, "novembre": 11, "decembre": 12,
-}
-_NUMERIC_DATE_RE = re.compile(r"^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2,4})$")
-_FRENCH_DATE_RE = re.compile(r"^(\d{1,2})\s+([a-zà-ÿ]+)\s+(\d{4})$", re.I)
 
 # The store's pre-order tag, accent-stripped: staff tag by hand, so match it
 # through `normalize` rather than requiring the exact "précommande" spelling.
 PREORDER_TAG = "precommande"
-
-
-def _today() -> date:
-    """Indirection so tests can freeze "now" (see tests/test_gamesavenue.py)."""
-    return date.today()
 
 
 @register
@@ -101,7 +91,7 @@ class GamesAvenue(BaseScraper):
 
         m = RELEASE_RE.search(p.get("body_html") or "")
         release = m.group(1) if m else None
-        release_is_future = bool(release) and _is_future(release)
+        release_is_future = bool(release) and is_future(release)
 
         images = p.get("images") or []
         image_url = images[0]["src"] if images and images[0].get("src") else None
@@ -126,35 +116,3 @@ class GamesAvenue(BaseScraper):
         if has_preco_tag or release_is_future:
             return Availability.PREORDER if available else Availability.COMING_SOON
         return Availability.IN_STOCK if available else Availability.OUT_OF_STOCK
-
-
-def _is_future(release: str) -> bool:
-    """True if a ``RELEASE_RE`` match parses to a date strictly after today.
-
-    Two shapes come out of the regex: ``DD/MM/YYYY`` (``-``/``.`` separators and
-    a 2-digit year allowed) and ``DD <mois français> YYYY``. Both always carry a
-    year on this store, so — unlike VegaStore's bare-month form — no year has to
-    be guessed. Anything unparseable degrades to "not future", falling back to
-    IN_STOCK/OUT_OF_STOCK rather than raising.
-    """
-    release = release.strip()
-
-    m = _NUMERIC_DATE_RE.match(release)
-    if m:
-        day, month, year = int(m.group(1)), int(m.group(2)), int(m.group(3))
-        if year < 100:
-            year += 2000
-    else:
-        m = _FRENCH_DATE_RE.match(release)
-        if not m:
-            return False
-        day = int(m.group(1))
-        month = MONTHS_FR.get(normalize(m.group(2)))
-        if month is None:
-            return False
-        year = int(m.group(3))
-
-    try:
-        return date(year, month, day) > _today()
-    except ValueError:  # e.g. "31 juin 2026"
-        return False

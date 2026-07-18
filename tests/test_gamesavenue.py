@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+import scraper.dates_fr as dates_fr
 import sites.gamesavenue as gamesavenue
 from scraper.models import Availability
 from sites.gamesavenue import GamesAvenue
@@ -22,7 +23,7 @@ FROZEN_TODAY = date(2026, 7, 18)
 
 @pytest.fixture(autouse=True)
 def _freeze_today(monkeypatch):
-    monkeypatch.setattr(gamesavenue, "_today", lambda: FROZEN_TODAY)
+    monkeypatch.setattr(dates_fr, "today", lambda: FROZEN_TODAY)
 
 
 def _load(path: Path) -> list[dict]:
@@ -112,14 +113,14 @@ def test_one_piece_availability_counts():
 
 
 def test_is_future_parses_numeric_and_french_dates():
-    assert gamesavenue._is_future("31/07/2026") is True
-    assert gamesavenue._is_future("31 juillet 2026") is True
+    assert dates_fr.is_future("31/07/2026") is True
+    assert dates_fr.is_future("31 juillet 2026") is True
     # A clearly past date is not future.
-    assert gamesavenue._is_future("25/05/2024") is False
+    assert dates_fr.is_future("25/05/2024") is False
     # Malformed input never raises — just resolves to "not future".
-    assert gamesavenue._is_future("not a date") is False
+    assert dates_fr.is_future("not a date") is False
     # An impossible calendar date degrades the same way.
-    assert gamesavenue._is_future("31 juin 2026") is False
+    assert dates_fr.is_future("31 juin 2026") is False
 
 
 def test_preorder_tag_match_is_accent_insensitive():

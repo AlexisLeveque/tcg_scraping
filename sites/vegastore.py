@@ -25,6 +25,8 @@ from collections.abc import Iterable
 from datetime import date, datetime
 
 from scraper.base import BaseScraper
+from scraper.dates_fr import MONTHS_FR
+from scraper.filters import normalize
 from scraper.models import Availability, Product
 from scraper.registry import register
 from scraper.shopify import iter_collection_products
@@ -36,11 +38,10 @@ RELEASE_RE = re.compile(
     re.I,
 )
 
-_MONTHS_FR = {
-    "janvier": 1, "fevrier": 2, "février": 2, "mars": 3, "avril": 4, "mai": 5,
-    "juin": 6, "juillet": 7, "aout": 8, "août": 8, "septembre": 9,
-    "octobre": 10, "novembre": 11, "decembre": 12, "décembre": 12,
-}
+# Month names come from `scraper.dates_fr`; its `is_future` is deliberately
+# NOT reused here — it requires an explicit year, while this store's dominant
+# form is a bare "DD <mois>" needing the no-rollover policy documented on
+# `_is_future` below.
 
 
 @register
@@ -143,7 +144,7 @@ def _is_future(release: str) -> bool:
     m = re.match(r"(\d{1,2})\s+([a-zà-ÿ]+)", release, re.I)
     if m:
         day = int(m.group(1))
-        month = _MONTHS_FR.get(m.group(2).lower())
+        month = MONTHS_FR.get(normalize(m.group(2)))
         if month:
             try:
                 return date(today.year, month, day) > today
