@@ -79,6 +79,29 @@ Pokémon ETB=9), shown as "≈ est.". A deal is *great* when price/booster is be
 with a count ≥ 2 get a per-booster line. Tune the thresholds and the pack table in
 `config.py`.
 
+## Curated deal channels & watchlist
+
+Separate from the generic per-booster flag above, two extra Discord channels (one per game,
+`DISCORD_WEBHOOK_POKEMON_DEALS` / `DISCORD_WEBHOOK_ONE_PIECE_DEALS`) surface only the products
+the owner actively wants to buy. A product is routed there — **in addition** to its normal
+per-game channel — when it is orderable (preorder / in stock) and qualifies via **either** of:
+
+- **Type rules** (`scraper/deal_alert.py`, `config.DEAL_ALERT_RULES`): the type-based,
+  French-only shortlist (display / etb / upc / booster6 / duopack) under per-game target
+  prices, with a booster-count fallback. Unchanged, code-driven.
+- **Watchlist** (`scraper/watchlist.py`, `watchlist.json`): specific one-off items **by name**.
+  Edit `watchlist.json` (a checked-in JSON array, one object per line:
+  `{"keyword", "game"?, "max_price"?, "language"?}`) to add an item — no code change. `keyword`
+  is an accent-insensitive substring of name+category; `game` optional (routes per game;
+  omit = any); `max_price` optional cap (strict `<`, EUR/CHF 1:1; omit/`null` = any price);
+  `language` optional (`"fr"` = French-only like the type rules; omit/`null` = any language, so
+  US/JP imports qualify). A bad row is logged and skipped, never crashing the run.
+
+A watchlist keyword also **widens the tracking gate** in `runner.py` (`is_target(...) or
+matched_watchlist(...)`), so an item named without "pokemon"/"one piece" is still followed —
+scoped to the curated watchlist, so it can't drag in other games the way the broad type
+keywords would.
+
 ## Commands
 
 Always use the project venv — **never install system-wide** (user preference).
