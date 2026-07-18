@@ -144,6 +144,10 @@ LOG_DIR = BASE_DIR / "logs"
 # keyword + optional game / max_price / language) to add an item — a match is
 # routed to its game's curated deal channel, alongside the deal_alert rules.
 # See scraper/watchlist.py.
+# NOT tracked in git (see .gitignore): this is live, frequently-edited data, and
+# the Discord status channel writes to it whenever a keyword is added there.
+# Keeping it out of the repo means the cron box can own it outright instead of
+# conflicting with every `git pull`. watchlist.example.json documents the shape.
 WATCHLIST_FILE = BASE_DIR / "watchlist.json"
 WATCHLIST = load_watchlist(WATCHLIST_FILE)
 
@@ -185,3 +189,14 @@ ALARM_THROTTLE_HOURS: float = 6.0
 # next run" — ~5 min later — which costs nothing in speed-to-alert. Set to 1 to
 # alarm on the first failure.
 ALARM_MIN_CONSECUTIVE_FAILURES: int = 2
+
+# --- status / transparency channel -----------------------------------------
+# One channel holding exactly two permanently-edited messages: the per-site
+# status board, and the list of keywords being tracked. Unlike every other
+# Discord integration here this needs a real BOT (not a webhook), because a
+# webhook is write-only: reading the keywords you type and deleting them
+# afterwards both require a bot token. See scraper/discord_bot.py for the
+# one-off setup, and scraper/status.py for what it posts.
+# Both unset ⇒ the feature is entirely off (no API calls, no behaviour change).
+DISCORD_BOT_TOKEN: str | None = os.environ.get("DISCORD_BOT_TOKEN")
+DISCORD_STATUS_CHANNEL_ID: str | None = os.environ.get("DISCORD_STATUS_CHANNEL_ID")

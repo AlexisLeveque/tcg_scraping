@@ -7,5 +7,10 @@ __pycache__/
 .venv/
 .pytest_cache/
 
+# The watchlist is live data owned by the box that runs the scraper: it is
+# edited straight from the Discord status channel, so tracking it would mean
+# a conflict on every pull. watchlist.example.json documents the shape.
+watchlist.json
+
 # Legacy monolith runtime/dedup state (local only)
 presales_state.json
