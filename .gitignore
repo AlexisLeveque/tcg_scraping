@@ -4,6 +4,9 @@ logs/
 *.log
 __pycache__/
 *.pyc
+# Bare `.venv` too, not just `.venv/`: a worktree typically symlinks the main
+# checkout's venv, and a directory-only pattern does not match a symlink.
+.venv
 .venv/
 .pytest_cache/
 
