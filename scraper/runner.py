@@ -7,7 +7,7 @@ try/except. Returns all events so callers (CLI, tests) can inspect them.
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from . import alarm
 from .base import BaseScraper
@@ -26,9 +26,26 @@ logger = logging.getLogger(__name__)
 
 
 @dataclass
+class SiteReport:
+    """What one site did this run — the raw material for the status channel.
+
+    The runner already computed all of this for its log line; keeping it as
+    structured data lets :mod:`scraper.status` render the dashboard without
+    re-deriving anything or parsing logs.
+    """
+
+    site: str
+    fetched: int = 0
+    tracked: int = 0
+    events: int = 0
+    error: str | None = None   # None = the scrape succeeded
+
+
+@dataclass
 class RunResult:
     events: list[Event]
     errors: dict[str, str]  # site name -> error message
+    reports: list[SiteReport] = field(default_factory=list)
 
 
 def _run_one(
@@ -36,7 +53,7 @@ def _run_one(
     store: StateStore,
     config,
     dry_run: bool,
-) -> list[Event]:
+) -> tuple[list[Event], SiteReport]:
     products = list(scraper.fetch())
 
     # Fill in site + game, then keyword-filter centrally.
@@ -110,7 +127,12 @@ def _run_one(
         merged = {**previous, **snapshots}
         store.save(scraper.name, merged)
 
-    return events
+    return events, SiteReport(
+        site=scraper.name,
+        fetched=len(products),
+        tracked=len(kept),
+        events=len(events),
+    )
 
 
 def run(
@@ -136,15 +158,18 @@ def run(
     all_events: list[Event] = []
     errors: dict[str, str] = {}
     ran: list[str] = []
+    reports: list[SiteReport] = []
 
     for scraper_cls in get_enabled(site_names):
         scraper = scraper_cls(http)
         ran.append(scraper.name)
         try:
-            events = _run_one(scraper, store, config, dry_run)
+            events, report = _run_one(scraper, store, config, dry_run)
             all_events.extend(events)
+            reports.append(report)
         except Exception as exc:  # isolate per-site failures
             errors[scraper.name] = str(exc)
+            reports.append(SiteReport(site=scraper.name, error=str(exc)))
             logger.exception("[%s] scrape failed", scraper.name)
 
     if notifiers:
@@ -170,4 +195,4 @@ def run(
     logger.info(
         "Run done: %d event(s), %d site error(s)", len(all_events), len(errors)
     )
-    return RunResult(events=all_events, errors=errors)
+    return RunResult(events=all_events, errors=errors, reports=reports)

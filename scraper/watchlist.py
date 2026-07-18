@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -118,6 +119,38 @@ def load_watchlist(path: str | Path) -> list[WatchRule]:
             )
         )
     return rules
+
+
+def _to_row(rule: WatchRule) -> dict:
+    """A :class:`WatchRule` as the JSON object shape ``load_watchlist`` reads."""
+    return {
+        "keyword": rule.keyword,
+        "game": rule.game.value if rule.game else None,
+        "max_price": rule.max_price,
+        "language": rule.language,
+    }
+
+
+def save_watchlist(path: str | Path, rules: list[WatchRule]) -> bool:
+    """Write ``rules`` to ``path`` as a JSON array, atomically.
+
+    Used by the Discord control channel (:mod:`scraper.control`) to persist a
+    keyword the owner typed. Best-effort like the loader: a write failure is
+    logged and reported as ``False`` rather than raised, so it can't break a run.
+    Written via a temp file + ``os.replace`` so a crash mid-write can never leave
+    a truncated watchlist behind — the loader would silently drop every rule.
+    """
+    path = Path(path)
+    tmp = path.with_name(path.name + ".tmp")  # same dir -> os.replace is atomic
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump([_to_row(r) for r in rules], f, indent=2, ensure_ascii=False)
+            f.write("\n")
+        os.replace(tmp, path)
+        return True
+    except OSError as exc:
+        logger.warning("Could not write watchlist %s: %s", path, exc)
+        return False
 
 
 def matched_watchlist(product: Product, rules: list[WatchRule]) -> WatchRule | None:

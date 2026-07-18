@@ -14,7 +14,7 @@ import logging
 import sys
 
 import config
-from . import alarm
+from . import alarm, status
 from .deal_alert import is_deal_alert
 from .models import Game
 from .log import setup_logging
@@ -137,6 +137,17 @@ def main(argv: list[str] | None = None) -> int:
             description=f"Le run s'est arrêté sur une exception :\n```{str(exc)[:1500]}```",
         )
         raise
+
+    # Transparency channel: refresh the site-status board and the keyword list,
+    # and pick up any keyword the owner typed there. Gated like the webhooks
+    # (real notifying runs only) and fully self-contained — a status-channel
+    # failure must never cost a product alert, so it can't propagate.
+    if not args.dry_run and not args.no_notify:
+        try:
+            status.sync(result.reports, config)
+        except Exception:
+            logger.exception("Status channel sync failed")
+
     return 1 if result.errors else 0
 
 
