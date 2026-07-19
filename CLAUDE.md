@@ -353,6 +353,18 @@ gh secret set DISCORD_CHANGELOG_WEBHOOK --repo AlexisLeveque/card_scraping
 After that, every push to `main` auto-posts. To disable, delete the secret
 (`gh secret delete DISCORD_CHANGELOG_WEBHOOK`) — the job harmlessly no-ops again.
 
+**Backfilling a missed post.** GitHub sometimes creates **no workflow run at all** for a
+push to `main` — the whole event is dropped, so *CI is missing for that commit too*, not
+just the changelog. It is silent by construction: there is no failed run to look at, and
+nothing in the repo can prevent it (it happened on 2026-07-19 to `38e5f48`, `fc69542` and
+`6d20f8c`, while `9120701`, merged between them the same way, ran fine). Diagnose it by
+asking for the runs attached to a commit — `gh api "repos/AlexisLeveque/card_scraping/actions/runs?head_sha=$(git rev-parse <sha>)" -q .total_count`;
+`0` means the event was dropped, and *both* workflows will be missing. To post what was
+skipped, run the workflow by hand with a commit range (left side exclusive):
+```bash
+gh workflow run changelog.yml -f range=d4c0fcc..fc69542
+```
+
 **New sites** — use the agent pipeline (`site-recon` → review `specs/<name>.md` →
 `site-implement`); see "Adding a new site" above.
 
