@@ -142,9 +142,12 @@ class KonobaCards(BaseScraper):
     def _availability(
         price: str | None, is_preorder: bool, is_in_stock: bool
     ) -> Availability:
-        # `is_in_stock` is the authoritative orderability signal, so it is
-        # consulted first: an item you can actually buy is never "à venir",
-        # whatever its price field says.
+        # Pre-order is checked first because it is the more specific state:
+        # a pre-order is orderable-or-not on its own axis, so it needs the
+        # two-way split below rather than the plain in-stock answer. Note
+        # `is_in_stock` still outranks the price fallback further down — an
+        # item you can actually buy is never "à venir", whatever its price
+        # field says.
         if is_preorder:
             # Announced but not orderable yet (is_in_stock: false) vs open
             # for order right now (is_in_stock: true). Reserve PREORDER for

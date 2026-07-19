@@ -68,7 +68,13 @@ _LANG_FLAGS: list[tuple[re.Pattern, str]] = [
 
 
 # Explicit product/site language codes (see BaseScraper.language_hint).
-_CODE_FLAGS = {"fr": "\U0001f1eb\U0001f1f7", "en": "\U0001f1ec\U0001f1e7", "jp": "\U0001f1ef\U0001f1f5"}
+_CODE_FLAGS = {
+    "fr": "\U0001f1eb\U0001f1f7",
+    "en": "\U0001f1ec\U0001f1e7",
+    "jp": "\U0001f1ef\U0001f1f5",
+    "cn": "\U0001f1e8\U0001f1f3",
+    "kr": "\U0001f1f0\U0001f1f7",
+}
 
 
 def _flag(product: Product) -> str:

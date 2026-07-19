@@ -21,6 +21,12 @@ def test_flag_prefers_explicit_language_over_name():
     assert _flag(_p(name="Mega Brave Booster Box", language="jp")) == "🇯🇵"
 
 
+def test_flag_covers_the_asian_import_codes():
+    # Figuyatta tags CN/KR variants, which the name heuristic never matched.
+    assert _flag(_p(name="Pokémon – Tripack Gem Pack (CN)", language="cn")) == "🇨🇳"
+    assert _flag(_p(name="Pokémon – Booster (KR)", language="kr")) == "🇰🇷"
+
+
 def test_site_label_and_domain():
     assert _site_label("ultrajeux") == "UltraJeux"
     assert _site_label("unknown") == "Unknown"
