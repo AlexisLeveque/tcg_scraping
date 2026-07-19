@@ -73,6 +73,13 @@ def test_is_french_defaults_true_and_excludes_imports():
     assert not is_french("One Piece OP-09 Display JAP")
     assert not is_french("Display Écarlate & Violet VO")
     assert not is_french("Pokémon EV08 Display en anglais")
+    # Feminine and plural forms must be caught too, not just masculine
+    # singular ("japonais"/"anglais") — e.g. "Display Japonaise M2A Mega
+    # Brave" / category "Displays Pokémon Japonaises" (curiouspop).
+    assert not is_french("Display Japonaise M2A Mega Brave")
+    assert not is_french("Displays Pokémon Japonaises")
+    assert not is_french("Coffret en version anglaise")
+    assert not is_french("Cartes anglaises")
 
 
 def test_is_french_product_respects_explicit_language():
