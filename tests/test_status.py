@@ -177,14 +177,21 @@ def test_keywords_embed_renders_deal_rules():
     assert "< 160 €" in desc and "6,67 €/booster" in desc   # 160 / 24
     assert "< 12 €" in desc and "6,00 €/booster" in desc    # duopack: fixed count 2
     assert "à tout prix" in desc                            # UPC has no cap
-    assert "6,40 €" in desc                                 # the 🔥 threshold
-    assert "5.83" not in desc and "6.4 " not in desc        # no dot decimals
+    assert "5.83" not in desc                               # no dot decimals
+    # The 🔥 per-booster threshold block was deliberately dropped from this
+    # embed in c12bf08: the type caps above already show a per-booster figure,
+    # so restating the global threshold read as a second, conflicting rule.
+    # `thresholds` is still accepted and ignored — passed above to pin that.
+    assert "Seuil" not in desc
 
 
 def test_keywords_embed_omits_deal_rules_when_absent():
     """The section is additive: no rules passed ⇒ the embed renders as before."""
     desc = status.render_keywords_embed(["pokemon"], [], [])["description"]
-    assert "Règles bons plans" not in desc and "Seuil" not in desc
+    # Match the heading render_keywords_embed actually emits — the old wording
+    # ("Règles bons plans") was renamed in c12bf08, which left this assertion
+    # passing vacuously against a string the embed could no longer contain.
+    assert "Règles d'alerte" not in desc and "Seuil" not in desc
 
 
 # --- sync -------------------------------------------------------------------
