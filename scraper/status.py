@@ -287,20 +287,8 @@ def render_keywords_embed(
         lines.append("_(vide)_")
 
     if deal_rules:
-        lines.extend(["", "__**Règles bons plans par type**__ (produits FR commandables)"])
+        lines.extend(["", "__**Règles d'alerte dans Hot deals**__ (produits FR commandables bon prix)"])
         lines.extend(_deal_rule_lines(deal_rules, pack_defaults or []))
-        lines.append("_Prix comparés 1:1 entre € et CHF. Modifiable dans `config.py`._")
-
-    if thresholds:
-        shown = " · ".join(format_price(v, c) for c, v in thresholds.items())
-        lines.extend(
-            [
-                "",
-                f"__**Seuil 🔥 prix/booster**__ — sous {shown}",
-                "_Indépendant des règles ci-dessus : marque l'alerte 🔥 dans le "
-                "salon du jeu, sans router vers les salons bons plans._",
-            ]
-        )
 
     lines.extend(
         [
