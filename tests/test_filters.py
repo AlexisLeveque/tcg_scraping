@@ -2,6 +2,7 @@ from scraper.filters import (
     detect_game,
     is_card_product,
     is_french,
+    is_french_product,
     is_target,
     normalize,
 )
@@ -72,3 +73,19 @@ def test_is_french_defaults_true_and_excludes_imports():
     assert not is_french("One Piece OP-09 Display JAP")
     assert not is_french("Display Écarlate & Violet VO")
     assert not is_french("Pokémon EV08 Display en anglais")
+
+
+def test_is_french_product_respects_explicit_language():
+    # No explicit language -> falls back to the name heuristic.
+    assert is_french_product(_p("Display Pokémon EV08"))
+    assert not is_french_product(_p("Display Pokémon EV08 (EN)"))
+
+    # An import store's titles carry no tag, so only the site language says JP.
+    jp = _p("Pokémon Card Game Mega Brave Booster Box")
+    assert is_french_product(jp)          # heuristic alone gets this wrong...
+    jp.language = "jp"
+    assert not is_french_product(jp)      # ...the explicit language fixes it.
+
+    fr = _p("Display Pokémon EV08 (EN)")
+    fr.language = "fr"
+    assert is_french_product(fr)          # explicit language wins over the tag.

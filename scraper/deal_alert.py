@@ -20,7 +20,7 @@ passed in, mirroring :func:`scraper.filters.is_target` and :mod:`scraper.deals`.
 from __future__ import annotations
 
 from .deals import pack_count, parse_price
-from .filters import is_french, normalize
+from .filters import is_french_product, normalize
 from .models import Availability, Game, Product
 
 # Availability states that mean "you can order it now" (preorder or in stock).
@@ -74,7 +74,7 @@ def is_deal_alert(
         return False
     if product.availability not in _ORDERABLE:
         return False
-    if not is_french(f"{product.name} {product.category}"):
+    if not is_french_product(product):
         return False
 
     parsed = parse_price(product.price)

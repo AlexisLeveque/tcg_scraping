@@ -100,6 +100,14 @@ per-game channel — when it is orderable (preorder / in stock) and qualifies vi
   `language` optional (`"fr"` = French-only like the type rules; omit/`null` = any language, so
   US/JP imports qualify). A bad row is logged and skipped, never crashing the run.
 
+**Language.** "Is this French?" is `filters.is_french_product`. French retailers list French
+products untagged and only tag imports, so an untagged name defaults to French — but a
+whole-catalogue import store (Jap'On Demande) tags nothing, and every product would read as
+French. Such a site sets `language_hint = "jp"` on its scraper class (mirrors `game_hint`);
+the runner copies it into `Product.language`, which wins over the name heuristic in both the
+type rules and the watchlist, and drives the flag emoji in Discord embeds. `language` is
+derived, not persisted — it stays out of `snapshot()`.
+
 A watchlist keyword also **widens the tracking gate** in `runner.py` (`is_target(...) or
 matched_watchlist(...)`), so an item named without "pokemon"/"one piece" is still followed —
 scoped to the curated watchlist, so it can't drag in other games the way the broad type

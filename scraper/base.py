@@ -26,6 +26,12 @@ class BaseScraper(ABC):
     #: If the whole site/section is a single game, set this and the runner will
     #: apply it to every product whose game is left as OTHER.
     game_hint: Game | None = None
+    #: If the whole site sells one language (e.g. a Japanese-import store), set
+    #: this ("fr" / "en" / "jp") and the runner applies it to every product that
+    #: doesn't set its own. Without it, an untagged name is assumed French (see
+    #: :func:`scraper.filters.is_french`), which would wrongly route imports into
+    #: the French-only deal channels.
+    language_hint: str | None = None
 
     def __init__(self, http: HttpClient):
         self.http = http
