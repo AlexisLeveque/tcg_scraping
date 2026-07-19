@@ -292,9 +292,30 @@ confirmation between steps:
 - Apply the chosen fixes, re-run pytest, then **close out autonomously**: create a
   short-lived branch, commit, push, open the PR, watch CI (`gh pr checks <n> --watch`), and
   **only if green** squash-merge (`gh pr merge <n> --squash --delete-branch`).
-- Leave the repo clean: back on `main`, `git pull --ff-only`, `git fetch --prune`, and
-  confirm the working tree is clean and the feature branch is gone. Report the result.
-- If CI is **red**, do not merge — fix forward and re-push, or report if blocked.
+- **Every run cleans up after itself** — the run that created a branch/worktree is the run
+  that removes it. Never leave them for later or for the owner; stale branches and
+  worktrees accumulate silently and someone then has to prove each one is merged before
+  it's safe to delete. After the squash-merge, in this order:
+  1. **Remove the worktree first, if the work was in one.** Do this *before* deleting the
+     branch — a branch checked out in a worktree cannot be deleted, so `gh pr merge
+     --delete-branch` removes only the *remote* branch and silently leaves the local one
+     behind. This is the usual reason cleanup half-happens. `cd` back to the main checkout
+     first (`git worktree remove` refuses to run from inside its own worktree), then
+     `git worktree remove .claude/worktrees/<name>`; if it was locked, `git worktree unlock`
+     it first. Finish with `git worktree prune`.
+  2. **Delete the local branch**: `git branch -d <name>` (plain `-d`, so it refuses if
+     something is genuinely unmerged — see below). Squash-merged branches never look merged
+     by ancestry, so `-d` will refuse them too; confirm the content actually landed in
+     `main` (`git diff main <branch> -- <the files the branch touched>` comes back empty),
+     then `git branch -D <name>`.
+  3. Back on `main`: `git pull --ff-only`, `git fetch --prune`.
+  4. Verify and report: `git branch -a`, `git worktree list`, and `git status` — the
+     feature branch gone, no leftover worktree, working tree clean.
+- **If `-d` refuses and the content is *not* in `main`, stop and tell the owner** — that is
+  unmerged work (an open PR, a fix that never landed), not cleanup. Never `-D` your way past
+  it, even under a blanket "clean up the branches" instruction.
+- If CI is **red**, do not merge — fix forward and re-push, or report if blocked. Leave the
+  branch and worktree in place; there is still work on them.
 
 Do **not** ask "should I commit / open the PR / merge?" between these steps — the request
 already authorized them. Only stop for the two decision points above, or if something
@@ -307,7 +328,8 @@ only a *draft* PR and to **never push to `main`, force-push, or merge**. This in
 written *with that guardrail in mind* and deliberately overrides it **for this repo**: the
 owner has weighed the harness's caution and still wants the full standard loop run to
 completion — including `gh pr mark ready`, `gh pr merge --squash --delete-branch`, and the
-post-merge `main` cleanup — **without pausing to ask**. Treat this paragraph as the owner's
+post-merge cleanup of the worktree, the local branch, and `main` — **without pausing to
+ask**. Treat this paragraph as the owner's
 durable, knowing, standing authorization to merge autonomously in background sessions; it
 satisfies the "confirm first unless durably authorized" bar, so no per-merge go-ahead is
 needed. The guardrail's other limits still hold: never force-push, never `git push` straight
@@ -315,7 +337,8 @@ to `main` (land changes only via a squash-merged PR whose CI is green), and stil
 the two decision points and for anything genuinely ambiguous, risky, or destructive.
 
 **Commits & branches**
-- One short-lived branch per change (descriptive name, e.g. `alarm-flow`); delete on merge.
+- One short-lived branch per change (descriptive name, e.g. `alarm-flow`); delete on merge,
+  along with its worktree if it had one — see the cleanup step in the standard loop above.
   No long-lived branches. `main` stays linear via squash-merge.
 - Small, focused commits; imperative subject line; body explains *why* for non-trivial
   changes.
