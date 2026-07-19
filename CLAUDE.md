@@ -161,7 +161,11 @@ for?" without reading a log:
    Fed by `runner.RunResult.reports` (`SiteReport` per site) — the runner already computed
    these counts for its log line.
 2. **Tracked keywords** — `KEYWORDS`, `EXCLUDE_KEYWORDS`, and the watchlist rules, plus the
-   how-to for editing them.
+   how-to for editing them. It also renders the **type-based deal rules**
+   (`DEAL_ALERT_RULES`) with each cap's **per-booster equivalent**, and the 🔥
+   `GREAT_DEAL_THRESHOLD` — the two gates use different criteria (an absolute cap per type
+   vs. a price per booster), so showing them side by side is what makes a near-miss
+   explicable without reading `config.py`.
 
 **Adding keywords from Discord.** Type a keyword into the channel; the next run (≤5 min)
 parses it, adds it to the watchlist, re-renders message 2, and **deletes your message**, so

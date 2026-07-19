@@ -154,6 +154,39 @@ def test_keywords_embed_shows_rules_and_how_to_edit():
     assert "-dracaufeu ex" in desc  # the removal instructions
 
 
+def test_keywords_embed_renders_deal_rules():
+    """Type caps show their per-booster equivalent, which is what makes the
+    Pokémon (36-booster) and One Piece (24-booster) display rules comparable."""
+    embed = status.render_keywords_embed(
+        ["pokemon"],
+        [],
+        [],
+        {
+            Game.POKEMON: [("display", 210.0), ("upc", None)],
+            Game.ONE_PIECE: [("display", 160.0), ("duopack", 12.0)],
+        },
+        [
+            (Game.POKEMON, ["display"], 36),
+            (Game.ONE_PIECE, ["display"], 24),
+        ],
+        {"EUR": 6.4},
+    )
+    desc = embed["description"]
+    # French decimal comma throughout, matching deals.format_price in alerts.
+    assert "< 210 €" in desc and "5,83 €/booster" in desc   # 210 / 36
+    assert "< 160 €" in desc and "6,67 €/booster" in desc   # 160 / 24
+    assert "< 12 €" in desc and "6,00 €/booster" in desc    # duopack: fixed count 2
+    assert "à tout prix" in desc                            # UPC has no cap
+    assert "6,40 €" in desc                                 # the 🔥 threshold
+    assert "5.83" not in desc and "6.4 " not in desc        # no dot decimals
+
+
+def test_keywords_embed_omits_deal_rules_when_absent():
+    """The section is additive: no rules passed ⇒ the embed renders as before."""
+    desc = status.render_keywords_embed(["pokemon"], [], [])["description"]
+    assert "Règles bons plans" not in desc and "Seuil" not in desc
+
+
 # --- sync -------------------------------------------------------------------
 
 def test_disabled_when_unconfigured(cfg):
