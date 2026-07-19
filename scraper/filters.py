@@ -19,7 +19,12 @@ from .models import Game, Product
 # names ("en français", "en stock"), while the real language tags are uppercase.
 _LANG_CODE_RE = re.compile(r"\b(EN|VO|ENG|JP|JAP|JPN)\b")
 # Full language words are unambiguous, so match them case-insensitively.
-_LANG_WORD_RE = re.compile(r"\b(english|anglais|japanese|japonais)\b", re.I)
+# Covers the feminine/plural forms too ("japonaise(s)"/"anglaise(s)") — the
+# trailing "e" of the feminine form breaks the plain \b word boundary after
+# the masculine "japonais"/"anglais", so it must be matched explicitly.
+_LANG_WORD_RE = re.compile(
+    r"\b(english|anglais(?:es?)?|japanese|japonais(?:es?)?)\b", re.I
+)
 
 
 def normalize(text: str) -> str:
