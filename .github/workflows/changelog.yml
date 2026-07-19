@@ -5,10 +5,21 @@ name: Changelog to Discord
 # the scraper's product alerts (DISCORD_WEBHOOK in .env) — it uses the repo
 # secret DISCORD_CHANGELOG_WEBHOOK instead. If that secret is unset, the job is
 # a harmless no-op (it won't fail the build).
+#
+# GitHub occasionally creates *no* workflow run at all for a push to main (the
+# whole event is dropped — CI goes missing for that commit too, not just this
+# job). Nothing in the repo can prevent that, so the workflow also accepts a
+# manual `workflow_dispatch` with a commit range to backfill whatever was
+# missed. See "Backfilling" in CLAUDE.md.
 
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      range:
+        description: 'Commit range to post, e.g. d4c0fcc..fc69542 (exclusive of the left side)'
+        required: true
 
 permissions:
   contents: read
@@ -17,12 +28,23 @@ jobs:
   changelog:
     runs-on: ubuntu-latest
     steps:
+      # Only the backfill path needs the repo — the push path reads the commits
+      # straight out of the event payload.
+      - name: Check out history
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - name: Post commits to Discord
         env:
           WEBHOOK: ${{ secrets.DISCORD_CHANGELOG_WEBHOOK }}
           REPO: ${{ github.repository }}
           COMPARE: ${{ github.event.compare }}
           PUSHER: ${{ github.event.pusher.name }}
+          EVENT_NAME: ${{ github.event_name }}
+          RANGE: ${{ inputs.range }}
+          ACTOR: ${{ github.actor }}
         run: |
           set -euo pipefail
 
@@ -31,37 +53,54 @@ jobs:
             exit 0
           fi
 
-          # Build a bullet list of the commits in this push (first line only,
-          # linked to the commit). Skip commits whose message starts with
-          # "Merge " so merge noise stays out of the changelog.
-          lines=$(jq -r '
-            .commits[]
-            | select(.message | startswith("Merge ") | not)
-            | "- [`" + (.id[0:7]) + "`](" + .url + ") "
-              + (.message | split("\n")[0])
-              + " — " + .author.name
-          ' "$GITHUB_EVENT_PATH")
+          # Build a bullet list of the commits (first line only, linked to the
+          # commit). Merge commits are left out so merge noise stays out of the
+          # changelog.
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            # Backfill: read the range from git rather than the event payload.
+            # A bad range makes git fail and the job go red, which is what you
+            # want for a hand-run backfill.
+            lines=$(git log --no-merges --reverse \
+              --format="- [\`%h\`](https://github.com/$REPO/commit/%H) %s — %an" \
+              "$RANGE")
+            compare="https://github.com/$REPO/compare/$RANGE"
+            footer="backfilled by $ACTOR"
+          else
+            lines=$(jq -r '
+              .commits[]
+              | select(.message | startswith("Merge ") | not)
+              | "- [`" + (.id[0:7]) + "`](" + .url + ") "
+                + (.message | split("\n")[0])
+                + " — " + .author.name
+            ' "$GITHUB_EVENT_PATH")
+            compare="$COMPARE"
+            footer="pushed by $PUSHER"
+          fi
 
           if [ -z "$lines" ]; then
-            echo "No non-merge commits in this push — skipping."
+            echo "No non-merge commits to post — skipping."
             exit 0
           fi
 
-          # Discord embed descriptions cap at 4096 chars; truncate defensively.
-          description=$(printf '%s\n' "$lines" | head -c 3800)
+          # Discord embed descriptions cap at 4096 chars; truncate defensively,
+          # on a line boundary so a cut never lands mid-UTF-8 (commit subjects
+          # here carry accents and emoji) and never leaves a half-written link.
+          description=$(printf '%s\n' "$lines" | awk '
+            { if (n + length($0) + 1 > 3800) { print "- …"; exit }
+              n += length($0) + 1; print }')
 
           payload=$(jq -n \
             --arg desc "$description" \
             --arg repo "$REPO" \
-            --arg compare "$COMPARE" \
-            --arg pusher "$PUSHER" \
+            --arg compare "$compare" \
+            --arg footer "$footer" \
             '{
               embeds: [{
                 title: ("📦 " + $repo + " — new changes on main"),
                 url: $compare,
                 description: $desc,
                 color: 5763719,
-                footer: { text: ("pushed by " + $pusher) }
+                footer: { text: $footer }
               }]
             }')
 
