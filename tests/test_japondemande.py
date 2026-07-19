@@ -175,3 +175,24 @@ def test_image_url_extracted():
         "https://cdn.shopify.com/s/files/1/0642/2059/4364/files/"
         "product_cards_pokemon_display_mega-storm-emeralda.jpg?v=1783380310"
     )
+
+
+def test_site_is_tagged_japanese_and_excluded_from_french_deal_channels():
+    """The whole catalogue is Japanese import and the titles never say so, so
+    the site declares it — otherwise every product reads as French and lands in
+    the French-only curated deal channels."""
+    from scraper.deal_alert import is_deal_alert
+    from scraper.models import Game
+
+    assert JaponDemande.language_hint == "jp"
+
+    product = _load(POKEMON)[0]
+    product.game = Game.POKEMON
+    product.availability = Availability.IN_STOCK
+    product.category = "display"
+    product.price = "10,00 €"
+    rules = {Game.POKEMON: [("display", 200.0)]}
+
+    assert is_deal_alert(product, rules)   # untagged JP name reads as French...
+    product.language = JaponDemande.language_hint
+    assert not is_deal_alert(product, rules)   # ...the site language excludes it.

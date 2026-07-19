@@ -63,6 +63,20 @@ def is_french(text: str) -> bool:
     return _LANG_CODE_RE.search(text) is None and _LANG_WORD_RE.search(text) is None
 
 
+def is_french_product(product: Product) -> bool:
+    """True if the product is French — the check the French-only channels use.
+
+    An explicit ``product.language`` (set by the scraper, or by the runner from
+    :attr:`BaseScraper.language_hint`) wins: a whole-catalogue import store like
+    Jap'On Demande lists Japanese products *untagged*, so the name-based
+    :func:`is_french` heuristic would read every one of them as French. Falls
+    back to that heuristic when the language is unknown.
+    """
+    if product.language is not None:
+        return product.language == "fr"
+    return is_french(f"{product.name} {product.category}")
+
+
 def is_card_product(product: Product, card_keywords: list[str]) -> bool:
     """True if the product looks like a sealed card product (display, booster,
     ETB, coffret, deck…) rather than a single, accessory, or other item.

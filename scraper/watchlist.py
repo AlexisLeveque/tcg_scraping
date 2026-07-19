@@ -33,7 +33,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .deals import parse_price
-from .filters import is_french, normalize
+from .filters import is_french_product, normalize
 from .models import Availability, Game, Product
 
 logger = logging.getLogger(__name__)
@@ -179,7 +179,7 @@ def is_watch_match(product: Product, rules: list[WatchRule]) -> bool:
     r = matched_watchlist(product, rules)
     if r is None or product.availability not in _ORDERABLE:
         return False
-    if r.language == "fr" and not is_french(f"{product.name} {product.category}"):
+    if r.language == "fr" and not is_french_product(product):
         return False
     if r.max_price is not None:
         parsed = parse_price(product.price)  # currency ignored: EUR/CHF judged 1:1

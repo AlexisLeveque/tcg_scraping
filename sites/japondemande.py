@@ -43,6 +43,11 @@ class JaponDemande(BaseScraper):
     name = "japondemande"
     base_url = "https://japondemande.com"
 
+    # The whole catalogue is Japanese import, and the titles say so nowhere —
+    # without this the untagged names read as French (scraper.filters.is_french)
+    # and JP products land in the French-only curated deal channels.
+    language_hint = "jp"
+
     # Hardcoded, single-game card-game collections (see specs/japondemande.md
     # "Request budget" for why these two — and only these two — are fetched).
     _collections = [

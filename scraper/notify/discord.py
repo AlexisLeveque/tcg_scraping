@@ -18,7 +18,7 @@ import requests
 
 from ..deals import format_price
 from ..events import Event, EventType
-from ..models import Availability, Game
+from ..models import Availability, Game, Product
 from .base import Notifier
 
 logger = logging.getLogger(__name__)
@@ -67,10 +67,20 @@ _LANG_FLAGS: list[tuple[re.Pattern, str]] = [
 ]
 
 
-def _flag(name: str) -> str:
-    """Return a language flag emoji inferred from the product name, or ''."""
+# Explicit product/site language codes (see BaseScraper.language_hint).
+_CODE_FLAGS = {"fr": "\U0001f1eb\U0001f1f7", "en": "\U0001f1ec\U0001f1e7", "jp": "\U0001f1ef\U0001f1f5"}
+
+
+def _flag(product: Product) -> str:
+    """Return a language flag emoji for the product, or ''.
+
+    A language set by the scraper/site hint wins over the name heuristic — an
+    import store's titles carry no tag at all.
+    """
+    if product.language:
+        return _CODE_FLAGS.get(product.language, "")
     for pattern, flag in _LANG_FLAGS:
-        if pattern.search(name):
+        if pattern.search(product.name):
             return flag
     return ""
 
@@ -118,7 +128,7 @@ class DiscordNotifier(Notifier):
         p = event.product
         site = _site_label(p.site)
         emoji = EVENT_EMOJI.get(event.type, "🔔")
-        flag = _flag(p.name)
+        flag = _flag(p)
 
         # Price: show a strikethrough old → new when it changed.
         old_price = (event.previous or {}).get("price")

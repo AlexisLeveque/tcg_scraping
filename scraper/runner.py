@@ -66,6 +66,8 @@ def _run_one(
             )
         if p.game == Game.OTHER and scraper.game_hint:
             p.game = scraper.game_hint
+        if p.language is None and scraper.language_hint:
+            p.language = scraper.language_hint
         # A watchlist keyword also tracks the product, even if the general
         # KEYWORDS wouldn't — so a specific item named without "pokemon"/"one
         # piece" is still followed. Scoped to the owner's curated watchlist, so

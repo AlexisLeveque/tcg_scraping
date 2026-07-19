@@ -10,10 +10,15 @@ def _p(**kw):
 
 
 def test_flag_from_name():
-    assert _flag("One Piece OP17 Display 24 boosters - JCC FR") == "🇫🇷"
-    assert _flag("Boite 24 boosters One Piece OP08 (EN)") == "🇬🇧"
-    assert _flag("Booster Box JP") == "🇯🇵"
-    assert _flag("Coffret sans langue") == ""
+    assert _flag(_p(name="One Piece OP17 Display 24 boosters - JCC FR")) == "🇫🇷"
+    assert _flag(_p(name="Boite 24 boosters One Piece OP08 (EN)")) == "🇬🇧"
+    assert _flag(_p(name="Booster Box JP")) == "🇯🇵"
+    assert _flag(_p(name="Coffret sans langue")) == ""
+
+
+def test_flag_prefers_explicit_language_over_name():
+    # An import store's titles carry no tag; the site language supplies it.
+    assert _flag(_p(name="Mega Brave Booster Box", language="jp")) == "🇯🇵"
 
 
 def test_site_label_and_domain():

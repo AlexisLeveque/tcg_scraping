@@ -51,6 +51,7 @@ class Product:
     release: str | None = None        # raw release/date text, as shown on the site
     availability: Availability = Availability.UNKNOWN
     image_url: str | None = None
+    language: str | None = None       # "fr"/"en"/"jp"; None = infer from the name
     site: str = ""                    # set by the runner
     raw: dict = field(default_factory=dict)  # site-specific extras, free-form
 
