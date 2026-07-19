@@ -38,6 +38,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .control import Command, CommandError, apply_command, parse_command
+from .deal_alert import COUNT_TYPES
+from .deals import format_price
 from .discord_bot import DiscordBot
 from .models import Game
 from .watchlist import WatchRule, save_watchlist
@@ -172,6 +174,79 @@ def render_sites_embed(state: dict, registered: list[str], enabled: list[str]) -
     }
 
 
+# French labels for the deal-rule product types (config.DEAL_ALERT_RULES keys).
+TYPE_LABELS: dict[str, str] = {
+    "display": "Display",
+    "etb": "Coffret dresseur d'élite (ETB)",
+    "upc": "Ultra Premium Collection (UPC)",
+    "booster6": "Bundle 6 boosters",
+    "duopack": "Double pack (2 boosters)",
+}
+
+
+def _boosters_for(
+    game: Game,
+    kind: str,
+    pack_defaults: list[tuple[Game, list[str], int]],
+) -> int | None:
+    """Booster count for a deal-rule type, so a cap can be shown per booster.
+
+    Fixed-size types carry their count in the rule name itself; the rest are
+    looked up in ``DEAL_PACK_DEFAULTS`` by game + type keyword, which is the
+    same table the per-booster line in an alert uses. Returns ``None`` when the
+    type has no meaningful count (a UPC is one sealed box, not a pack).
+    """
+    fixed = COUNT_TYPES.get(kind)
+    if fixed is not None:
+        return fixed
+    for rule_game, keywords, count in pack_defaults:
+        if rule_game is game and kind in keywords:
+            return count
+    return None
+
+
+def _cap(amount: float) -> str:
+    """Format a rule's max price with a French decimal comma ("65,5 €").
+
+    Trailing zeros are dropped (``:g``) to match how the watchlist rules above
+    render their own caps; the per-booster figures beside them go through
+    :func:`scraper.deals.format_price` instead, so they read exactly like the
+    price/booster line in an alert.
+    """
+    return f"{f'{amount:g}'.replace('.', ',')} €"
+
+
+def _deal_rule_lines(
+    deal_rules: dict[Game, list[tuple[str, float | None]]],
+    pack_defaults: list[tuple[Game, list[str], int]],
+) -> list[str]:
+    """Render the type-based curated-deal rules, one block per game.
+
+    Each cap is shown with its per-booster equivalent, because that is what makes
+    the rules comparable to each other and to the 🔥 threshold — a 210 € cap on a
+    36-booster display and a 160 € cap on a 24-booster one look similar as round
+    numbers but are 5,83 € and 6,67 € per booster.
+    """
+    lines: list[str] = []
+    for game, rules in deal_rules.items():
+        if not rules:
+            continue
+        lines.append(f"**{GAME_LABELS.get(game, game.value)}**")
+        for kind, max_price in rules:
+            label = TYPE_LABELS.get(kind, kind)
+            if max_price is None:
+                lines.append(f"• {label} — _à tout prix_")
+                continue
+            count = _boosters_for(game, kind, pack_defaults)
+            per = (
+                f" _({format_price(max_price / count, 'EUR')}/booster)_"
+                if count
+                else ""
+            )
+            lines.append(f"• {label} — < {_cap(max_price)}{per}")
+    return lines
+
+
 def _rule_line(rule: WatchRule) -> str:
     bits = []
     if rule.game:
@@ -185,9 +260,18 @@ def _rule_line(rule: WatchRule) -> str:
 
 
 def render_keywords_embed(
-    keywords: list[str], excluded: list[str], rules: list[WatchRule]
+    keywords: list[str],
+    excluded: list[str],
+    rules: list[WatchRule],
+    deal_rules: dict[Game, list[tuple[str, float | None]]] | None = None,
+    pack_defaults: list[tuple[Game, list[str], int]] | None = None,
+    thresholds: dict[str, float] | None = None,
 ) -> dict:
-    """Build the tracked-keyword embed, including the how-to for editing it."""
+    """Build the tracked-keyword embed, including the how-to for editing it.
+
+    The deal-rule arguments are optional: passing none simply omits that section,
+    so the embed still renders against a config that predates them.
+    """
     lines = [
         "__**Mots-clés suivis**__ (tout produit qui en contient un est pisté)",
         " · ".join(f"`{k}`" for k in keywords) or "—",
@@ -201,6 +285,23 @@ def render_keywords_embed(
         lines.extend(_rule_line(r) for r in rules)
     else:
         lines.append("_(vide)_")
+
+    if deal_rules:
+        lines.extend(["", "__**Règles bons plans par type**__ (produits FR commandables)"])
+        lines.extend(_deal_rule_lines(deal_rules, pack_defaults or []))
+        lines.append("_Prix comparés 1:1 entre € et CHF. Modifiable dans `config.py`._")
+
+    if thresholds:
+        shown = " · ".join(format_price(v, c) for c, v in thresholds.items())
+        lines.extend(
+            [
+                "",
+                f"__**Seuil 🔥 prix/booster**__ — sous {shown}",
+                "_Indépendant des règles ci-dessus : marque l'alerte 🔥 dans le "
+                "salon du jeu, sans router vers les salons bons plans._",
+            ]
+        )
+
     lines.extend(
         [
             "",
@@ -385,7 +486,14 @@ def sync(
     )
     _sync_message(
         bot, channel_id, state, "keywords",
-        render_keywords_embed(config.KEYWORDS, config.EXCLUDE_KEYWORDS, rules),
+        render_keywords_embed(
+            config.KEYWORDS,
+            config.EXCLUDE_KEYWORDS,
+            rules,
+            getattr(config, "DEAL_ALERT_RULES", None),
+            getattr(config, "DEAL_PACK_DEFAULTS", None),
+            getattr(config, "GREAT_DEAL_THRESHOLD", None),
+        ),
     )
 
     _save(config.STATE_DIR, state)

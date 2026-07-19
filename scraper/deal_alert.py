@@ -43,21 +43,21 @@ _TYPE_KEYWORDS: dict[str, tuple[str, ...]] = {
 
 # Types that can also be recognised by an explicit booster count in the name,
 # for listings that spell it out ("Lot de 6 boosters", "Boîte de 2 boosters").
-_COUNT_TYPES: dict[str, int] = {"booster6": 6, "duopack": 2}
+COUNT_TYPES: dict[str, int] = {"booster6": 6, "duopack": 2}
 
 
 def _matches_type(product: Product, kind: str) -> bool:
     """True if the product is of the given deal-rule product type.
 
     Matches a type keyword (:data:`_TYPE_KEYWORDS`) and, for pack types, also an
-    explicit booster count in the name (:data:`_COUNT_TYPES`). The count uses
+    explicit booster count in the name (:data:`COUNT_TYPES`). The count uses
     empty pack-defaults so a bare "Display" can't fall through to the estimated
     36/24 and read as a booster pack.
     """
     text = normalize(f"{product.name} {product.category}")
     if any(kw in text for kw in _TYPE_KEYWORDS.get(kind, ())):
         return True
-    want = _COUNT_TYPES.get(kind)
+    want = COUNT_TYPES.get(kind)
     if want is not None:
         counted = pack_count(product, [])
         return counted is not None and counted[0] == want
