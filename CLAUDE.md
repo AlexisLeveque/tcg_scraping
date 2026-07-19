@@ -269,15 +269,26 @@ A normal request ("add site X", "fix Y", "harden Z") authorizes the change **all
 to a merged, clean `main`** — branch → PR → CI → squash-merge → cleanup. The owner is
 asked for input at exactly **two** points, and nowhere else:
 1. **The request itself** — what to build.
-2. **Which `/code-review` findings to fix** — the one mid-flow gate.
+2. **Running `/code-review` and choosing which findings to fix** — the one mid-flow gate.
 
 Concretely, once a code change is written, run this end-to-end without pausing for
 confirmation between steps:
 - Run `.venv/bin/python -m pytest -q`; it must be green before anything ships.
   (Docs/config-only changes skip the pytest + review gates.)
-- Proactively run `/code-review` on the working diff — **invoke it yourself so the owner
-  doesn't have to** — and present the findings. **Stop here and wait**: the owner selects
-  which to fix (possibly none). This is the *only* point to stop mid-flow.
+- **Stop and ask the owner to run `/code-review` on the working diff.** Claude **cannot**
+  invoke it — the command is marked `disable-model-invocation`, so calling it via the Skill
+  tool just errors out, and there is no workaround (don't try to reimplement it by hand or
+  substitute another agent). So: leave the change uncommitted in the working tree, say
+  plainly that the diff is ready for review and that the owner needs to run `/code-review`
+  themselves, and **wait**. The owner runs it, then says which findings to fix (possibly
+  none). This is the *only* point to stop mid-flow.
+  - If the work is isolated in a worktree (background jobs are), the diff is **not** visible
+    from the owner's own checkout — so say which worktree/branch it is on, and summarise what
+    changed, so the owner knows what they are pointing `/code-review` at.
+  - Do **not** silently skip the gate and merge because the command was unavailable, and do
+    **not** substitute your own read-through *as if* it were the review. Reviewing your own
+    diff and flagging what you noticed is welcome — it just doesn't satisfy this gate or
+    replace the owner running the command.
 - Apply the chosen fixes, re-run pytest, then **close out autonomously**: create a
   short-lived branch, commit, push, open the PR, watch CI (`gh pr checks <n> --watch`), and
   **only if green** squash-merge (`gh pr merge <n> --squash --delete-branch`).
