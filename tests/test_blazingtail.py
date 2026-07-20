@@ -1,0 +1,236 @@
+from pathlib import Path
+
+from bs4 import BeautifulSoup
+
+from scraper.filters import is_french_product
+from scraper.models import Availability
+from sites.blazingtail import BlazingTail
+
+FIXTURE = Path(__file__).resolve().parent.parent / "fixtures" / "blazingtail.html"
+
+
+def _parse_fixture():
+    scraper = BlazingTail(http=None)  # _parse_block doesn't touch the network
+    # UTF-8 throughout on this site — no ISO-8859-1 gotcha like UltraJeux.
+    soup = scraper.soup(FIXTURE.read_text(encoding="utf-8"))
+    full_names = scraper._full_names(soup)
+    return [
+        p
+        for block in soup.select("article.product-miniature")
+        if (p := scraper._parse_block(block, full_names)) is not None
+    ]
+
+
+def test_parses_all_products_on_page():
+    products = _parse_fixture()
+    # The fixture's "Nouveautés et Précommandes" listing carries 16 products.
+    assert len(products) == 16
+
+
+def test_preorder_product_one_piece_promo_card():
+    """'Précommande' badge, price present -> PREORDER (confirmed orderable)."""
+    p = next(p for p in _parse_fixture() if p.id == "80366")
+    assert p.price == "49,90\xa0€"
+    assert p.availability == Availability.PREORDER
+    assert p.url == (
+        "https://www.blazingtail.fr/80366-100529-monkey-d-luffy-st29-001-"
+        "one-piece-magazine-vol21-promo-card-en-japonais.html#/6-etat-neuf"
+    )
+
+
+def test_long_name_is_not_truncated_by_the_grid_title():
+    """The grid title is cut at ~64 chars; the JSON-LD name must win.
+
+    Losing the tail drops the language tag, which would make this Japanese
+    import read as French and reach the French-only deal channels.
+    """
+    p = next(p for p in _parse_fixture() if p.id == "80366")
+    assert p.name == (
+        "Monkey D. Luffy ST29-001 – One Piece Magazine Vol.21 Promo Card - en Japonais"
+    )
+    assert not p.name.endswith("...")
+    assert not is_french_product(p)
+
+
+def test_all_truncated_grid_titles_are_recovered():
+    """No product keeps the theme's ellipsis once JSON-LD names are applied."""
+    products = _parse_fixture()
+    assert [p.id for p in products if p.name.endswith("...")] == []
+    # Two long ETB names are truncated in the grid markup itself.
+    etb = next(p for p in products if p.id == "80475")
+    assert etb.name.endswith("Coffret Dresseur d’Elite en français")
+
+
+def test_falls_back_to_grid_title_without_json_ld():
+    """A missing/renamed ItemList must degrade, not crash."""
+    scraper = BlazingTail(http=None)
+    soup = scraper.soup(FIXTURE.read_text(encoding="utf-8"))
+    block = next(
+        b
+        for b in soup.select("article.product-miniature")
+        if b.get("data-id-product") == "80366"
+    )
+    p = scraper._parse_block(block, {})  # no JSON-LD names available
+    assert p is not None
+    assert p.name.startswith("Monkey D. Luffy ST29-001")
+
+
+def test_preorder_product_one_piece_display():
+    """Second 'Précommande'-badged item -> also PREORDER."""
+    p = next(p for p in _parse_fixture() if p.id == "80613")
+    assert p.name == "One Piece - The World’s Strongest Warriors - OP17 - en japonais"
+    assert p.availability == Availability.PREORDER
+
+
+def test_category_is_a_short_type_label_from_the_name():
+    """The grid has no category text; the type is derived instead.
+
+    Kept short because both notifiers render `category` as the product's
+    visible type field.
+    """
+    by_id = {p.id: p for p in _parse_fixture()}
+    assert by_id["80476"].category == "Display"
+    assert by_id["80475"].category == "ETB"
+    assert by_id["80478"].category == "Blister"
+    assert by_id["80607"].category == "Pack"
+
+
+def test_category_falls_back_to_the_image_alt():
+    """The OP17 display's name names no type; only the image alt does."""
+    p = next(p for p in _parse_fixture() if p.id == "80613")
+    assert "display" not in p.name.lower()
+    assert p.category == "Display"
+
+
+def test_category_prefers_the_name_over_the_alt():
+    """Alt copy mentioning another type must not override the real one.
+
+    The alt for a coffret often says "… 8 boosters", which would mislabel it.
+    """
+    assert BlazingTail._category(
+        "Pokémon – Coffret Collection Premium Méga-Amphinobi EX",
+        "Coffret avec 8 boosters – Blazing Tail",
+    ) == "Coffret"
+    assert BlazingTail._category("Produit sans type connu", "") == ""
+
+
+def test_in_stock_product_no_badge():
+    """No product-flags badge, price present -> IN_STOCK."""
+    p = next(p for p in _parse_fixture() if p.id == "80476")
+    assert p.name == "Pokémon – Display – Nuit Noire – ME05 – en français"
+    assert p.availability == Availability.IN_STOCK
+
+
+def test_pack_badge_is_not_treated_as_availability():
+    """'badge pack' is a bundle label, unrelated to stock -> falls through to IN_STOCK."""
+    p = next(p for p in _parse_fixture() if p.id == "80607")
+    assert p.price == "324,99\xa0€"
+    assert p.availability == Availability.IN_STOCK
+
+
+def test_image_url_extracted():
+    p = next(p for p in _parse_fixture() if p.id == "77321")
+    assert p.image_url is not None
+    assert p.image_url.startswith("https://www.blazingtail.fr/")
+    assert p.image_url.endswith(".jpg")
+
+
+def test_id_uses_data_id_product_not_attribute():
+    """Must key off data-id-product (base id), not the pre-selected combination id."""
+    p = next(p for p in _parse_fixture() if p.id == "77321")
+    assert p.id == "77321"
+    assert "77321-62534" in p.url  # url still embeds the combination id, that's fine
+
+
+def _make_block(*, badge_html: str, price_html: str) -> BeautifulSoup:
+    html = f"""
+    <article class="product-miniature" data-id-product="99999" data-id-product-attribute="1">
+      <a href="/99999-test.html" class="product-miniature__link">
+        <ul class="product-flags js-product-flags">{badge_html}</ul>
+        <img class="product-miniature__image" src="/img/99999.jpg">
+      </a>
+      <a href="/99999-test.html"><p class="product-miniature__title">Test Product</p></a>
+      <div class="product-miniature__prices">
+        <span class="product-miniature__price" aria-label="Prix">{price_html}</span>
+      </div>
+    </article>
+    """
+    return BeautifulSoup(html, "html.parser")
+
+
+def test_out_of_stock_badge_maps_to_out_of_stock():
+    """No live out_of_stock example in the fixture (spec gotcha) — exercised via
+    an inline snippet mirroring the real markup (badge class 'out_of_stock',
+    text 'Indisponible', price still present per spec)."""
+    scraper = BlazingTail(http=None)
+    soup = _make_block(
+        badge_html='<li class="badge out_of_stock">Indisponible</li>',
+        price_html="19,99 €",
+    )
+    block = soup.select_one("article.product-miniature")
+    product = scraper._parse_block(block)
+    assert product is not None
+    assert product.availability == Availability.OUT_OF_STOCK
+
+
+def test_new_badge_without_the_precommande_label_is_not_a_preorder():
+    """`new` is PrestaShop's built-in *new product* flag, relabelled here.
+
+    If the shop ever shows the stock "Nouveau" label, an in-stock item must not
+    be read as an open pre-order (which would fire a false PREORDER_OPEN and a
+    spurious RELEASED once it flipped back).
+    """
+    scraper = BlazingTail(http=None)
+    soup = _make_block(
+        badge_html='<li class="badge new">Nouveau</li>', price_html="19,99 €"
+    )
+    product = scraper._parse_block(soup.select_one("article.product-miniature"))
+    assert product is not None
+    assert product.availability == Availability.IN_STOCK
+
+
+def test_new_badge_with_precommande_label_is_a_preorder():
+    """The label this shop actually uses still maps to PREORDER."""
+    scraper = BlazingTail(http=None)
+    soup = _make_block(
+        badge_html='<li class="badge new">Précommande</li>', price_html="19,99 €"
+    )
+    product = scraper._parse_block(soup.select_one("article.product-miniature"))
+    assert product is not None
+    assert product.availability == Availability.PREORDER
+
+
+def test_stock_badge_wins_over_a_preceding_pack_badge():
+    """Several flags can coexist; a 'pack' label must not mask the stock badge."""
+    scraper = BlazingTail(http=None)
+    soup = _make_block(
+        badge_html=(
+            '<li class="badge pack">Pack</li>'
+            '<li class="badge out_of_stock">Indisponible</li>'
+        ),
+        price_html="19,99 €",
+    )
+    block = soup.select_one("article.product-miniature")
+    product = scraper._parse_block(block)
+    assert product is not None
+    assert product.availability == Availability.OUT_OF_STOCK
+
+
+def test_no_price_maps_to_coming_soon():
+    """Defensive fallback (spec: not observed live) — no price span at all."""
+    scraper = BlazingTail(http=None)
+    html = """
+    <article class="product-miniature" data-id-product="88888" data-id-product-attribute="1">
+      <a href="/88888-test.html" class="product-miniature__link">
+        <ul class="product-flags js-product-flags"><li class="badge new">Précommande</li></ul>
+      </a>
+      <a href="/88888-test.html"><p class="product-miniature__title">No Price Product</p></a>
+      <div class="product-miniature__prices"></div>
+    </article>
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    block = soup.select_one("article.product-miniature")
+    product = scraper._parse_block(block)
+    assert product is not None
+    assert product.price is None
+    assert product.availability == Availability.COMING_SOON
