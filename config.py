@@ -41,6 +41,9 @@ SITES: list[str] = [
     "tradingcardsxxx",
     "curiouspop",
     "figuyatta",
+    "blazingtail",
+    "catscollectibles",
+    "pika_boutique",
     "hasardludique",
     # play-in is JS-rendered: its scraper drives a headless Chromium (Playwright)
     # instead of plain requests — the ONLY such site. The cron box must have the
@@ -81,7 +84,9 @@ GAME_KEYWORDS: dict[Game, list[str]] = {
 # Per-booster price at/below which a multi-pack item is flagged as a great deal
 # (🔥 in the alert). Keyed by currency; items in a currency with no entry are
 # never flagged. No FX conversion — each item is judged in its own currency.
-GREAT_DEAL_THRESHOLD: dict[str, float] = {"EUR": 6.4, "CHF": 6.4}
+# USD is lower than the EUR/CHF figure on purpose: US retail boosters are
+# cheaper at MSRP, so 6.4 there would flag ordinary pricing as a great deal.
+GREAT_DEAL_THRESHOLD: dict[str, float] = {"EUR": 6.4, "CHF": 6.4, "USD": 5.0}
 
 # Implausibility floor: a per-booster price *below* this is treated as a false
 # positive (a real booster never sells this cheap — it means the pack count was
@@ -89,7 +94,7 @@ GREAT_DEAL_THRESHOLD: dict[str, float] = {"EUR": 6.4, "CHF": 6.4}
 # per-booster line still renders so the miscalc is visible; only the great-deal
 # flag/green embed is withheld. Keyed by currency; a currency with no entry has
 # no floor. No FX conversion.
-GREAT_DEAL_MIN: dict[str, float] = {"EUR": 3.0, "CHF": 3.0}
+GREAT_DEAL_MIN: dict[str, float] = {"EUR": 3.0, "CHF": 3.0, "USD": 3.0}
 
 # Fallback booster counts when the product name carries no explicit number
 # (many Pokémon displays are just "Display - Pokémon - <set> FR"). Each rule is

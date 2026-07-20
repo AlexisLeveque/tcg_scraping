@@ -19,7 +19,9 @@ Each rule (one JSON object per line in ``watchlist.json``) is:
 A product qualifies for the channel when a rule's keyword (and optional game)
 matches, the product is **orderable** (preorder / in stock), it satisfies the
 rule's language filter, and its price is under the rule's cap. Prices are compared
-**1:1 across EUR and CHF** (no FX), like the rest of the code. Everything here is
+**1:1 across EUR, CHF and USD** (no FX), like the rest of the code — so a cap set
+for a US store is a dollar figure in practice, before shipping and duty.
+Everything here is
 pure and offline-testable: rules are passed in, mirroring
 :func:`scraper.deal_alert.is_deal_alert`.
 """
@@ -182,6 +184,11 @@ def is_watch_match(product: Product, rules: list[WatchRule]) -> bool:
     if r.language == "fr" and not is_french_product(product):
         return False
     if r.max_price is not None:
-        parsed = parse_price(product.price)  # currency ignored: EUR/CHF judged 1:1
+        # Currency is ignored — the cap is compared against the bare amount, so
+        # EUR/CHF/USD are judged 1:1. Fine for EUR/CHF (near parity, same
+        # market), rougher for USD: a `max 65` rule matches a $64.99 US import
+        # whose landed cost is higher once shipping and duty are added. Set the
+        # cap with that in mind rather than expecting an FX conversion here.
+        parsed = parse_price(product.price)
         return parsed is not None and parsed[0] < r.max_price
     return True

@@ -28,6 +28,8 @@ def test_parse_price_formats():
     assert parse_price("179.99 €") == (179.99, "EUR")     # Shopify dot decimal
     assert parse_price("120.00 CHF") == (120.0, "CHF")
     assert parse_price("1.799,00 €") == (1799.0, "EUR")   # dot thousands sep
+    assert parse_price("114.99 USD") == (114.99, "USD")   # US import stores
+    assert parse_price("$114.99") == (114.99, "USD")
 
 
 def test_parse_price_no_usable_value():
@@ -216,6 +218,7 @@ def test_deal_info_none_for_single_or_no_price():
 def test_format_price():
     assert format_price(4.163, "EUR") == "4,16 €"
     assert format_price(5.0, "CHF") == "5.00 CHF"
+    assert format_price(5.0, "USD") == "$5.00"
 
 
 # --- discord rendering -----------------------------------------------------
