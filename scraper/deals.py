@@ -20,8 +20,18 @@ from .filters import normalize
 from .models import Product
 
 # Numeric pack-count patterns, matched against accent-stripped, lowercased text.
-_BOOSTERS_RE = re.compile(r"(\d+)\s*boosters?")   # "24 boosters", "1 booster"
-_BOXES_RE = re.compile(r"(\d+)\s*boites?")        # "12 boites" (a carton of boxes)
+#
+# The count must be a *standalone* number, so the leading ``(?<![a-z0-9])`` rejects
+# digits glued to a preceding word — which is what set codes look like. Without it,
+# "OP09 booster" scores 9 boosters and "EB12" scores 12 (the type often arrives via
+# the appended ``category``, making "eb12 booster" adjacent), dividing a single
+# ~€5 booster's price by the set number and firing a false great-deal flag.
+# The optional ``x?`` keeps the real multiplier notation working ("x4boosters",
+# "x 30 boosters"), which appears in several sites' names; a set code ending in a
+# letter before the digits still can't sneak through, since the ``x`` itself must
+# also sit at a boundary.
+_BOOSTERS_RE = re.compile(r"(?<![a-z0-9])x?\s*(\d+)\s*boosters?")  # "24 boosters", "x4 boosters"
+_BOXES_RE = re.compile(r"(?<![a-z0-9])x?\s*(\d+)\s*boites?")       # "12 boites" (a carton of boxes)
 
 # Word tokens that encode a count directly in the name. Order: most specific first.
 # Values are the booster count they imply. (No "single" token: it yields count 1,
@@ -106,7 +116,10 @@ def pack_count(
 
     Precedence:
       1. Explicit number in the name — ``"boîte de 24 boosters"`` -> 24, and a carton
-         ``"12 boîtes de 24 boosters"`` -> 12 x 24 = 288.
+         ``"12 boîtes de 24 boosters"`` -> 12 x 24 = 288. Digits glued to a preceding
+         word are *not* a count: a set code like ``"OP09 booster"`` or ``"EB12"`` is
+         skipped, so it falls through to the type-default table (or to ``None`` for a
+         genuine single booster) instead of scoring 9 / 12 packs.
       2. Word token — ``duopack`` -> 2, ``tripack`` -> 3.
       3. Type-default table (``pack_defaults``) keyed by game + a keyword in the
          name/category, marked ``estimated=True``.

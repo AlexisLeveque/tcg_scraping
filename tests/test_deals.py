@@ -72,6 +72,40 @@ def test_pack_count_does_not_multiply_unrelated_boxes():
     assert pack_count(p, DEFAULTS) == (4, False)
 
 
+def test_pack_count_ignores_set_codes():
+    # Set codes are digits glued to a prefix ("OP09", "EB12", "SV03"). They are
+    # not pack counts: reading them as one divides a single ~€5 booster's price
+    # by the set number and fires a false great-deal flag.
+    for name in ("ONE PIECE : OP09 BOOSTER",
+                 "ONE PIECE : OP05 BOOSTER",
+                 "Pokémon écarlate et violet SV03 booster",
+                 "ONE PIECE - PRB02 booster",
+                 "Starter Deck ST23 booster"):
+        assert pack_count(_p(name=name), DEFAULTS) is None, name
+
+
+def test_pack_count_ignores_set_code_adjacent_to_category():
+    # The type often arrives via the appended `category`, which is what makes
+    # "eb12" and "booster" adjacent in the matched text — the original trigger.
+    p = _p(name="Pokemon booster Tempête Argentée EB12", category="Booster")
+    assert pack_count(p, DEFAULTS) is None
+
+
+def test_pack_count_multiplier_notation_still_counts():
+    # A lone "x" multiplier is a real count and must survive the set-code guard
+    # (several sites write it this way).
+    assert pack_count(_p(name="Display x4boosters"), DEFAULTS) == (4, False)
+    assert pack_count(_p(name="Lot x 30 Boosters"), DEFAULTS) == (30, False)
+    assert pack_count(_p(name="Coffret x1 Booster"), DEFAULTS) == (1, False)
+
+
+def test_pack_count_set_code_falls_through_to_table():
+    # A display whose name carries a set code must still get its type default,
+    # not the set number.
+    p = _p(name="ONE PIECE : OP09 - DISPLAY", game=Game.ONE_PIECE)
+    assert pack_count(p, DEFAULTS) == (24, True)
+
+
 def test_pack_count_table_fallback_when_no_number():
     poke = _p(name="Display - Pokémon - Rivalités Destinées FR", game=Game.POKEMON)
     assert pack_count(poke, DEFAULTS) == (36, True)
