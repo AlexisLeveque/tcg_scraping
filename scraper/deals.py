@@ -54,7 +54,7 @@ class DealInfo:
     """Derived per-booster pricing for a product (never persisted to state)."""
 
     price_per_pack: float
-    currency: str          # "EUR" | "CHF"
+    currency: str          # "EUR" | "CHF" | "USD"
     pack_count: int        # >= 2 (single-pack items yield no DealInfo)
     estimated: bool        # True when the count came from the type-default table
     is_great_deal: bool
@@ -64,14 +64,20 @@ def parse_price(raw: str | None) -> tuple[float, str] | None:
     """Parse a raw price string into ``(amount, currency)`` or ``None``.
 
     Handles every format the sites emit: ``"149,90 €"``, ``"1 799,00 €"``,
-    ``"179.99 €"`` (Shopify sites append ``" €"``) and ``"120.00 CHF"``. Returns
-    ``None`` when there is no usable price (``None``, empty, or ``"0,00 €"``).
+    ``"179.99 €"`` (Shopify sites append ``" €"``), ``"120.00 CHF"`` and
+    ``"114.99 USD"`` / ``"$114.99"`` (US import stores). Returns ``None`` when
+    there is no usable price (``None``, empty, or ``"0,00 €"``).
     """
     if not raw:
         return None
 
     low = raw.lower()
-    currency = "CHF" if "chf" in low else "EUR"
+    if "chf" in low:
+        currency = "CHF"
+    elif "usd" in low or "$" in low:
+        currency = "USD"
+    else:
+        currency = "EUR"
 
     # Strip everything except digits and the separators, then remove thousands
     # separators. Python's Unicode ``\s`` covers plain / NBSP / thin spaces.
@@ -186,8 +192,10 @@ def deal_info(
 
 
 def format_price(amount: float, currency: str) -> str:
-    """Format a per-booster amount for display: ``"4,16 €"`` / ``"5.00 CHF"``."""
+    """Format a per-booster amount: ``"4,16 €"`` / ``"5.00 CHF"`` / ``"$5.00"``."""
     s = f"{amount:.2f}"
     if currency == "EUR":
         return f"{s.replace('.', ',')} €"
+    if currency == "USD":
+        return f"${s}"
     return f"{s} {currency}"

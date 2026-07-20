@@ -1,8 +1,10 @@
 """Tests for the shared Shopify products.json helper.
 
-These lock in the two safety guards every Shopify site relies on: a page cap so
-a misbehaving endpoint can't spin an unbounded request loop, and a JSON-decode
-guard so a non-JSON body ends one collection cleanly instead of aborting the run.
+These lock in the three safety guards every Shopify site relies on: a page cap so
+a misbehaving endpoint can't spin an unbounded request loop, a JSON-decode guard
+so a non-JSON body ends one collection cleanly instead of aborting the run, and a
+non-object guard for valid JSON that isn't a products object. Plus the two URL
+shapes: a named collection, and the store-wide root catalogue (``handle=None``).
 """
 
 import json
@@ -19,9 +21,11 @@ class FakeScraper:
     def __init__(self, responses):
         self._responses = list(responses)
         self.calls = 0
+        self.urls = []
 
     def get(self, url):
         self.calls += 1
+        self.urls.append(url)
         return self._responses.pop(0)
 
 
@@ -50,6 +54,32 @@ def test_non_json_body_ends_collection_without_raising():
     products = list(iter_collection_products(scraper, "h"))
     assert scraper.calls == 1
     assert products == []
+
+
+def test_valid_json_that_is_not_an_object_ends_collection_without_raising():
+    # `null` / a bare array parses fine, so the JSONDecodeError guard never
+    # fires — without an explicit shape check .get would raise AttributeError
+    # out of fetch() and fail the whole site.
+    for body in ("null", "[]", '[{"id": 1}]'):
+        scraper = FakeScraper([body])
+        products = list(iter_collection_products(scraper, "h"))
+        assert scraper.calls == 1
+        assert products == []
+
+
+def test_no_handle_reads_the_store_wide_root_catalogue():
+    scraper = FakeScraper([_page(3)])
+    products = list(iter_collection_products(scraper))
+    assert len(products) == 3
+    assert scraper.urls == ["https://example.test/products.json?limit=250&page=1"]
+
+
+def test_handle_reads_that_collection():
+    scraper = FakeScraper([_page(3)])
+    list(iter_collection_products(scraper, "preorders"))
+    assert scraper.urls == [
+        "https://example.test/collections/preorders/products.json?limit=250&page=1"
+    ]
 
 
 def test_runaway_endpoint_is_bounded_by_max_pages():
