@@ -57,6 +57,13 @@ Full how-to with the field table: **`ADDING_A_SITE.md`**.
 
 Generic change detection (`scraper/diff.py`), gated by `config.ENABLED_EVENTS`:
 `NEW`, `PRICE_APPEARED`, `PRICE_CHANGED`, `PREORDER_OPEN`, `RELEASED`, `BACK_IN_STOCK`.
+**Only price *drops* alert** (`config.NOTIFY_PRICE_INCREASE = False`): the product was
+already alerted at the lower price, so a rise gives nothing new to act on, and a
+same-amount reformat (`29,90 €` → `29.90 €`, which a site can do to its whole catalogue
+at once) is pure noise. Detection stays unconditional — this is a *notification policy*,
+applied in `runner.py` next to the `ENABLED_EVENTS` filter via
+`diff.is_non_drop_price_change`. Only provable non-drops are suppressed (both prices
+parse, same currency); an unparseable string or a currency switch still alerts.
 **First-run seeding:** a site's first *real* run (no `state/<name>.json` yet) is
 silent — the runner saves the baseline snapshot but emits no events, so a brand-new
 site never floods Discord with its whole catalogue. Only genuine changes on later runs
