@@ -142,6 +142,13 @@ ENABLED_EVENTS: set[EventType] = {
     EventType.BACK_IN_STOCK,
 }
 
+# Should a price that did *not* drop still trigger a PRICE_CHANGED alert? No by
+# default: the product was already alerted at the lower price, so a rise adds
+# nothing to act on, and a same-amount reformat ("29,90 €" -> "29.90 €") is pure
+# noise. Only provable non-drops (both prices parse, same currency) are suppressed
+# — anything ambiguous still alerts. Price drops always alert.
+NOTIFY_PRICE_INCREASE = False
+
 # --- HTTP behaviour --------------------------------------------------------
 REQUEST_TIMEOUT = 15      # seconds per request
 RETRIES = 3               # retry attempts on 429/5xx

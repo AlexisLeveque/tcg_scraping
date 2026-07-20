@@ -76,6 +76,38 @@ def test_duplicate_product_across_pools_fires_once(tmp_path, monkeypatch):
     assert len(back_in_stock) == 1
 
 
+@pytest.mark.parametrize(
+    "notify_increase, expected",
+    [(False, 0), (True, 1)],
+)
+def test_runner_applies_price_increase_policy(
+    tmp_path, monkeypatch, notify_increase, expected
+):
+    """The runner must honour config.NOTIFY_PRICE_INCREASE: with it off a rise
+    alerts nothing, with it on the old behaviour is back. Without this, dropping
+    the filter from _run_one would go unnoticed."""
+    products = [
+        Product(
+            id="1",
+            name="Booster Pokémon",
+            url="http://stub/1",
+            price="39,99 €",
+            availability=Availability.IN_STOCK,
+        )
+    ]
+    _make_scraper(products)
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(config, "NOTIFY_PRICE_INCREASE", notify_increase)
+    StateStore(tmp_path).save(
+        STUB_NAME, {"1": {"price": "35,99 €", "availability": "in_stock"}}
+    )
+
+    result = run(config, sites=[STUB_NAME], dry_run=True)
+
+    changed = [e for e in result.events if e.type == EventType.PRICE_CHANGED]
+    assert len(changed) == expected
+
+
 def test_first_run_seeds_silently_then_alerts_on_change(tmp_path, monkeypatch):
     """A brand-new site's first real run must emit no events (otherwise it
     floods Discord with its whole catalogue), but still persist state so that
@@ -104,8 +136,9 @@ def test_first_run_seeds_silently_then_alerts_on_change(tmp_path, monkeypatch):
     assert first.events == []
     assert StateStore(tmp_path).has_state(STUB_NAME)
 
-    # Second run with a price change on product 1 -> exactly that one alert.
-    products[0].price = "39,99 €"
+    # Second run with a price *drop* on product 1 -> exactly that one alert.
+    # (A rise would be suppressed by config.NOTIFY_PRICE_INCREASE.)
+    products[0].price = "29,99 €"
     second = run(config, sites=[STUB_NAME], dry_run=False)
     changed = [e for e in second.events if e.type == EventType.PRICE_CHANGED]
     assert len(changed) == 1

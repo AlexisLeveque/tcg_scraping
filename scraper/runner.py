@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from . import alarm
 from .base import BaseScraper
 from .deals import deal_info
-from .diff import diff
+from .diff import diff, is_non_drop_price_change
 from .events import Event
 from .filters import detect_game, is_target
 from .http import HttpClient
@@ -108,7 +108,11 @@ def _run_one(
     if first_run:
         events: list[Event] = []
     else:
-        events = [e for e in diff(previous, kept) if e.type in config.ENABLED_EVENTS]
+        events = [
+            e for e in diff(previous, kept)
+            if e.type in config.ENABLED_EVENTS
+            and (config.NOTIFY_PRICE_INCREASE or not is_non_drop_price_change(e))
+        ]
 
     logger.info(
         "[%s] fetched %d, %d tracked, %d event(s)%s",

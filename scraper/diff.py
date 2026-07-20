@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import unicodedata
 
+from .deals import parse_price
 from .events import Event, EventType
 from .models import Availability, Product
 
@@ -27,6 +28,32 @@ def _has_price(price: str | None) -> bool:
     if "bientot" in norm or "disponible" in norm:
         return False
     return True
+
+
+def is_non_drop_price_change(event: Event) -> bool:
+    """True when ``event`` is a ``PRICE_CHANGED`` whose price provably did not drop.
+
+    Two cases give the reader nothing new to act on: a genuine rise (the product was
+    already alerted at the lower price) and a same-amount reformat — a site switching
+    ``"29,90 €"`` to ``"29.90 €"`` changes the string for its whole catalogue without
+    changing a single price.
+
+    Anything ambiguous (an unparseable price, a currency switch) is *not* provable, so
+    it returns False and the event still fires: we only ever drop a change we are sure
+    about. Used by the runner as a notification policy, alongside
+    ``config.ENABLED_EVENTS`` — detection itself stays unconditional.
+    """
+    if event.type is not EventType.PRICE_CHANGED or not event.previous:
+        return False
+    old = parse_price(event.previous.get("price"))
+    new = parse_price(event.product.price)
+    if old is None or new is None:
+        return False
+    old_amount, old_currency = old
+    new_amount, new_currency = new
+    if old_currency != new_currency:
+        return False
+    return new_amount >= old_amount
 
 
 def diff_product(previous: dict | None, product: Product) -> list[Event]:
