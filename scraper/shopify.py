@@ -18,8 +18,7 @@ them:
   (``null``, a bare array) parses fine and would then raise ``AttributeError``
   on ``.get`` out of ``fetch()``; it is caught and logged the same way.
 
-Each site keeps its own ``_parse_product`` — only the fetch/paginate/guard part
-is shared. Iterate the raw product dicts:
+Iterate the raw product dicts:
 
     for p in iter_collection_products(self, handle):   # one collection
         product = self._parse_product(p)
@@ -27,6 +26,19 @@ is shared. Iterate the raw product dicts:
 
     for p in iter_collection_products(self):           # whole catalogue
         ...
+
+The *field extraction* half is shared too, via :func:`parse_common_fields`:
+every Shopify store exposes the same product shape, so pulling ``id`` /
+``title`` / ``variants[0]`` / ``images[0]`` / ``handle`` out of it is identical
+work at every site, and so are the guards that make it safe (see that
+function's docstring). What legitimately differs per site — and stays in each
+site's own ``_parse_product`` — is the availability mapping (which wording or
+tag means "pre-order") and the release-date extraction::
+
+    f = parse_common_fields(p, self.base_url)
+    if f is None:
+        return None
+    return Product(..., availability=self._availability(f.available), ...)
 """
 
 from __future__ import annotations
@@ -34,8 +46,10 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Iterable
+from dataclasses import dataclass
 
 from .base import BaseScraper
+from .deals import parse_price
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +63,74 @@ PAGE_SIZE = 250
 # the endpoint ever ignores ?page and keeps returning a full page (WAF, edge
 # cache).
 MAX_PAGES = 20
+
+
+@dataclass
+class CommonFields:
+    """The site-agnostic half of a Shopify product, extracted and validated."""
+
+    id: str
+    title: str
+    url: str
+    price: str | None
+    available: bool
+    image_url: str | None
+    category: str
+    body_html: str
+
+
+def parse_common_fields(p: dict, base_url: str) -> CommonFields | None:
+    """Extract the fields every Shopify site reads, or ``None`` to skip ``p``.
+
+    Returns ``None`` — skip the product rather than emit junk — when:
+
+    - there is no ``id`` (nothing stable to dedup on), or
+    - there are no ``variants`` (malformed response; nothing to price), or
+    - there is no ``handle``. A missing/``null`` handle would build
+      ``/products/None`` or ``/products/``: a product that passes every other
+      guard and then alerts with a dead link, which is the worst outcome for a
+      hot pre-order the reader is trying to buy within minutes.
+
+    ``price`` is ``None`` unless the variant price parses to a positive amount.
+    A Shopify placeholder ``"0.00"`` is a truthy *string*, so a naive check
+    passes it through as ``"0.00 €"`` — which :func:`scraper.diff._has_price`
+    accepts as a real price (it only rejects empty / "n/a" / "bientôt"
+    wording) while :func:`scraper.deals.parse_price` rejects it. That split
+    fires a PRICE_APPEARED on the run the placeholder appears and a
+    PRICE_CHANGED "drop" when the real price lands, neither with a per-booster
+    line. Treating a non-positive price as "no price yet" keeps both engines
+    agreeing.
+
+    Availability wording and release-date extraction stay with the site: those
+    genuinely differ per store.
+    """
+    product_id = str(p.get("id") or "")
+    if not product_id:
+        return None
+    variants = p.get("variants") or []
+    if not variants:
+        return None
+    handle = p.get("handle")
+    if not handle:
+        return None
+    v = variants[0]
+
+    raw_price = v.get("price")
+    price = f"{raw_price} €" if raw_price and parse_price(str(raw_price)) else None
+
+    images = p.get("images") or []
+    image_url = images[0].get("src") if images else None
+
+    return CommonFields(
+        id=product_id,
+        title=(p.get("title") or "").strip(),
+        url=f"{base_url}/products/{handle}",
+        price=price,
+        available=bool(v.get("available")),
+        image_url=image_url,
+        category=p.get("product_type") or "",
+        body_html=p.get("body_html") or "",
+    )
 
 
 def iter_collection_products(
