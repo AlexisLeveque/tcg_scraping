@@ -1,0 +1,450 @@
+{
+  "products": [
+    {
+      "id": 10719833063757,
+      "title": "Mega Pack - Nuit Noire - ME05",
+      "handle": "mega-pack-nuit-noire-me05",
+      "body_html": "<div style=\"background: #fff; padding: 25px; border-radius: 16px; font-family: 'Inter', Segoe UI, Roboto, Helvetica, Arial, sans-serif; color: #1f2937; line-height: 1.6; border: 1px solid #f3f4f6; box-shadow: 0 10px 30px rgba(0,0,0,0.05); max-width: 600px; margin: 0 auto;\">\n<div style=\"display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;\">\n<span style=\"background: #eff6ff; color: #2563eb; padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; border: 1px solid #dbeafe;\"> 🇫🇷 Version Française </span> <span style=\"background: #fdf2f8; color: #db2777; padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; border: 1px solid #fbcfe8;\"> PRECOMMANDE</span>\n</div>\n<h1 style=\"margin: 0 0 10px; font-size: 24px; font-weight: 800; color: #111827; letter-spacing: -0.5px; line-height: 1.2;\">Mega Pack — Nuit Noire (ME05)<br><span style=\"color: #6b7280; font-size: 18px; font-weight: 500;\">JCC Pokémon</span>\n</h1>\n<p style=\"margin: 0 0 20px; font-size: 15px; color: #4b5563;\">Plongez dans les ténèbres avec le <strong>Mega Pack Ultimate Collector — Nuit Noire</strong>. Conçu spécialement pour les dresseurs et collectionneurs les plus exigeants, ce lot exceptionnel réunit les produits phares de la série <strong>ME05</strong>, l'extension spectaculaire centrée sur la puissance ténébreuse des Méga-Évolutions. Avec un total impressionnant de <strong>55 boosters</strong>, ce pack ultime est le moyen idéal pour sécuriser un maximum d'ouvertures et partir à la chasse aux cartes ultra-rares de l'extension.</p>\n<div style=\"display: flex; flex-direction: column; gap: 10px; margin-bottom: 25px;\">\n<div style=\"background: #fdf4ff; padding: 15px; border-radius: 10px; border-left: 4px solid #7c3aed; display: flex; align-items: start; gap: 12px;\">\n<span style=\"font-size: 20px; line-height: 1;\">📦</span>\n<div>\n<strong style=\"display: block; color: #111827; font-size: 14px;\">Contenu du Mega Pack (55 Boosters au total)</strong>\n<p style=\"margin: 5px 0 0; font-size: 13px; color: #4b5563;\">• <strong>1 Coffret Dresseur d'Élite (ETB)</strong> Nuit Noire (contenant 9 boosters et de nombreux accessoires).<br>• <strong>1 Display</strong> scellée de 36 boosters Nuit Noire.<br>• <strong>2 Tripacks</strong> Nuit Noire (chacun contenant 3 boosters, une pièce métallisée et 1 carte promo brillante).<br>• <strong>4 Boosters sous blister</strong> (Sleeved) Nuit Noire.<br>• Chaque booster inclut 10 cartes additionnelles et 1 carte à code pour le JCC Pokémon Live.</p>\n</div>\n</div>\n</div>\n</div>\n<style>\n    .sh-preorder-box {\n        background-color: #fffbeb; /* Fond ambre très clair */\n        border: 1px solid #fde68a; /* Bordure ambre claire */\n        border-radius: 12px;\n        padding: 20px;\n        margin: 20px 0;\n        font-family: inherit; /* Utilise la police de votre thème Shopify */\n        display: flex;\n        align-items: flex-start;\n        gap: 16px;\n        box-sizing: border-box;\n        color: #92400e;\n        line-height: 1.5;\n        box-shadow: 0 2px 4px rgba(0,0,0,0.05);\n    }\n\n    .sh-preorder-icon-wrapper {\n        flex-shrink: 0;\n        width: 40px;\n        height: 40px;\n        background-color: #fef3c7;\n        color: #d97706;\n        border-radius: 50%;\n        display: flex;\n        align-items: center;\n        justify-content: center;\n        margin-top: 2px;\n    }\n\n    .sh-preorder-icon-wrapper svg {\n        width: 24px;\n        height: 24px;\n    }\n\n    .sh-preorder-content {\n        flex: 1;\n    }\n\n    .sh-preorder-title {\n        font-size: 1.1em;\n        font-weight: 600;\n        margin-top: 0;\n        margin-bottom: 10px;\n        color: #78350f;\n    }\n\n    .sh-preorder-text p {\n        margin-top: 0;\n        margin-bottom: 10px;\n        font-size: 0.95em;\n    }\n\n    .sh-preorder-alert {\n        background-color: rgba(254, 243, 199, 0.6);\n        border: 1px solid rgba(253, 230, 138, 0.8);\n        padding: 12px 15px;\n        border-radius: 8px;\n        margin: 15px 0;\n        display: flex;\n        gap: 10px;\n        align-items: flex-start;\n    }\n\n    .sh-preorder-alert svg {\n        flex-shrink: 0;\n        width: 20px;\n        height: 20px;\n        color: #d97706;\n        margin-top: 2px;\n    }\n\n    .sh-preorder-alert p {\n        margin: 0 !important;\n        font-weight: 500;\n    }\n\n    /* Rendre la bulle responsive pour les mobiles */\n    @media (max-width: 500px) {\n        .sh-preorder-box {\n            flex-direction: column;\n            padding: 15px;\n            gap: 12px;\n        }\n    }\n</style>\n<div style=\"background: #fff; padding: 25px; border-radius: 16px; font-family: 'Inter', Segoe UI, Roboto, Helvetica, Arial, sans-serif; color: #1f2937; line-height: 1.6; border: 1px solid #f3f4f6; box-shadow: 0 10px 30px rgba(0,0,0,0.05); max-width: 600px; margin: 0 auto;\">\n<div class=\"sh-preorder-box\">\n<!-- Icône d'information -->\n<div class=\"sh-preorder-icon-wrapper\"><svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewbox=\"0 0 24 24\" stroke=\"currentColor\" stroke-width=\"2\">\n            <path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z\"></path>\n        </svg></div>\n<!-- Contenu texte -->\n<div class=\"sh-preorder-content\">\n<h3 class=\"sh-preorder-title\">Informations de précommande</h3>\n<div class=\"sh-preorder-text\">\n<p>L'envoi des précommandes s'effectuera progressivement à partir du <strong>17 juillet</strong>.</p>\n<div class=\"sh-preorder-alert\">\n<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewbox=\"0 0 24 24\" stroke=\"currentColor\">\n                    <path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z\"></path>\n                </svg>\n<p>Si vous souhaitez d'autres produits du site, <strong>merci de faire deux commandes séparées.</strong></p>\n</div>\n<p style=\"margin-bottom: 0;\">Dans le cas contraire, l'ensemble de votre commande sera expédié en une seule fois lorsque nous aurons réceptionné le stock pour l'article <strong>ME05 - Nuit Noire</strong> et que votre commande sera complète.</p>\n</div>\n</div>\n</div>\n<p style=\"margin: 0; font-size: 14px; text-align: center; color: #6b7280; font-style: italic;\">Produits officiels du JCC Pokémon, livrés neufs et scellés d'origine. Lot groupé exclusif.</p>\n</div>",
+      "published_at": "2026-06-24T15:28:09+02:00",
+      "created_at": "2026-06-24T15:06:04+02:00",
+      "updated_at": "2026-07-21T21:28:14+02:00",
+      "vendor": "Hikaru",
+      "product_type": "FR",
+      "tags": [
+        "Nuit Noire ME05",
+        "spo-cs-disabled",
+        "spo-default",
+        "spo-disabled",
+        "spo-notify-me-disabled"
+      ],
+      "variants": [
+        {
+          "id": 54157448053069,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": false,
+          "price": "334.90",
+          "grams": 300,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 10719833063757,
+          "created_at": "2026-06-24T15:06:04+02:00",
+          "updated_at": "2026-07-21T21:28:14+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 90407866499405,
+          "created_at": "2026-06-24T15:08:48+02:00",
+          "position": 1,
+          "updated_at": "2026-06-24T15:08:54+02:00",
+          "product_id": 10719833063757,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0798/3313/7485/files/bigpackme05.png?v=1782306534",
+          "width": 2048,
+          "height": 2048
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 10647981588813,
+      "title": "Bundle Pokémon - Nuit Noire - ME05",
+      "handle": "bundle-pokemon-nuit-noire-me05",
+      "body_html": "<div style=\"background: #fff; padding: 25px; border-radius: 16px; font-family: 'Inter', Segoe UI, Roboto, Helvetica, Arial, sans-serif; color: #1f2937; line-height: 1.6; border: 1px solid #f3f4f6; box-shadow: 0 10px 30px rgba(0,0,0,0.05); max-width: 600px; margin: 0 auto;\">\n<div style=\"display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;\">\n<span style=\"background: #eff6ff; color: #2563eb; padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; border: 1px solid #dbeafe;\"> 🇫🇷 Version Française </span> <span style=\"background: #fef2f2; color: #dc2626; padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; border: 1px solid #fee2e2;\"> PRECOMMANDE</span>\n</div>\n<h1 style=\"margin: 0 0 10px; font-size: 24px; font-weight: 800; color: #111827; letter-spacing: -0.5px; line-height: 1.2;\">Bundle 6 Boosters Nuit Noire<br><span style=\"color: #6b7280; font-size: 18px; font-weight: 500;\">ME05 — Le Règne des Ténèbres</span>\n</h1>\n<p style=\"margin: 0 0 20px; font-size: 15px; color: #4b5563;\">Le <strong>Booster Bundle Nuit Noire (ME05)</strong> est le format idéal pour les dresseurs souhaitant une ouverture rapide et efficace. Ce pack regroupe l'essentiel de l'extension pour maximiser vos chances de capturer les formes chromatiques et les puissantes Méga-Évolutions de ce set ténébreux.</p>\n<div style=\"display: flex; flex-direction: column; gap: 10px; margin-bottom: 25px;\">\n<div style=\"background: #f9fafb; padding: 12px 15px; border-radius: 10px; display: flex; align-items: start; gap: 12px;\">\n<span style=\"font-size: 20px; line-height: 1;\">🌑</span>\n<div>\n<strong style=\"display: block; color: #111827; font-size: 14px;\">Ouverture de 6 Boosters</strong>\n<p style=\"margin: 0; font-size: 13px; color: #4b5563;\">Contient <strong>6 boosters</strong> officiels de 10 cartes, offrant une excellente opportunité de débusquer <strong>Méga-Darkrai ex</strong> ou les versions <i>Illustration Rare</i>.</p>\n</div>\n</div>\n<div style=\"background: #f9fafb; padding: 12px 15px; border-radius: 10px; display: flex; align-items: start; gap: 12px;\">\n<span style=\"font-size: 20px; line-height: 1;\">🛡️</span>\n<div>\n<strong style=\"display: block; color: #111827; font-size: 14px;\">Format Compact</strong>\n<p style=\"margin: 0; font-size: 13px; color: #4b5563;\">Un conditionnement pratique et scellé, parfait pour les collectionneurs qui préfèrent un format plus léger qu'une display complète tout en conservant l'aspect \"boîte\".</p>\n</div>\n</div>\n</div>\n<div style=\"background: #f3f4f6; padding: 15px; border-radius: 12px; margin-bottom: 20px;\">\n<p style=\"margin: 0 0 5px; font-size: 12px; color: #6b7280; text-transform: uppercase; font-weight: bold; letter-spacing: 1px;\">Données Techniques</p>\n<p style=\"margin: 0; font-size: 14px; color: #111827;\"><strong>Série :</strong> Bloc Méga-Évolution (ME05)</p>\n<p style=\"margin: 0; font-size: 14px; color: #111827;\"><strong>Date de sortie :</strong> Juillet 2026</p>\n<p style=\"margin: 0; font-size: 14px; color: #111827;\"><strong>Contenu :</strong> 6 boosters (60 cartes au total)</p>\n<hr style=\"border: 0; border-top: 1px solid #e5e7eb; margin: 10px 0;\">\n<p style=\"margin: 0 0 5px; font-size: 12px; color: #6b7280; text-transform: uppercase; font-weight: bold; letter-spacing: 1px;\">Illustrateur</p>\n<p style=\"margin: 0; font-size: 14px; color: #111827;\"><i>Artistes multiples.</i></p>\n</div>\n<p style=\"margin: 0 0 10px; font-size: 14px; text-align: center; color: #6b7280; font-style: italic;\">Produit officiel Pokémon TCG, neuf et scellé.</p>\n<div style=\"border-top: 1px solid #f1f5f9; padding-top: 15px; text-align: center;\">\n<p style=\"margin: 0; font-size: 13px; color: #111827; font-weight: 600;\">💡 Nous pouvons réaliser l'art set si il y’a une commande de 4 boosters, uniquement selon la disponibilité des stocks.</p>\n</div>\n</div>\n<style>\n    .sh-preorder-box {\n        background-color: #fffbeb; /* Fond ambre très clair */\n        border: 1px solid #fde68a; /* Bordure ambre claire */\n        border-radius: 12px;\n        padding: 20px;\n        margin: 20px 0;\n        font-family: inherit; /* Utilise la police de votre thème Shopify */\n        display: flex;\n        align-items: flex-start;\n        gap: 16px;\n        box-sizing: border-box;\n        color: #92400e;\n        line-height: 1.5;\n        box-shadow: 0 2px 4px rgba(0,0,0,0.05);\n    }\n\n    .sh-preorder-icon-wrapper {\n        flex-shrink: 0;\n        width: 40px;\n        height: 40px;\n        background-color: #fef3c7;\n        color: #d97706;\n        border-radius: 50%;\n        display: flex;\n        align-items: center;\n        justify-content: center;\n        margin-top: 2px;\n    }\n\n    .sh-preorder-icon-wrapper svg {\n        width: 24px;\n        height: 24px;\n    }\n\n    .sh-preorder-content {\n        flex: 1;\n    }\n\n    .sh-preorder-title {\n        font-size: 1.1em;\n        font-weight: 600;\n        margin-top: 0;\n        margin-bottom: 10px;\n        color: #78350f;\n    }\n\n    .sh-preorder-text p {\n        margin-top: 0;\n        margin-bottom: 10px;\n        font-size: 0.95em;\n    }\n\n    .sh-preorder-alert {\n        background-color: rgba(254, 243, 199, 0.6);\n        border: 1px solid rgba(253, 230, 138, 0.8);\n        padding: 12px 15px;\n        border-radius: 8px;\n        margin: 15px 0;\n        display: flex;\n        gap: 10px;\n        align-items: flex-start;\n    }\n\n    .sh-preorder-alert svg {\n        flex-shrink: 0;\n        width: 20px;\n        height: 20px;\n        color: #d97706;\n        margin-top: 2px;\n    }\n\n    .sh-preorder-alert p {\n        margin: 0 !important;\n        font-weight: 500;\n    }\n\n    /* Rendre la bulle responsive pour les mobiles */\n    @media (max-width: 500px) {\n        .sh-preorder-box {\n            flex-direction: column;\n            padding: 15px;\n            gap: 12px;\n        }\n    }\n</style>\n<div class=\"sh-preorder-box\">\n<!-- Icône d'information -->\n<div class=\"sh-preorder-icon-wrapper\"><svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewbox=\"0 0 24 24\" stroke=\"currentColor\" stroke-width=\"2\">\n            <path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z\"></path>\n        </svg></div>\n<!-- Contenu texte -->\n<div class=\"sh-preorder-content\">\n<h3 class=\"sh-preorder-title\">Informations de précommande</h3>\n<div class=\"sh-preorder-text\">\n<p>L'envoi des précommandes s'effectuera progressivement à partir du <strong>17 juillet</strong>.</p>\n<div class=\"sh-preorder-alert\">\n<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewbox=\"0 0 24 24\" stroke=\"currentColor\">\n                    <path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z\"></path>\n                </svg>\n<p>Si vous souhaitez d'autres produits du site, <strong>merci de faire deux commandes séparées.</strong></p>\n</div>\n<p style=\"margin-bottom: 0;\">Dans le cas contraire, l'ensemble de votre commande sera expédié en une seule fois lorsque nous aurons réceptionné le stock pour l'article <strong>ME05 - Nuit Noire</strong> et que votre commande sera complète.</p>\n</div>\n</div>\n</div>",
+      "published_at": "2026-05-04T09:24:04+02:00",
+      "created_at": "2026-05-04T09:22:42+02:00",
+      "updated_at": "2026-07-21T21:28:14+02:00",
+      "vendor": "Hikaru",
+      "product_type": "FR",
+      "tags": [
+        "Nuit Noire ME05",
+        "spo-cs-disabled",
+        "spo-default",
+        "spo-disabled",
+        "spo-notify-me-disabled"
+      ],
+      "variants": [
+        {
+          "id": 53828724588877,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "54.90",
+          "grams": 500,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 10647981588813,
+          "created_at": "2026-05-04T09:22:43+02:00",
+          "updated_at": "2026-07-21T21:28:14+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 86876352512333,
+          "created_at": "2026-05-04T09:23:41+02:00",
+          "position": 1,
+          "updated_at": "2026-05-04T09:23:46+02:00",
+          "product_id": 10647981588813,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0798/3313/7485/files/BundleNuitNoire.png?v=1777879426",
+          "width": 2048,
+          "height": 2048
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 10640469950797,
+      "title": "Coffret Collection premium - Méga-ZYGARDE ex - Équilibre Parfait - ME03",
+      "handle": "coffret-collection-premium-mega-zygarde-ex-equilibre-parfait-me03",
+      "body_html": "<div style=\"background: #fff; padding: 25px; border-radius: 16px; font-family: 'Inter', Segoe UI, Roboto, Helvetica, Arial, sans-serif; color: #1f2937; line-height: 1.6; border: 1px solid #f3f4f6; box-shadow: 0 10px 30px rgba(0,0,0,0.05); max-width: 600px; margin: 0 auto;\">\n<div style=\"display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;\">\n<span style=\"background: #eff6ff; color: #2563eb; padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; border: 1px solid #dbeafe;\"> 🇫🇷 Version Française </span> <span style=\"background: #fdf2f8; color: #db2777; padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; border: 1px solid #fbcfe8;\"> Collection Premium </span>\n</div>\n<h1 style=\"margin: 0 0 10px; font-size: 24px; font-weight: 800; color: #111827; letter-spacing: -0.5px; line-height: 1.2;\">Méga-Zygarde ex — Collection Premium<br><span style=\"color: #6b7280; font-size: 18px; font-weight: 500;\">Équilibre Parfait — ME03</span>\n</h1>\n<p style=\"margin: 0 0 20px; font-size: 15px; color: #4b5563;\">Le <strong>Coffret Collection Premium Méga-Zygarde Ex</strong> est un produit exceptionnel conçu pour tous les passionnés du JCC Pokémon. Ce coffret premium ne se contente pas d'être esthétique : il offre une véritable valeur stratégique grâce à ses boosters et une dimension unique d'exposition avec sa carte lenticulaire grand format.</p>\n<div style=\"display: flex; flex-direction: column; gap: 10px; margin-bottom: 25px;\">\n<div style=\"background: #f9fafb; padding: 12px 15px; border-radius: 10px; display: flex; align-items: start; gap: 12px;\">\n<span style=\"font-size: 20px; line-height: 1;\">🟢</span>\n<div>\n<strong style=\"display: block; color: #111827; font-size: 14px;\">Carte Promo Brillante</strong>\n<p style=\"margin: 0; font-size: 13px; color: #4b5563;\">Mettez la main sur la carte exclusive de <strong>Méga-Zygarde-ex</strong>, une pièce rare et visuellement impressionnante pour renforcer votre deck ou votre collection.</p>\n</div>\n</div>\n<div style=\"background: #f9fafb; padding: 12px 15px; border-radius: 10px; display: flex; align-items: start; gap: 12px;\">\n<span style=\"font-size: 20px; line-height: 1;\">🌀</span>\n<div>\n<strong style=\"display: block; color: #111827; font-size: 14px;\">Technologie Lenticulaire</strong>\n<p style=\"margin: 0; font-size: 13px; color: #4b5563;\">Le coffret inclut une <strong>carte grand format (Jumbo) lenticulaire</strong>, créant un effet de profondeur saisissant idéal pour être exposé.</p>\n</div>\n</div>\n<div style=\"background: #f9fafb; padding: 12px 15px; border-radius: 10px; display: flex; align-items: start; gap: 12px;\">\n<span style=\"font-size: 20px; line-height: 1;\">📦</span>\n<div>\n<strong style=\"display: block; color: #111827; font-size: 14px;\">Sélection de Boosters</strong>\n<p style=\"margin: 0; font-size: 13px; color: #4b5563;\"><strong>8 boosters</strong> de 10 cartes (incluant un panachage des extensions <i>Équilibre Parfait</i>, <i>Flammes Fantasmagoriques</i> et <i>Évolutions à Paldea</i>).</p>\n</div>\n</div>\n</div>\n<div style=\"background: #f3f4f6; padding: 15px; border-radius: 12px; margin-bottom: 20px; border: 1px solid #e5e7eb;\">\n<p style=\"margin: 0 0 5px; font-size: 12px; color: #6b7280; text-transform: uppercase; font-weight: bold; letter-spacing: 1px;\">Données Techniques</p>\n<p style=\"margin: 0; font-size: 14px; color: #111827;\"><strong>Contenu :</strong> 1 Carte Promo Brillante + 1 Carte Jumbo Lenticulaire + 1 Autocollant + 8 Boosters</p>\n<p style=\"margin: 0; font-size: 14px; color: #111827;\"><strong>Date de sortie :</strong> Mai 2026</p>\n<br>\n</div>\n</div>",
+      "published_at": "2026-04-27T10:41:53+02:00",
+      "created_at": "2026-04-27T10:29:49+02:00",
+      "updated_at": "2026-07-21T21:28:14+02:00",
+      "vendor": "Hikaru",
+      "product_type": "M3 FR",
+      "tags": [
+        "Bundle",
+        "bundle Pokémon",
+        "Equilibre parfait",
+        "ME03",
+        "pokemon",
+        "spo-cs-disabled",
+        "spo-default",
+        "spo-disabled",
+        "spo-notify-me-disabled"
+      ],
+      "variants": [
+        {
+          "id": 53786349437261,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "59.90",
+          "grams": 400,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 10640469950797,
+          "created_at": "2026-04-27T10:29:50+02:00",
+          "updated_at": "2026-07-21T21:28:14+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 86472442118477,
+          "created_at": "2026-04-27T10:36:28+02:00",
+          "position": 1,
+          "updated_at": "2026-04-27T10:36:33+02:00",
+          "product_id": 10640469950797,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0798/3313/7485/files/CoffretCollectionpremium-Mega-ZYGARDEex-EquilibreParfait-ME03.png?v=1777278993",
+          "width": 2048,
+          "height": 2048
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 9731469115725,
+      "title": "Display Pokémon - Evolution à Paldea - EV02 - Français",
+      "handle": "display-pokemon-evolution-a-paldea-ev02-francais",
+      "body_html": "<div style=\"background-color: #ffffff; padding: 25px; font-family: 'Segoe UI',Roboto,sans-serif; color: #333; line-height: 1.6; border-radius: 8px;\">\n<p style=\"font-size: 16px; font-weight: bold; margin-bottom: 15px; text-align: center;\">🍃 Display Booster – Écarlate &amp; Violet : Évolutions à Paldea</p>\n<p style=\"text-align: center;\">Plongez dans la deuxième extension Écarlate &amp; Violet avec ce <strong>display scellé de 36 boosters Évolutions à Paldea</strong> (version FR). Idéal pour faire le plein de cartes EX Téracristal et nouvelles évolutions Paldea !</p>\n<p style=\"text-align: center;\">Contenu du display :</p>\n<ul style=\"margin: 10px 0 0 20px;\">\n<li>\n<strong>36 boosters</strong> Évolutions à Paldea (10 cartes + 1 énergie chacune)</li>\n<li>Chaque booster contient au moins 3 cartes holo (système double rare)</li>\n<li>Chances d’obtenir des <em>Pokémon ex</em> Téracristal, <em>Illustration Rare</em> et <em>Hyper Rare</em>\n</li>\n<li>Boîte présentoir officielle, parfaite pour l’ouverture ou l’exposition</li>\n</ul>\n<p style=\"margin-top: 15px; text-align: center;\">✨ Parfait pour booster vos decks, compléter votre collection et tenter les meilleures raretés de Paldea !</p>\n<table style=\"width: 100%; border-collapse: separate; border-spacing: 0; border-radius: 8px; overflow: hidden; margin-top: 30px; border: 1px solid #ccc;\">\n<tbody>\n<tr style=\"background-color: #f8f8f8;\">\n<td style=\"padding: 10px; border-bottom: 1px solid #ddd;\"><strong>Produit</strong></td>\n<td style=\"padding: 10px; border-bottom: 1px solid #ddd;\">Display 36 Boosters – Évolutions à Paldea</td>\n</tr>\n<tr>\n<td style=\"padding: 10px; border-bottom: 1px solid #ddd;\"><strong>Extension</strong></td>\n<td style=\"padding: 10px; border-bottom: 1px solid #ddd;\">Écarlate &amp; Violet • Évolutions à Paldea (EV02)</td>\n</tr>\n<tr style=\"background-color: #f8f8f9;\">\n<td style=\"padding: 10px; border-bottom: 1px solid #ddd;\"><strong>Langue</strong></td>\n<td style=\"padding: 10px; border-bottom: 1px solid #ddd;\">Français</td>\n</tr>\n<tr>\n<td style=\"padding: 10px; border-bottom: 1px solid #ddd;\"><strong>Condition</strong></td>\n<td style=\"padding: 10px; border-bottom: 1px solid #ddd;\">Neuf – Scellé usine</td>\n</tr>\n</tbody>\n</table>\n</div>",
+      "published_at": "2024-09-01T17:16:13+02:00",
+      "created_at": "2024-09-01T17:16:13+02:00",
+      "updated_at": "2026-07-21T21:28:14+02:00",
+      "vendor": "Hikaru",
+      "product_type": "FR",
+      "tags": [
+        "Display Pokémon - Evolution à Paldea - EV02 - Français",
+        "spo-cs-disabled",
+        "spo-default",
+        "spo-disabled",
+        "spo-notify-me-disabled"
+      ],
+      "variants": [
+        {
+          "id": 50136181506381,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": false,
+          "price": "249.90",
+          "grams": 700,
+          "compare_at_price": null,
+          "position": 2,
+          "product_id": 9731469115725,
+          "created_at": "2024-09-01T17:16:14+02:00",
+          "updated_at": "2026-07-21T21:28:14+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 71322268795213,
+          "created_at": "2025-09-05T11:17:30+02:00",
+          "position": 1,
+          "updated_at": "2025-09-05T11:17:35+02:00",
+          "product_id": 9731469115725,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0798/3313/7485/files/Display_Pokemon_-_Evolution_a_Paldea_-_EV02_-_Francais.png?v=1757063855",
+          "width": 2048,
+          "height": 2048
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 10727714980173,
+      "title": "Promo Weekly Shonen Jump (P-159) - Luffy 29th Anniversary - One Piece Card Game",
+      "handle": "promo-weekly-shonen-jump-p-159-luffy-29th-anniversary-one-piece-card-game",
+      "body_html": "<div style=\"background: #fff; padding: 25px; border-radius: 16px; font-family: 'Inter', Segoe UI, Roboto, Helvetica, Arial, sans-serif; color: #1f2937; line-height: 1.6; border: 1px solid #f3f4f6; box-shadow: 0 10px 30px rgba(0,0,0,0.05); max-width: 600px; margin: 0 auto;\">\n  <div style=\"display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;\">\n    <span style=\"background: #eff6ff; color: #2563eb; padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; border: 1px solid #dbeafe;\"> 🇯🇵 Version Japonaise </span>\n    <span style=\"background: #fdf2f8; color: #db2777; padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; border: 1px solid #fbcfe8;\"> Carte Promotionnelle </span>\n    <span style=\"background: #fffbeb; color: #b45309; padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; border: 1px solid #fef3c7;\"> LIMITE 10 par COMMANDE <strong style=\"display: block; color: #111827; font-size: 14px; text-decoration: underline;\">Expédition fin Décembre</strong></span>\n  </div>\n\n  <h1 style=\"margin: 0 0 10px; font-size: 24px; font-weight: 800; color: #111827; letter-spacing: -0.5px; line-height: 1.2;\">\n    One Piece Card Game — Luffy 29th Anniversary<br>\n    <span style=\"color: #6b7280; font-size: 18px; font-weight: 500;\">Promo Weekly Shonen Jump (P-159)</span>\n  </h1>\n\n  <p style=\"margin: 0 0 20px; font-size: 15px; color: #4b5563;\">\n    Célébrez un jalon historique avec cette superbe carte promotionnelle. Éditée spécialement pour fêter le 29ème anniversaire de la parution de One Piece dans le célèbre magazine <em>Weekly Shonen Jump</em>, cette carte exclusive met en vedette <strong>Monkey D. Luffy</strong>. Arborant un casque viking et dévorant un gigantesque morceau de viande, l'illustration immersive nous plonge en plein cœur de l'ambiance de l'arc Elbaf. Une pépite redoutable sur le terrain et magnifique dans un classeur !\n  </p>\n\n  <div style=\"display: flex; flex-direction: column; gap: 10px; margin-bottom: 25px;\">\n\n    <div style=\"background: #fef2f2; padding: 15px; border-radius: 10px; border-left: 4px solid #dc2626; display: flex; align-items: start; gap: 12px;\">\n      <span style=\"font-size: 20px; line-height: 1;\">⚠️</span>\n      <div>\n        <strong style=\"display: block; color: #111827; font-size: 14px;\">Précommande — Set Holo + Non Holo (Expédition fin Décembre)</strong>\n\n        <p style=\"margin: 5px 0 0; font-size: 13px; color: #4b5563;\">\n          Le set complet vendu par Hikaru est la <strong>version japonaise officielle</strong>. Il contient <strong>4 cartes version normale</strong> et <strong>4 cartes version Deluxe avec finition spéciale holo</strong>.\n        </p>\n\n        <p style=\"margin: 8px 0 0; font-size: 13px; color: #4b5563;\">\n          📦 <strong>Expédition prévue fin Décembre.</strong> L'ensemble du set est imprimé par <strong>Bandai</strong> et sa sortie est prévue fin Décembre.\n        </p>\n\n        <div style=\"background: #fff7ed; padding: 14px; border-radius: 10px; border-left: 4px solid #f97316; margin-top: 15px;\">\n          <strong style=\"display: block; color: #111827; font-size: 14px;\">ℹ️ Mise au point importante sur la Luffy P-159</strong>\n\n          <p style=\"margin: 6px 0 0; font-size: 13px; color: #4b5563;\">\n            Attention, certaines informations qui circulent sur la <strong>Luffy P-159</strong> sont fausses.\n          </p>\n\n          <p style=\"margin: 8px 0 0; font-size: 13px; color: #4b5563;\">\n            La carte <strong>Normal Version / non holo</strong> du set <strong>Premium Card Collection -29th Anniversary Edition-</strong> est bien la même carte que celle offerte avec le <strong>Weekly Shonen Jump Issue 33</strong>. Ce n’est pas une version “For Asia” différente : le site officiel One Piece Card Game indique clairement que la Normal Version est <em>“the same bonus item that came with Weekly Shonen Jump Issue 33”</em>.\n          </p>\n\n          <p style=\"margin: 8px 0 0; font-size: 13px; color: #4b5563;\">\n            Le set complet vendu par Hikaru est la <strong>version japonaise</strong> et contient donc :\n          </p>\n\n          <p style=\"margin: 8px 0 0; font-size: 13px; color: #4b5563;\">\n            • <strong>4 cartes version normale</strong>, identiques à la carte du Shonen Jump physique ;<br>\n            • <strong>4 cartes version Deluxe</strong>, avec une finition spéciale holo.\n          </p>\n\n          <p style=\"margin: 8px 0 0; font-size: 13px; color: #4b5563;\">\n            Ce set était accessible en précommande via <strong>Jump+</strong>, la version numérique du <strong>Weekly Shonen Jump</strong>, pour les abonnés éligibles.\n          </p>\n\n          <p style=\"margin: 8px 0 0; font-size: 13px; color: #4b5563;\">\n            Il ne faut donc pas présenter la carte normale comme une édition différente : la différence concerne uniquement la <strong>version Deluxe</strong>, qui possède une finition spéciale.\n          </p>\n        </div>\n\n        <h3 style=\"color: #1f2937; font-family: Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;\">\n          <span>📦 Conditions de précommande</span>\n        </h3>\n\n        <p class=\"isSelectedEnd\">\n          <span style=\"color: #1f2937; font-family: Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;\">En validant cette précommande, vous réservez votre exemplaire de manière </span><strong style=\"color: #1f2937; font-family: Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;\"><span>ferme et définitive</span></strong><span style=\"color: #1f2937; font-family: Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;\">. </span><strong style=\"color: #1f2937; font-family: Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;\"><span>Aucune annulation, modification ou demande de remboursement ne pourra être acceptée</span></strong><span style=\"color: #1f2937; font-family: Inter, Segoe UI, Roboto, Helvetica, Arial, sans-serif;\"> après validation de la commande jusqu'à l'expédition.</span>\n        </p>\n\n        <p class=\"isSelectedEnd\" style=\"color: #1f2937; font-family: Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;\">\n          <span>Chez Hikaru Distribution, nous avons fait le choix de proposer </span><strong><span>le meilleur tarif possible au moment de l'ouverture des précommandes</span></strong><span>, en nous basant sur nos coûts d'approvisionnement et les informations disponibles à cet instant.</span>\n        </p>\n\n        <p class=\"isSelectedEnd\" style=\"color: #1f2937; font-family: Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;\">\n          <span>Le marché des cartes et produits de collection étant particulièrement dynamique, </span><strong><span>le prix peut évoluer jusqu'à la sortie officielle</span></strong><span>, aussi bien </span><strong><span>à la hausse qu'à la baisse</span></strong><span>. Ces variations peuvent être liées aux allocations, aux réimpressions, au taux de change, aux coûts d'importation ou encore à l'évolution de la demande.</span>\n        </p>\n\n        <p class=\"isSelectedEnd\" style=\"color: #1f2937; font-family: Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;\">\n          <span>En réservant dès aujourd'hui, vous bénéficiez du </span><strong><span>prix affiché au moment de votre commande</span></strong><span>, qui restera inchangé, quelle que soit l'évolution du marché par la suite. De la même manière, si le prix venait à baisser avant la sortie, </span><strong><span>aucun ajustement tarifaire ou remboursement de la différence ne pourra être effectué</span></strong><span>.</span>\n        </p>\n\n        <p style=\"color: #1f2937; font-family: Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;\">\n          <span>Merci de votre compréhension et de votre confiance.</span>\n        </p>\n      </div>\n    </div>\n\n    <div style=\"background: #fdf4ff; padding: 15px; border-radius: 10px; border-left: 4px solid #7c3aed; display: flex; align-items: start; gap: 12px;\">\n      <span style=\"font-size: 20px; line-height: 1;\">☠️</span>\n      <div>\n        <strong style=\"display: block; color: #111827; font-size: 14px;\">Détails de la Carte</strong>\n        <p style=\"margin: 5px 0 0; font-size: 13px; color: #4b5563;\">\n          • <strong>Jeu :</strong> One Piece Card Game<br>\n          • <strong>Événement :</strong> 29ème Anniversaire (Promo Weekly Shonen Jump)<br>\n          • <strong>Numéro de carte :</strong> P-159<br>\n          • <strong>Caractéristiques :</strong> Carte de type Rouge (Cost 4, Power 5000, Counter +2000).<br>\n          • <strong>Tags :</strong> Elbaf / Quatre Empereurs / Équipage du Chapeau de Paille.\n        </p>\n        <p style=\"margin: 5px 0 0; font-size: 13px; color: #4b5563;\">Cartes uniquement, le livret n'est pas fourni.</p>\n      </div>\n    </div>\n\n  </div>\n\n  <p style=\"margin: 0; font-size: 14px; text-align: center; color: #6b7280; font-style: italic;\">\n    Produit officiel One Piece Card Game (Import Japon), idéal pour compléter votre collection.\n  </p>\n</div>",
+      "published_at": "2026-07-02T06:32:27+02:00",
+      "created_at": "2026-07-02T06:31:20+02:00",
+      "updated_at": "2026-07-21T21:13:27+02:00",
+      "vendor": "Hikaru",
+      "product_type": "",
+      "tags": [
+        "One piece",
+        "One Piece TCG",
+        "pre-order",
+        "spo-cs-disabled",
+        "spo-default",
+        "spo-disabled",
+        "spo-notify-me-disabled"
+      ],
+      "variants": [
+        {
+          "id": 54195356467533,
+          "title": "Set 1 Holo Deluxe + 1 Non Holo",
+          "option1": "Set 1 Holo Deluxe + 1 Non Holo",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": {
+            "id": 91153094508877,
+            "product_id": 10727714980173,
+            "position": 3,
+            "created_at": "2026-07-06T18:59:35+02:00",
+            "updated_at": "2026-07-06T18:59:40+02:00",
+            "alt": null,
+            "width": 2048,
+            "height": 2048,
+            "src": "https://cdn.shopify.com/s/files/1/0798/3313/7485/files/ONE_PIECE_Luffy_P-159_29th_Anniversary_d41bf756-a518-4492-9507-a9dbedf14954.png?v=1783357180",
+            "variant_ids": [
+              54195356467533
+            ]
+          },
+          "available": true,
+          "price": "14.90",
+          "grams": 10,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 10727714980173,
+          "created_at": "2026-07-02T06:40:13+02:00",
+          "updated_at": "2026-07-21T21:13:27+02:00"
+        },
+        {
+          "id": 54224867361101,
+          "title": "Set 4 Holo Deluxe + 4 Non Holo",
+          "option1": "Set 4 Holo Deluxe + 4 Non Holo",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": {
+            "id": 91153090576717,
+            "product_id": 10727714980173,
+            "position": 2,
+            "created_at": "2026-07-06T18:59:05+02:00",
+            "updated_at": "2026-07-06T18:59:10+02:00",
+            "alt": null,
+            "width": 2048,
+            "height": 2048,
+            "src": "https://cdn.shopify.com/s/files/1/0798/3313/7485/files/ONE_PIECE_Luffy_P-159_29th_Anniversary_2.png?v=1783357150",
+            "variant_ids": [
+              54224867361101
+            ]
+          },
+          "available": false,
+          "price": "49.90",
+          "grams": 10,
+          "compare_at_price": null,
+          "position": 2,
+          "product_id": 10727714980173,
+          "created_at": "2026-07-06T17:53:28+02:00",
+          "updated_at": "2026-07-21T21:13:27+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 91010958786893,
+          "created_at": "2026-07-02T06:31:55+02:00",
+          "position": 1,
+          "updated_at": "2026-07-02T06:31:59+02:00",
+          "product_id": 10727714980173,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0798/3313/7485/files/weeklyshonenjump29thonepiece.png?v=1782966719",
+          "width": 2048,
+          "height": 2048
+        },
+        {
+          "id": 91153090576717,
+          "created_at": "2026-07-06T18:59:05+02:00",
+          "position": 2,
+          "updated_at": "2026-07-06T18:59:10+02:00",
+          "product_id": 10727714980173,
+          "variant_ids": [
+            54224867361101
+          ],
+          "src": "https://cdn.shopify.com/s/files/1/0798/3313/7485/files/ONE_PIECE_Luffy_P-159_29th_Anniversary_2.png?v=1783357150",
+          "width": 2048,
+          "height": 2048
+        },
+        {
+          "id": 91153094508877,
+          "created_at": "2026-07-06T18:59:35+02:00",
+          "position": 3,
+          "updated_at": "2026-07-06T18:59:40+02:00",
+          "product_id": 10727714980173,
+          "variant_ids": [
+            54195356467533
+          ],
+          "src": "https://cdn.shopify.com/s/files/1/0798/3313/7485/files/ONE_PIECE_Luffy_P-159_29th_Anniversary_d41bf756-a518-4492-9507-a9dbedf14954.png?v=1783357180",
+          "width": 2048,
+          "height": 2048
+        }
+      ],
+      "options": [
+        {
+          "name": "Versions",
+          "position": 1,
+          "values": [
+            "Set 1 Holo Deluxe + 1 Non Holo",
+            "Set 4 Holo Deluxe + 4 Non Holo"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 10664009793869,
+      "title": "DISPLAY ONE PIECE CARD GAME - Paramount War - OP-02 - JAPONAIS",
+      "handle": "paramount-war-op-02-display-one-piece-japonais",
+      "body_html": "<div style=\"background: #fff; padding: 25px; border-radius: 16px; font-family: 'Inter', Segoe UI, Roboto, Helvetica, Arial, sans-serif; color: #1f2937; line-height: 1.6; border: 1px solid #f3f4f6; box-shadow: 0 10px 30px rgba(0,0,0,0.05); max-width: 600px; margin: 0 auto;\">\n  <div style=\"display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;\">\n    <span style=\"background: #fff1f2; color: #e11d48; padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; border: 1px solid #fecdd3;\"> 🇯🇵 Version Japonaise </span>\n    <span style=\"background: #111827; color: #f9fafb; padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; border: 1px solid #374151;\"> Display Scellée </span>\n  </div>\n\n  <h1 style=\"margin: 0 0 10px; font-size: 24px; font-weight: 800; color: #111827; letter-spacing: -0.5px; line-height: 1.2;\">\n    Display Paramount War (OP-02)<br>\n    <span style=\"color: #6b7280; font-size: 18px; font-weight: 500;\">One Piece Card Game — 頂上決戦</span>\n  </h1>\n\n  <p style=\"margin: 0 0 20px; font-size: 15px; color: #4b5563;\">\n    Revivez l'intensité dramatique de la Guerre au Sommet avec la <strong>Display OP-02</strong>. Cette extension majeure se concentre sur l'arc légendaire de Marineford, mettant en lumière les affrontements titanesques entre l'Équipage de Barbe Blanche et la Marine. Ce boîtier scellé est indispensable pour les collectionneurs cherchant à obtenir les cartes alternatives de <strong>Portgas.D.Ace</strong> ou de <strong>Edward Newgate</strong>.\n  </p>\n\n  <div style=\"display: flex; flex-direction: column; gap: 10px; margin-bottom: 25px;\">\n    <div style=\"background: #f9fafb; padding: 12px 15px; border-radius: 10px; border-left: 4px solid #e11d48; display: flex; align-items: start; gap: 12px;\">\n      <span style=\"font-size: 20px; line-height: 1;\">⬛</span>\n      <div>\n        <strong style=\"display: block; color: #111827; font-size: 14px;\">L'arrivée de la couleur Noire</strong>\n        <p style=\"margin: 0; font-size: 13px; color: #4b5563;\">\n          Cette série marque l'introduction de la couleur <strong>Noire</strong> dans le jeu, apportant de nouvelles mécaniques de contrôle basées sur le coût des personnages.\n        </p>\n      </div>\n    </div>\n\n    <div style=\"background: #f9fafb; padding: 12px 15px; border-radius: 10px; border-left: 4px solid #e11d48; display: flex; align-items: start; gap: 12px;\">\n      <span style=\"font-size: 20px; line-height: 1;\">📦</span>\n      <div>\n        <strong style=\"display: block; color: #111827; font-size: 14px;\">Format de la Boîte</strong>\n        <p style=\"margin: 0; font-size: 13px; color: #4b5563;\">\n          Contient <strong>24 boosters</strong> scellés, chacun renfermant 6 cartes. Ce format japonais est idéal pour optimiser vos chances de trouver des cartes <i>Parallel Rare</i> et des <i>Super Rares</i>.\n        </p>\n      </div>\n    </div>\n\n    <div style=\"background: #f9fafb; padding: 12px 15px; border-radius: 10px; border-left: 4px solid #e11d48; display: flex; align-items: start; gap: 12px;\">\n      <span style=\"font-size: 20px; line-height: 1;\">🛡️</span>\n      <div>\n        <strong style=\"display: block; color: #111827; font-size: 14px;\">Garantie Scellée</strong>\n        <p style=\"margin: 0; font-size: 13px; color: #4b5563;\">\n          Produit livré dans son emballage d'origine scellé par Bandai, assurant que les boosters n'ont été ni pesés ni triés.\n        </p>\n      </div>\n    </div>\n  </div>\n\n  <p style=\"margin: 0; font-size: 14px; text-align: center; color: #6b7280; font-style: italic;\">\n    Produit officiel One Piece Card Game (Bandai), neuf et scellé.\n  </p>\n</div>",
+      "published_at": "2026-05-21T17:17:22+02:00",
+      "created_at": "2026-05-15T11:08:44+02:00",
+      "updated_at": "2026-07-21T21:13:27+02:00",
+      "vendor": "Hikaru",
+      "product_type": "One Piece",
+      "tags": [
+        "display",
+        "One piece",
+        "One Piece TCG",
+        "spo-cs-disabled",
+        "spo-default",
+        "spo-disabled",
+        "spo-notify-me-disabled"
+      ],
+      "variants": [
+        {
+          "id": 53915771175245,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": false,
+          "price": "149.90",
+          "grams": 340,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 10664009793869,
+          "created_at": "2026-05-15T11:08:44+02:00",
+          "updated_at": "2026-07-21T21:13:27+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 87599511306573,
+          "created_at": "2026-05-15T11:11:58+02:00",
+          "position": 1,
+          "updated_at": "2026-05-15T11:12:02+02:00",
+          "product_id": 10664009793869,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0798/3313/7485/files/ParamountWar_OP-02_DisplayOnePieceJaponais.png?v=1778836322",
+          "width": 2048,
+          "height": 2048
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    }
+  ]
+}
