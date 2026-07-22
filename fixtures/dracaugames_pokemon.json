@@ -1,0 +1,464 @@
+{
+  "products": [
+    {
+      "id": 15513330254164,
+      "title": "Pokémon - Display de 36 Boosters ME05 - Méga-Évolution : Nuit Noire",
+      "handle": "pokemon-display-de-36-boosters-me05-mega-evolution-nuit-noire",
+      "body_html": "<ul>\n<li>Date de sortie : 17/07/2026</li>\n<li>Marque : Pokémon</li>\n<li>Type de produit : Display de boosters</li>\n<li>Dimension : 13,5 x 12 x 7,5 cm</li>\n<li>Poids : 850 g</li>\n<li>État : Neuf sous blister<br>\n</li>\n<li>Langue : Française</li>\n</ul>\n<p><strong>Contenu</strong><span> </span>:</p>\n<ul>\n<li>36 boosters de 10 cartes ME05 : Nuit Noire</li>\n<li>36 cartes à code pour le JCC Pokémon Live",
+      "published_at": "2026-06-16T13:08:52+02:00",
+      "created_at": "2026-06-16T13:05:24+02:00",
+      "updated_at": "2026-07-21T21:21:13+02:00",
+      "vendor": "DracauGames",
+      "product_type": "Pokémon",
+      "tags": [
+        "Displays / Boites de Boosters",
+        "Jeux de Cartes Pokémon",
+        "ME05 - Méga-Évolution : Nuit Noire",
+        "new",
+        "Produits & Accessoires Pokémon"
+      ],
+      "variants": [
+        {
+          "id": 56124037103956,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "229.90",
+          "grams": 1000,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 15513330254164,
+          "created_at": "2026-06-16T13:05:24+02:00",
+          "updated_at": "2026-07-21T21:21:13+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 87818185441620,
+          "created_at": "2026-06-16T13:05:35+02:00",
+          "position": 1,
+          "updated_at": "2026-06-16T13:05:38+02:00",
+          "product_id": 15513330254164,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0941/4859/1956/files/display-me05-36-boosters-nuit-noire-pokemon-fr-mega-evolution-me5-6a0318ee7b0b8.webp?v=1781607938",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15513193775444,
+      "title": "Pokémon - Booster ME05 - Méga-Évolution : Nuit Noire",
+      "handle": "pokemon-booster-me05-mega-evolution-nuit-noire",
+      "body_html": "<ul>\n<li>Date de sortie : 17/07/2026</li>\n<li>Marque : Pokémon</li>\n<li>Type de produit : Booster </li>\n<li>Dimension : 12 x 6,5 x 0,5 cm</li>\n<li>Poids : 35 g</li>\n<li>État : Neuf<br>\n</li>\n<li>Langue : Française</li>\n</ul>\n<p> </p>\n<p><strong>Contenu</strong> :</p>\n<ul>\n<li>1 booster de 10 cartes ME05 - Méga-Évolution : Nuit Noire</li>\n<li>1 carte Énergie de base</li>\n<li>1 carte à code pour le ",
+      "published_at": "2026-06-16T13:08:49+02:00",
+      "created_at": "2026-06-16T11:54:05+02:00",
+      "updated_at": "2026-07-21T21:21:13+02:00",
+      "vendor": "DracauGames",
+      "product_type": "Pokémon",
+      "tags": [
+        "Boosters Pokémon",
+        "Jeux de Cartes Pokémon",
+        "ME05 - Méga-Évolution : Nuit Noire",
+        "new"
+      ],
+      "variants": [
+        {
+          "id": 56123221279060,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "6.90",
+          "grams": 40,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 15513193775444,
+          "created_at": "2026-06-16T11:54:05+02:00",
+          "updated_at": "2026-07-21T21:21:13+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 87812532142420,
+          "created_at": "2026-06-16T11:54:53+02:00",
+          "position": 1,
+          "updated_at": "2026-06-16T11:54:55+02:00",
+          "product_id": 15513193775444,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0941/4859/1956/files/booster-me05-mega-evolution-nuit-noire-pokemon-fr-me5-6a03178a4a6ba.webp?v=1781603695",
+          "width": 1200,
+          "height": 1200
+        },
+        {
+          "id": 87812532076884,
+          "created_at": "2026-06-16T11:54:53+02:00",
+          "position": 2,
+          "updated_at": "2026-06-16T11:54:55+02:00",
+          "product_id": 15513193775444,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0941/4859/1956/files/booster-me05-mega-evolution-nuit-noire-pokemon-fr-me5-6a03178a9affd.webp?v=1781603695",
+          "width": 1200,
+          "height": 1200
+        },
+        {
+          "id": 87812532044116,
+          "created_at": "2026-06-16T11:54:53+02:00",
+          "position": 3,
+          "updated_at": "2026-06-16T11:54:55+02:00",
+          "product_id": 15513193775444,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0941/4859/1956/files/booster-me05-mega-evolution-nuit-noire-pokemon-fr-me5-6a03178ac0c68.webp?v=1781603695",
+          "width": 1200,
+          "height": 1200
+        },
+        {
+          "id": 87812532109652,
+          "created_at": "2026-06-16T11:54:53+02:00",
+          "position": 4,
+          "updated_at": "2026-06-16T11:54:55+02:00",
+          "product_id": 15513193775444,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0941/4859/1956/files/booster-me05-mega-evolution-nuit-noire-pokemon-fr-me5-6a03178a71d5d.webp?v=1781603695",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15394716189012,
+      "title": "Pokémon - ETB Coffret Dresseur d'Élite ME04 Chaos Ascendant : Méga-Amphinobi Ex",
+      "handle": "pokemon-etb-coffret-dresseur-delite-me04-chaos-ascendant-mega-amphinobi-ex",
+      "body_html": "<ul>\n<li>Date de sortie : 22/05/2026</li>\n<li>Marque : Pokémon</li>\n<li>Type de produit : Coffret Dresseur d'Elite (ETB)</li>\n<li>Dimension : 19 x 16,5 x 9 cm</li>\n<li>Poids total : 790 g</li>\n<li>État : Neuf sous blister<br>\n</li>\n<li>Langue : Française</li>\n</ul>\n<p><strong>Contenu</strong><span> </span>:</p>\n<ul>\n<li>9 boosters de 10 cartes de <em>Méga-Évolution - Chaos Ascendant </em>du JCC Po",
+      "published_at": "2026-04-30T14:29:50+02:00",
+      "created_at": "2026-04-30T14:29:50+02:00",
+      "updated_at": "2026-07-21T21:21:13+02:00",
+      "vendor": "DracauGames",
+      "product_type": "Pokémon",
+      "tags": [
+        "Coffrets & Packs Pokémon",
+        "Coffrets Pokémon",
+        "Jeux de Cartes Pokémon",
+        "ME04 - Méga-Évolution : Chaos Ascendant",
+        "new",
+        "Produits & Accessoires Pokémon"
+      ],
+      "variants": [
+        {
+          "id": 55675205321044,
+          "title": "Comme Neuf",
+          "option1": "Comme Neuf",
+          "option2": null,
+          "option3": null,
+          "sku": "0196214139961",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "74.90",
+          "grams": 900,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 15394716189012,
+          "created_at": "2026-04-30T14:29:50+02:00",
+          "updated_at": "2026-07-21T21:21:13+02:00"
+        },
+        {
+          "id": 55675205353812,
+          "title": "Endommagé",
+          "option1": "Endommagé",
+          "option2": null,
+          "option3": null,
+          "sku": "0196214139961",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": false,
+          "price": "69.90",
+          "grams": 900,
+          "compare_at_price": null,
+          "position": 2,
+          "product_id": 15394716189012,
+          "created_at": "2026-04-30T14:29:50+02:00",
+          "updated_at": "2026-07-21T21:21:13+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 85721929744724,
+          "created_at": "2026-04-30T14:30:12+02:00",
+          "position": 1,
+          "updated_at": "2026-04-30T14:30:15+02:00",
+          "product_id": 15394716189012,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0941/4859/1956/files/pokemonetbcoffretdresseureliteme04chaosascendant.webp?v=1777552215",
+          "width": 944,
+          "height": 900
+        },
+        {
+          "id": 85721929711956,
+          "created_at": "2026-04-30T14:30:12+02:00",
+          "position": 2,
+          "updated_at": "2026-04-30T14:30:14+02:00",
+          "product_id": 15394716189012,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0941/4859/1956/files/pokemonetbcoffretdresseureliteme04chaosascendant2.webp?v=1777552214",
+          "width": 1255,
+          "height": 900
+        },
+        {
+          "id": 85721929646420,
+          "created_at": "2026-04-30T14:30:12+02:00",
+          "position": 3,
+          "updated_at": "2026-04-30T14:30:15+02:00",
+          "product_id": 15394716189012,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0941/4859/1956/files/pokemonetbcoffretdresseureliteme04chaosascendant4.webp?v=1777552215",
+          "width": 1004,
+          "height": 900
+        },
+        {
+          "id": 85721929679188,
+          "created_at": "2026-04-30T14:30:12+02:00",
+          "position": 4,
+          "updated_at": "2026-04-30T14:30:31+02:00",
+          "product_id": 15394716189012,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0941/4859/1956/files/pokemonetbcoffretdresseureliteme04chaosascendant3.webp?v=1777552231",
+          "width": 1040,
+          "height": 900
+        },
+        {
+          "id": 85721929613652,
+          "created_at": "2026-04-30T14:30:12+02:00",
+          "position": 5,
+          "updated_at": "2026-04-30T14:30:14+02:00",
+          "product_id": 15394716189012,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0941/4859/1956/files/pokemonetbcoffretdresseureliteme04chaosascendant5.webp?v=1777552214",
+          "width": 1199,
+          "height": 900
+        }
+      ],
+      "options": [
+        {
+          "name": "État et/ou Scellage",
+          "position": 1,
+          "values": [
+            "Comme Neuf",
+            "Endommagé"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 12439715709268,
+      "title": "Pokémon - Portfolio A4 ME02 Flammes Fantasmagoriques",
+      "handle": "pokemon-portfolio-a4-me02-flammes-fantasmagoriques",
+      "body_html": "<p>Un rangement structuré et stylisé pour les passionnés du JCC Pokémon ! Pensé pour les collectionneurs exigeants, le<strong><span> </span>Cahier A4 Pokémon ME02 – Flammes Fantasmagoriques</strong><span> </span>est l’accessoire idéal pour organiser, classer et protéger jusqu’à<span> </span><strong>252 cartes</strong><span> </span>Pokémon.</p>\n<p>Inspiré de l’univers intense de la nouvelle extensi",
+      "published_at": "2025-12-19T16:50:59+01:00",
+      "created_at": "2025-12-19T16:51:00+01:00",
+      "updated_at": "2026-07-21T21:21:13+02:00",
+      "vendor": "DracauGames",
+      "product_type": "Accessoires",
+      "tags": [
+        "Accessoires",
+        "new",
+        "Protection",
+        "Rangement"
+      ],
+      "variants": [
+        {
+          "id": 53244742140244,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "0074427160883",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": false,
+          "price": "19.99",
+          "grams": 750,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 12439715709268,
+          "created_at": "2025-12-19T16:51:00+01:00",
+          "updated_at": "2026-07-21T21:21:13+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 80653219529044,
+          "created_at": "2025-12-19T16:51:10+01:00",
+          "position": 1,
+          "updated_at": "2025-12-19T16:51:13+01:00",
+          "product_id": 12439715709268,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0941/4859/1956/files/0074427160883_0.jpg?v=1766159473",
+          "width": 2032,
+          "height": 1500
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 12353167065428,
+      "title": "Pokémon - Display de 36 Boosters ME02 - Méga-Évolution : Flammes Fantasmagoriques",
+      "handle": "pokemon-display-de-36-boosters-me02-mega-evolution-flammes-fantasmagoriques",
+      "body_html": "<p><strong>Préparez-vous à des combats enflammés !</strong><strong></strong></p>\n<div>\n<p data-end=\"546\" data-start=\"189\">Plongez dans l’univers ardent de Méga-Dracaufeu X avec le Display Flammes Fantasmagoriques, issu de la nouvelle extension du bloc Méga-Évolution du JCC Pokémon. Ce coffret scellé contient 36 boosters en français, chacun offrant la possibilité de découvrir des cartes inédites, b",
+      "published_at": "2025-10-31T18:43:20+01:00",
+      "created_at": "2025-10-31T18:43:20+01:00",
+      "updated_at": "2026-07-21T21:21:13+02:00",
+      "vendor": "DracauGames",
+      "product_type": "Pokémon",
+      "tags": [
+        "Displays / Boites de Boosters",
+        "Jeux de Cartes Pokémon",
+        "ME02 - Méga-Évolution : Flammes Fantasmagoriques",
+        "new",
+        "Produits & Accessoires Pokémon"
+      ],
+      "variants": [
+        {
+          "id": 52875592827220,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "0196214126114",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": false,
+          "price": "299.90",
+          "grams": 1000,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 12353167065428,
+          "created_at": "2025-10-31T18:43:20+01:00",
+          "updated_at": "2026-07-21T21:21:13+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 78907482997076,
+          "created_at": "2025-10-31T18:43:36+01:00",
+          "position": 1,
+          "updated_at": "2025-10-31T18:43:38+01:00",
+          "product_id": 12353167065428,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0941/4859/1956/files/4d5dfcd52d12e5fa37120d25c1b5a19f34cfc914_P10347_ME02_3D_Booster_Display_36ct_Left_FR.avif?v=1761932618",
+          "width": 339,
+          "height": 450
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 12132970299732,
+      "title": "Brume Myutant : PHRA-FR088 SR",
+      "handle": "brume-myutant-phra-fr088-sr",
+      "body_html": "<p>Carte à l'unité officielle du Yu-Gi-Oh!<br><br>Date de sortie : 5 Novembre 2020<br>Extension : La Rage Fantôme (PHRA)<br><br>Etat : Neuf<br>Version : Française<br>Rareté : Super Rare<br><br>Toutes nos cartes sont neuves, sorties de booster.</p>",
+      "published_at": "2025-07-11T08:09:00+02:00",
+      "created_at": "2025-07-11T08:09:02+02:00",
+      "updated_at": "2026-07-21T21:21:13+02:00",
+      "vendor": "DracauGames",
+      "product_type": "Yu-Gi-Oh!",
+      "tags": [
+        "Boosters",
+        "Cartes à l'Unité",
+        "Rage Fantôme (PHRA)"
+      ],
+      "variants": [
+        {
+          "id": 52236942016852,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "PHRA-FR088",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "1.00",
+          "grams": 3,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 12132970299732,
+          "created_at": "2025-07-11T08:09:02+02:00",
+          "updated_at": "2026-07-21T21:21:13+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 77853688332628,
+          "created_at": "2025-09-20T11:31:30+02:00",
+          "position": 1,
+          "updated_at": "2025-09-20T11:31:30+02:00",
+          "product_id": 12132970299732,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0941/4859/1956/files/2639_9a989564-1d38-425f-b91a-14794dd56f2a.jpg?v=1758360690",
+          "width": 824,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    }
+  ]
+}
