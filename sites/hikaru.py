@@ -21,11 +21,11 @@ single-game by construction, so we inject the known game into ``category`` (and
 title. ``nouveautes`` is mixed, so its game is left to the central detector,
 fed by the product's own tags. See ``specs/hikaru.md`` gotcha #2.
 
-**Availability comes from Shopify's own ``variants[].available``, not the page's
+**Availability comes from Shopify's own ``available`` flag, not the page's
 pre-order widget.** Every product page runs a client-side Spurit "Preorder Now"
 app, but its ``spo-*`` tags and JS config proved unreliable (identical across
 products regardless of state, and one config blob was keyed to the wrong product
-id). ``variants[].available`` already reflects Shopify's inventory computation —
+id). Shopify's own flag already reflects its inventory computation —
 the ground truth for "can this be added to cart right now" — so we use it plus a
 plain-text "précommande" signal to split pending from open pre-orders. See
 ``specs/hikaru.md`` gotcha #1.
@@ -39,7 +39,7 @@ from collections.abc import Iterable
 from scraper.base import BaseScraper
 from scraper.models import Availability, Game, Product
 from scraper.registry import register
-from scraper.shopify import iter_collection_products
+from scraper.shopify import iter_collection_products, parse_common_fields
 
 # Whether an item is a pre-order *at all* (vs. plain sold-out / in-stock) — the
 # literal word in the title or (tag-stripped) body. `available` then splits
@@ -54,15 +54,17 @@ _WEEKDAY = r"(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)"
 
 # Best-effort release date out of body_html. This store writes the date many
 # ways, so the trigger word is followed by an optional run of qualifiers and an
-# optional weekday before the date itself. All five shapes below are real live
-# strings — an earlier, tighter version matched only 17 of the 46 bodies that
-# mention a date:
+# optional weekday before the date itself. Every shape below is a real live
+# string — an earlier, tighter version matched only 17 of the 46 bodies that
+# mention a date, this one matches 39:
 #   "Date de sortie : 24 juillet 2026"      (day month year)
 #   "Date de sortie : Mai 2026"             (month year — no day)
 #   "Sortie prévue : juin 2026"             (qualifier between trigger and date)
 #   "Date de sortie officiel 13 Mars 2026"  ("officiel", not "officielle")
 #   "disponible au Japon le 1 juillet 2026" (qualifier + "le")
 #   "Date de sortie : Vendredi 17 Juillet 2026" (weekday before the day)
+#   "Sortie japonaise : 4 septembre 2026"   (qualifier; "japonaise" before "japon")
+# The "1er" ordinal is accepted too, matching what scraper.dates_fr can parse.
 # A trailing date is always required, so prose like "les boosters sont sortie de
 # display" still yields no match.
 RELEASE_RE = re.compile(
@@ -74,7 +76,7 @@ RELEASE_RE = re.compile(
     rf"(?:{_WEEKDAY}\s+)?"
     r"("
     r"\d{1,2}[/.]\d{1,2}[/.]\d{2,4}"
-    rf"|\d{{1,2}}\s+{_MONTH}(?:\s+\d{{4}})?"
+    rf"|\d{{1,2}}(?:er)?\s+{_MONTH}(?:\s+\d{{4}})?"
     rf"|{_MONTH}\s+\d{{4}}"
     r")",
     re.I,
@@ -101,6 +103,7 @@ def _game_label_from_tags(tags: list[str]) -> str:
     if _ONE_PIECE_TAG_RE.search(text):
         return "One Piece"
     return ""
+
 
 # handle -> forced game (single-game collection), or None for the mixed
 # "nouveautes" feed whose game is left to the central detector. See gotcha #2.
@@ -144,47 +147,34 @@ class Hikaru(BaseScraper):
     def _parse_product(self, p: dict, forced_game: Game | None) -> Product | None:
         """Parse a single Shopify product dict and return a Product.
 
-        Returns ``None`` when no stable ``id`` can be derived, when there are no
-        variants, or when there is no handle (no working ``/products/`` URL to
-        link) — skipping beats emitting junk.
+        The id/handle/variants guards, the URL, the image and the price (with
+        its "0.00 placeholder means no price yet" rule) are the site-agnostic
+        half, handled by ``scraper.shopify.parse_common_fields``; ``None`` from
+        it means skip this product. Only availability wording, the release date
+        and ``category`` are site-specific — this store lists not-yet-priced
+        items at ``"0.00"`` (live: "One Piece Devil Fruits Collection Vol.3 -
+        DF-03"), which the shared helper already maps to ``None``.
         """
-        product_id = str(p.get("id") or "")
-        if not product_id:
-            return None
-        handle = p.get("handle")
-        if not handle:
-            return None
-        variants = p.get("variants") or []
-        if not variants:
+        common = parse_common_fields(p, self.base_url)
+        if common is None:
             return None
 
-        title = (p.get("title") or "").strip()
         # Strip tags once — both the pre-order signal and the release date read it.
-        body = _TAG_STRIP_RE.sub(" ", p.get("body_html") or "")
-        tags = p.get("tags") or []
-        is_preorder = bool(PREORDER_RE.search(f"{body} {title}")) or any(
-            t.lower() == "pre-order" for t in tags
+        body = _TAG_STRIP_RE.sub(" ", common.body_html)
+        is_preorder = bool(PREORDER_RE.search(f"{body} {common.title}")) or any(
+            t.lower() == "pre-order" for t in (p.get("tags") or [])
         )
-        # Any variant orderable ⇒ orderable: a multi-variant listing part-sold-out
-        # is still purchasable (matches the gamesavenue/pika precedent).
-        available = any(v.get("available") for v in variants)
-
-        price = self._price(variants[0].get("price"))
 
         m = RELEASE_RE.search(body)
-        release = m.group(1) if m else None
-
-        images = p.get("images") or []
-        image_url = images[0].get("src") if images and images[0].get("src") else None
 
         product = Product(
-            id=product_id,
-            name=title,
-            url=f"{self.base_url}/products/{handle}",
-            price=price,
-            release=release,
-            availability=self._availability(available, is_preorder),
-            image_url=image_url,
+            id=common.id,
+            name=common.title,
+            url=common.url,
+            price=common.price,
+            release=m.group(1) if m else None,
+            availability=self._availability(common.available, is_preorder),
+            image_url=common.image_url,
             category=self._category(p, forced_game),
         )
         # Single-game collections are unambiguous — pin the game so the central
@@ -193,30 +183,6 @@ class Hikaru(BaseScraper):
         if forced_game is not None:
             product.game = forced_game
         return product
-
-    @staticmethod
-    def _price(raw_price: str | None) -> str | None:
-        """Format the variant price, treating a 0.00 placeholder as *no price*.
-
-        This store lists not-yet-priced items at ``"0.00"`` (live: "One Piece
-        Devil Fruits Collection Vol.3 - DF-03"). Emitting that as a real
-        ``"0.00 €"`` is worse than emitting nothing: when the real price lands,
-        0.00 → 14.90 is a price *rise*, which ``config.NOTIFY_PRICE_INCREASE =
-        False`` suppresses, so the alert never fires. Reporting ``None`` instead
-        makes the same moment fire ``PRICE_APPEARED`` — which is exactly what it
-        is — and stops a price ever being blanked to 0.00 from reading as a
-        huge, alert-worthy drop.
-        """
-        if raw_price is None:
-            return None
-        try:
-            if float(raw_price) <= 0:
-                return None
-        except (TypeError, ValueError):
-            # Unparseable but non-empty: pass it through rather than drop a real
-            # price we simply didn't recognise.
-            return f"{raw_price} €" if str(raw_price).strip() else None
-        return f"{raw_price} €"
 
     @staticmethod
     def _availability(available: bool, is_preorder: bool) -> Availability:

@@ -231,14 +231,16 @@ def test_zero_price_is_reported_as_no_price():
     assert scraper._parse_product(raw, Game.ONE_PIECE).price is None
 
 
-def test_unparseable_price_is_passed_through():
-    """Only a provable zero is dropped — an unrecognised format still alerts."""
+def test_unpriceable_variant_reports_no_price():
+    """A price that doesn't parse to a positive amount is "no price yet" — the
+    shared helper's rule, which keeps diff._has_price and deals.parse_price
+    agreeing instead of one seeing a price the other rejects."""
     scraper = Hikaru(http=None)
     raw = {
         "id": 8, "title": "Odd price", "handle": "odd", "body_html": "", "tags": [],
         "variants": [{"available": True, "price": "sur devis"}], "images": [],
     }
-    assert scraper._parse_product(raw, Game.POKEMON).price == "sur devis €"
+    assert scraper._parse_product(raw, Game.POKEMON).price is None
 
 
 @pytest.mark.parametrize(
