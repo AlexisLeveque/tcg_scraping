@@ -15,7 +15,8 @@ to :func:`is_future`.
 Two date shapes are understood, both requiring an explicit year:
 
 - ``DD/MM/YYYY`` — ``-``/``.`` separators and a 2-digit year also accepted
-- ``DD <mois français> YYYY`` — accent-insensitive via ``normalize``
+- ``DD <mois français> YYYY`` — accent-insensitive via ``normalize``; the
+  ordinal first of the month ("1er août 2025") is accepted too
 
 Anything else (a bare "Month YYYY" with no day, markup that split the date
 across tags) degrades to "not future" rather than raising, so a scraper falls
@@ -43,7 +44,11 @@ MONTHS_FR = {
 # label-anchored RELEASE_RE; exported so a scraper's pattern stays consistent
 # with what this module can actually parse.
 NUMERIC_DATE_RE = re.compile(r"^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2,4})$")
-FRENCH_DATE_RE = re.compile(r"^(\d{1,2})\s+([a-zà-ÿ]+)\s+(\d{4})$", re.I)
+# The optional "er" is the French ordinal for the 1st of the month, the one day
+# that is never written as a bare number ("1er août 2025", never "1 août").
+# Without it the whole date fails to parse and a genuine future release reads as
+# past — and the 1st comes round every month.
+FRENCH_DATE_RE = re.compile(r"^(\d{1,2})(?:er)?\s+([a-zà-ÿ]+)\s+(\d{4})$", re.I)
 
 
 def today() -> date:

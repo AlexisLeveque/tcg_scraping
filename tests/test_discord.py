@@ -16,6 +16,16 @@ def test_flag_from_name():
     assert _flag(_p(name="Coffret sans langue")) == ""
 
 
+def test_flag_from_name_recognises_chinese():
+    # Sites that sell FR/JP/CN side by side (vcollect) set no language_hint, so
+    # the flag has to come from the name — matching scraper/filters.py, which
+    # reads the same strings to decide the product isn't French.
+    assert _flag(_p(name="Display Gem Pack Vol.5 CBB5C : Chinois")) == "🇨🇳"
+    assert _flag(_p(name="Coffret Pokémon Eevee Gift Box [CN]")) == "🇨🇳"
+    assert _flag(_p(name="Pokemon First Partner Vol 2 - Chinese")) == "🇨🇳"
+    assert _flag(_p(name="Pokémon Import Asie CHN")) == "🇨🇳"
+
+
 def test_flag_prefers_explicit_language_over_name():
     # An import store's titles carry no tag; the site language supplies it.
     assert _flag(_p(name="Mega Brave Booster Box", language="jp")) == "🇯🇵"

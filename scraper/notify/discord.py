@@ -64,6 +64,11 @@ _LANG_FLAGS: list[tuple[re.Pattern, str]] = [
     (re.compile(r"\b(FR|VF|FRA|FRANCAIS|FRANÇAIS)\b", re.I), "🇫🇷"),
     (re.compile(r"\b(EN|VO|ENG|ANGLAIS)\b", re.I), "🇬🇧"),
     (re.compile(r"\b(JP|JAP|JPN|JAPONAIS)\b", re.I), "🇯🇵"),
+    # Chinese imports are a real share of the import stores' catalogues, tagged
+    # either with the full word or a bracketed code ("… : Chinois", "… [CN]").
+    # Kept in step with scraper/filters.py, which reads the same strings to
+    # decide whether a product is French.
+    (re.compile(r"\b(CN|CHN|CHINOIS(?:ES?)?|CHINESE)\b", re.I), "🇨🇳"),
 ]
 
 

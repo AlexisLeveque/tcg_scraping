@@ -123,6 +123,17 @@ def test_is_future_parses_numeric_and_french_dates():
     assert dates_fr.is_future("31 juin 2026") is False
 
 
+def test_is_future_parses_the_ordinal_first_of_the_month(monkeypatch):
+    """French never writes "1 août": the 1st is always the ordinal "1er". Miss
+    it and a future release reads as past, so PREORDER_OPEN never fires — and
+    the 1st comes round every month."""
+    monkeypatch.setattr(dates_fr, "today", lambda: date(2025, 7, 15))
+    assert dates_fr.is_future("1er août 2025") is True
+    assert dates_fr.is_future("1er juillet 2025") is False
+    # The plain form keeps working, and the suffix isn't required.
+    assert dates_fr.is_future("2 août 2025") is True
+
+
 def test_preorder_tag_match_is_accent_insensitive():
     """Staff tag by hand, so "Precommande"/"PRECOMMANDE" must count too."""
     scraper = GamesAvenue(http=None)
