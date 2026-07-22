@@ -17,13 +17,15 @@ from .models import Game, Product
 # Short codes (EN, VO, JP…) are matched CASE-SENSITIVELY on purpose: their
 # lowercase forms are ordinary French words ("en", "vo") that pepper product
 # names ("en français", "en stock"), while the real language tags are uppercase.
-_LANG_CODE_RE = re.compile(r"\b(EN|VO|ENG|JP|JAP|JPN)\b")
+_LANG_CODE_RE = re.compile(r"\b(EN|VO|ENG|JP|JAP|JPN|CN|CHN)\b")
 # Full language words are unambiguous, so match them case-insensitively.
 # Covers the feminine/plural forms too ("japonaise(s)"/"anglaise(s)") — the
 # trailing "e" of the feminine form breaks the plain \b word boundary after
 # the masculine "japonais"/"anglais", so it must be matched explicitly.
 _LANG_WORD_RE = re.compile(
-    r"\b(english|anglais(?:es?)?|japanese|japonais(?:es?)?)\b", re.I
+    r"\b(english|anglais(?:es?)?|japanese|japonais(?:es?)?"
+    r"|chinese|chinois(?:es?)?)\b",
+    re.I,
 )
 
 

@@ -177,3 +177,64 @@ def test_display_needs_a_parseable_price():
     assert not is_deal_alert(
         _p(game=Game.POKEMON, name="Display Pokémon EV08", price=None), RULES
     )
+
+
+# --- accessories named after the product they protect ----------------------
+
+def test_accessory_named_after_a_display_is_not_a_display():
+    """"Protection acrylique Display" is an empty box at ~19 €: it matches the
+    display keyword and undercuts every target price, so without the guard it
+    outshouts every genuine deal in the curated channel."""
+    assert not is_deal_alert(
+        _p(game=Game.POKEMON, name="Protection acrylique Display", price="18.90 €"),
+        RULES,
+    )
+    assert not is_deal_alert(
+        _p(game=Game.POKEMON, name="Protection Acrylique pour Elite Trainer Box",
+           price="22.90 €"),
+        RULES,
+    )
+    assert not is_deal_alert(
+        _p(game=Game.POKEMON,
+           name="Protection acrylique Dracaufeu Ultra Premium", price="34.90 €"),
+        RULES,
+    )
+    assert not is_deal_alert(
+        _p(game=Game.ONE_PIECE,
+           name="Protection souple - Display one piece - Pack de 5", price="9.90 €"),
+        RULES,
+    )
+    assert not is_deal_alert(
+        _p(game=Game.ONE_PIECE,
+           name="Arkane Shield - Acrylic Display Protection One Piece",
+           price="14.90 €"),
+        RULES,
+    )
+
+
+def test_real_product_with_an_accessory_bundled_still_qualifies():
+    """Word order is the discriminator: the thing being sold comes first, so a
+    display sold *with* a protector is still a display."""
+    assert is_deal_alert(
+        _p(game=Game.POKEMON, name="Display 36 boosters - EB05 (+acrylique)",
+           price="199.90 €"),
+        RULES,
+    )
+    assert is_deal_alert(
+        _p(game=Game.POKEMON,
+           name="ETB (Coffret dresseur d'élite) - Necrozma - SL05 - Français (+ acrylique)",
+           price="59.90 €"),
+        RULES,
+    )
+    assert is_deal_alert(
+        _p(game=Game.ONE_PIECE,
+           name='One Piece Card Game - Display EB03 "Heroines Edition" + Protection Acrylic ! Francais',
+           price="149.90 €"),
+        RULES,
+    )
+    assert is_deal_alert(
+        _p(game=Game.ONE_PIECE,
+           name="One Piece OP-10 Sang Royal – Display 24 Boosters Sleeved (Version Française)",
+           price="139.90 €"),
+        RULES,
+    )

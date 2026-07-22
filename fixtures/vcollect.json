@@ -1,0 +1,485 @@
+{
+  "products": [
+    {
+      "id": 10165999108424,
+      "title": "Display Storm Emeralda M6 : Japonais",
+      "handle": "display-m6-storm-emeralda-japonais",
+      "body_html": "<p>Le display japonais de l'extension Storm Emeralda (ストームエメラルダ, M6), qui sort le 31 juillet 2026 au Japon. 30 boosters de 5 cartes. L'extension ramène Méga-Rayquaza ex, l'un des Pokémon légendaires les plus attendus de la série MEGA.</p>\n<h2>Ce que contient le display</h2>\n<ul>\n  <li>30 boosters de 5 cartes, soit 150 cartes</li>\n  <li>Cartes en japonais</li>\n  <li>Displays non pesés et non triés : ils partent tels qu'ils sont arrivés, sous leur emballage d'origine.</li>\n</ul>\n<h2>L'extension Storm Emeralda</h2>\n<p>Storm Emeralda est la sixième extension de la série Pokémon Card Game MEGA. L'éditeur la présente autour de Méga-Rayquaza ex, décrit comme le souverain légendaire, et met en avant une vitesse d'attaque et des dégâts élevés obtenus en combinant les Énergies. Flambusard ex et des cartes Dresseur d'accélération d'Énergie accompagnent la stratégie, pensée pour les Pokémon incolores.</p>\n<h2>Caractéristiques</h2>\n<table>\n<tbody>\n  <tr>\n<th scope=\"row\">Langue</th>\n<td>Japonais</td>\n</tr>\n  <tr>\n<th scope=\"row\">Extension</th>\n<td>Storm Emeralda ストームエメラルダ (M6)</td>\n</tr>\n  <tr>\n<th scope=\"row\">Série</th>\n<td>Pokémon Card Game MEGA</td>\n</tr>\n  <tr>\n<th scope=\"row\">Boosters par display</th>\n<td>30</td>\n</tr>\n  <tr>\n<th scope=\"row\">Cartes par booster</th>\n<td>5</td>\n</tr>\n  <tr>\n<th scope=\"row\">Sortie au Japon</th>\n<td>31 juillet 2026</td>\n</tr>\n  <tr>\n<th scope=\"row\">Éditeur</th>\n<td>The Pokémon Company</td>\n</tr>\n</tbody>\n</table><!-- FAQ section truncated for fixture -->",
+      "published_at": "2026-07-21T15:27:40+02:00",
+      "created_at": "2026-07-21T15:01:10+02:00",
+      "updated_at": "2026-07-21T21:39:44+02:00",
+      "vendor": "The Pokémon Company",
+      "product_type": "Display",
+      "tags": [],
+      "variants": [
+        {
+          "id": 53567580832072,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "DIS-M6-JP",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": false,
+          "price": "69.90",
+          "grams": 500,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 10165999108424,
+          "created_at": "2026-07-21T15:01:10+02:00",
+          "updated_at": "2026-07-21T21:39:44+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 83127949853000,
+          "created_at": "2026-07-21T15:08:09+02:00",
+          "position": 1,
+          "updated_at": "2026-07-21T15:08:14+02:00",
+          "product_id": 10165999108424,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0899/7853/6264/files/display-m6-storm-emeralda-japonais.webp?v=1784639294",
+          "width": 1170,
+          "height": 1345
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 10164470579528,
+      "title": "Bundle - 30e Anniversaire - Français",
+      "handle": "bundle-30e-anniversaire-francais",
+      "body_html": "<p>Le Lot de boosters 30ᵉ Anniversaire réunit six boosters de l'extension des trente ans du Jeu de Cartes à Collectionner Pokémon. La façon la plus directe d'ouvrir l'extension, sans accessoire ni carte promo.</p>\n<h2>Contenu du lot</h2>\n<ul>\n  <li>6 boosters 30ᵉ Anniversaire</li>\n</ul>\n<h2>L'extension 30ᵉ Anniversaire</h2>\n<p>L'extension 30ᵉ Anniversaire fête les trente ans du Jeu de Cartes à Collectionner Pokémon. C'est la première extension de l'histoire du jeu à sortir le même jour dans le monde entier, le 16 septembre 2026. Toutes ses cartes sont brillantes, y compris les cartes Énergie de base. Elle fait aussi apparaître une nouvelle rareté, la carte Futuristic Rare, dont les premières illustrations de Mew et Mewtwo sont signées de l'artiste YOSHIROTTEN. Chaque booster contient une carte Pikachu, à choisir parmi trente illustrations confiées à trente artistes différents.</p>\n<h2>Caractéristiques</h2>\n<table>\n<tbody>\n  <tr>\n<th scope=\"row\">Langue</th>\n<td>Français</td>\n</tr>\n  <tr>\n<th scope=\"row\">Extension</th>\n<td>30ᵉ Anniversaire</td>\n</tr>\n  <tr>\n<th scope=\"row\">Boosters inclus</th>\n<td>6</td>\n</tr>\n  <tr>\n<th scope=\"row\">Sortie</th>\n<td>4e trimestre 2026</td>\n</tr>\n  <tr>\n<th scope=\"row\">Éditeur</th>\n<td>The Pokémon Company International</td>\n</tr>\n</tbody>\n</table><!-- FAQ section truncated for fixture -->",
+      "published_at": "2026-07-20T17:02:25+02:00",
+      "created_at": "2026-07-20T14:57:17+02:00",
+      "updated_at": "2026-07-21T21:39:44+02:00",
+      "vendor": "The Pokémon Company",
+      "product_type": "Coffret",
+      "tags": [],
+      "variants": [
+        {
+          "id": 53559903453512,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": false,
+          "price": "54.90",
+          "grams": 400,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 10164470579528,
+          "created_at": "2026-07-20T14:57:17+02:00",
+          "updated_at": "2026-07-21T21:39:44+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 83124171538760,
+          "created_at": "2026-07-21T09:16:45+02:00",
+          "position": 1,
+          "updated_at": "2026-07-21T09:55:19+02:00",
+          "product_id": 10164470579528,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0899/7853/6264/files/bundle-30e-anniversaire-francais.png?v=1784620519",
+          "width": 2048,
+          "height": 2048
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 10165998944584,
+      "title": "Display Abyss Eye M5 : Japonais",
+      "handle": "display-m5-abyss-eye-japonais",
+      "body_html": "<p>Le display japonais de l'extension Abyss Eye (アビスアイ, M5), sortie le 22 mai 2026 au Japon. 30 boosters de 5 cartes. L'extension est construite autour de Méga-Darkrai ex et d'une stratégie qui exploite la confusion pour mettre l'adversaire K.O.</p>\n<h2>Ce que contient le display</h2>\n<ul>\n  <li>30 boosters de 5 cartes, soit 150 cartes</li>\n  <li>Cartes en japonais</li>\n  <li>Disponible avec ou sans le film plastique d'origine, au choix</li>\n  <li>Displays non pesés et non triés : ils partent tels qu'ils sont arrivés, sous leur emballage d'origine.</li>\n</ul>\n<h2>L'extension Abyss Eye</h2>\n<p>Abyss Eye est la cinquième extension de la série Pokémon Card Game MEGA. Son thème annoncé par l'éditeur est de dominer le terrain par la puissance des ténèbres, autour de deux axes : l'attaque Abyss Eye de Méga-Darkrai ex, qui met K.O. un Pokémon confus, et un talent de camouflage qui rend certains Pokémon insensibles aux attaques et aux talents adverses. Méga-Zeraora ex et Méga-Lugulabre ex complètent l'extension, aux côtés de Neitram et de Miraidon.</p>\n<h2>Caractéristiques</h2>\n<table>\n<tbody>\n  <tr>\n<th scope=\"row\">Langue</th>\n<td>Japonais</td>\n</tr>\n  <tr>\n<th scope=\"row\">Extension</th>\n<td>Abyss Eye アビスアイ (M5)</td>\n</tr>\n  <tr>\n<th scope=\"row\">Série</th>\n<td>Pokémon Card Game MEGA</td>\n</tr>\n  <tr>\n<th scope=\"row\">Boosters par display</th>\n<td>30</td>\n</tr>\n  <tr>\n<th scope=\"row\">Cartes par booster</th>\n<td>5</td>\n</tr>\n  <tr>\n<th scope=\"row\">Sortie au Japon</th>\n<td>22 mai 2026</td>\n</tr>\n  <tr>\n<th scope=\"row\">Éditeur</th>\n<td>The Pokémon Company</td>\n</tr>\n</tbody>\n</table><!-- FAQ section truncated for fixture -->",
+      "published_at": "2026-07-21T15:27:40+02:00",
+      "created_at": "2026-07-21T15:00:45+02:00",
+      "updated_at": "2026-07-21T21:39:44+02:00",
+      "vendor": "The Pokémon Company",
+      "product_type": "Display",
+      "tags": [],
+      "variants": [
+        {
+          "id": 53567580504392,
+          "title": "Shrink",
+          "option1": "Shrink",
+          "option2": null,
+          "option3": null,
+          "sku": "DIS-M5-JP-SHRINK",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "89.90",
+          "grams": 500,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 10165998944584,
+          "created_at": "2026-07-21T15:00:45+02:00",
+          "updated_at": "2026-07-21T21:39:44+02:00"
+        },
+        {
+          "id": 53567580537160,
+          "title": "No shrink",
+          "option1": "No shrink",
+          "option2": null,
+          "option3": null,
+          "sku": "DIS-M5-JP-NOSHRINK",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "74.90",
+          "grams": 500,
+          "compare_at_price": null,
+          "position": 2,
+          "product_id": 10165998944584,
+          "created_at": "2026-07-21T15:00:45+02:00",
+          "updated_at": "2026-07-21T21:39:44+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 83127949820232,
+          "created_at": "2026-07-21T15:08:09+02:00",
+          "position": 1,
+          "updated_at": "2026-07-21T15:08:12+02:00",
+          "product_id": 10165998944584,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0899/7853/6264/files/display-m5-abyss-eye-japonais.webp?v=1784639292",
+          "width": 1000,
+          "height": 1000
+        }
+      ],
+      "options": [
+        {
+          "name": "Scellage",
+          "position": 1,
+          "values": [
+            "Shrink",
+            "No shrink"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 10165997601096,
+      "title": "Display Gem Pack Vol.5 CBB5C : Chinois",
+      "handle": "display-cbb5c-gem-pack-vol-5-chinois",
+      "body_html": "<p>Le display chinois du Gem Pack Vol.5 (宝石包 VOL.5, CBB5C), sorti le 24 avril 2026 en Chine continentale. 18 boosters de 4 cartes. La série Gem Pack est une exclusivité chinoise consacrée à la série animée Horizons, que les autres langues n'impriment pas.</p>\n<h2>Ce que contient le display</h2>\n<ul>\n  <li>18 boosters de 4 cartes, soit 72 cartes</li>\n  <li>Cartes en chinois simplifié, jamais imprimées en français</li>\n  <li>Chaque booster contient 3 cartes communes ou peu communes et 1 carte rare garantie</li>\n  <li>Displays non pesés et non triés : ils partent tels qu'ils sont arrivés, sous leur emballage d'origine.</li>\n</ul>\n<h2>La série Gem Pack</h2>\n<p>Le Gem Pack Vol.5 met en scène les héros d'Horizons avec leurs Pokémon au stade intermédiaire : Liko et Matourgeon, Roy et Crocogril, Dot et Canarbello, Friede et le Capitaine Pikachu. Quatre illustrations rares leur sont consacrées, marquées du tampon Horizons et exclusives à la version chinoise. La série mélange plusieurs finitions : holo Énergie, holo Poké Ball, holo Master Ball, paillettes, prismatique et tampon Gem Pack.</p>\n<h2>Caractéristiques</h2>\n<table>\n<tbody>\n  <tr>\n<th scope=\"row\">Langue</th>\n<td>Chinois simplifié</td>\n</tr>\n  <tr>\n<th scope=\"row\">Extension</th>\n<td>Gem Pack Vol.5 宝石包 VOL.5 (CBB5C)</td>\n</tr>\n  <tr>\n<th scope=\"row\">Bloc</th>\n<td>Écarlate et Violet</td>\n</tr>\n  <tr>\n<th scope=\"row\">Boosters par display</th>\n<td>18</td>\n</tr>\n  <tr>\n<th scope=\"row\">Cartes par booster</th>\n<td>4</td>\n</tr>\n  <tr>\n<th scope=\"row\">Sortie en Chine</th>\n<td>24 avril 2026</td>\n</tr>\n  <tr>\n<th scope=\"row\">Éditeur</th>\n<td>The Pokémon Company</td>\n</tr>\n</tbody>\n</table><!-- FAQ section truncated for fixture -->",
+      "published_at": "2026-07-21T15:27:39+02:00",
+      "created_at": "2026-07-21T14:59:04+02:00",
+      "updated_at": "2026-07-21T21:39:44+02:00",
+      "vendor": "The Pokémon Company",
+      "product_type": "Display",
+      "tags": [],
+      "variants": [
+        {
+          "id": 53567577981256,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "DIS-CBB5C-CN-GEM",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "44.90",
+          "grams": 250,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 10165997601096,
+          "created_at": "2026-07-21T14:59:04+02:00",
+          "updated_at": "2026-07-21T21:39:44+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 83127949754696,
+          "created_at": "2026-07-21T15:08:09+02:00",
+          "position": 1,
+          "updated_at": "2026-07-21T15:08:12+02:00",
+          "product_id": 10165997601096,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0899/7853/6264/files/display-cbb5c-gem-pack-vol-5-chinois.webp?v=1784639292",
+          "width": 1000,
+          "height": 1000
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 9648537796936,
+      "title": "Sleeves x100",
+      "handle": "paquet-de-100-sleeves-classique",
+      "body_html": "<p>Paquet de 100 protège-cartes VCOLLECT, au format standard des cartes Pokémon. La première protection à mettre sur une carte que l'on garde, que ce soit pour jouer ou pour ranger en classeur.</p>\n<h2>Ce que vous recevez</h2>\n<ul>\n  <li>100 protège-cartes</li>\n  <li>Format standard, pour cartes Pokémon de 63 x 88 mm</li>\n  <li>Gamme Classique</li>\n</ul>\n<h2>À quoi sert un protège-carte</h2>\n<p>Un protège-carte, ou sleeve, est une pochette souple dans laquelle la carte se glisse. Il encaisse les frottements, les traces de doigts et les cornes abîmées, qui sont les trois causes de décote les plus courantes sur une carte manipulée. C'est la protection de base : pour une carte de valeur que l'on ne joue pas, on ajoute par-dessus un toploader rigide, et pour une collection entière on range les cartes protégées dans un classeur.</p>\n<h2>Caractéristiques</h2>\n<table>\n<tbody>\n  <tr>\n<th scope=\"row\">Type</th>\n<td>Protège-cartes (sleeves)</td>\n</tr>\n  <tr>\n<th scope=\"row\">Quantité</th>\n<td>100 par paquet</td>\n</tr>\n  <tr>\n<th scope=\"row\">Gamme</th>\n<td>Classique</td>\n</tr>\n  <tr>\n<th scope=\"row\">Compatible avec</th>\n<td>Cartes Pokémon au format standard, 63 x 88 mm</td>\n</tr>\n  <tr>\n<th scope=\"row\">Marque</th>\n<td>VCOLLECT</td>\n</tr>\n</tbody>\n</table><!-- FAQ section truncated for fixture -->",
+      "published_at": "2026-05-11T20:49:57+02:00",
+      "created_at": "2025-08-31T14:37:09+02:00",
+      "updated_at": "2026-07-21T21:39:44+02:00",
+      "vendor": "VCOLLECT",
+      "product_type": "Accessoire",
+      "tags": [],
+      "variants": [
+        {
+          "id": 51276316180808,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "VC-SLV-100",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "0.99",
+          "grams": 100,
+          "compare_at_price": "0.00",
+          "position": 1,
+          "product_id": 9648537796936,
+          "created_at": "2025-08-31T14:37:09+02:00",
+          "updated_at": "2026-07-21T21:39:44+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 82961746329928,
+          "created_at": "2026-07-12T17:47:53+02:00",
+          "position": 1,
+          "updated_at": "2026-07-21T09:51:52+02:00",
+          "product_id": 9648537796936,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0899/7853/6264/files/sleeves-x100-classique-pokemon.jpg?v=1784620312",
+          "width": 2266,
+          "height": 2266
+        },
+        {
+          "id": 82961746264392,
+          "created_at": "2026-07-12T17:47:53+02:00",
+          "position": 2,
+          "updated_at": "2026-07-21T09:51:52+02:00",
+          "product_id": 9648537796936,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0899/7853/6264/files/sleeves-protege-cartes-pokemon.jpg?v=1784620312",
+          "width": 2336,
+          "height": 2336
+        },
+        {
+          "id": 82961746428232,
+          "created_at": "2026-07-12T17:47:53+02:00",
+          "position": 3,
+          "updated_at": "2026-07-21T09:51:52+02:00",
+          "product_id": 9648537796936,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0899/7853/6264/files/sleeves-protege-cartes-pokemon-2.jpg?v=1784620312",
+          "width": 2336,
+          "height": 2336
+        },
+        {
+          "id": 82961746297160,
+          "created_at": "2026-07-12T17:47:53+02:00",
+          "position": 4,
+          "updated_at": "2026-07-21T09:51:52+02:00",
+          "product_id": 9648537796936,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0899/7853/6264/files/sleeves-x100-classique-pokemon-2.jpg?v=1784620312",
+          "width": 2336,
+          "height": 2336
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 9701871550792,
+      "title": "Fukuoka Box Pokemon Center - Japonais",
+      "handle": "fukuoka-box-pokemon-center-japonais",
+      "body_html": "<p>La boîte régionale du Pokémon Center de Fukuoka, vendue au Japon dans la boutique officielle de The Pokémon Company. Elle réunit une carte promo Pikachu aux couleurs de la région et des accessoires assortis.</p>\n<h2>Contenu de la boîte</h2>\n<ul>\n  <li>1 carte promo Pikachu aux couleurs de Fukuoka</li>\n  <li>1 deck Fukuoka</li>\n  <li>Des protège-cartes Fukuoka</li>\n</ul>\n<h2>Les boîtes régionales du Pokémon Center</h2>\n<p>Les Pokémon Center sont les boutiques officielles de The Pokémon Company au Japon. Chaque boutique régionale édite des produits qui lui sont propres, vendus sur place ou sur la boutique en ligne officielle, et jamais distribués dans le commerce habituel. C'est ce qui rend ces boîtes difficiles à trouver hors du Japon.</p>\n<h2>Caractéristiques</h2>\n<table>\n<tbody>\n  <tr>\n<th scope=\"row\">Langue</th>\n<td>Japonais</td>\n</tr>\n  <tr>\n<th scope=\"row\">Gamme</th>\n<td>Pokémon Center</td>\n</tr>\n  <tr>\n<th scope=\"row\">Région</th>\n<td>Fukuoka</td>\n</tr>\n  <tr>\n<th scope=\"row\">Éditeur</th>\n<td>The Pokémon Company</td>\n</tr>\n</tbody>\n</table><!-- FAQ section truncated for fixture -->",
+      "published_at": "2026-07-20T15:34:38+02:00",
+      "created_at": "2025-09-30T17:28:57+02:00",
+      "updated_at": "2026-07-21T21:39:44+02:00",
+      "vendor": "Pokémon Center",
+      "product_type": "Coffret",
+      "tags": [],
+      "variants": [
+        {
+          "id": 51520736723272,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": false,
+          "price": "199.90",
+          "grams": 1000,
+          "compare_at_price": "399.90",
+          "position": 1,
+          "product_id": 9701871550792,
+          "created_at": "2025-09-30T17:28:57+02:00",
+          "updated_at": "2026-07-21T21:39:44+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 70135895425352,
+          "created_at": "2025-09-30T17:28:47+02:00",
+          "position": 1,
+          "updated_at": "2026-07-21T10:00:52+02:00",
+          "product_id": 9701871550792,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0899/7853/6264/files/fukuoka-box-pokemon-center-japonais.png?v=1784620852",
+          "width": 2048,
+          "height": 2048
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 10164470710600,
+      "title": "Duo Pack Évoli - 30e Anniversaire - Français",
+      "handle": "duo-pack-30e-anniversaire-francais",
+      "body_html": "<p>Duo Pack du 30e anniversaire autour d'Évoli.</p>",
+      "published_at": "2026-07-20T17:02:03+02:00",
+      "created_at": "2026-07-20T14:57:19+02:00",
+      "updated_at": "2026-07-21T21:39:44+02:00",
+      "vendor": "The Pokémon Company",
+      "product_type": "Duopack",
+      "tags": [],
+      "variants": [
+        {
+          "id": 53559903584584,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": false,
+          "price": "19.90",
+          "grams": 200,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 10164470710600,
+          "created_at": "2026-07-20T14:57:19+02:00",
+          "updated_at": "2026-07-21T21:39:44+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 83124177371464,
+          "created_at": "2026-07-21T09:17:41+02:00",
+          "position": 1,
+          "updated_at": "2026-07-21T09:55:19+02:00",
+          "product_id": 10164470710600,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0899/7853/6264/files/duo-pack-30e-anniversaire-francais.png?v=1784620519",
+          "width": 2048,
+          "height": 2048
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 9473343816008,
+      "title": "Coffret Pokémon Eevee Gift Box (Evoli évolution prismatique) [CN]",
+      "handle": "coffret-pokemon-eevee-gift-box-evoli-evolution-prismatique-cn",
+      "body_html": "<p>Le coffret cadeau Évoli en chinois traditionnel réunit cinq boosters de l'extension Terastal Festival, une carte promo d'Évoli et trois accessoires de rangement à son effigie. Une édition 2025 propre au marché chinois traditionnel.</p>\n<h2>Contenu du coffret</h2>\n<ul>\n  <li>5 boosters SV8a Terastal Festival en chinois traditionnel</li>\n  <li>1 carte promo d'Évoli</li>\n  <li>1 boîte de rangement</li>\n  <li>1 boîte de deck</li>\n  <li>1 porte-carte</li>\n</ul>\n<h2>L'extension Terastal Festival</h2>\n<p>Terastal Festival est consacrée à Évoli et à ses évolutions, qui reçoivent toutes une carte ex en forme Téracristal Stellaire : Évoli, Aquali, Voltali, Pyroli, Mentali, Noctali, Phyllali, Givrali et Nymphali. Sortie au Japon en décembre 2024, elle a été déclinée sur le marché chinois traditionnel, dont c'est ici l'édition.</p>\n<h2>Caractéristiques</h2>\n<table>\n<tbody>\n  <tr>\n<th scope=\"row\">Langue</th>\n<td>Chinois traditionnel</td>\n</tr>\n  <tr>\n<th scope=\"row\">Extension</th>\n<td>Terastal Festival (SV8a)</td>\n</tr>\n  <tr>\n<th scope=\"row\">Pokémon vedette</th>\n<td>Évoli et ses évolutions</td>\n</tr>\n  <tr>\n<th scope=\"row\">Boosters inclus</th>\n<td>5</td>\n</tr>\n  <tr>\n<th scope=\"row\">Carte promo</th>\n<td>Évoli</td>\n</tr>\n  <tr>\n<th scope=\"row\">Édition</th>\n<td>2025</td>\n</tr>\n</tbody>\n</table><!-- FAQ section truncated for fixture -->",
+      "published_at": "2026-07-20T15:34:14+02:00",
+      "created_at": "2025-05-07T15:44:57+02:00",
+      "updated_at": "2026-07-21T21:39:44+02:00",
+      "vendor": "The Pokémon Company",
+      "product_type": "Coffret",
+      "tags": [],
+      "variants": [
+        {
+          "id": 50382311162184,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": false,
+          "price": "129.90",
+          "grams": 500,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 9473343816008,
+          "created_at": "2025-05-07T15:44:57+02:00",
+          "updated_at": "2026-07-21T21:39:44+02:00"
+        }
+      ],
+      "images": [],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    }
+  ]
+}
