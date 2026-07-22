@@ -1,0 +1,259 @@
+{
+  "products": [
+    {
+      "id": 15548863447380,
+      "title": "[PRÉCOMMANDE 24/07/2026] Disney Lorcana TCG - Display 24 Boosters Chapitre 13 : Invasion Épineuse",
+      "handle": "disney-lorcana-tcg-display-24-boosters-chapitre-13-invasion-epineuse",
+      "body_html": "<ul>\n<li>Date de sortie : 24/07/2026</li>\n<li>Marque : Disney Lorcana TCG</li>\n<li>Type de produit : Display de boosters</li>\n<li>Dimension : 20,5 x 12,5 x 4 cm</li>\n<li>Poids : 625 g</li>\n<li>État : Neuf sous blister<br>\n</li>\n<li>Langue : Française<a href=\"https://www.disneylorcana.com/fr-FR/product/winterspell\" rel=\"noopener\" target=\"_blank\"><span style=\"color: rgb(43, 0, 255);\"></span></a>\n</li>\n</ul>\n<p><strong>Contenu</strong> :</p>\n<p>24 boosters par display. Chaque booster est composé de",
+      "published_at": "2026-06-26T11:00:31+02:00",
+      "created_at": "2026-06-26T11:00:31+02:00",
+      "updated_at": "2026-07-21T21:28:53+02:00",
+      "vendor": "DracauGames",
+      "product_type": "Disney Lorcana",
+      "tags": [
+        "Booster",
+        "Display",
+        "new"
+      ],
+      "variants": [
+        {
+          "id": 56237363626324,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "4050368900449",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "119.90",
+          "grams": 750,
+          "compare_at_price": "144.00",
+          "position": 1,
+          "product_id": 15548863447380,
+          "created_at": "2026-06-26T11:00:31+02:00",
+          "updated_at": "2026-07-21T21:28:53+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 88534241050964,
+          "created_at": "2026-06-26T11:00:52+02:00",
+          "position": 1,
+          "updated_at": "2026-06-26T11:04:07+02:00",
+          "product_id": 15548863447380,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0941/4859/1956/files/Lorcana-BoitedeBoostersFrancais-Displayde24boostersInvasionEpineuse.jpg?v=1782464647",
+          "width": 1000,
+          "height": 1000
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15548859810132,
+      "title": "[PRÉCOMMANDE 24/07/2026] Disney Lorcana TCG - Coffret Trésor des Illumineurs Chapitre 13 : Invasion Épineuse",
+      "handle": "disney-lorcana-tcg-coffret-tresor-des-illumineurs-chapitre-13-invasion-epineuse",
+      "body_html": "<ul>\n<li>Date de sortie : 24/07/2026</li>\n<li>Marque : Disney Lorcana TCG</li>\n<li>Type de produit : Coffret Trésor des Illumineurs</li>\n<li>Dimension : 16 x 10 x 16 cm</li>\n<li>Poids : 500 g</li>\n<li>État : Neuf<br>\n</li>\n<li>Langue : Française<a href=\"https://www.disneylorcana.com/fr-FR/product/winterspell\" rel=\"noopener\" target=\"_blank\"><span style=\"color: rgb(43, 0, 255);\"></span></a>\n</li>\n</ul>\n<p><strong>Contenu</strong> :</p>\n<ul>\n<li>1 Boite de rangement</li>\n<li>6 Séparateurs de cartes",
+      "published_at": "2026-06-26T10:54:54+02:00",
+      "created_at": "2026-06-26T10:54:54+02:00",
+      "updated_at": "2026-07-21T21:28:53+02:00",
+      "vendor": "DracauGames",
+      "product_type": "Disney Lorcana",
+      "tags": [
+        "coffret lorcana",
+        "Deck & Coffret",
+        "new"
+      ],
+      "variants": [
+        {
+          "id": 56237318930772,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "4050368900593",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "49.90",
+          "grams": 750,
+          "compare_at_price": "54.90",
+          "position": 1,
+          "product_id": 15548859810132,
+          "created_at": "2026-06-26T10:54:54+02:00",
+          "updated_at": "2026-07-21T21:28:53+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 88533949153620,
+          "created_at": "2026-06-26T10:55:03+02:00",
+          "position": 1,
+          "updated_at": "2026-06-26T10:57:24+02:00",
+          "product_id": 15548859810132,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0941/4859/1956/files/Lorcana-Coffret-TresordesIllumineurs-InvasionEpineuse.jpg?v=1782464244",
+          "width": 1000,
+          "height": 1000
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15617984987476,
+      "title": "One Piece - Display 24 Boosters OP16 : The Time Of Battle [VERSION ANGLAISE]",
+      "handle": "one-piece-display-24-boosters-op16-the-time-of-battle-version-anglaise",
+      "body_html": "<ul>\n<li>Date de sortie : 12/06/2026</li>\n<li>Marque : One Piece Card Game</li>\n<li>Type de produit : Display de boosters</li>\n<li>Dimension : 14,5 x 12 x 6,5 cm</li>\n<li>Poids total : 650 g</li>\n<li>État : Neuf sous blister<br>\n</li>\n<li>Langue : Anglaise<br>\n</li>\n</ul>\n<p><br></p>\n<p><strong>Contenu</strong><span> </span>:</p>\n<ul>\n<li>24 boosters de 12 cartes OP16 : The Time Of Battle</li>\n</ul>\n<p>Soit 288 cartes au total dans ce display !</p>\n<p> </p>\n<p><strong>Infos complémentaires :</st",
+      "published_at": "2026-07-16T16:57:12+02:00",
+      "created_at": "2026-07-16T16:57:12+02:00",
+      "updated_at": "2026-07-21T21:28:53+02:00",
+      "vendor": "DracauGames",
+      "product_type": "Autres Jeux de Cartes",
+      "tags": [
+        "new",
+        "One Piece Card Game",
+        "One piece Display"
+      ],
+      "variants": [
+        {
+          "id": 56482751349076,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "0810199500300",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": false,
+          "price": "179.90",
+          "grams": 1000,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 15617984987476,
+          "created_at": "2026-07-16T16:57:13+02:00",
+          "updated_at": "2026-07-21T21:28:53+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 89532567322964,
+          "created_at": "2026-07-16T17:04:19+02:00",
+          "position": 1,
+          "updated_at": "2026-07-16T17:04:22+02:00",
+          "product_id": 15617984987476,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0941/4859/1956/files/displayonepieceop16thetimeofbattle.jpg?v=1784214262",
+          "width": 2048,
+          "height": 2048
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15383586996564,
+      "title": "Naruto Mythos TCG - Display de 24 Boosters Set 1 : Konoha Shidō - Edition 1 (FR)",
+      "handle": "naruto-mythos-tcg-display-de-24-boosters-set-1-konoha-shido-edition-1-fr",
+      "body_html": "<ul>\n<li>Date de sortie : 13/03/2026</li>\n<li>Marque : Naruto Mythos TCG</li>\n<li>Type de produit : Display 24 Boosters</li>\n<li>Dimension : 14 x 10 x 7 cm</li>\n<li>Poids total : 500 g</li>\n<li>État : Neuf</li>\n<li>Édition : 1 ère</li>\n<li>Langue : Française</li>\n</ul>\n<p> </p>\n<h3 data-start=\"1071\" data-end=\"1082\">Contenu</h3>\n<ul data-start=\"1083\" data-end=\"1165\">\n<li data-start=\"1083\" data-end=\"1127\">\n<p data-start=\"1085\" data-end=\"1127\">1 display Naruto Mythos –<span> </span><em data-start=\"",
+      "published_at": "2026-04-24T10:54:51+02:00",
+      "created_at": "2026-04-24T10:54:50+02:00",
+      "updated_at": "2026-07-21T21:28:53+02:00",
+      "vendor": "DracauGames",
+      "product_type": "",
+      "tags": [
+        "display naruto mythos",
+        "new"
+      ],
+      "variants": [
+        {
+          "id": 55628261196116,
+          "title": "Abimé",
+          "option1": "Abimé",
+          "option2": null,
+          "option3": null,
+          "sku": "8052532637645",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": false,
+          "price": "119.90",
+          "grams": 750,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 15383586996564,
+          "created_at": "2026-04-25T15:49:49+02:00",
+          "updated_at": "2026-07-21T21:28:53+02:00"
+        },
+        {
+          "id": 55628261228884,
+          "title": "Comme Neuf",
+          "option1": "Comme Neuf",
+          "option2": null,
+          "option3": null,
+          "sku": "8052532637646",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "129.90",
+          "grams": 750,
+          "compare_at_price": null,
+          "position": 2,
+          "product_id": 15383586996564,
+          "created_at": "2026-04-25T15:49:49+02:00",
+          "updated_at": "2026-07-21T21:28:53+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 85553276289364,
+          "created_at": "2026-04-24T10:54:19+02:00",
+          "position": 1,
+          "updated_at": "2026-04-24T10:54:23+02:00",
+          "product_id": 15383586996564,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0941/4859/1956/files/displaynarutomythos1ereeditionfrancais.jpg?v=1777020863",
+          "width": 1000,
+          "height": 1000
+        }
+      ],
+      "options": [
+        {
+          "name": "État",
+          "position": 1,
+          "values": [
+            "Abimé",
+            "Comme Neuf"
+          ]
+        }
+      ]
+    }
+  ]
+}
