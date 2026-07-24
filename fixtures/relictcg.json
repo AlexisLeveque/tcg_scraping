@@ -1,0 +1,501 @@
+{
+ "products": [
+  {
+   "id": 16318713430361,
+   "title": "Display - Pokémon - Méga-Évolution - Nuit Noire [ME05] - FR",
+   "handle": "display-pokemon-mega-evolution-nuit-noire-me05-fr",
+   "body_html": "<p>Les lumières scintillantes de la ville et le ciel étoilé s’assombrissent à l’arrivée du malveillant et mystérieux Méga-Darkrai-ex. Méga-Zeraora-ex contre-attaque et lance des éclairs fracassants, ouvrant la voie à Méga-Lugulabre-ex, Méga-Minotaupe-ex et à d’autres Pokémon pour qu’ils rejoignent le combat. Les ombres s’épaississent et les cauchemars deviennent réalité dans l’extension<span> </span><em>Méga-Évolution – Nuit Noire</em><span> </span>du JCC Pokémon.</p>\n<ul class=\"list\">\n<li>\n<p>Plus de 115 cartes</p>\n</li>\n<li>\n<p>Davantage de nouveaux Pokémon-ex Méga-Évolution</p>\n</li>\n<li>\n<p>Plus de 20 cartes Dresseur</p>\n</li>\n<li>\n<p>Plus de 35 Pokémon et cartes Dresseur avec des illustrations spéciales</p>\n</li>\n</ul>",
+   "published_at": "2026-07-15T09:21:56+02:00",
+   "created_at": "2026-05-23T12:45:54+02:00",
+   "updated_at": "2026-07-24T21:22:17+02:00",
+   "vendor": "Asmodee",
+   "product_type": "Jeux de cartes",
+   "tags": [
+    "display",
+    "display fr",
+    "me05"
+   ],
+   "variants": [
+    {
+     "id": 58125679755609,
+     "title": "Default Title",
+     "option1": "Default Title",
+     "option2": null,
+     "option3": null,
+     "sku": "POME0502",
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": true,
+     "price": "210.00",
+     "grams": 1000,
+     "compare_at_price": null,
+     "position": 1,
+     "product_id": 16318713430361,
+     "created_at": "2026-05-23T12:45:54+02:00",
+     "updated_at": "2026-07-24T21:22:17+02:00"
+    }
+   ],
+   "images": [
+    {
+     "id": 91034224951641,
+     "created_at": "2026-07-07T17:44:04+02:00",
+     "position": 1,
+     "updated_at": "2026-07-07T17:44:07+02:00",
+     "product_id": 16318713430361,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0607/9099/7215/files/pome0502_display_20260506.png?v=1783439047",
+     "width": 750,
+     "height": 1023
+    },
+    {
+     "id": 90349106135385,
+     "created_at": "2026-05-23T12:37:28+02:00",
+     "position": 2,
+     "updated_at": "2026-05-23T12:37:31+02:00",
+     "product_id": 16318713430361,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0607/9099/7215/files/ME5_Booster-Mega-Minotaupe_FR.png?v=1779532651",
+     "width": 780,
+     "height": 1426
+    },
+    {
+     "id": 90349101187417,
+     "created_at": "2026-05-23T12:37:22+02:00",
+     "position": 3,
+     "updated_at": "2026-05-23T12:37:28+02:00",
+     "product_id": 16318713430361,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0607/9099/7215/files/ME5_Booster-Mega-Lugulabre_FR.png?v=1779532648",
+     "width": 780,
+     "height": 1426
+    },
+    {
+     "id": 90349100564825,
+     "created_at": "2026-05-23T12:37:17+02:00",
+     "position": 4,
+     "updated_at": "2026-05-23T12:37:20+02:00",
+     "product_id": 16318713430361,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0607/9099/7215/files/ME5_Booster-Mega-Zeraora_FR.png?v=1779532640",
+     "width": 780,
+     "height": 1426
+    },
+    {
+     "id": 90349099450713,
+     "created_at": "2026-05-23T12:37:10+02:00",
+     "position": 5,
+     "updated_at": "2026-05-23T12:37:13+02:00",
+     "product_id": 16318713430361,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0607/9099/7215/files/ME5_Booster-Mega-Darkrai_FR.png?v=1779532633",
+     "width": 780,
+     "height": 1426
+    }
+   ],
+   "options": [
+    {
+     "name": "Title",
+     "position": 1,
+     "values": [
+      "Default Title"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 7815512621279,
+   "title": "Display - Stars Étincelantes [EB09] - FR",
+   "handle": "display-stars-etincelantes-eb09-fr",
+   "body_html": "<p><span style=\"font-family: 'Trebuchet MS', 'Lucida Grande', Verdana, Lucida, Geneva, Helvetica, Arial, sans-serif; background-color: #ffffff;\">Débordant de lumière, Arceus-VSTAR descend des cieux pour partager ses pouvoirs célestes avec d'autres Pokémon-V. Découvrez des constellations scintillantes et commencez votre voyage vers la grandeur stellaire avec l'extension Épée et Bouclier – Stars Étincelantes du JCC Pokémon.</span><br style=\"font-family: 'Trebuchet MS', 'Lucida Grande', Verdana, Lucida, Geneva, Helvetica, Arial, sans-serif;\"><br style=\"font-family: 'Trebuchet MS', 'Lucida Grande', Verdana, Lucida, Geneva, Helvetica, Arial, sans-serif;\"><span style=\"font-family: 'Trebuchet MS', 'Lucida Grande', Verdana, Lucida, Geneva, Helvetica, Arial, sans-serif; background-color: #ffffff;\">Plus de 170 cartes</span><br style=\"font-family: 'Trebuchet MS', 'Lucida Grande', Verdana, Lucida, Geneva, Helvetica, Arial, sans-serif;\"><span style=\"font-family: 'Trebuchet MS', 'Lucida Grande', Verdana, Lucida, Geneva, Helvetica, Arial, sans-serif; background-color: #ffffff;\">4 tout nouveaux Pokémon-VSTAR</span><br style=\"font-family: 'Trebuchet MS', 'Lucida Grande', Verdana, Lucida, Geneva, Helvetica, Arial, sans-serif;\"><span style=\"font-family: 'Trebuchet MS', 'Lucida Grande', Verdana, Lucida, Geneva, Helvetica, Arial, sans-serif; background-color: #ffffff;\">20 puissants Pokémon-V et 3 énormes Pokémon-VMAX</span><br style=\"font-family: 'Trebuchet MS', 'Lucida Grande', Verdana, Lucida, Geneva, Helvetica, Arial, sans-serif;\"><span style=\"font-family: 'Trebuchet MS', 'Lucida Grande', Verdana, Lucida, Geneva, Helvetica, Arial, sans-serif; background-color: #ffffff;\">30 cartes aux illustrations spéciales du set analogue Galerie des Dresseurs</span><br style=\"font-family: 'Trebuchet MS', 'Lucida Grande', Verdana, Lucida, Geneva, Helvetica, Arial, sans-serif;\"><span style=\"font-family: 'Trebuchet MS', 'Lucida Grande', Verdana, Lucida, Geneva, Helvetica, Arial, sans-serif; background-color: #ffffff;\">Plus de 20 cartes Dresseur et une nouvelle carte Énergie spéciale</span></p>",
+   "published_at": "2022-08-09T17:52:28+02:00",
+   "created_at": "2022-07-28T04:34:24+02:00",
+   "updated_at": "2026-07-24T21:22:11+02:00",
+   "vendor": "Asmodee",
+   "product_type": "",
+   "tags": [
+    "booster",
+    "display",
+    "display fr",
+    "display pokemon",
+    "eb9",
+    "etincelante",
+    "etincelantes",
+    "etincellante",
+    "etincellantes",
+    "etinselante",
+    "fr",
+    "pokémon",
+    "star",
+    "updated3"
+   ],
+   "variants": [
+    {
+     "id": 43351393304799,
+     "title": "Default Title",
+     "option1": "Default Title",
+     "option2": null,
+     "option3": null,
+     "sku": "DPLAY-EB09-FR",
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": false,
+     "price": "320.00",
+     "grams": 100,
+     "compare_at_price": null,
+     "position": 1,
+     "product_id": 7815512621279,
+     "created_at": "2022-07-28T04:34:24+02:00",
+     "updated_at": "2026-07-24T21:22:11+02:00"
+    }
+   ],
+   "images": [
+    {
+     "id": 38061579469023,
+     "created_at": "2022-07-28T04:34:24+02:00",
+     "position": 1,
+     "updated_at": "2022-07-28T04:34:24+02:00",
+     "product_id": 7815512621279,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0607/9099/7215/products/105887.jpg?v=1658975664",
+     "width": 775,
+     "height": 1023
+    },
+    {
+     "id": 38061579501791,
+     "created_at": "2022-07-28T04:34:24+02:00",
+     "position": 2,
+     "updated_at": "2022-07-28T04:34:24+02:00",
+     "product_id": 7815512621279,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0607/9099/7215/products/105880.jpg?v=1658975664",
+     "width": 3000,
+     "height": 1088
+    }
+   ],
+   "options": [
+    {
+     "name": "Title",
+     "position": 1,
+     "values": [
+      "Default Title"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 15127726424409,
+   "title": "Display Pokémon - Battle Partners - SV9 - JPN",
+   "handle": "display-pokemon-battle-partners-sv9-jpn",
+   "body_html": "<p><span>Chaque display contient 30 Boosters de Battle Partners - SV9</span></p>\n<p>Chaque booster contient 5 cartes de l'extension. </p>",
+   "published_at": "2025-03-04T17:43:00+01:00",
+   "created_at": "2025-01-27T16:53:08+01:00",
+   "updated_at": "2026-07-24T21:21:44+02:00",
+   "vendor": "import 4u",
+   "product_type": "",
+   "tags": [
+    "scarlet",
+    "sv9",
+    "violet",
+    "écarlate"
+   ],
+   "variants": [
+    {
+     "id": 54105862078809,
+     "title": "Default Title",
+     "option1": "Default Title",
+     "option2": null,
+     "option3": null,
+     "sku": null,
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": true,
+     "price": "100.00",
+     "grams": 290,
+     "compare_at_price": null,
+     "position": 1,
+     "product_id": 15127726424409,
+     "created_at": "2025-01-27T16:53:08+01:00",
+     "updated_at": "2026-07-24T21:21:44+02:00"
+    }
+   ],
+   "images": [
+    {
+     "id": 73674506600793,
+     "created_at": "2025-01-27T16:54:33+01:00",
+     "position": 1,
+     "updated_at": "2025-01-27T16:54:36+01:00",
+     "product_id": 15127726424409,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0607/9099/7215/files/image-removebg-preview_75.png?v=1737993276",
+     "width": 500,
+     "height": 500
+    }
+   ],
+   "options": [
+    {
+     "name": "Title",
+     "position": 1,
+     "values": [
+      "Default Title"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 8015495692511,
+   "title": "Coffret Dresseur d'Elite -  Écarlate et Violet [EV01]  - FR",
+   "handle": "coffret-dresseur-delite-ecarlate-et-violet-ev01-fr-1",
+   "body_html": "<p>Cette première extension du bloc Écarlate et Violet apportera aussi son lot de nouveautés : version revue des Pokémon-ex, ajout des Pokémon-ex Téracristal, fin des cartes secrètes “rainbow”, nouvelle mécanique de jeu et … modification du contenu de certains coffrets Pokémon.</p>\n<p>Les<span> </span><strong>coffrets dresseur d’élite EV01 Écarlate et Violet en français</strong><span> </span>seront disponibles en 2 versions :</p>\n<ul>\n<li>Le coffret dresseur d’élite Pokémon EV01 Koraidon en coloris écarlate.</li>\n<li>Le coffret dresseur d’élite Pokémon EV01 Miraidon en coloris violet.</li>\n</ul>\n<p>Chaque coffret ETB EV01 inclura: </p>\n<ul>\n<li>9 boosters EV01 Ecarlate et Violet</li>\n<li>1 Carte PROMO exclusive à l'éffigie des <span data-mce-fragment=\"1\">Pokémon Miraidon ou Koraidon</span>\n</li>\n<li>65 protège-cartes <span data-mce-fragment=\"1\">à l'éffigie des </span><span data-mce-fragment=\"1\">Pokémon Miraidon ou Koraidon</span>\n</li>\n<li>45 cartes Énergie</li>\n<li>6 dés marqueurs de dégâts</li>\n<li>1 dé de lancer</li>\n<li>1 livret de règles</li>\n<li>1 guide de jeu de l’extension</li>\n<li>4 séparateurs</li>\n<li>1 code online du<span> </span><a href=\"https://www.pokemon.com/fr/jcc-pokemon/jouer-en-ligne\">JCC Pokémon</a>\n</li>\n</ul>",
+   "published_at": "2023-12-18T15:27:10+01:00",
+   "created_at": "2023-03-03T18:29:46+01:00",
+   "updated_at": "2026-07-24T21:22:17+02:00",
+   "vendor": "Asmodee",
+   "product_type": "Jeux de cartes",
+   "tags": [
+    "100 produits stockés en préco",
+    "ecarlate",
+    "etb",
+    "ev01",
+    "ev1",
+    "scarlet",
+    "sv01",
+    "sv1",
+    "violet"
+   ],
+   "variants": [
+    {
+     "id": 44081780326623,
+     "title": "Écarlate",
+     "option1": "Écarlate",
+     "option2": null,
+     "option3": null,
+     "sku": "ETB-EV01-FR",
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": {
+      "id": 39754294132959,
+      "product_id": 8015495692511,
+      "position": 1,
+      "created_at": "2023-03-21T16:01:34+01:00",
+      "updated_at": "2023-03-21T16:02:08+01:00",
+      "alt": null,
+      "width": 511,
+      "height": 488,
+      "src": "https://cdn.shopify.com/s/files/1/0607/9099/7215/products/pokeliev01_box3d1_20230116-removebg-preview.png?v=1679410928",
+      "variant_ids": [
+       44081780326623
+      ]
+     },
+     "available": false,
+     "price": "60.00",
+     "grams": 800,
+     "compare_at_price": null,
+     "position": 1,
+     "product_id": 8015495692511,
+     "created_at": "2023-03-21T16:17:25+01:00",
+     "updated_at": "2026-07-24T21:22:17+02:00"
+    },
+    {
+     "id": 44081780359391,
+     "title": "Violet",
+     "option1": "Violet",
+     "option2": null,
+     "option3": null,
+     "sku": "ETB-EV01-FR-2",
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": {
+      "id": 39754294165727,
+      "product_id": 8015495692511,
+      "position": 2,
+      "created_at": "2023-03-21T16:01:34+01:00",
+      "updated_at": "2023-03-21T16:02:08+01:00",
+      "alt": null,
+      "width": 514,
+      "height": 485,
+      "src": "https://cdn.shopify.com/s/files/1/0607/9099/7215/products/pokeliev01_box3dbis2_20230116-removebg-preview.png?v=1679410928",
+      "variant_ids": [
+       44081780359391
+      ]
+     },
+     "available": false,
+     "price": "60.00",
+     "grams": 800,
+     "compare_at_price": null,
+     "position": 2,
+     "product_id": 8015495692511,
+     "created_at": "2023-03-21T16:17:25+01:00",
+     "updated_at": "2026-07-24T21:22:17+02:00"
+    }
+   ],
+   "images": [
+    {
+     "id": 39754294132959,
+     "created_at": "2023-03-21T16:01:34+01:00",
+     "position": 1,
+     "updated_at": "2023-03-21T16:02:08+01:00",
+     "product_id": 8015495692511,
+     "variant_ids": [
+      44081780326623
+     ],
+     "src": "https://cdn.shopify.com/s/files/1/0607/9099/7215/products/pokeliev01_box3d1_20230116-removebg-preview.png?v=1679410928",
+     "width": 511,
+     "height": 488
+    },
+    {
+     "id": 39754294165727,
+     "created_at": "2023-03-21T16:01:34+01:00",
+     "position": 2,
+     "updated_at": "2023-03-21T16:02:08+01:00",
+     "product_id": 8015495692511,
+     "variant_ids": [
+      44081780359391
+     ],
+     "src": "https://cdn.shopify.com/s/files/1/0607/9099/7215/products/pokeliev01_box3dbis2_20230116-removebg-preview.png?v=1679410928",
+     "width": 514,
+     "height": 485
+    },
+    {
+     "id": 39662286897375,
+     "created_at": "2023-03-03T18:32:34+01:00",
+     "position": 3,
+     "updated_at": "2023-03-21T16:02:08+01:00",
+     "product_id": 8015495692511,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0607/9099/7215/products/SV01_Logo_FR_69a4615f-4867-4827-aa4c-284ccca718e4.png?v=1679410928",
+     "width": 720,
+     "height": 196
+    }
+   ],
+   "options": [
+    {
+     "name": "Couleur",
+     "position": 1,
+     "values": [
+      "Écarlate",
+      "Violet"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 16387140845913,
+   "title": "Booster - Legacy of the Master - OP12 - One Piece Card Game - EN",
+   "handle": "booster-legacy-of-the-master-op12-one-piece-card-game-en",
+   "body_html": "<h2>Booster Legacy of the Master - OP12 - One Piece EN</h2>\n<p> </p>\n<p> </p>\n<pre dir=\"ltr\" id=\"tw-target-text\" data-placeholder=\"Traduction\" class=\"tw-data-text tw-text-large tw-ta\"><span lang=\"fr\" class=\"Y2IQFc\"></span></pre>\n<p> </p>\n<ul class=\"commonNoticeList isHalf\"></ul>",
+   "published_at": "2026-07-01T17:46:00+02:00",
+   "created_at": "2026-07-01T17:46:00+02:00",
+   "updated_at": "2026-07-24T21:30:16+02:00",
+   "vendor": "Asmodee",
+   "product_type": "Jeux de cartes",
+   "tags": [
+    "français",
+    "op12"
+   ],
+   "variants": [
+    {
+     "id": 58451995853145,
+     "title": "Default Title",
+     "option1": "Default Title",
+     "option2": null,
+     "option3": null,
+     "sku": null,
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": true,
+     "price": "8.00",
+     "grams": 30,
+     "compare_at_price": null,
+     "position": 1,
+     "product_id": 16387140845913,
+     "created_at": "2026-07-01T17:46:00+02:00",
+     "updated_at": "2026-07-24T21:30:16+02:00"
+    }
+   ],
+   "images": [
+    {
+     "id": 90922356506969,
+     "created_at": "2026-07-01T17:46:50+02:00",
+     "position": 1,
+     "updated_at": "2026-07-01T17:46:52+02:00",
+     "product_id": 16387140845913,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0607/9099/7215/files/51BPSrdSSCL._AC_UF1000_1000_QL80.jpg?v=1782920812",
+     "width": 621,
+     "height": 1000
+    }
+   ],
+   "options": [
+    {
+     "name": "Title",
+     "position": 1,
+     "values": [
+      "Default Title"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 16169056207193,
+   "title": "Display - Aventure sur l'ïle de Dieu - OP15 - One Piece Card Game - FR",
+   "handle": "display-aventure-sur-lile-de-dieu-op15-one-piece-card-game-fr",
+   "body_html": "<p> </p>\n<pre dir=\"ltr\" id=\"tw-target-text\" data-placeholder=\"Traduction\" class=\"tw-data-text tw-text-large tw-ta\"><span lang=\"fr\" class=\"Y2IQFc\"></span></pre>\n<p><span>Voguez vers \"Skypiea\" l'île Céleste, avec la 15ème extension du jeu de cartes à collectionner One Piece ! OP-15 vous permet d'étoffer votre arsenal stratégique avec des cartes issues d'autres arcs comme Dressrosa ou East Blue.</span><br><span>Découvrez un Leader inédit, membre de l'équipage du Chapeau de paille. L'extension contient 161 cartes en français : Leader x7, Common x60, Uncommon x30, Rare x36, Super Rare x14, Secret Rare x3, Carte Spéciale x9, Treasure Rare X1 et Carte DON!! X1. Nécessite un starter deck pour jouer.</span></p>\n<ul class=\"commonNoticeList isHalf\"></ul>\n<ul class=\"commonNoticeList isHalf\"></ul>",
+   "published_at": "2026-04-07T13:52:01+02:00",
+   "created_at": "2026-03-09T16:11:21+01:00",
+   "updated_at": "2026-07-24T21:30:16+02:00",
+   "vendor": "Asmodee",
+   "product_type": "Jeux de cartes",
+   "tags": [
+    "display",
+    "op15"
+   ],
+   "variants": [
+    {
+     "id": 57501703962969,
+     "title": "Default Title",
+     "option1": "Default Title",
+     "option2": null,
+     "option3": null,
+     "sku": "OP15BOFR",
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": false,
+     "price": "150.00",
+     "grams": 1000,
+     "compare_at_price": "0.00",
+     "position": 1,
+     "product_id": 16169056207193,
+     "created_at": "2026-03-09T16:11:21+01:00",
+     "updated_at": "2026-07-24T21:30:16+02:00"
+    }
+   ],
+   "images": [
+    {
+     "id": 89009299521881,
+     "created_at": "2026-03-09T16:11:31+01:00",
+     "position": 1,
+     "updated_at": "2026-03-09T16:11:33+01:00",
+     "product_id": 16169056207193,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0607/9099/7215/files/ONE-PIECE-DISPLAY-OP15-FRANCAIS.webp?v=1773069093",
+     "width": 670,
+     "height": 670
+    }
+   ],
+   "options": [
+    {
+     "name": "Title",
+     "position": 1,
+     "values": [
+      "Default Title"
+     ]
+    }
+   ]
+  }
+ ]
+}
