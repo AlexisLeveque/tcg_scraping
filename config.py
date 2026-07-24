@@ -49,6 +49,7 @@ SITES: list[str] = [
     "displayz",
     "vcollect",
     "hikaru",
+    "relictcg",
     "pokemonshop",
     # play-in is JS-rendered: its scraper drives a headless Chromium (Playwright)
     # instead of plain requests — the ONLY such site. The cron box must have the
