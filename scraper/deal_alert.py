@@ -23,10 +23,7 @@ import re
 
 from .deals import pack_count, parse_price
 from .filters import is_french_product, normalize
-from .models import Availability, Game, Product
-
-# Availability states that mean "you can order it now" (preorder or in stock).
-_ORDERABLE = frozenset({Availability.PREORDER, Availability.IN_STOCK})
+from .models import Game, Product, is_orderable
 
 # Name/category keywords identifying each deal-rule product type, matched as
 # substrings of accent-stripped, lowercased text (see filters.normalize). These
@@ -108,7 +105,7 @@ def is_deal_alert(
     game_rules = rules.get(product.game)
     if not game_rules:
         return False
-    if product.availability not in _ORDERABLE:
+    if not is_orderable(product):
         return False
     if not is_french_product(product):
         return False

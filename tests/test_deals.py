@@ -3,6 +3,7 @@ from scraper.deals import (
     DealInfo,
     deal_info,
     format_price,
+    is_implausible_deal,
     pack_count,
     parse_price,
 )
@@ -190,6 +191,7 @@ def test_deal_info_floor_discards_implausible_per_booster():
     assert info is not None and info.pack_count == 288
     assert round(info.price_per_pack, 2) == 0.52
     assert info.is_great_deal is False
+    assert info.implausible is True
 
 
 def test_deal_info_floor_keeps_plausible_deal():
@@ -197,6 +199,7 @@ def test_deal_info_floor_keeps_plausible_deal():
     p = _p(name="Boîte de 24 boosters", game=Game.ONE_PIECE, price="120.00 CHF")
     info = deal_info(p, THRESHOLDS, DEFAULTS, FLOORS)
     assert info.price_per_pack == 5.0 and info.is_great_deal is True
+    assert info.implausible is False
 
 
 def test_deal_info_floor_is_inclusive_lower_bound():
@@ -211,6 +214,23 @@ def test_deal_info_none_for_single_or_no_price():
     assert deal_info(single, THRESHOLDS, DEFAULTS) is None            # count < 2
     no_price = _p(name="Boîte de 24 boosters", game=Game.ONE_PIECE, price=None)
     assert deal_info(no_price, THRESHOLDS, DEFAULTS) is None
+
+
+# --- is_implausible_deal ---------------------------------------------------
+
+def test_is_implausible_deal_reads_the_flag():
+    # An implausibly-cheap "deal" (over-derived count) is kept out of the curated
+    # channels; a genuine one and a product with no DealInfo are not.
+    p = _p(name="12 boîtes de 24 boosters", game=Game.ONE_PIECE, price="149,90 €")
+    p.raw["deal"] = deal_info(p, THRESHOLDS, DEFAULTS, config.GREAT_DEAL_MIN)
+    assert is_implausible_deal(p) is True
+
+    good = _p(name="Boîte de 24 boosters", game=Game.ONE_PIECE, price="120.00 CHF")
+    good.raw["deal"] = deal_info(good, THRESHOLDS, DEFAULTS, config.GREAT_DEAL_MIN)
+    assert is_implausible_deal(good) is False
+
+    # No DealInfo attached (e.g. a single / non-pack product) -> nothing to judge.
+    assert is_implausible_deal(_p(name="Sleeves Pokémon", price="9,90 €")) is False
 
 
 # --- format_price ----------------------------------------------------------

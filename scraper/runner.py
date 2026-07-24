@@ -16,7 +16,7 @@ from .diff import diff, is_non_drop_price_change
 from .events import Event
 from .filters import detect_game, is_target
 from .http import HttpClient
-from .models import Game
+from .models import Game, is_unorderable
 from .notify.base import Notifier
 from .registry import get_enabled
 from .state import StateStore
@@ -112,6 +112,22 @@ def _run_one(
             e for e in diff(previous, kept)
             if e.type in config.ENABLED_EVENTS
             and (config.NOTIFY_PRICE_INCREASE or not is_non_drop_price_change(e))
+            # Notification policy: don't alert on products you provably can't act
+            # on (coming-soon / out-of-stock). The event's product carries its
+            # current availability, so a NEW/price change on such an item is
+            # dropped, while the transition *into* orderability (PREORDER_OPEN /
+            # RELEASED / BACK_IN_STOCK) always passes — its product is orderable by
+            # construction. UNKNOWN is ambiguous and still alerts (see
+            # models.is_unorderable), the same benefit of the doubt the
+            # price-increase policy gives an unparseable price. Gates every channel
+            # (console + all Discord webhooks). Exempt under --dry-run, the dev
+            # inspection loop where seeing every product — whatever its
+            # availability — is the point.
+            and (
+                dry_run
+                or not config.NOTIFY_ONLY_ORDERABLE
+                or not is_unorderable(e.product)
+            )
         ]
 
     logger.info(

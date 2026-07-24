@@ -36,12 +36,9 @@ from pathlib import Path
 
 from .deals import parse_price
 from .filters import is_french_product, normalize
-from .models import Availability, Game, Product
+from .models import Game, Product, is_orderable
 
 logger = logging.getLogger(__name__)
-
-# Availability states that mean "you can order it now" (preorder or in stock).
-_ORDERABLE = frozenset({Availability.PREORDER, Availability.IN_STOCK})
 
 # JSON game strings → Game. Kept explicit (not Game(value)) so a rule reads
 # "one_piece", not the enum's raw value, and an unknown string is skipped.
@@ -179,7 +176,7 @@ def is_watch_match(product: Product, rules: list[WatchRule]) -> bool:
     rule's language filter, and is under the rule's price cap.
     """
     r = matched_watchlist(product, rules)
-    if r is None or product.availability not in _ORDERABLE:
+    if r is None or not is_orderable(product):
         return False
     if r.language == "fr" and not is_french_product(product):
         return False
