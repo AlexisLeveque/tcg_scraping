@@ -16,6 +16,7 @@ import sys
 import config
 from . import alarm, status
 from .deal_alert import is_deal_alert
+from .deals import is_implausible_deal
 from .models import Game
 from .log import setup_logging
 from .notify import ConsoleNotifier, DiscordNotifier
@@ -95,12 +96,15 @@ def main(argv: list[str] | None = None) -> int:
         # Two curated deal channels: matching products are ALSO posted here (on
         # top of the per-game channels above). A product qualifies via the
         # type-based rules (config.DEAL_ALERT_RULES) OR a by-name watchlist entry
-        # (config.WATCHLIST / watchlist.json).
+        # (config.WATCHLIST / watchlist.json) — but an implausibly-cheap "deal"
+        # (per-booster price below the floor, i.e. too good to be true) is kept
+        # out, the same suspicion that withholds the 🔥 flag.
         notifiers.append(
             DiscordNotifier(
                 config.DISCORD_WEBHOOK_POKEMON_DEALS,
                 username="TCG Watch • Pokémon 🔥 Bons plans",
                 event_filter=lambda e: e.product.game is Game.POKEMON
+                and not is_implausible_deal(e.product)
                 and (
                     is_deal_alert(e.product, config.DEAL_ALERT_RULES)
                     or is_watch_match(e.product, config.WATCHLIST)
@@ -112,6 +116,7 @@ def main(argv: list[str] | None = None) -> int:
                 config.DISCORD_WEBHOOK_ONE_PIECE_DEALS,
                 username="TCG Watch • One Piece 🔥 Bons plans",
                 event_filter=lambda e: e.product.game is Game.ONE_PIECE
+                and not is_implausible_deal(e.product)
                 and (
                     is_deal_alert(e.product, config.DEAL_ALERT_RULES)
                     or is_watch_match(e.product, config.WATCHLIST)

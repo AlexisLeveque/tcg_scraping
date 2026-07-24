@@ -64,6 +64,18 @@ at once) is pure noise. Detection stays unconditional — this is a *notificatio
 applied in `runner.py` next to the `ENABLED_EVENTS` filter via
 `diff.is_non_drop_price_change`. Only provable non-drops are suppressed (both prices
 parse, same currency); an unparseable string or a currency switch still alerts.
+**Provably-unbuyable products don't alert** (`config.NOTIFY_ONLY_ORDERABLE = True`): the
+same philosophy — if you can't act on it, the alert is noise. An event whose product is
+`COMING_SOON` or `OUT_OF_STOCK` is dropped in `runner.py` (via `models.is_unorderable`),
+gating *every* channel (console + all Discord webhooks). Like the price-increase policy,
+only the *provable* case is suppressed: `UNKNOWN` (an availability the scraper couldn't
+parse) is ambiguous, so it still alerts rather than silently going dark. Detection/state
+still track the product, so the transition *into* orderability (`PREORDER_OPEN` /
+`RELEASED` / `BACK_IN_STOCK`) always fires — its product is orderable by construction.
+`--dry-run` is exempt (the dev inspection loop shows every product whatever its
+availability). Set `NOTIFY_ONLY_ORDERABLE = False` to alert regardless. Note the curated
+deal channels use the *stricter* `models.is_orderable` (`PREORDER`/`IN_STOCK` only — a
+high-signal buy channel excludes even `UNKNOWN`).
 **First-run seeding:** a site's first *real* run (no `state/<name>.json` yet) is
 silent — the runner saves the baseline snapshot but emits no events, so a brand-new
 site never floods Discord with its whole catalogue. Only genuine changes on later runs
@@ -87,12 +99,20 @@ item is judged against its own market; US retail boosters are cheaper). Only ite
 with a count ≥ 2 get a per-booster line. Tune the thresholds and the pack table in
 `config.py`.
 
+**Implausibility floor** (`config.GREAT_DEAL_MIN`, `EUR`/`CHF`/`USD` 3.0): a per-booster
+price *below* the floor is "too good to be true" — usually an over-derived pack count or
+bad price data. `DealInfo.implausible` is set, the 🔥 great-deal flag is withheld
+(`is_great_deal` stays False), **and** the product is kept out of the curated deal channels
+(`deals.is_implausible_deal`, checked in `cli.py`). The per-booster line still renders so
+the miscalc stays visible.
+
 ## Curated deal channels & watchlist
 
 Separate from the generic per-booster flag above, two extra Discord channels (one per game,
 `DISCORD_WEBHOOK_POKEMON_DEALS` / `DISCORD_WEBHOOK_ONE_PIECE_DEALS`) surface only the products
 the owner actively wants to buy. A product is routed there — **in addition** to its normal
-per-game channel — when it is orderable (preorder / in stock) and qualifies via **either** of:
+per-game channel — when it is orderable (preorder / in stock), is **not** an implausible
+deal (per-booster below the floor — see above), and qualifies via **either** of:
 
 - **Type rules** (`scraper/deal_alert.py`, `config.DEAL_ALERT_RULES`): the type-based,
   French-only shortlist (display / etb / upc / booster6 / duopack) under per-game target

@@ -68,6 +68,11 @@ class DealInfo:
     pack_count: int        # >= 2 (single-pack items yield no DealInfo)
     estimated: bool        # True when the count came from the type-default table
     is_great_deal: bool
+    # True when the per-booster price fell *below* the currency floor — "too good
+    # to be true", i.e. an over-derived pack count or bad price data. Such an item
+    # is neither flagged 🔥 (is_great_deal stays False) nor routed to a curated
+    # deal channel (see is_implausible_deal + scraper.cli).
+    implausible: bool = False
 
 
 def parse_price(raw: str | None) -> tuple[float, str] | None:
@@ -190,18 +195,30 @@ def deal_info(
     ppp = amount / count
     threshold = thresholds.get(currency)
     floor = (floors or {}).get(currency)
-    is_great_deal = (
-        threshold is not None
-        and ppp < threshold
-        and (floor is None or ppp >= floor)
-    )
+    implausible = floor is not None and ppp < floor
+    is_great_deal = threshold is not None and ppp < threshold and not implausible
     return DealInfo(
         price_per_pack=ppp,
         currency=currency,
         pack_count=count,
         estimated=estimated,
         is_great_deal=is_great_deal,
+        implausible=implausible,
     )
+
+
+def is_implausible_deal(product: Product) -> bool:
+    """True if the product's derived per-booster price is implausibly low.
+
+    Reads the :class:`DealInfo` the runner attaches to ``product.raw["deal"]``:
+    ``implausible`` is set by :func:`deal_info` when the price/booster fell below
+    the currency floor — the "too good to be true" signal (an over-derived pack
+    count or bad price data). Such items are kept out of the curated deal
+    channels (see :mod:`scraper.cli`). Returns False when no DealInfo is attached
+    (nothing to judge).
+    """
+    deal = product.raw.get("deal")
+    return isinstance(deal, DealInfo) and deal.implausible
 
 
 def format_price(amount: float, currency: str) -> str:

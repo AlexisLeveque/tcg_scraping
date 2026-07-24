@@ -33,6 +33,35 @@ class Availability(str, Enum):
     UNKNOWN = "unknown"
 
 
+# States you can act on *right now*: a pre-order is open, or the item is in stock.
+# This is the strict, high-signal set — used by the curated deal channels
+# (scraper.deal_alert) and the watchlist routing (scraper.watchlist), which only
+# ever want products you can definitely buy.
+ORDERABLE = frozenset({Availability.PREORDER, Availability.IN_STOCK})
+
+# States that are *provably* not buyable now: announced-but-not-open, or sold out.
+# UNKNOWN is deliberately in neither set — an availability the scraper couldn't
+# parse is ambiguous, so (like an unparseable price change) it is given the
+# benefit of the doubt and still alerts, rather than silently going dark. This is
+# the set the runner's notify-only-orderable policy suppresses.
+UNORDERABLE = frozenset({Availability.COMING_SOON, Availability.OUT_OF_STOCK})
+
+
+def is_orderable(product: "Product") -> bool:
+    """True if the product can be ordered now (pre-order open or in stock)."""
+    return product.availability in ORDERABLE
+
+
+def is_unorderable(product: "Product") -> bool:
+    """True if the product is *provably* not buyable now (coming-soon / out-of-stock).
+
+    UNKNOWN returns False: an unparsed availability is ambiguous, so it is not
+    suppressed. This is the gate behind the runner's notify-only-orderable
+    policy — suppress only what we are sure you cannot act on.
+    """
+    return product.availability in UNORDERABLE
+
+
 @dataclass
 class Product:
     """A single product listing scraped from a site.

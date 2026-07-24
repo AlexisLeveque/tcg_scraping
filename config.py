@@ -156,6 +156,18 @@ ENABLED_EVENTS: set[EventType] = {
 # — anything ambiguous still alerts. Price drops always alert.
 NOTIFY_PRICE_INCREASE = False
 
+# Don't notify for products you provably can't act on — coming-soon or
+# out-of-stock. Such an alert is noise: you can't buy it, so there's nothing to do
+# (the same philosophy as suppressing price increases — had the price been right,
+# you'd already have ordered). Like that policy, only the *provable* case is
+# suppressed: UNKNOWN (availability the scraper couldn't parse) is ambiguous, so it
+# still alerts rather than silently going dark. Applied as a notification policy in
+# runner.py, so it gates *every* channel; detection/state still tracks the product,
+# so the moment it becomes orderable (PREORDER_OPEN / RELEASED / BACK_IN_STOCK)
+# fires normally. --dry-run is exempt (the dev loop shows every product). Set to
+# False to alert regardless of availability.
+NOTIFY_ONLY_ORDERABLE = True
+
 # --- HTTP behaviour --------------------------------------------------------
 REQUEST_TIMEOUT = 15      # seconds per request
 RETRIES = 3               # retry attempts on 429/5xx
