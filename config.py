@@ -55,13 +55,15 @@ SITES: list[str] = [
     # playwright install --with-deps chromium); if it's absent the scraper logs a
     # warning and yields nothing (the run still succeeds). See specs/play-in.md.
     "play-in",
+    # philibert re-enabled 2026-07-22 after the 2026-07-05 Akamai block lifted.
+    # It sits behind Akamai Bot Manager and was IP-blocked once by the flat 5-min
+    # cadence, so it is NOT fetched every run: SITE_MIN_INTERVAL below throttles
+    # it to a randomized ~25–40 min gap (fewer requests + irregular spacing) to
+    # avoid re-earning the block. See scraper/runner.py and specs/philibert.md.
+    "philibert",
     # "catscollectibles" disabled 2026-07-20: the shop only ships to the UK, the
     # US and Canada — nothing it lists is orderable from France, so every alert
     # was noise. Scraper + spec + tests are kept in case delivery ever changes.
-    # "philibert" disabled 2026-07-05: Akamai placed this host's IP on its
-    # client-reputation denylist (even robots.txt 403s from our IP) after the
-    # 5-min cadence flagged it. Re-enabling needs a different egress (proxy /
-    # unblocker) or a much gentler, decoupled schedule — see specs/philibert.md.
 ]
 
 # --- what to track ---------------------------------------------------------
@@ -172,6 +174,19 @@ NOTIFY_ONLY_ORDERABLE = True
 REQUEST_TIMEOUT = 15      # seconds per request
 RETRIES = 3               # retry attempts on 429/5xx
 RATE_LIMIT_DELAY = 1.0    # seconds between requests (be polite)
+
+# --- per-site throttling ---------------------------------------------------
+# Most sites are fetched on every ~5-min run. A site listed here is instead
+# fetched only once its last saved run is older than a gap drawn fresh each run
+# from its (low, high) seconds band — cutting its request volume AND spacing its
+# fetches irregularly, so a bot-manager can't lock onto a fixed period. Sites
+# absent from this table are never throttled (unchanged behaviour). See
+# scraper.runner._throttled.
+#   philibert: sits behind Akamai Bot Manager, IP-blocked once by the flat 5-min
+#   cadence — held to ~25–40 min (≈36–58 fetches/day instead of 288).
+SITE_MIN_INTERVAL: dict[str, tuple[int, int]] = {
+    "philibert": (1500, 2400),
+}
 
 # --- paths -----------------------------------------------------------------
 BASE_DIR = Path(__file__).parent

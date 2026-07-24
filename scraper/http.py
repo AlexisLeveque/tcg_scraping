@@ -13,8 +13,34 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 DEFAULT_USER_AGENT = (
-    "Mozilla/5.0 (X11; Linux x86_64; rv:109.0) Gecko/20100101 Firefox/115.0"
+    "Mozilla/5.0 (X11; Linux x86_64; rv:143.0) Gecko/20100101 Firefox/143.0"
 )
+
+# A coherent, current browser-navigation header set — not a disguise (Akamai and
+# friends also fingerprint the TLS handshake, which no requests-based client can
+# fake, so pretending harder would only read as *more* incongruent). The point is
+# the opposite: send what a real French visitor's browser actually sends, so we
+# look like an honest, unremarkable client instead of an obviously default one.
+# UA + Accept + Sec-Fetch-* are internally consistent for Firefox (which sends no
+# `sec-ch-ua` client hints, so their absence here is correct). `Accept-Language`
+# prefers French because every target retailer is French.
+#
+# Deliberately NO `Accept-Encoding`: requests sets it from the codecs actually
+# installed (gzip/deflate, plus br/zstd only if their libraries are present).
+# Hard-coding `br` here would make a server send brotli that requests then can't
+# decode, corrupting `response.text` — so we leave that header to requests.
+DEFAULT_HEADERS = {
+    "Accept": (
+        "text/html,application/xhtml+xml,application/xml;q=0.9,"
+        "image/avif,image/webp,*/*;q=0.8"
+    ),
+    "Accept-Language": "fr-FR,fr;q=0.8,en-US;q=0.5,en;q=0.3",
+    "Upgrade-Insecure-Requests": "1",
+    "Sec-Fetch-Dest": "document",
+    "Sec-Fetch-Mode": "navigate",
+    "Sec-Fetch-Site": "none",
+    "Sec-Fetch-User": "?1",
+}
 
 
 class HttpClient:
@@ -31,7 +57,7 @@ class HttpClient:
         self._last_request = 0.0
 
         self.session = requests.Session()
-        self.session.headers.update({"User-Agent": user_agent})
+        self.session.headers.update({"User-Agent": user_agent, **DEFAULT_HEADERS})
         retry = Retry(
             total=retries,
             backoff_factor=0.5,
