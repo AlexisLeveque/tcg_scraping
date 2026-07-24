@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+
 import pytest
 
 import config
@@ -9,8 +12,14 @@ from scraper.base import BaseScraper
 from scraper.events import EventType
 from scraper.models import Availability, Product
 from scraper.registry import _REGISTRY, register
-from scraper.runner import run
+from scraper.runner import _throttled, run
 from scraper.state import StateStore
+
+
+def _seed_attempt(state_dir, site: str, ago: timedelta) -> None:
+    """Record ``site``'s last attempt as ``ago`` in the past, so throttling can
+    be tested against an arbitrary age without waiting."""
+    StateStore(state_dir).mark_attempt(site, datetime.now(timezone.utc) - ago)
 
 STUB_NAME = "runner_stub"
 
@@ -143,6 +152,99 @@ def test_first_run_seeds_silently_then_alerts_on_change(tmp_path, monkeypatch):
     changed = [e for e in second.events if e.type == EventType.PRICE_CHANGED]
     assert len(changed) == 1
     assert changed[0].product.id == "1"
+
+
+def test_throttled_when_recent_and_configured(tmp_path):
+    """A site in SITE_MIN_INTERVAL whose last attempt is younger than the drawn
+    gap is skipped. Band (3600, 3600) makes the random draw deterministic."""
+    store = StateStore(tmp_path)
+    _seed_attempt(tmp_path, "phil", timedelta(minutes=5))
+    cfg = SimpleNamespace(SITE_MIN_INTERVAL={"phil": (3600, 3600)})
+    assert _throttled("phil", store, cfg) is True
+
+
+def test_not_throttled_when_interval_elapsed(tmp_path):
+    """Once the last attempt is older than the whole band, the site runs again."""
+    store = StateStore(tmp_path)
+    _seed_attempt(tmp_path, "phil", timedelta(hours=2))
+    cfg = SimpleNamespace(SITE_MIN_INTERVAL={"phil": (1500, 2400)})
+    assert _throttled("phil", store, cfg) is False
+
+
+def test_not_throttled_when_unlisted_or_never_run(tmp_path):
+    """A site absent from the table is never throttled (default behaviour), and
+    a listed site with no attempt yet runs now so it can seed its baseline."""
+    store = StateStore(tmp_path)
+    # Unlisted site, even with a fresh attempt.
+    _seed_attempt(tmp_path, "other", timedelta(seconds=1))
+    assert _throttled("other", store, SimpleNamespace(SITE_MIN_INTERVAL={})) is False
+    # Listed but never attempted.
+    cfg = SimpleNamespace(SITE_MIN_INTERVAL={"phil": (3600, 3600)})
+    assert _throttled("phil", store, cfg) is False
+
+
+def test_throttled_site_skipped_on_cron_path(tmp_path, monkeypatch):
+    """On the default (no --site) real run, a recently-attempted throttled site
+    is skipped whole: it produces no events and, crucially, no report — so the
+    status board leaves its last-known entry untouched rather than flapping."""
+    _make_scraper(
+        [Product(id="1", name="Booster Pokémon", url="http://stub/1", price="9,99 €")]
+    )
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(config, "SITES", [STUB_NAME])
+    monkeypatch.setattr(config, "SITE_MIN_INTERVAL", {STUB_NAME: (3600, 3600)})
+    _seed_attempt(tmp_path, STUB_NAME, timedelta(minutes=5))
+
+    result = run(config, sites=None, dry_run=False)
+
+    assert result.events == []
+    assert [r.site for r in result.reports] == []
+
+
+def test_failed_managed_site_still_backs_off(tmp_path, monkeypatch):
+    """The whole point of gating on last *attempt*: a throttled site whose fetch
+    FAILS must still be throttled next run, not re-hit every 5 min. A success-
+    based clock would never advance on failure and would hammer a blocked host —
+    exactly the Akamai scenario this feature exists to prevent."""
+
+    @register
+    class _BoomScraper(BaseScraper):
+        name = STUB_NAME
+        base_url = "http://stub"
+
+        def fetch(self):
+            raise RuntimeError("403 Forbidden")
+
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(config, "SITES", [STUB_NAME])
+    monkeypatch.setattr(config, "SITE_MIN_INTERVAL", {STUB_NAME: (3600, 3600)})
+
+    # First run: attempted, fetch fails -> recorded as an error, but the attempt
+    # clock is stamped regardless.
+    first = run(config, sites=None, dry_run=False)
+    assert STUB_NAME in first.errors
+    assert StateStore(tmp_path).last_attempt(STUB_NAME) is not None
+
+    # Second run 5 min-equivalent later: it must now be throttled OUT despite
+    # having failed (never succeeded) — i.e. it backs off, not hammers.
+    second = run(config, sites=None, dry_run=False)
+    assert second.errors == {}
+    assert [r.site for r in second.reports] == []
+
+
+def test_explicit_site_bypasses_throttle(tmp_path, monkeypatch):
+    """An explicit `--site` (sites=[...]) means 'run it now' — throttling only
+    applies to the default cron path, so the site runs despite a recent attempt."""
+    _make_scraper(
+        [Product(id="1", name="Booster Pokémon", url="http://stub/1", price="9,99 €")]
+    )
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(config, "SITE_MIN_INTERVAL", {STUB_NAME: (3600, 3600)})
+    _seed_attempt(tmp_path, STUB_NAME, timedelta(minutes=5))
+
+    result = run(config, sites=[STUB_NAME], dry_run=False)
+
+    assert [r.site for r in result.reports] == [STUB_NAME]
 
 
 def test_dry_run_first_run_still_shows_products(tmp_path, monkeypatch):

@@ -7,7 +7,9 @@ try/except. Returns all events so callers (CLI, tests) can inspect them.
 from __future__ import annotations
 
 import logging
+import random
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 
 from . import alarm
 from .base import BaseScraper
@@ -46,6 +48,37 @@ class RunResult:
     events: list[Event]
     errors: dict[str, str]  # site name -> error message
     reports: list[SiteReport] = field(default_factory=list)
+
+
+def _throttled(name: str, store: StateStore, config) -> bool:
+    """Should this site be skipped this run to hold it below the cron cadence?
+
+    The whole run fires every ~5 min (pre-orders sell out fast, so the *run* stays
+    frequent), but a site listed in ``config.SITE_MIN_INTERVAL`` is only actually
+    fetched once its last *attempt* is older than a gap drawn **fresh each run**
+    from that site's ``(low, high)`` seconds band. Drawing per-run does double
+    duty: it cuts the request volume (the point of the interval) *and* makes the
+    spacing between fetches deliberately irregular, so a bot-manager can't lock
+    onto a fixed period the way it could with an exact every-N-minutes cron. Used
+    for Akamai-protected hosts (philibert) that a rigid 5-min cadence got blocked.
+
+    Gates on the last *attempt* (see ``store.mark_attempt``), not the last
+    success, precisely so a blocked site (403 raises before its state is saved)
+    still backs off instead of being re-hit every run while it is blocking us.
+
+    Sites absent from the table are never throttled — the default is unchanged.
+    A site with no attempt yet (never run, or its state was reset) is *not*
+    throttled, so it runs now and seeds its baseline.
+    """
+    band = getattr(config, "SITE_MIN_INTERVAL", {}).get(name)
+    if not band:
+        return False
+    last = store.last_attempt(name)
+    if last is None:
+        return False
+    low, high = band
+    age = (datetime.now(timezone.utc) - last).total_seconds()
+    return age < random.uniform(low, high)
 
 
 def _run_one(
@@ -161,13 +194,32 @@ def run(
         "Run start: sites=%s dry_run=%s", ",".join(site_names) or "(none)", dry_run
     )
 
+    # Per-site throttling applies only to the default cron path (no explicit
+    # --site) on a real run: an explicit `--site X` means "run X now" and must
+    # not be silently skipped, and a dry-run is the dev inspection loop.
+    throttling = sites is None and not dry_run
+
     all_events: list[Event] = []
     errors: dict[str, str] = {}
     ran: list[str] = []
     reports: list[SiteReport] = []
 
+    managed = getattr(config, "SITE_MIN_INTERVAL", {})
     for scraper_cls in get_enabled(site_names):
         scraper = scraper_cls(http)
+        # A throttled site is skipped whole: no fetch, no report, not in `ran`.
+        # Emitting no report is deliberate — status.update_state() folds reports
+        # in and leaves untouched sites alone, so the board keeps showing this
+        # site's last real run (its relative timestamp just keeps counting) and
+        # the alarm counters, which key off `ran`/`errors`, correctly ignore it.
+        if throttling and scraper.name in managed:
+            if _throttled(scraper.name, store, config):
+                logger.info("[%s] throttled — skipping this run", scraper.name)
+                continue
+            # Record the attempt BEFORE fetching so a failure (e.g. a 403) still
+            # advances the clock and the site backs off next run instead of being
+            # re-hit every 5 min while it is blocking us.
+            store.mark_attempt(scraper.name)
         ran.append(scraper.name)
         try:
             events, report = _run_one(scraper, store, config, dry_run)
