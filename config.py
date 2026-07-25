@@ -52,6 +52,7 @@ SITES: list[str] = [
     "relictcg",
     "pokemonshop",
     "poke_geek",
+    "monpokestore",
     # play-in is JS-rendered: its scraper drives a headless Chromium (Playwright)
     # instead of plain requests — the ONLY such site. The cron box must have the
     # browser installed (.venv/bin/pip install playwright && .venv/bin/python -m
