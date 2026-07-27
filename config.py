@@ -181,7 +181,18 @@ NOTIFY_ONLY_ORDERABLE = True
 # --- HTTP behaviour --------------------------------------------------------
 REQUEST_TIMEOUT = 15      # seconds per request
 RETRIES = 3               # retry attempts on 429/5xx
-RATE_LIMIT_DELAY = 1.0    # seconds between requests (be polite)
+RATE_LIMIT_DELAY = 1.0    # seconds between requests to the SAME host (be polite)
+
+# --- concurrency -----------------------------------------------------------
+# How many sites the runner scrapes at once (threads; the work is network wait).
+# The run used to cost the *sum* of every site's fetching, which grew with each
+# new site toward the 5-min cron window; in parallel it costs roughly the
+# slowest single site. Retailers see no extra pressure — RATE_LIMIT_DELAY above
+# is enforced per host, so a site's own pages are still fetched one per second;
+# only the pointless wait between *different* retailers goes away. Kept well
+# below the site count so we don't open 35 connections in one burst. Set to 1 to
+# restore the fully serial run.
+MAX_CONCURRENT_SITES = 8
 
 # --- per-site throttling ---------------------------------------------------
 # Most sites are fetched on every ~5-min run. A site listed here is instead
