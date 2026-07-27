@@ -56,6 +56,7 @@ SITES: list[str] = [
     "sortileges",
     "shop-tcg",
     "royaltcg",
+    "parkage",
     # play-in is JS-rendered: its scraper drives a headless Chromium (Playwright)
     # instead of plain requests — the ONLY such site. The cron box must have the
     # browser installed (.venv/bin/pip install playwright && .venv/bin/python -m
