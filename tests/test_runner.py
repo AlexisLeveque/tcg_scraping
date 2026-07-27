@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import threading
+import time
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
@@ -12,8 +14,8 @@ from scraper.base import BaseScraper
 from scraper.events import EventType
 from scraper.models import Availability, Product
 from scraper.registry import _REGISTRY, register
-from scraper.runner import _throttled, run
-from scraper.state import StateStore
+from scraper.runner import _dispatch_order, _throttled, run
+from scraper.state import SiteTiming, StateStore
 
 
 def _seed_attempt(state_dir, site: str, ago: timedelta) -> None:
@@ -23,13 +25,20 @@ def _seed_attempt(state_dir, site: str, ago: timedelta) -> None:
 
 STUB_NAME = "runner_stub"
 
+#: Extra stub names registered by :func:`_register_stub` (the concurrency tests
+#: need several sites at once), torn down alongside STUB_NAME.
+_EXTRA_STUBS: set[str] = set()
+
 
 @pytest.fixture(autouse=True)
 def _clean_registry():
-    """Drop the stub scraper after each test so it never leaks into the
-    process-global registry and pollutes other tests."""
+    """Drop the stub scrapers after each test so they never leak into the
+    process-global registry and pollute other tests."""
     yield
     _REGISTRY.pop(STUB_NAME, None)
+    for name in _EXTRA_STUBS:
+        _REGISTRY.pop(name, None)
+    _EXTRA_STUBS.clear()
 
 
 def _make_scraper(products: list[Product]):
@@ -44,6 +53,38 @@ def _make_scraper(products: list[Product]):
             yield from products
 
     return _StubScraper
+
+
+def _register_stub(name: str, fetch):
+    """Register an extra throwaway scraper called ``name`` running ``fetch()``.
+
+    Unlike :func:`_make_scraper` this takes a callable, so a test can make a
+    site block, sleep or raise — which is how the concurrency tests observe what
+    the runner is doing.
+    """
+    _EXTRA_STUBS.add(name)
+    return register(
+        type(
+            f"_Stub_{name}",
+            (BaseScraper,),
+            {
+                "name": name,
+                "base_url": f"http://{name}",
+                "fetch": lambda self: fetch(),
+            },
+        )
+    )
+
+
+def _product(site: str) -> Product:
+    """A minimal tracked (keyword-matching) product for stub site ``site``."""
+    return Product(
+        id=f"{site}-1",
+        name=f"Booster Pokémon {site}",
+        url=f"http://{site}/1",
+        price="9,99 €",
+        availability=Availability.IN_STOCK,
+    )
 
 
 def test_duplicate_product_across_pools_fires_once(tmp_path, monkeypatch):
@@ -356,3 +397,291 @@ def test_dry_run_first_run_still_shows_products(tmp_path, monkeypatch):
 
     assert [e for e in result.events if e.type == EventType.NEW]
     assert not StateStore(tmp_path).has_state(STUB_NAME)
+
+
+# --- concurrent site scraping ----------------------------------------------
+
+
+def test_sites_are_scraped_concurrently(tmp_path, monkeypatch):
+    """Three sites must genuinely overlap, not merely appear to.
+
+    The barrier is the whole test: each site's fetch blocks until all three have
+    arrived, so this can only complete if three workers are in flight at once. A
+    serial runner deadlocks until the timeout and every site reports an error —
+    there is no timing luck involved either way.
+    """
+    barrier = threading.Barrier(3, timeout=10)
+
+    def _fetch(site: str):
+        def inner():
+            barrier.wait()
+            return [_product(site)]
+
+        return inner
+
+    names = ["conc_a", "conc_b", "conc_c"]
+    for name in names:
+        _register_stub(name, _fetch(name))
+
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(config, "MAX_CONCURRENT_SITES", 4)
+
+    result = run(config, sites=names, dry_run=True)
+
+    assert result.errors == {}
+    assert [r.site for r in result.reports] == names
+    assert len(result.events) == 3
+
+
+def test_serial_when_concurrency_disabled(tmp_path, monkeypatch):
+    """MAX_CONCURRENT_SITES = 1 restores the old fully serial run.
+
+    Each site records how many fetches are in flight while it works; serially
+    that can never exceed one.
+    """
+    lock = threading.Lock()
+    in_flight = 0
+    peak = 0
+
+    def _fetch(site: str):
+        def inner():
+            nonlocal in_flight, peak
+            with lock:
+                in_flight += 1
+                peak = max(peak, in_flight)
+            time.sleep(0.02)
+            with lock:
+                in_flight -= 1
+            return [_product(site)]
+
+        return inner
+
+    names = ["serial_a", "serial_b", "serial_c"]
+    for name in names:
+        _register_stub(name, _fetch(name))
+
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(config, "MAX_CONCURRENT_SITES", 1)
+
+    result = run(config, sites=names, dry_run=True)
+
+    assert peak == 1
+    assert [r.site for r in result.reports] == names
+
+
+def test_results_keep_config_order_regardless_of_finish_order(
+    tmp_path, monkeypatch
+):
+    """A fast site finishing first must not reorder the run's output.
+
+    Reports feed the status board and events feed the notifiers; both should
+    read the same run to run rather than reflecting whichever site was quickest.
+    """
+
+    def _slow():
+        time.sleep(0.15)
+        return [_product("order_slow")]
+
+    _register_stub("order_slow", _slow)
+    _register_stub("order_fast", lambda: [_product("order_fast")])
+
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(config, "MAX_CONCURRENT_SITES", 4)
+
+    names = ["order_slow", "order_fast"]
+    result = run(config, sites=names, dry_run=True)
+
+    assert [r.site for r in result.reports] == names
+    assert [e.product.site for e in result.events] == names
+
+
+def test_failure_isolation_survives_parallelism(tmp_path, monkeypatch):
+    """One site blowing up must still not touch the others — the property the
+    per-site try/except has always guaranteed, now that it runs on a worker
+    thread where an escaping exception would surface far from its site."""
+    _register_stub("iso_ok1", lambda: [_product("iso_ok1")])
+    _register_stub("iso_boom", lambda: (_ for _ in ()).throw(RuntimeError("boom")))
+    _register_stub("iso_ok2", lambda: [_product("iso_ok2")])
+
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(config, "MAX_CONCURRENT_SITES", 4)
+
+    names = ["iso_ok1", "iso_boom", "iso_ok2"]
+    result = run(config, sites=names, dry_run=True)
+
+    assert result.errors == {"iso_boom": "boom"}
+    assert [r.site for r in result.reports] == names
+    assert [r.error for r in result.reports] == [None, "boom", None]
+    assert {e.product.site for e in result.events} == {"iso_ok1", "iso_ok2"}
+
+
+def test_slowest_known_site_is_dispatched_first():
+    """The run can't end before its slowest site does, so that site must start
+    first rather than sit queued behind the quick ones — otherwise its cost is
+    added to the tail (which is exactly what play-in, near the end of SITES,
+    was doing)."""
+    scrapers = [SimpleNamespace(name=n) for n in ["fast", "slow", "medium"]]
+    timings = {
+        "fast": SiteTiming(1.0),
+        "slow": SiteTiming(40.0),
+        "medium": SiteTiming(9.0),
+    }
+
+    order = _dispatch_order(scrapers, timings)
+
+    assert [scrapers[i].name for i in order] == ["slow", "medium", "fast"]
+
+
+def test_unknown_duration_sites_go_first_in_config_order():
+    """A site with no timing yet might be the slow one, so it leads; ties keep
+    config order so the dispatch is deterministic rather than arbitrary."""
+    scrapers = [SimpleNamespace(name=n) for n in ["new_a", "known", "new_b"]]
+
+    order = _dispatch_order(scrapers, {"known": SiteTiming(40.0)})
+
+    assert [scrapers[i].name for i in order] == ["new_a", "new_b", "known"]
+
+
+def test_site_that_failed_last_run_is_dispatched_first():
+    """A failed site's recorded duration predicts nothing about the next run —
+    the failure may have been a 403 in 0.1s or a host that hung for the full
+    timeout — so it is scheduled like an unknown site: first.
+
+    The case that matters is this one: a normally-*fast* site that starts
+    failing. Keeping only its last good duration would leave it scheduled last,
+    so if it were in fact hanging it would land squarely on the tail.
+    """
+    scrapers = [SimpleNamespace(name=n) for n in ["quick_but_broken", "slow_ok"]]
+    timings = {
+        "quick_but_broken": SiteTiming(0.5, failed=True),
+        "slow_ok": SiteTiming(40.0),
+    }
+
+    order = _dispatch_order(scrapers, timings)
+
+    assert [scrapers[i].name for i in order] == ["quick_but_broken", "slow_ok"]
+
+
+def test_dispatch_order_does_not_leak_into_results(tmp_path, monkeypatch):
+    """Scheduling is internal: reports and events must still come back in config
+    order even when the run deliberately starts the sites in another one."""
+    _register_stub("disp_fast", lambda: [_product("disp_fast")])
+    _register_stub("disp_slow", lambda: [_product("disp_slow")])
+
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(config, "MAX_CONCURRENT_SITES", 4)
+    # disp_slow is listed second but known to be the slow one -> dispatched first.
+    StateStore(tmp_path).save_timings({"disp_fast": 0.1, "disp_slow": 30.0})
+
+    names = ["disp_fast", "disp_slow"]
+    result = run(config, sites=names, dry_run=True)
+
+    assert [r.site for r in result.reports] == names
+    assert [e.product.site for e in result.events] == names
+
+
+def test_run_records_timings_for_next_run(tmp_path, monkeypatch):
+    """A real run must leave its timings behind, or the next run has nothing to
+    schedule with."""
+    _register_stub("dur_ok", lambda: [_product("dur_ok")])
+
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+
+    run(config, sites=["dur_ok"], dry_run=False)
+
+    recorded = StateStore(tmp_path).load_timings()["dur_ok"]
+    assert recorded.seconds is not None and recorded.seconds >= 0
+    assert recorded.failed is False
+
+
+def test_failure_keeps_last_good_duration_and_flags_the_site(tmp_path, monkeypatch):
+    """The scheduling hint must survive a failure rather than be overwritten by
+    it: the stored duration stays the last *successful* one (so it is still
+    right when the site recovers) and `failed` records that it can't be trusted
+    for now."""
+    store = StateStore(tmp_path)
+    store.save_timings({"flappy": 42.0})
+
+    _register_stub("flappy", lambda: (_ for _ in ()).throw(RuntimeError("boom")))
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+
+    run(config, sites=["flappy"], dry_run=False)
+
+    recorded = StateStore(tmp_path).load_timings()["flappy"]
+    assert recorded.seconds == 42.0   # NOT the ~0s the failure took
+    assert recorded.failed is True
+
+
+def test_recovery_clears_the_failed_flag(tmp_path, monkeypatch):
+    """Once a site works again its fresh duration is authoritative, so normal
+    slowest-first ordering resumes instead of it leading every run forever."""
+    store = StateStore(tmp_path)
+    store.save_timings({"recovered": None})
+    assert store.load_timings()["recovered"].failed is True
+
+    _register_stub("recovered", lambda: [_product("recovered")])
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+
+    run(config, sites=["recovered"], dry_run=False)
+
+    assert StateStore(tmp_path).load_timings()["recovered"].failed is False
+
+
+def test_dry_run_does_not_record_timings(tmp_path, monkeypatch):
+    """Dry-run is documented as never writing state; the scheduling hint is no
+    exception. It still *reads* what is there, so the dev loop is ordered too."""
+    _make_scraper([_product(STUB_NAME)])
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+
+    run(config, sites=[STUB_NAME], dry_run=True)
+
+    assert StateStore(tmp_path).load_timings() == {}
+
+
+def test_timings_merge_across_partial_runs(tmp_path, monkeypatch):
+    """A `--site X` run (or one where sites were throttled out) must not wipe
+    what we know about the sites it didn't touch."""
+    store = StateStore(tmp_path)
+    store.save_timings({"other_site": 12.0})
+
+    _make_scraper([_product(STUB_NAME)])
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+
+    run(config, sites=[STUB_NAME], dry_run=False)
+
+    recorded = StateStore(tmp_path).load_timings()
+    assert recorded["other_site"].seconds == 12.0
+    assert STUB_NAME in recorded
+
+
+def test_site_listed_twice_runs_once(tmp_path, monkeypatch):
+    """`--site x --site x` (or a duplicate in SITES) must collapse to one run.
+
+    Serially the duplicate was merely wasted work; concurrently both copies
+    write the same state/<name>.json.tmp, so one os.replace loses the file and
+    the site is reported as failed — a phantom alarm for a healthy site.
+    """
+    _make_scraper([_product(STUB_NAME)])
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(config, "MAX_CONCURRENT_SITES", 4)
+
+    result = run(config, sites=[STUB_NAME, STUB_NAME], dry_run=False)
+
+    assert result.errors == {}
+    assert [r.site for r in result.reports] == [STUB_NAME]
+
+
+def test_parallel_sites_write_their_own_state(tmp_path, monkeypatch):
+    """State is per-site JSON, so concurrent saves must not collide or bleed."""
+    names = ["state_a", "state_b", "state_c"]
+    for name in names:
+        _register_stub(name, (lambda n: lambda: [_product(n)])(name))
+
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(config, "MAX_CONCURRENT_SITES", 4)
+
+    run(config, sites=names, dry_run=False)
+
+    store = StateStore(tmp_path)
+    for name in names:
+        assert list(store.load(name)) == [f"{name}-1"]

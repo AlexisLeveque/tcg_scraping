@@ -2,12 +2,34 @@
 
 One broken site must never abort the whole run, so each scraper is wrapped in a
 try/except. Returns all events so callers (CLI, tests) can inspect them.
+
+Sites are scraped **concurrently** (``config.MAX_CONCURRENT_SITES`` workers),
+because the run is almost pure network wait: scraping N sites one after another
+made the run's wall time the *sum* of every site's fetching, which crept toward
+the 5-minute cron window as sites were added. Threads (not processes) because
+the work is I/O-bound, and the pieces are already independent per site — its own
+scraper instance, its own ``state/<name>.json``, its own try/except. Politeness
+is unaffected: the per-host rate limit lives in :class:`scraper.http.HttpClient`,
+so each retailer still sees at most one request per ``RATE_LIMIT_DELAY``; what
+disappears is one site waiting on an unrelated site's clock.
+
+Sites are *started* slowest-first (see :func:`_dispatch_order`), because a run
+bounded by its slowest site only achieves that bound if that site starts early.
+
+Everything touching shared state stays on the calling thread by design: the
+throttle bookkeeping (a read-modify-write of ``state/.attempts.json``) before
+dispatch, the duration bookkeeping (``state/.durations.json``) after it, and the
+notifiers, which must see the whole run's events exactly once. Results are
+re-assembled in config order, so what the CLI, the status channel and the tests
+see depends on neither the dispatch order nor which site finished first.
 """
 
 from __future__ import annotations
 
 import logging
 import random
+import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
@@ -21,7 +43,7 @@ from .http import HttpClient
 from .models import Game, is_unorderable
 from .notify.base import Notifier
 from .registry import get_enabled
-from .state import StateStore
+from .state import SiteTiming, StateStore
 from .watchlist import matched_watchlist
 
 logger = logging.getLogger(__name__)
@@ -41,6 +63,7 @@ class SiteReport:
     tracked: int = 0
     events: int = 0
     error: str | None = None   # None = the scrape succeeded
+    duration: float = 0.0      # seconds this site's scrape took
 
 
 @dataclass
@@ -87,6 +110,7 @@ def _run_one(
     config,
     dry_run: bool,
 ) -> tuple[list[Event], SiteReport]:
+    started = time.monotonic()
     products = list(scraper.fetch())
 
     # Fill in site + game, then keyword-filter centrally.
@@ -163,9 +187,15 @@ def _run_one(
             )
         ]
 
+    # The duration is logged per site because sites now run concurrently: their
+    # log lines interleave, so the old way of reading a site's cost (the gap to
+    # the next site's line) no longer means anything. It is also what tells you
+    # which site is setting the whole run's wall time, since the run costs about
+    # as much as its slowest site.
+    duration = time.monotonic() - started
     logger.info(
-        "[%s] fetched %d, %d tracked, %d event(s)%s",
-        scraper.name, len(products), len(kept), len(events),
+        "[%s] fetched %d, %d tracked, %d event(s) in %.1fs%s",
+        scraper.name, len(products), len(kept), len(events), duration,
         " (first run: seeded, no alerts)" if first_run
         else " (dry-run)" if dry_run else "",
     )
@@ -187,7 +217,113 @@ def _run_one(
         fetched=len(products),
         tracked=len(kept),
         events=len(events),
+        duration=duration,
     )
+
+
+def _safe_run_one(
+    scraper: BaseScraper,
+    store: StateStore,
+    config,
+    dry_run: bool,
+) -> tuple[list[Event], SiteReport]:
+    """:func:`_run_one`, with the per-site failure isolation applied.
+
+    Runs on a worker thread, so it must never raise: an escaping exception would
+    surface only when the future is read and would say nothing about *which*
+    site broke. Instead the failure is logged here (with its traceback, next to
+    that site's own log lines) and reported as a ``SiteReport.error``, which the
+    caller turns back into the ``errors`` mapping the alarm channel reads.
+    """
+    started = time.monotonic()
+    try:
+        return _run_one(scraper, store, config, dry_run)
+    except Exception as exc:  # isolate per-site failures
+        logger.exception(
+            "[%s] scrape failed after %.1fs", scraper.name, time.monotonic() - started
+        )
+        # No duration on the report: a failure is an unreliable timer (see
+        # StateStore.save_timings), so it must not become next run's estimate.
+        return [], SiteReport(site=scraper.name, error=str(exc))
+
+
+def _dispatch_order(
+    scrapers: list[BaseScraper], timings: dict[str, SiteTiming]
+) -> list[int]:
+    """Indices of ``scrapers`` in the order they should be *started*.
+
+    Longest-processing-time-first: with a fixed pool, the run can't finish
+    before its slowest site does, so that site must not be left queued behind
+    the short ones. Concretely, ``play-in`` (40–110s, the one headless-browser
+    site) sits at index 34 of 36 in ``config.SITES``; started last it *added*
+    its whole cost to the tail, started first it runs underneath everything
+    else — measured at ~0.4s of overhead versus play-in's own duration, with
+    every other site finished by +25s. This also stops the wall time creeping
+    up as sites are added: new short sites fill the other workers instead of
+    pushing the slow one later.
+
+    Two kinds of site go first, both for the same reason — we have no usable
+    estimate for them, and the cost of guessing wrong is asymmetric (a site that
+    turns out fast frees its worker immediately, a slow one left until last
+    lands entirely on the tail):
+
+    * one that has **never completed** a scrape, and
+    * one whose **last run failed**. Its recorded duration, however good it once
+      was, predicts nothing about the next run: the failure may have been a 403
+      in 0.1s or a host that hung for ``REQUEST_TIMEOUT`` × ``RETRIES``. Treating
+      it as unknown also means a normally-fast site that starts timing out is
+      promoted rather than left in place — which keeping only its last good
+      duration would not have done.
+
+    ``sorted`` is stable (including with ``reverse=True``), so ties keep config
+    order and the dispatch stays deterministic.
+    """
+
+    def cost(index: int) -> float:
+        timing = timings.get(scrapers[index].name)
+        if timing is None or timing.failed or timing.seconds is None:
+            return float("inf")
+        return timing.seconds
+
+    return sorted(range(len(scrapers)), key=cost, reverse=True)
+
+
+def _scrape_all(
+    scrapers: list[BaseScraper],
+    store: StateStore,
+    config,
+    dry_run: bool,
+    max_workers: int,
+) -> list[tuple[list[Event], SiteReport]]:
+    """Scrape every site, returning results **in the order given**.
+
+    Sites are *started* slowest-first (see :func:`_dispatch_order`) but the
+    results are put back in the caller's order, so scheduling stays an internal
+    detail: events, the status board and the tests never see it.
+
+    Falls back to a plain serial loop for a single site or a single worker, so
+    the common ``--site X`` path (and every test that runs one stub scraper)
+    keeps the exact call sequence it had before threads existed.
+    """
+    if max_workers <= 1 or len(scrapers) <= 1:
+        return [_safe_run_one(s, store, config, dry_run) for s in scrapers]
+
+    order = _dispatch_order(scrapers, store.load_timings())
+    logger.info(
+        "Scraping %d site(s) with %d workers (first: %s)",
+        len(scrapers), max_workers, scrapers[order[0]].name,
+    )
+    results: list[tuple[list[Event], SiteReport]] = [None] * len(scrapers)  # type: ignore[list-item]
+    with ThreadPoolExecutor(
+        max_workers=max_workers, thread_name_prefix="site"
+    ) as pool:
+        futures = {
+            i: pool.submit(_safe_run_one, scrapers[i], store, config, dry_run)
+            for i in order
+        }
+        for i, future in futures.items():
+            results[i] = future.result()
+    return results
 
 
 def run(
@@ -221,8 +357,24 @@ def run(
     reports: list[SiteReport] = []
 
     managed = getattr(config, "SITE_MIN_INTERVAL", {})
+
+    # Decide *serially* which sites run, then scrape them concurrently. The
+    # throttle decision reads and writes the shared state/.attempts.json, so
+    # keeping it on this thread avoids a read-modify-write race between workers
+    # — and it costs nothing, since it does no network I/O.
+    scrapers: list[BaseScraper] = []
+    seen: set[str] = set()
     for scraper_cls in get_enabled(site_names):
         scraper = scraper_cls(http)
+        # A name listed twice (a copy-paste in config.SITES, or `--site x --site
+        # x`) used to just do the work twice. Concurrently it is worse than
+        # wasteful: both copies would write the same state/<name>.json.tmp and
+        # the loser's os.replace would raise FileNotFoundError, reporting a
+        # working site as failed and firing the alarm channel.
+        if scraper.name in seen:
+            logger.warning("[%s] listed more than once — running it once", scraper.name)
+            continue
+        seen.add(scraper.name)
         # A throttled site is skipped whole: no fetch, no report, not in `ran`.
         # Emitting no report is deliberate — status.update_state() folds reports
         # in and leaves untouched sites alone, so the board keeps showing this
@@ -237,14 +389,27 @@ def run(
             # re-hit every 5 min while it is blocking us.
             store.mark_attempt(scraper.name)
         ran.append(scraper.name)
-        try:
-            events, report = _run_one(scraper, store, config, dry_run)
-            all_events.extend(events)
-            reports.append(report)
-        except Exception as exc:  # isolate per-site failures
-            errors[scraper.name] = str(exc)
-            reports.append(SiteReport(site=scraper.name, error=str(exc)))
-            logger.exception("[%s] scrape failed", scraper.name)
+        scrapers.append(scraper)
+
+    max_workers = max(1, int(getattr(config, "MAX_CONCURRENT_SITES", 1) or 1))
+    for events, report in _scrape_all(
+        scrapers, store, config, dry_run, max_workers
+    ):
+        all_events.extend(events)
+        reports.append(report)
+        if report.error is not None:
+            errors[report.site] = report.error
+
+    # Feed this run's timings back in for the next run's dispatch order. Written
+    # once here, on this thread, rather than by each worker — one small shared
+    # file, so there is nothing to race over. A failed site reports None, which
+    # keeps its last good duration and flags it to be scheduled first next time.
+    # Skipped on dry-run, which is documented as never writing state; it still
+    # *reads* whatever is on disk, so the dev loop is scheduled just as well.
+    if not dry_run:
+        store.save_timings(
+            {r.site: (None if r.error is not None else r.duration) for r in reports}
+        )
 
     if notifiers:
         for notifier in notifiers:

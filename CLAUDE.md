@@ -17,19 +17,24 @@ Two layers — keep them separate.
     `self.soup(html)`, `self.absolute(href)`. Optional `game_hint` class attr.
   - `registry.py` — `@register` decorator + auto-discovery; imports every module in
     `sites/` so dropping a file in is enough (no manual wiring).
-  - `http.py` — shared `requests` session: retries, timeout, polite rate-limit. All
-    fetching goes through this.
+  - `http.py` — shared HTTP client: retries, timeout, polite **per-host** rate-limit
+    (`RATE_LIMIT_DELAY` between requests to the *same* host, so parallel sites never
+    queue behind each other). Thread-safe: one `requests.Session` **per thread**, since
+    sites are scraped concurrently. All fetching goes through this.
   - `render.py` — **optional** headless-browser capability (Playwright), for the rare
     JS-rendered site whose data only exists after JS runs. Lazy-imported, so CI and
     every requests-only site are unaffected; raises `RenderUnavailable` when the browser
     is absent (the scraper then warns + yields nothing). Only `sites/play_in.py` uses it —
     prefer `requests` for everything else. Install per `requirements-headless.txt`.
   - `filters.py` — central keyword targeting + game detection (driven by `config`).
-  - `state.py` — per-site JSON dedup in `state/<name>.json`; legacy-state seeding.
+  - `state.py` — per-site JSON dedup in `state/<name>.json`; legacy-state seeding. Plus two
+    small run-level side-files, deliberately kept out of the per-site state: `.attempts.json`
+    (throttle clock) and `.timings.json` (scheduling hint).
   - `diff.py` / `events.py` — change detection → events.
   - `notify/` — `ConsoleNotifier`, `DiscordNotifier` (+ `Notifier` ABC). Add a channel = one class.
   - `runner.py` — orchestrates fetch → filter → diff → notify → save. **Per-site
-    exceptions are caught**, so one broken site never kills the run.
+    exceptions are caught**, so one broken site never kills the run. Sites are scraped
+    **in parallel** (`config.MAX_CONCURRENT_SITES` threads) — see "Parallel runs" below.
   - `cli.py` — argparse entrypoint (see Commands).
 - **`sites/ — one file per site. This is what gets added over time.**
   - `ultrajeux.py` — the reference scraper. Copy its structure for new sites.
@@ -160,7 +165,8 @@ Always use the project venv — **never install system-wide** (user preference).
 ## Config & secrets
 
 - `config.py` — `SITES` (enabled), `KEYWORDS`, `EXCLUDE_KEYWORDS`, `GAME_KEYWORDS`,
-  `ENABLED_EVENTS`, HTTP settings, paths, `LEGACY_STATE`.
+  `ENABLED_EVENTS`, HTTP settings (`RATE_LIMIT_DELAY` is **per host**),
+  `MAX_CONCURRENT_SITES`, paths, `LEGACY_STATE`.
 - `.env` (gitignored) — two per-game channels: `DISCORD_WEBHOOK_POKEMON` /
   `DISCORD_WEBHOOK_ONE_PIECE`. Every product is routed by game (Pokémon channel also
   catches anything with no clear game); Pokémon falls back to legacy `DISCORD_WEBHOOK`.
@@ -228,6 +234,62 @@ run to run and the embed is only PATCHed when it actually changed.
 This is the always-on counterpart to `scraper/alarm.py` (which stays quiet until something
 breaks) — the two are complementary, not redundant.
 
+## Parallel runs
+
+Sites are scraped **concurrently** — `config.MAX_CONCURRENT_SITES` (8) worker threads in
+`runner._scrape_all`. Serially the run cost the *sum* of every site's fetching, which grew
+with each new site and was creeping toward the 5-minute cron window (measured: 157s min /
+187s median / 336s max over 40 runs, with 36 sites). In parallel the run costs what its
+**slowest single site** costs, and nothing more. Threads, not processes: the work is
+network wait.
+
+**Slowest-first dispatch.** Sites are *started* in descending order of how long they took
+last time (`runner._dispatch_order`, fed by `state/.timings.json`). This matters as much
+as the pool itself: `play-in` — the one headless-browser site, 40–110s depending on the
+day — sits at index 34 of 36 in `SITES`, so in config order it only started once the queue
+had drained and its whole cost landed on the tail (58s wall for a 42s site). Started first
+it runs *underneath* everything else: measured 59.9s wall for a 59.5s play-in, and 110.7s
+for a 110.4s one — ~0.4s of overhead either way, with all 35 other sites done by +25s. It
+also keeps the wall time flat as sites are added: new short sites fill the other workers
+instead of pushing the slow one later.
+
+Two kinds of site are dispatched **first**, both because we have no usable estimate for
+them and guessing wrong is asymmetric (a site that turns out fast frees its worker at once;
+a slow one left until last lands entirely on the tail): one that has never completed a
+scrape, and one whose **last run failed**. A failure is an unreliable timer in both
+directions — a 403 returns in 0.1s, a hanging host burns `REQUEST_TIMEOUT` × `RETRIES` — so
+its elapsed time is never recorded; `state/.timings.json` keeps the last *successful*
+duration and sets `failed`, which is what the scheduler reads. Recording the failure's own
+time instead would let one fast failure demote play-in to last and hand the next recovered
+run its full cost on the tail; and keeping only the last good duration, without the flag,
+would leave a normally-fast site that starts *hanging* scheduled last, which is the case
+that actually hurts.
+
+Two consequences worth knowing: **`play-in` alone is the run's wall time** (if the run ever
+needs to be faster, that is the only lever — nothing else is close), and the timings are a
+pure scheduling hint, so a missing or stale one costs a few seconds, never correctness.
+
+What this does **not** change is the load any retailer sees. `RATE_LIMIT_DELAY` is enforced
+**per host** (`scraper/http.py`), so a site's own pages are still fetched one per second;
+what went away is one site waiting on an unrelated site's clock, which never spared anyone.
+The `SITE_MIN_INTERVAL` back-off (philibert/Akamai) is untouched and still applies.
+
+Rules that keep this safe — worth knowing before touching the runner or writing a scraper:
+- **A `fetch()` runs on a worker thread.** Anything a scraper touches must be either its own
+  or read-only. Every module-level table in `sites/` today is a constant, which is why no
+  site plugin needed changing; keep it that way (no run-to-run caches in a site module).
+- **Shared mutable state stays on the calling thread.** The throttle bookkeeping
+  (`state/.attempts.json`, one file for all sites, read-modify-write) is done serially
+  before dispatch, the timings (`state/.timings.json`) are written once after the
+  pool drains, and the notifiers fire once after every worker is done. Per-site
+  `state/<name>.json` needs no locking — one writer each, written atomically.
+- **Results are re-assembled in config order**, not completion order *or* dispatch order,
+  so events, the status board and the tests never see the scheduling.
+- **Log lines interleave**, so each site's line now carries its own duration
+  (`fetched 258, 12 tracked, 0 event(s) in 21.3s`) — the gap to the next line no longer
+  means anything. That number also tells you which site is setting the run's wall time.
+- `MAX_CONCURRENT_SITES = 1` restores the fully serial run, if a bisect ever needs it.
+
 ## Logging
 
 `scraper/log.py` configures logging at startup (`setup_logging`, called by the CLI).
@@ -281,10 +343,12 @@ general-purpose agent with their instructions embedded.)
 - **Because we run ~288×/day, per-run request leanness is the efficiency lever, not run
   frequency.** Each scraper should make as few requests per run as possible while keeping
   full coverage. As a yardstick, a lean Shopify JSON-API site costs ~4 requests/run while
-  a paginated HTML site can cost 25–35; the whole run should stay around ~1 req/s on the
-  shared session. When adding/editing a site, prefer a JSON API over HTML, request the max page
+  a paginated HTML site can cost 25–35; a site should stay around ~1 req/s against its own
+  host. When adding/editing a site, prefer a JSON API over HTML, request the max page
   size, dedupe any dynamically-discovered URLs, and drop redundant listings — see the
-  "Request efficiency" rules the `site-recon` agent now bakes into every spec.
+  "Request efficiency" rules the `site-recon` agent now bakes into every spec. Note this
+  is about the retailer's load, *not* the run's wall time — sites run in parallel (below),
+  so a chatty site costs the run nothing unless it becomes the slowest one.
 
 ## Repo management
 

@@ -57,7 +57,10 @@ Reference example: [`sites/ultrajeux.py`](sites/ultrajeux.py) — copy it.
 - ❌ No keyword filtering — `config.KEYWORDS` / `EXCLUDE_KEYWORDS` are applied centrally.
 - ❌ No dedup / state — handled by `scraper/state.py`.
 - ❌ No Discord / console code — handled by `scraper/notify/`.
-- ❌ No `requests` setup — fetch via `self.get(url)` (shared session, retries, throttle).
+- ❌ No `requests` setup — fetch via `self.get(url)` (shared client, retries, per-host throttle).
+- ❌ No module-level mutable state — your `fetch()` runs on a **worker thread** (sites are
+  scraped in parallel, see CLAUDE.md → "Parallel runs"). Module-level tables are fine as
+  long as they're read-only constants; a cache or counter that `fetch()` writes to is not.
 
 ## Develop & test loop
 
