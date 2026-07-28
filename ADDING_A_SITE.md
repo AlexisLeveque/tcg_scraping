@@ -62,6 +62,27 @@ site behind one shared 1 req/s clock. Anything that uses `scraper/shopify.py` or
 `/products.json` needs it; untagged, it silently spends the group's budget without
 honouring it. Retailers on their own infrastructure leave it unset.
 
+## If the site 403s no matter what you send
+
+First rule out the ordinary causes (a wrong path, a missing `Referer`, an IP block). Then
+check the one that no header can fix — a CDN fingerprinting the **TLS handshake**:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' "$URL"                 # 200?
+.venv/bin/python -c "import requests;print(requests.get('$URL',timeout=20).status_code)"   # 403?
+```
+
+Same URL, same IP, seconds apart, curl 200 / `requests` 403 is the signature: the block is
+decided from the handshake, before a single header is read, so no User-Agent or header set
+will lift it. Set `impersonate = "chrome"` on the class and the site is fetched through
+`curl_cffi` with a real browser fingerprint (`pip install -r requirements-impersonate.txt`).
+Use it only on the sites that need it — it is an optional dependency, and every other site
+should stay on plain `requests`.
+
+If **curl, `requests` and headless Chromium are all refused**, it is an IP-level ban
+instead, and nothing client-side will reach it — see `philibert` and `SITE_MIN_INTERVAL`
+in `config.py`.
+
 ## What you do NOT do
 
 - ❌ No keyword filtering — `config.KEYWORDS` / `EXCLUDE_KEYWORDS` are applied centrally.

@@ -244,10 +244,21 @@ MAX_CONCURRENT_SITES = 8
 # fetches irregularly, so a bot-manager can't lock onto a fixed period. Sites
 # absent from this table are never throttled (unchanged behaviour). See
 # scraper.runner._throttled.
-#   philibert: sits behind Akamai Bot Manager, IP-blocked once by the flat 5-min
-#   cadence — held to ~25–40 min (≈36–58 fetches/day instead of 288).
+#   philibert: sits behind Akamai Bot Manager. Blocked 2026-07-05, re-enabled
+#   2026-07-24 at ~25–40 min, blocked AGAIN 2026-07-27 23:59 (last good fetch
+#   23:24) — so that cadence delayed the block by three days rather than
+#   avoiding it. Now held to ~3–6h (≈4–8 fetches/day, ~16–32 requests).
+#
+#   Be clear about what this back-off can and cannot do. The current block is
+#   *IP-level*, not a fingerprint check: curl, requests AND headless Chromium
+#   are all refused, including the bare homepage, and curl_cffi with a perfect
+#   Chrome fingerprint is refused too. So no client-side change reaches this
+#   site, and a longer interval will not itself lift the ban — it only stops us
+#   re-poking a hostile edge ~250 times a day while it decays, and keeps a cheap
+#   probe running so we notice the moment it does. The 2026-07-05 block did
+#   eventually lift; that is the precedent this is betting on.
 SITE_MIN_INTERVAL: dict[str, tuple[int, int]] = {
-    "philibert": (1500, 2400),
+    "philibert": (10800, 21600),
 }
 
 # --- paths -----------------------------------------------------------------

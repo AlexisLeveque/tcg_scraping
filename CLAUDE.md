@@ -26,6 +26,18 @@ Two layers — keep them separate.
     every requests-only site are unaffected; raises `RenderUnavailable` when the browser
     is absent (the scraper then warns + yields nothing). Only `sites/play_in.py` uses it —
     prefer `requests` for everything else. Install per `requirements-headless.txt`.
+  - **Browser-TLS fetching** (`BaseScraper.impersonate`, implemented in `http.py`) —
+    the other **optional** capability, for a site whose CDN fingerprints the *TLS
+    handshake* and refuses urllib3 before reading a single header. Set
+    `impersonate = "chrome"` on the class and that site alone is fetched via
+    `curl_cffi` with a real browser fingerprint; install per
+    `requirements-impersonate.txt`. Only `sites/gentlemen_du_jeu.py` uses it.
+    Unlike `render.py`, a missing library **raises** (`ImpersonateUnavailable`)
+    rather than yielding nothing — an empty catalogue is indistinguishable from a
+    shop with no stock, whereas a failing site alarms and shows red on the status
+    board. Reach for this only with evidence: the tell is the *same* URL from the
+    *same* IP answering 403 to `requests` and 200 to `curl` seconds apart. It does
+    **not** help against an IP-level ban (see philibert below).
   - `filters.py` — central keyword targeting + game detection (driven by `config`).
   - `state.py` — per-site JSON dedup in `state/<name>.json`; legacy-state seeding. Plus two
     small run-level side-files, deliberately kept out of the per-site state: `.attempts.json`

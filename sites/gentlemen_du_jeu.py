@@ -34,6 +34,14 @@ class GentlemenDuJeu(BaseScraper):
     name = "gentlemen_du_jeu"
     base_url = "https://lesgentlemendujeu.com"
 
+    # Their CDN (`server: hcdn`) fingerprints the TLS handshake and refuses
+    # urllib3 outright: from 2026-07-28 the same URL, same IP, seconds apart,
+    # answered 403 to `requests` (every header set and User-Agent tried) and 200
+    # to curl and to Chromium. So this is fetched with a real browser
+    # fingerprint — see BaseScraper.impersonate; needs
+    # requirements-impersonate.txt.
+    impersonate = "chrome"
+
     def fetch(self) -> Iterable[Product]:
         for list_url, category in _LISTINGS:
             html = self.get(list_url)

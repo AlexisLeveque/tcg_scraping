@@ -59,6 +59,10 @@ DEFAULT_HEADERS = {
 }
 
 
+class ImpersonateUnavailable(RuntimeError):
+    """A site asked for a browser-TLS fetch but ``curl_cffi`` is not installed."""
+
+
 class _HostThrottle:
     """The rate-limit clock for one host: a lock plus its last-request time.
 
@@ -210,11 +214,64 @@ class HttpClient:
         """Seconds this thread has spent sleeping in the throttle."""
         return getattr(self._local, "waited", 0.0)
 
-    def get(self, url: str, *, throttle_group: str | None = None, **kwargs) -> requests.Response:
+    # --- browser-TLS transport (optional) ----------------------------------
+    # Some CDNs fingerprint the TLS handshake and refuse urllib3 outright,
+    # whatever headers it sends: lesgentlemendujeu.com answers 403 to `requests`
+    # and 200 to curl/Chromium for the *same* URL, same IP, seconds apart. No
+    # header or User-Agent change can fix that, because the block is decided
+    # before a single header is read.
+    #
+    # `curl_cffi` speaks a real browser's TLS/HTTP2 fingerprint, so a site that
+    # sets `impersonate` is fetched through it instead of `requests`. It stays
+    # OPTIONAL (own requirements file, lazy-imported) exactly like `render.py`:
+    # CI and every ordinary site are unaffected, and nothing here is imported
+    # unless a scraper actually asks for it.
+    #
+    # Unlike `render.py`'s missing-browser case, an absent library raises rather
+    # than degrading to "yield nothing": a silent empty catalogue looks
+    # identical to a site with no stock, whereas a failing site alarms and shows
+    # red on the status board — which is what a misconfigured box should do.
+    #
+    # No urllib3 `Retry` here: curl_cffi has its own stack, and per the 429
+    # reasoning above, cron returning in 5 minutes is the retry that matters.
+
+    def _new_impersonate_session(self, profile: str):
+        try:
+            from curl_cffi import requests as curl_requests
+        except ImportError as exc:  # pragma: no cover - depends on optional dep
+            raise ImpersonateUnavailable(
+                f"curl_cffi is required to fetch this site (impersonate={profile!r}) "
+                "but is not installed: pip install -r requirements-impersonate.txt"
+            ) from exc
+        # Deliberately NO custom headers: the whole point is to look exactly like
+        # `profile`, and curl_cffi already sends that browser's own header set.
+        # Layering DEFAULT_HEADERS (a Firefox set) over a Chrome fingerprint
+        # would recreate the incongruence this exists to avoid.
+        return curl_requests.Session(impersonate=profile)
+
+    def _impersonate_session(self, profile: str):
+        """This thread's curl_cffi session for ``profile`` (see `session`)."""
+        sessions = getattr(self._local, "imp_sessions", None)
+        if sessions is None:
+            sessions = self._local.imp_sessions = {}
+        session = sessions.get(profile)
+        if session is None:
+            session = sessions[profile] = self._new_impersonate_session(profile)
+        return session
+
+    def get(
+        self,
+        url: str,
+        *,
+        throttle_group: str | None = None,
+        impersonate: str | None = None,
+        **kwargs,
+    ) -> requests.Response:
         """GET with throttling, default timeout, and raise_for_status."""
         self._throttle(url, throttle_group)
         kwargs.setdefault("timeout", self.timeout)
-        resp = self.session.get(url, **kwargs)
+        session = self._impersonate_session(impersonate) if impersonate else self.session
+        resp = session.get(url, **kwargs)
         resp.raise_for_status()
         return resp
 
