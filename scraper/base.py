@@ -42,6 +42,16 @@ class BaseScraper(ABC):
     #: used to give them for free. Leave ``None`` for a retailer on its own
     #: infrastructure; those keep full parallelism.
     throttle_group: str | None = None
+    #: Some CDNs fingerprint the **TLS handshake** and refuse ``requests``
+    #: whatever headers it sends — the block is decided before a header is read,
+    #: so no User-Agent or header tweak can lift it. Set this to a curl_cffi
+    #: browser profile (e.g. ``"chrome"``) and this site alone is fetched with
+    #: that browser's real TLS/HTTP2 fingerprint. Needs the optional
+    #: ``requirements-impersonate.txt``; leave ``None`` for every ordinary site,
+    #: which then never touches the optional dependency. Reach for it only with
+    #: evidence — the tell is the *same* URL from the *same* IP answering 403 to
+    #: ``requests`` and 200 to curl seconds apart.
+    impersonate: str | None = None
 
     def __init__(self, http: HttpClient):
         self.http = http
@@ -57,6 +67,7 @@ class BaseScraper(ABC):
     def get(self, url: str, **kwargs) -> str:
         """Fetch a URL and return its text body."""
         kwargs.setdefault("throttle_group", self.throttle_group)
+        kwargs.setdefault("impersonate", self.impersonate)
         return self.http.get_text(url, **kwargs)
 
     def soup(self, html: str) -> BeautifulSoup:

@@ -7,16 +7,18 @@ no longer making unrelated retailers queue behind each other.
 
 from __future__ import annotations
 
+import sys
 import threading
 import time
 from unittest import mock
 from concurrent.futures import ThreadPoolExecutor
 
+import pytest
 import requests
 from urllib3.util.retry import Retry
 
 from scraper.base import BaseScraper
-from scraper.http import DEFAULT_HEADERS, HttpClient
+from scraper.http import DEFAULT_HEADERS, HttpClient, ImpersonateUnavailable
 
 
 def test_session_sends_browser_headers():
@@ -418,3 +420,120 @@ def test_session_is_per_thread():
     assert seen[0] is not main_session
     assert seen[0].headers["User-Agent"] == main_session.headers["User-Agent"]
     assert client.session is main_session
+
+
+# --- browser-TLS impersonation ---------------------------------------------
+
+
+def test_scraper_get_applies_its_impersonate_profile():
+    """The profile travels from the scraper class down to the client.
+
+    Same contract as ``throttle_group``: tagging the class is all a
+    TLS-fingerprinted site should have to do.
+    """
+    seen: list[tuple[str, str | None]] = []
+
+    class _RecordingClient(HttpClient):
+        def get_text(self, url, **kwargs):
+            seen.append((url, kwargs.get("impersonate")))
+            return ""
+
+    class _Impersonating(BaseScraper):
+        name = "impersonating"
+        base_url = "https://fingerprinted.example"
+        impersonate = "chrome"
+
+        def fetch(self):
+            return []
+
+    class _Plain(BaseScraper):
+        name = "plain"
+        base_url = "https://ordinary.example"
+
+        def fetch(self):
+            return []
+
+    client = _RecordingClient()
+    _Impersonating(http=client).get("https://fingerprinted.example/a")
+    _Plain(http=client).get("https://ordinary.example/b")
+
+    assert seen == [
+        ("https://fingerprinted.example/a", "chrome"),
+        ("https://ordinary.example/b", None),
+    ]
+
+
+def test_impersonated_get_uses_the_curl_session_not_requests():
+    """An impersonating site must not fall back to the urllib3 session.
+
+    That fallback is the whole bug: the 403 is decided from the TLS handshake,
+    so a silent downgrade to `requests` would look like a working config and
+    fail every run.
+    """
+    calls: list[str] = []
+
+    class _FakeResponse:
+        status_code = 200
+        text = "ok"
+
+        def raise_for_status(self):
+            return None
+
+    class _FakeSession:
+        def get(self, url, **kwargs):
+            calls.append(url)
+            return _FakeResponse()
+
+    client = HttpClient(rate_limit_delay=0)
+    client._new_impersonate_session = lambda profile: _FakeSession()
+
+    def _boom(*a, **k):  # the requests session must never be touched
+        raise AssertionError("fell back to the requests session")
+
+    client._new_session = _boom
+
+    assert client.get("https://fingerprinted.example/x", impersonate="chrome").text == "ok"
+    assert calls == ["https://fingerprinted.example/x"]
+
+
+def test_impersonate_sessions_are_per_thread_and_per_profile():
+    """Same reasoning as the requests session: no sharing across threads."""
+    client = HttpClient(rate_limit_delay=0)
+    client._new_impersonate_session = lambda profile: object()
+
+    seen: list[object] = []
+
+    def grab() -> None:
+        seen.append(client._impersonate_session("chrome"))
+        seen.append(client._impersonate_session("chrome"))  # stable in-thread
+
+    main = client._impersonate_session("chrome")
+    thread = threading.Thread(target=grab)
+    thread.start()
+    thread.join()
+
+    assert seen[0] is seen[1]
+    assert seen[0] is not main
+    assert client._impersonate_session("safari") is not main  # per profile
+
+
+def test_missing_curl_cffi_raises_rather_than_yielding_nothing():
+    """A missing optional dep must fail loudly, not look like an empty store."""
+    client = HttpClient(rate_limit_delay=0)
+    with mock.patch.dict(sys.modules, {"curl_cffi": None, "curl_cffi.requests": None}):
+        with pytest.raises(ImpersonateUnavailable, match="requirements-impersonate"):
+            client._new_impersonate_session("chrome")
+
+
+def test_impersonated_get_is_still_throttled():
+    """The TLS transport must not bypass the rate limit."""
+    client = HttpClient(rate_limit_delay=0)
+    client._new_impersonate_session = lambda profile: mock.Mock(
+        get=mock.Mock(return_value=mock.Mock(raise_for_status=lambda: None))
+    )
+    throttled: list[tuple[str, str | None]] = []
+    client._throttle = lambda url, group=None: throttled.append((url, group))
+
+    client.get("https://fingerprinted.example/y", impersonate="chrome")
+
+    assert throttled == [("https://fingerprinted.example/y", None)]
