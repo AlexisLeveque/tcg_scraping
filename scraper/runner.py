@@ -338,6 +338,7 @@ def run(
         timeout=config.REQUEST_TIMEOUT,
         retries=config.RETRIES,
         rate_limit_delay=config.RATE_LIMIT_DELAY,
+        group_delays=getattr(config, "THROTTLE_GROUP_DELAY", None),
     )
     store = StateStore(config.STATE_DIR)
     site_names = sites if sites is not None else config.SITES

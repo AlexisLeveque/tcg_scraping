@@ -39,6 +39,10 @@ RELEASE_RE = re.compile(
 class Outpost(BaseScraper):
     name = "outpost"
     base_url = "https://outpostbrussels.be"
+    # Shopify rate-limits per client IP across *all* stores, so every
+    # Shopify site here queues behind one shared clock (see
+    # BaseScraper.throttle_group) rather than one per host.
+    throttle_group = "shopify"
 
     # Order matters: fetch the pre-order-only listing first, then the full
     # catalogues, so that on overlap days (item present in both) the

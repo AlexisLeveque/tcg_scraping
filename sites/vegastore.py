@@ -48,6 +48,10 @@ RELEASE_RE = re.compile(
 class VegaStore(BaseScraper):
     name = "vegastore"
     base_url = "https://www.vegastore.fr"
+    # Shopify rate-limits per client IP across *all* stores, so every
+    # Shopify site here queues behind one shared clock (see
+    # BaseScraper.throttle_group) rather than one per host.
+    throttle_group = "shopify"
 
     # Hand-picked, single-game, sealed-product collections (see spec's
     # "Request budget" for why these 10 — and only these 10 — are fetched).

@@ -188,6 +188,10 @@ def _cheapest_price(variants: list[dict], available: bool) -> str | None:
 class PokeGeek(BaseScraper):
     name = "poke_geek"
     base_url = "https://www.poke-geek.fr"
+    # Shopify rate-limits per client IP across *all* stores, so every
+    # Shopify site here queues behind one shared clock (see
+    # BaseScraper.throttle_group) rather than one per host.
+    throttle_group = "shopify"
 
     def fetch(self) -> Iterable[Product]:
         """Fetch each collection and yield one Product per item, deduped by id.

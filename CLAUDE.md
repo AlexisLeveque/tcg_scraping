@@ -274,6 +274,29 @@ What this does **not** change is the load any retailer sees. `RATE_LIMIT_DELAY` 
 what went away is one site waiting on an unrelated site's clock, which never spared anyone.
 The `SITE_MIN_INTERVAL` back-off (philibert/Akamai) is untouched and still applies.
 
+**Shared hosting breaks the per-host assumption — `BaseScraper.throttle_group`.** Per-host
+was right for *independent* retailers and wrong for ones sharing a provider: 19 of the
+enabled sites are **Shopify** stores, and Shopify rate-limits **per client IP across every
+store**. Eight workers politely hitting eight different Shopify hosts still look like one
+client bursting at Shopify's shared edge, which then answers `429` + `Retry-After: 60` for
+*all* of them at once. That is exactly what happened when parallelism first landed (PR #66,
+2026-07-28): zero 429s beforehand, then every Shopify site failing every run within ~70
+minutes, self-sustaining because failed sites are dispatched *first* the next run — so all
+8 workers reliably restarted with Shopify sites together.
+
+The fix is a **throttle group**: a scraper sets `throttle_group = "shopify"` and
+`scraper/http.py` keys the rate-limit clock on the group instead of the netloc, so every
+Shopify site queues behind **one** shared 1 req/s clock — the pacing a serial run gave them
+for free. Sites on their own infrastructure leave it `None` and keep full parallelism. Tag
+any new Shopify site (anything using `scraper/shopify.py` or hitting `/products.json`), or
+it silently spends the group's budget without honouring it.
+
+**429 is not retried** (`status_forcelist` in `scraper/http.py` covers 5xx only). urllib3
+honours `Retry-After`, so retrying a throttled host burned 3 × 60s of a worker thread — a
+whole cron window per affected site — only to give up anyway. Backing off *within* a run is
+also the wrong unit: cron returns in 5 minutes, and that is the retry. A 429 now fails the
+site in ~0.1s and we stop hammering a host that asked us to.
+
 Rules that keep this safe — worth knowing before touching the runner or writing a scraper:
 - **A `fetch()` runs on a worker thread.** Anything a scraper touches must be either its own
   or read-only. Every module-level table in `sites/` today is a constant, which is why no

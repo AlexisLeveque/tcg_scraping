@@ -66,6 +66,10 @@ def _marker_date(preco: re.Match | None) -> str | None:
 class DracauGames(BaseScraper):
     name = "dracaugames"
     base_url = "https://www.dracaugames.com"
+    # Shopify rate-limits per client IP across *all* stores, so every
+    # Shopify site here queues behind one shared clock (see
+    # BaseScraper.throttle_group) rather than one per host.
+    throttle_group = "shopify"
 
     # The store's own broad, single-game top-level collections — see module
     # docstring / spec's "Request budget" for why these 2 (and only these 2)

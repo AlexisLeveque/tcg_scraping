@@ -42,6 +42,10 @@ PREORDER_TAG = "precommande"
 class GamesAvenue(BaseScraper):
     name = "gamesavenue"
     base_url = "https://gamesavenue.fr"
+    # Shopify rate-limits per client IP across *all* stores, so every
+    # Shopify site here queues behind one shared clock (see
+    # BaseScraper.throttle_group) rather than one per host.
+    throttle_group = "shopify"
 
     # The store's own master, single-game collections — see spec's "Request
     # budget" for why these 2 (and only these 2) are fetched.

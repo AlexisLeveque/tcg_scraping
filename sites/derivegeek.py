@@ -107,6 +107,10 @@ def _classify(title: str) -> str:
 class DeriveGeek(BaseScraper):
     name = "derivegeek"
     base_url = "https://derivegeek.fr"
+    # Shopify rate-limits per client IP across *all* stores, so every
+    # Shopify site here queues behind one shared clock (see
+    # BaseScraper.throttle_group) rather than one per host.
+    throttle_group = "shopify"
 
     # (collection_handle, forced_category) — fetched first, authoritative category.
     _collections = [

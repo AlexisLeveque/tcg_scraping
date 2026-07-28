@@ -13,6 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import requests
 
+from scraper.base import BaseScraper
 from scraper.http import DEFAULT_HEADERS, HttpClient
 
 
@@ -198,6 +199,119 @@ def test_concurrent_hits_on_different_hosts_never_wait(monkeypatch):
         )
 
     assert clock.waits == []
+
+
+# --- shared-provider throttle groups ---------------------------------------
+
+
+def test_throttle_group_shares_one_clock_across_hosts(monkeypatch):
+    """Sites on one provider share that provider's *per-IP* limit.
+
+    This is the Shopify case: 19 different retailers, one shared edge that
+    answers 429 for *every* store once the client bursts. Per-host budgets let
+    8 workers do exactly that, so a group collapses them onto one clock.
+    """
+    clock = _fake_clock(monkeypatch)
+    client = HttpClient(rate_limit_delay=5.0)
+
+    client._throttle("https://shop-a.example/products.json", "shopify")
+    client._throttle("https://shop-b.example/products.json", "shopify")
+    client._throttle("https://shop-c.example/products.json", "shopify")
+
+    assert clock.waits == [5.0, 5.0]
+
+
+def test_ungrouped_hosts_keep_full_parallelism(monkeypatch):
+    """A grouped site must not slow down a retailer on its own infrastructure."""
+    clock = _fake_clock(monkeypatch)
+    client = HttpClient(rate_limit_delay=5.0)
+
+    client._throttle("https://shop-a.example/products.json", "shopify")
+    client._throttle("https://independent.example/page/1")
+
+    assert clock.waits == []
+
+
+def test_throttle_group_cannot_collide_with_a_hostname(monkeypatch):
+    """A group named after a real host must not share that host's budget."""
+    clock = _fake_clock(monkeypatch)
+    client = HttpClient(rate_limit_delay=5.0)
+
+    client._throttle("https://shopify/page/1", "shopify")
+    client._throttle("https://shopify/page/2")
+
+    assert clock.waits == []
+
+
+def test_group_delay_override(monkeypatch):
+    """A group can be paced differently from the per-host default."""
+    clock = _fake_clock(monkeypatch)
+    client = HttpClient(rate_limit_delay=5.0, group_delays={"shopify": 2.0})
+
+    client._throttle("https://shop-a.example/products.json", "shopify")
+    client._throttle("https://shop-b.example/products.json", "shopify")
+
+    assert clock.waits == [2.0]
+
+
+def test_group_without_a_configured_delay_uses_the_host_default(monkeypatch):
+    clock = _fake_clock(monkeypatch)
+    client = HttpClient(rate_limit_delay=5.0, group_delays={"shopify": 2.0})
+
+    client._throttle("https://a.example/x", "other")
+    client._throttle("https://b.example/x", "other")
+
+    assert clock.waits == [5.0]
+
+
+def test_scraper_get_applies_its_throttle_group():
+    """The group travels from the scraper class down to the throttle key.
+
+    Every site fetches via ``BaseScraper.get``, so tagging the class is all a
+    Shopify site should have to do.
+    """
+    seen: list[tuple[str, str | None]] = []
+
+    class _RecordingClient(HttpClient):
+        def get_text(self, url, **kwargs):
+            seen.append((url, kwargs.get("throttle_group")))
+            return ""
+
+    class _Grouped(BaseScraper):
+        name = "grouped"
+        base_url = "https://shop-a.example"
+        throttle_group = "shopify"
+
+        def fetch(self):
+            return []
+
+    class _Ungrouped(BaseScraper):
+        name = "ungrouped"
+        base_url = "https://independent.example"
+
+        def fetch(self):
+            return []
+
+    http = _RecordingClient()
+    _Grouped(http).get("https://shop-a.example/products.json")
+    _Ungrouped(http).get("https://independent.example/page/1")
+
+    assert seen == [
+        ("https://shop-a.example/products.json", "shopify"),
+        ("https://independent.example/page/1", None),
+    ]
+
+
+def test_429_is_not_retried():
+    """A 429 must fail fast, not burn 3 × ``Retry-After`` of a worker thread.
+
+    Retrying inside the run is the wrong unit of retry anyway: cron comes back
+    in 5 minutes. 5xx keeps its retries — that is the transient blip.
+    """
+    retry = HttpClient()._new_session().get_adapter("https://x/").max_retries
+
+    assert 429 not in retry.status_forcelist
+    assert {500, 502, 503, 504} <= set(retry.status_forcelist)
 
 
 def test_session_is_per_thread():

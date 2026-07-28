@@ -77,6 +77,10 @@ _SINGLE_RE = re.compile(r"cartes?\s+grad|carte\s+unit|\bPSA\b|\bPCA\b", re.I)
 class PikaBoutique(BaseScraper):
     name = "pika_boutique"
     base_url = "https://pika-boutique.fr"
+    # Shopify rate-limits per client IP across *all* stores, so every
+    # Shopify site here queues behind one shared clock (see
+    # BaseScraper.throttle_group) rather than one per host.
+    throttle_group = "shopify"
 
     def fetch(self) -> Iterable[Product]:
         """Paginate the site-wide products.json feed and yield one Product per item.

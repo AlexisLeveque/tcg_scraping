@@ -81,6 +81,10 @@ def _cheapest_price(variants: list[dict], available: bool) -> str | None:
 class PokemonShop(BaseScraper):
     name = "pokemonshop"
     base_url = "https://www.pokemonshop.fr"
+    # Shopify rate-limits per client IP across *all* stores, so every
+    # Shopify site here queues behind one shared clock (see
+    # BaseScraper.throttle_group) rather than one per host.
+    throttle_group = "shopify"
 
     def fetch(self) -> Iterable[Product]:
         """Yield one Product per item in the store-wide products.json feed."""

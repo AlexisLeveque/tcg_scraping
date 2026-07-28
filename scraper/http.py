@@ -82,10 +82,14 @@ class HttpClient:
         timeout: int = 15,
         retries: int = 3,
         rate_limit_delay: float = 1.0,
+        group_delays: dict[str, float] | None = None,
         user_agent: str = DEFAULT_USER_AGENT,
     ):
         self.timeout = timeout
         self.rate_limit_delay = rate_limit_delay
+        # Per-provider overrides for grouped sites; a group with no entry just
+        # uses the normal per-host delay.
+        self.group_delays = dict(group_delays or {})
         self.user_agent = user_agent
         self.retries = retries
 
@@ -96,10 +100,18 @@ class HttpClient:
     def _new_session(self) -> requests.Session:
         session = requests.Session()
         session.headers.update({"User-Agent": self.user_agent, **DEFAULT_HEADERS})
+        # 429 is deliberately NOT retried. A server answering "too many requests"
+        # sends `Retry-After: 60`, which urllib3 honours — so retrying burned
+        # 3 × 60s of a worker thread per throttled site (a run's whole 5-minute
+        # cron window, times however many sites were affected) only to give up
+        # anyway. Backing off *within* the run is also the wrong unit: cron comes
+        # back in 5 minutes, which is the retry. So a 429 now fails the site
+        # immediately and cheaply, and we stop hammering a host that asked us to.
+        # 5xx keeps its retries — that is the transient blip retrying is for.
         retry = Retry(
             total=self.retries,
             backoff_factor=0.5,
-            status_forcelist=(429, 500, 502, 503, 504),
+            status_forcelist=(500, 502, 503, 504),
             allowed_methods=("GET", "HEAD"),
         )
         adapter = HTTPAdapter(max_retries=retry)
@@ -116,17 +128,20 @@ class HttpClient:
             self._local.session = session
         return session
 
-    def _host_throttle(self, url: str) -> _HostThrottle:
+    def _host_throttle(self, url: str, group: str | None = None) -> _HostThrottle:
         # Keyed on the netloc as written, so a retailer and, say, its CDN get
-        # their own budgets — they are separate servers.
-        host = urlsplit(url).netloc.lower()
+        # their own budgets — they are separate servers. A ``group`` overrides
+        # that: sites on shared hosting (Shopify) are rate-limited by the
+        # provider **per client IP, across every store**, so their real budget is
+        # one shared clock, not one per netloc. See ``BaseScraper.throttle_group``.
+        key = f"group:{group}" if group else urlsplit(url).netloc.lower()
         with self._hosts_lock:
-            throttle = self._hosts.get(host)
+            throttle = self._hosts.get(key)
             if throttle is None:
-                throttle = self._hosts[host] = _HostThrottle()
+                throttle = self._hosts[key] = _HostThrottle()
         return throttle
 
-    def _throttle(self, url: str) -> None:
+    def _throttle(self, url: str, group: str | None = None) -> None:
         """Block until this URL's host may be hit again.
 
         The host lock is held *across* the sleep on purpose: that is what makes
@@ -134,19 +149,20 @@ class HttpClient:
         same stale timestamp and fire together. Only request *starts* are spaced,
         as before — a slow response doesn't extend the next gap.
         """
-        if self.rate_limit_delay <= 0:
+        delay = self.group_delays.get(group, self.rate_limit_delay) if group else self.rate_limit_delay
+        if delay <= 0:
             return
-        throttle = self._host_throttle(url)
+        throttle = self._host_throttle(url, group)
         with throttle.lock:
             if throttle.last is not None:
-                wait = self.rate_limit_delay - (time.monotonic() - throttle.last)
+                wait = delay - (time.monotonic() - throttle.last)
                 if wait > 0:
                     time.sleep(wait)
             throttle.last = time.monotonic()
 
-    def get(self, url: str, **kwargs) -> requests.Response:
+    def get(self, url: str, *, throttle_group: str | None = None, **kwargs) -> requests.Response:
         """GET with throttling, default timeout, and raise_for_status."""
-        self._throttle(url)
+        self._throttle(url, throttle_group)
         kwargs.setdefault("timeout", self.timeout)
         resp = self.session.get(url, **kwargs)
         resp.raise_for_status()

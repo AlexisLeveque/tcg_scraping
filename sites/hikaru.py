@@ -125,6 +125,10 @@ _LISTINGS: dict[str, Game | None] = {
 class Hikaru(BaseScraper):
     name = "hikaru"
     base_url = "https://hikarudistribution.com"
+    # Shopify rate-limits per client IP across *all* stores, so every
+    # Shopify site here queues behind one shared clock (see
+    # BaseScraper.throttle_group) rather than one per host.
+    throttle_group = "shopify"
 
     def fetch(self) -> Iterable[Product]:
         """Fetch each collection and yield one Product per item, deduped by id.
