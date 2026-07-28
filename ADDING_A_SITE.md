@@ -75,13 +75,21 @@ curl -s -o /dev/null -w '%{http_code}\n' "$URL"                 # 200?
 Same URL, same IP, seconds apart, curl 200 / `requests` 403 is the signature: the block is
 decided from the handshake, before a single header is read, so no User-Agent or header set
 will lift it. Set `impersonate = "chrome"` on the class and the site is fetched through
-`curl_cffi` with a real browser fingerprint (`pip install -r requirements-impersonate.txt`).
-Use it only on the sites that need it — it is an optional dependency, and every other site
-should stay on plain `requests`.
+`curl_cffi` with a real browser fingerprint (in `requirements.txt`, so it is always
+installed). Use it only on the sites that need it — every other site should stay on plain
+`requests`. **Every Shopify site is one of them**: set both
+`throttle_group = "shopify"` and `impersonate = "chrome"`, which
+`tests/test_throttle_groups.py` enforces in CI.
 
 If **curl, `requests` and headless Chromium are all refused**, it is an IP-level ban
 instead, and nothing client-side will reach it — see `philibert` and `SITE_MIN_INTERVAL`
 in `config.py`.
+
+**Before trusting any of the above, mind how you measured it.** Probing a hostile edge in
+loops manufactures the very block you are diagnosing, and then every subsequent reading is
+contaminated — this produced two wrong conclusions on 2026-07-28 (see the Shopify note in
+`CLAUDE.md`). Use single requests spaced minutes apart, and if you have already swept a
+host, wait hours before believing the next result.
 
 ## What you do NOT do
 

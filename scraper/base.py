@@ -46,11 +46,12 @@ class BaseScraper(ABC):
     #: whatever headers it sends — the block is decided before a header is read,
     #: so no User-Agent or header tweak can lift it. Set this to a curl_cffi
     #: browser profile (e.g. ``"chrome"``) and this site alone is fetched with
-    #: that browser's real TLS/HTTP2 fingerprint. Needs the optional
-    #: ``requirements-impersonate.txt``; leave ``None`` for every ordinary site,
-    #: which then never touches the optional dependency. Reach for it only with
-    #: evidence — the tell is the *same* URL from the *same* IP answering 403 to
-    #: ``requests`` and 200 to curl seconds apart.
+    #: that browser's real TLS/HTTP2 fingerprint (``curl_cffi``, in
+    #: ``requirements.txt``); leave ``None`` for every ordinary site, which then
+    #: stays on plain ``requests``. Reach for it only with evidence — the tell is
+    #: the *same* URL from the *same* IP answering 403/429 to ``requests`` and 200
+    #: to curl seconds apart. It cannot help against an IP-level ban, nor against
+    #: a long-window volume counter (there the only lever is fewer requests).
     impersonate: str | None = None
 
     def __init__(self, http: HttpClient):

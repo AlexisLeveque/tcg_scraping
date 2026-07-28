@@ -60,6 +60,11 @@ class TradingCardsXxx(BaseScraper):
     # Shopify site here queues behind one shared clock (see
     # BaseScraper.throttle_group) rather than one per host.
     throttle_group = "shopify"
+    # Fetched with a real browser TLS handshake: measured 2026-07-28, the same
+    # store seconds apart answered 429 to urllib3 and 200 to a Chrome
+    # fingerprint. Not proven across every store (the readings that day were
+    # contaminated by probing) but it costs nothing — see CLAUDE.md.
+    impersonate = "chrome"
 
     # The store's own master, single-game collections, each paired with the
     # game label its products get — see spec's "Request budget" for why these
