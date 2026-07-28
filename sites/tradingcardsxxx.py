@@ -56,6 +56,10 @@ RELEASE_RE = re.compile(
 class TradingCardsXxx(BaseScraper):
     name = "tradingcardsxxx"
     base_url = "https://tradingcardsxxx.fr"
+    # Shopify rate-limits per client IP across *all* stores, so every
+    # Shopify site here queues behind one shared clock (see
+    # BaseScraper.throttle_group) rather than one per host.
+    throttle_group = "shopify"
 
     # The store's own master, single-game collections, each paired with the
     # game label its products get — see spec's "Request budget" for why these

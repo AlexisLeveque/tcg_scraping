@@ -180,8 +180,29 @@ NOTIFY_ONLY_ORDERABLE = True
 
 # --- HTTP behaviour --------------------------------------------------------
 REQUEST_TIMEOUT = 15      # seconds per request
-RETRIES = 3               # retry attempts on 429/5xx
+RETRIES = 3               # retry attempts on 5xx (429 is never retried — see http.py)
 RATE_LIMIT_DELAY = 1.0    # seconds between requests to the SAME host (be polite)
+
+# Sites sharing a hosting provider share that provider's *per-IP* limit, so a
+# per-host gap doesn't bound what the provider sees: 8 workers on 8 Shopify
+# stores read as one client bursting, and the edge 429s every store at once
+# (which is exactly what broke the run when parallelism landed). A scraper sets
+# `throttle_group = "shopify"` and every site in the group queues behind one
+# clock at the delay below.
+#
+# 1.0s is the *ceiling* of what used to work, not a measured-safe rate — treat
+# it as provisional. Measured from the pre-parallel logs, the 18 enabled Shopify
+# sites make ~70 requests per run, and the serial run spread them across a
+# 157–336s wall (187s median): an average of ~0.37 req/s, touching 1 req/s only
+# in short per-site bursts. The group instead sustains a true 1.0 req/s for ~70
+# consecutive seconds. Against a token-bucket limiter that is materially heavier
+# than the configuration that ran for weeks without a 429, so if 429s come back
+# this is the first number to lower (0.5 → ~0.37 req/s would match the old
+# average). ~70s is also the run's Shopify budget — the number to watch as
+# Shopify sites are added, since the group is serial by construction.
+THROTTLE_GROUP_DELAY: dict[str, float] = {
+    "shopify": 1.0,
+}
 
 # --- concurrency -----------------------------------------------------------
 # How many sites the runner scrapes at once (threads; the work is network wait).

@@ -39,6 +39,10 @@ RELEASE_RE = re.compile(r"Release\s*(?:s|d)?\s*(?:date)?\s*:\s*([^<\n]{3,60})", 
 class CatsCollectibles(BaseScraper):
     name = "catscollectibles"
     base_url = "https://www.catscollectiblestcg.com"
+    # Shopify rate-limits per client IP across *all* stores, so every
+    # Shopify site here queues behind one shared clock (see
+    # BaseScraper.throttle_group) rather than one per host.
+    throttle_group = "shopify"
 
     # US/English store; untagged names would otherwise default to "French" via
     # scraper.filters.is_french and wrongly qualify for the French-only deal

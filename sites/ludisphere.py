@@ -32,6 +32,10 @@ from scraper.registry import register
 class Ludisphere(BaseScraper):
     name = "ludisphere"
     base_url = "https://ludisphere.fr"
+    # Shopify rate-limits per client IP across *all* stores, so every
+    # Shopify site here queues behind one shared clock (see
+    # BaseScraper.throttle_group) rather than one per host.
+    throttle_group = "shopify"
 
     # All active pre-orders (all games) + the One Piece catalogue so that
     # availability transitions (PREORDER → IN_STOCK) are detected.

@@ -93,6 +93,10 @@ def _cheapest_price(variants: list[dict], available: bool) -> str | None:
 class Vcollect(BaseScraper):
     name = "vcollect"
     base_url = "https://vcollect.fr"
+    # Shopify rate-limits per client IP across *all* stores, so every
+    # Shopify site here queues behind one shared clock (see
+    # BaseScraper.throttle_group) rather than one per host.
+    throttle_group = "shopify"
     game_hint = Game.POKEMON
 
     def fetch(self) -> Iterable[Product]:

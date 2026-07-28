@@ -32,6 +32,16 @@ class BaseScraper(ABC):
     #: :func:`scraper.filters.is_french`), which would wrongly route imports into
     #: the French-only deal channels.
     language_hint: str | None = None
+    #: Sites hosted by the same provider share that provider's *per-IP* rate
+    #: limit, so throttling each retailer's own host independently is not enough
+    #: once sites are scraped in parallel: 8 workers hitting 8 different Shopify
+    #: stores at once still look like one client bursting at Shopify's shared
+    #: edge, which answers 429 for *every* store at once. Set this to a provider
+    #: id (e.g. ``"shopify"``) and every scraper sharing it queues behind one
+    #: rate-limit clock instead of one per host — exactly the pacing a serial run
+    #: used to give them for free. Leave ``None`` for a retailer on its own
+    #: infrastructure; those keep full parallelism.
+    throttle_group: str | None = None
 
     def __init__(self, http: HttpClient):
         self.http = http
@@ -46,6 +56,7 @@ class BaseScraper(ABC):
 
     def get(self, url: str, **kwargs) -> str:
         """Fetch a URL and return its text body."""
+        kwargs.setdefault("throttle_group", self.throttle_group)
         return self.http.get_text(url, **kwargs)
 
     def soup(self, html: str) -> BeautifulSoup:

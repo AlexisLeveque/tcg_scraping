@@ -52,6 +52,16 @@ Reference example: [`sites/ultrajeux.py`](sites/ultrajeux.py) — copy it.
 | `image_url`    | —        | Optional. |
 | `game`         | —        | Usually leave default — the engine detects it from name/category. Set `game_hint` on the class if the whole site is one game. |
 
+## If the site is on Shopify, tag it
+
+Set `throttle_group = "shopify"` on the class (next to `base_url`). Shopify rate-limits
+**per client IP across every store**, so the per-host throttle isn't enough once sites are
+scraped in parallel — eight workers on eight different Shopify hosts still read as one
+client bursting, and the edge answers `429` for all of them. The group puts every Shopify
+site behind one shared 1 req/s clock. Anything that uses `scraper/shopify.py` or fetches
+`/products.json` needs it; untagged, it silently spends the group's budget without
+honouring it. Retailers on their own infrastructure leave it unset.
+
 ## What you do NOT do
 
 - ❌ No keyword filtering — `config.KEYWORDS` / `EXCLUDE_KEYWORDS` are applied centrally.

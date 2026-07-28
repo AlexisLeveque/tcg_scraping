@@ -40,6 +40,10 @@ RELEASE_RE = re.compile(
 class TcgSpeed(BaseScraper):
     name = "tcgspeed"
     base_url = "https://tcgspeed.com"
+    # Shopify rate-limits per client IP across *all* stores, so every
+    # Shopify site here queues behind one shared clock (see
+    # BaseScraper.throttle_group) rather than one per host.
+    throttle_group = "shopify"
 
     # The store's built-in "all products" collection is a strict superset of
     # every other collection (including the empty `pokemon` hub and the

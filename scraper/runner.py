@@ -111,6 +111,7 @@ def _run_one(
     dry_run: bool,
 ) -> tuple[list[Event], SiteReport]:
     started = time.monotonic()
+    waited_before = scraper.http.throttle_wait() if scraper.http else 0.0
     products = list(scraper.fetch())
 
     # Fill in site + game, then keyword-filter centrally.
@@ -192,7 +193,11 @@ def _run_one(
     # the next site's line) no longer means anything. It is also what tells you
     # which site is setting the whole run's wall time, since the run costs about
     # as much as its slowest site.
-    duration = time.monotonic() - started
+    # Queue time on a shared throttle clock is excluded: it measures how many
+    # *peers* were dispatched alongside this site, not the site's own cost, and
+    # the number feeds the slowest-first scheduler (see HttpClient.throttle_wait).
+    waited = (scraper.http.throttle_wait() if scraper.http else 0.0) - waited_before
+    duration = time.monotonic() - started - waited
     logger.info(
         "[%s] fetched %d, %d tracked, %d event(s) in %.1fs%s",
         scraper.name, len(products), len(kept), len(events), duration,
@@ -338,6 +343,7 @@ def run(
         timeout=config.REQUEST_TIMEOUT,
         retries=config.RETRIES,
         rate_limit_delay=config.RATE_LIMIT_DELAY,
+        group_delays=getattr(config, "THROTTLE_GROUP_DELAY", None),
     )
     store = StateStore(config.STATE_DIR)
     site_names = sites if sites is not None else config.SITES

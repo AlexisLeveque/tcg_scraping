@@ -85,6 +85,10 @@ def _cheapest_price(variants: list[dict], available: bool) -> str | None:
 class RelicTCG(BaseScraper):
     name = "relictcg"
     base_url = "https://www.relictcg.com"
+    # Shopify rate-limits per client IP across *all* stores, so every
+    # Shopify site here queues behind one shared clock (see
+    # BaseScraper.throttle_group) rather than one per host.
+    throttle_group = "shopify"
 
     def fetch(self) -> Iterable[Product]:
         """Fetch the five collections and yield one Product per unique item.
