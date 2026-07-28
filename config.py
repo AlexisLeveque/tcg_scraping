@@ -22,43 +22,63 @@ load_dotenv(Path(__file__).parent / ".env")
 # --- sites -----------------------------------------------------------------
 # Names must match each scraper's `name` attribute. `python run.py --list`
 # shows every registered scraper and which are enabled here.
+#
+# TEMPORARY, 2026-07-28 — the 20 commented-out entries below are every enabled
+# Shopify site (`throttle_group = "shopify"`). Shopify's edge is rate-limiting
+# this box's IP across *all* stores at once (429 `local_rate_limited`), a block
+# earned on 2026-07-28 when the parallel-scraping change (PR #66) burst 8 workers
+# at their shared edge. The code fix landed in PR #67, but the IP itself is still
+# penalised: ~9h of total quiet did not clear it, and even a single isolated
+# request is refused. The advertised `retry-after: 60` is not honoured in
+# practice — assume nothing about when it lifts.
+#
+# They are disabled rather than left failing so the other 18 sites can keep
+# alerting (pre-orders sell out in minutes; a fully paused cron alerts on
+# nothing) while the IP sees zero Shopify traffic and gets a real chance to
+# recover. RE-ENABLE IN SMALL BATCHES, not all at once, and only once probes
+# return 200:
+#   curl -s -o /dev/null -w '%{http_code}\n' \
+#     'https://ludisphere.fr/products.json?limit=250&page=1'
+# If 429s return after re-enabling, THROTTLE_GROUP_DELAY["shopify"] (1.0s) is the
+# first knob — it is provisional and heavier than the ~0.37 req/s the old serial
+# run actually sustained without trouble.
 SITES: list[str] = [
     "ultrajeux",
     "kyzuna",
-    "ludisphere",
+    # "ludisphere",
     "ludiworld",
-    "outpost",
+    # "outpost",
     "givet",
-    "derivegeek",
-    "japondemande",
+    # "derivegeek",
+    # "japondemande",
     "gentlemen_du_jeu",
-    "vegastore",
-    "gamesavenue",
-    "masterset",
+    # "vegastore",
+    # "gamesavenue",
+    # "masterset",
     "konobacards",
-    "hitndrop",
-    "tcgspeed",
-    "tradingcardsxxx",
+    # "hitndrop",
+    # "tcgspeed",
+    # "tradingcardsxxx",
     "curiouspop",
     "figuyatta",
     "blazingtail",
-    "pika_boutique",
+    # "pika_boutique",
     "hasardludique",
     "destocktcg",
-    "dracaugames",
+    # "dracaugames",
     "displayz",
-    "vcollect",
-    "hikaru",
-    "relictcg",
-    "pokemonshop",
-    "poke_geek",
-    "monpokestore",
+    # "vcollect",
+    # "hikaru",
+    # "relictcg",
+    # "pokemonshop",
+    # "poke_geek",
+    # "monpokestore",
     "sortileges",
     "shop-tcg",
     "royaltcg",
     "parkage",
-"boostrclub",
-    "onepiece-cards",
+    # "boostrclub",
+    # "onepiece-cards",
     # play-in is JS-rendered: its scraper drives a headless Chromium (Playwright)
     # instead of plain requests — the ONLY such site. The cron box must have the
     # browser installed (.venv/bin/pip install playwright && .venv/bin/python -m
