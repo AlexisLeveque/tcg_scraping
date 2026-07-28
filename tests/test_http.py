@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import threading
 import time
+from unittest import mock
 from concurrent.futures import ThreadPoolExecutor
 
 import requests
+from urllib3.util.retry import Retry
 
 from scraper.base import BaseScraper
 from scraper.http import DEFAULT_HEADERS, HttpClient
@@ -218,7 +220,35 @@ def test_throttle_group_shares_one_clock_across_hosts(monkeypatch):
     client._throttle("https://shop-b.example/products.json", "shopify")
     client._throttle("https://shop-c.example/products.json", "shopify")
 
+    # Three different hosts, so only the group clock ever makes anyone wait.
     assert clock.waits == [5.0, 5.0]
+
+
+def test_grouped_site_still_honours_its_own_host_gap(monkeypatch):
+    """The group gates *in addition to* the host, never instead of it.
+
+    A group bounds what a shared provider sees; the per-host gap is a separate
+    promise to one retailer. If the group replaced it, lowering the group delay
+    would silently let a single store be hammered.
+    """
+    clock = _fake_clock(monkeypatch)
+    client = HttpClient(rate_limit_delay=5.0, group_delays={"shopify": 0.0})
+
+    client._throttle("https://shop-a.example/products.json?page=1", "shopify")
+    client._throttle("https://shop-a.example/products.json?page=2", "shopify")
+
+    assert clock.waits == [5.0]
+
+
+def test_zero_group_delay_disables_only_the_group_gate(monkeypatch):
+    """`0` means "no group pacing" — it must not unthrottle the hosts too."""
+    clock = _fake_clock(monkeypatch)
+    client = HttpClient(rate_limit_delay=5.0, group_delays={"shopify": 0.0})
+
+    client._throttle("https://shop-a.example/x", "shopify")
+    client._throttle("https://shop-b.example/x", "shopify")
+
+    assert clock.waits == []
 
 
 def test_ungrouped_hosts_keep_full_parallelism(monkeypatch):
@@ -237,8 +267,10 @@ def test_throttle_group_cannot_collide_with_a_hostname(monkeypatch):
     clock = _fake_clock(monkeypatch)
     client = HttpClient(rate_limit_delay=5.0)
 
+    # Different hosts, so the per-host clock can't be what answers here: if the
+    # group key collided with the netloc "shopify", the second call would wait.
     client._throttle("https://shopify/page/1", "shopify")
-    client._throttle("https://shopify/page/2")
+    client._throttle("https://elsewhere.example/page/2")
 
     assert clock.waits == []
 
@@ -312,6 +344,56 @@ def test_429_is_not_retried():
 
     assert 429 not in retry.status_forcelist
     assert {500, 502, 503, 504} <= set(retry.status_forcelist)
+
+
+def test_retry_after_header_is_ignored():
+    """Dropping 429 from the forcelist is not enough on its own.
+
+    urllib3 retries ``Retry-After`` for {413, 429, 503} and takes that sleep
+    *before* — and unbounded by — the backoff factor, so a ``503
+    Retry-After: 60`` would still block a worker ~180s while 503 stays in the
+    forcelist. That is the very burn this change exists to remove.
+    """
+    retry = HttpClient()._new_session().get_adapter("https://x/").max_retries
+
+    class _Resp:
+        status = 503
+        headers = {"Retry-After": "60"}
+
+        def get_redirect_location(self):
+            return False
+
+    slept: list[float] = []
+    with mock.patch("urllib3.util.retry.time.sleep", slept.append):
+        # Exhaust the retries the way a real 503 storm would, sleeping between.
+        state = retry
+        for _ in range(retry.total):
+            state.sleep(_Resp())
+            state = state.increment(method="GET", url="/x", response=_Resp())
+
+    assert 503 in Retry.RETRY_AFTER_STATUS_CODES  # the header *would* apply
+    assert retry.respect_retry_after_header is False
+    assert max(slept, default=0) < 60  # ...but we never take its 60s
+    assert sum(slept) < 10  # plain exponential backoff, not ~180s
+
+
+def test_throttle_wait_is_tallied_per_thread(monkeypatch):
+    """The runner subtracts queue time, so it has to be measured per worker."""
+    _fake_clock(monkeypatch)
+    client = HttpClient(rate_limit_delay=5.0, group_delays={"shopify": 5.0})
+
+    client._throttle("https://shop-a.example/x", "shopify")
+    assert client.throttle_wait() == 0.0  # first request never waits
+
+    client._throttle("https://shop-b.example/x", "shopify")
+    assert client.throttle_wait() == 5.0  # waited on the group clock only
+
+    seen: list[float] = []
+    thread = threading.Thread(target=lambda: seen.append(client.throttle_wait()))
+    thread.start()
+    thread.join()
+
+    assert seen == [0.0]  # another worker's tally is its own
 
 
 def test_session_is_per_thread():

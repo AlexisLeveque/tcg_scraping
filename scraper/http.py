@@ -108,11 +108,22 @@ class HttpClient:
         # back in 5 minutes, which is the retry. So a 429 now fails the site
         # immediately and cheaply, and we stop hammering a host that asked us to.
         # 5xx keeps its retries — that is the transient blip retrying is for.
+        #
+        # `respect_retry_after_header=False` is what makes that true in practice.
+        # Dropping 429 from the forcelist alone does not: urllib3's
+        # `RETRY_AFTER_STATUS_CODES` is {413, 429, 503}, and the `Retry-After`
+        # sleep is taken *before* — and is not bounded by — `backoff_factor` /
+        # `backoff_max`. So a `503 Retry-After: 60` (Cloudflare and Shopify's
+        # other overload answer) would still block a worker ~180s, which is the
+        # exact failure this change exists to remove. Ignoring the header leaves
+        # 5xx on plain exponential backoff (~0s, 1s, 2s), and costs us nothing:
+        # the header only ever asks us to wait longer than the next cron run.
         retry = Retry(
             total=self.retries,
             backoff_factor=0.5,
             status_forcelist=(500, 502, 503, 504),
             allowed_methods=("GET", "HEAD"),
+            respect_retry_after_header=False,
         )
         adapter = HTTPAdapter(max_retries=retry)
         session.mount("http://", adapter)
@@ -128,37 +139,76 @@ class HttpClient:
             self._local.session = session
         return session
 
-    def _host_throttle(self, url: str, group: str | None = None) -> _HostThrottle:
-        # Keyed on the netloc as written, so a retailer and, say, its CDN get
-        # their own budgets — they are separate servers. A ``group`` overrides
-        # that: sites on shared hosting (Shopify) are rate-limited by the
-        # provider **per client IP, across every store**, so their real budget is
-        # one shared clock, not one per netloc. See ``BaseScraper.throttle_group``.
-        key = f"group:{group}" if group else urlsplit(url).netloc.lower()
+    def _clock(self, key: str) -> _HostThrottle:
         with self._hosts_lock:
             throttle = self._hosts.get(key)
             if throttle is None:
                 throttle = self._hosts[key] = _HostThrottle()
         return throttle
 
-    def _throttle(self, url: str, group: str | None = None) -> None:
-        """Block until this URL's host may be hit again.
+    def _host_throttle(self, url: str, group: str | None = None) -> _HostThrottle:
+        # Keyed on the netloc as written, so a retailer and, say, its CDN get
+        # their own budgets — they are separate servers. The ``group:`` prefix
+        # cannot collide with a netloc, since a netloc's only colon is a port.
+        key = f"group:{group}" if group else urlsplit(url).netloc.lower()
+        return self._clock(key)
 
-        The host lock is held *across* the sleep on purpose: that is what makes
-        two threads targeting the same host queue up rather than both read the
-        same stale timestamp and fire together. Only request *starts* are spaced,
-        as before — a slow response doesn't extend the next gap.
+    def _wait(self, throttle: _HostThrottle, delay: float) -> float:
+        """Space one clock's request starts by ``delay``; return the time slept.
+
+        The lock is held *across* the sleep on purpose: that is what makes two
+        threads on the same clock queue up rather than both read the same stale
+        timestamp and fire together. Only request *starts* are spaced — a slow
+        response doesn't extend the next gap.
         """
-        delay = self.group_delays.get(group, self.rate_limit_delay) if group else self.rate_limit_delay
-        if delay <= 0:
-            return
-        throttle = self._host_throttle(url, group)
+        slept = 0.0
         with throttle.lock:
             if throttle.last is not None:
                 wait = delay - (time.monotonic() - throttle.last)
                 if wait > 0:
                     time.sleep(wait)
+                    slept = wait
             throttle.last = time.monotonic()
+        return slept
+
+    def _throttle(self, url: str, group: str | None = None) -> None:
+        """Block until this URL may be requested.
+
+        A grouped site is gated by **both** clocks, not just the group's. The
+        group bounds what a shared *provider* sees across all its stores; the
+        per-host gap is a separate promise — one request per second to any one
+        retailer — and a group must never be able to weaken it. Keeping only the
+        group clock would mean that lowering ``THROTTLE_GROUP_DELAY["shopify"]``
+        to, say, 0.3s silently let one store be fetched at 3.3 req/s.
+
+        The two clocks are taken in sequence, never nested, so no ordering
+        between them can deadlock. A group delay of ``0`` therefore disables the
+        group gate alone — the host gap still applies.
+        """
+        group_delay = self.group_delays.get(group, self.rate_limit_delay) if group else 0.0
+        if group and group_delay > 0:
+            self._note_wait(self._wait(self._clock(f"group:{group}"), group_delay))
+        if self.rate_limit_delay > 0:
+            host = self._clock(urlsplit(url).netloc.lower())
+            self._note_wait(self._wait(host, self.rate_limit_delay))
+
+    # --- throttle-wait accounting -----------------------------------------
+    # The runner records how long each site took and feeds it to the
+    # slowest-first scheduler. Time spent *queued behind other sites* on a
+    # shared group clock is not a property of the site, so counting it would
+    # make a site's recorded cost depend on how many peers ran alongside it —
+    # e.g. `vcollect` (~0.2s of real fetching) recording tens of seconds and
+    # then being dispatched ahead of `play-in`, the exact inversion the
+    # slowest-first heuristic exists to prevent. So each worker thread tallies
+    # its own throttle sleeping and the runner subtracts it.
+
+    def _note_wait(self, seconds: float) -> None:
+        if seconds:
+            self._local.waited = getattr(self._local, "waited", 0.0) + seconds
+
+    def throttle_wait(self) -> float:
+        """Seconds this thread has spent sleeping in the throttle."""
+        return getattr(self._local, "waited", 0.0)
 
     def get(self, url: str, *, throttle_group: str | None = None, **kwargs) -> requests.Response:
         """GET with throttling, default timeout, and raise_for_status."""

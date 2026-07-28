@@ -190,11 +190,16 @@ RATE_LIMIT_DELAY = 1.0    # seconds between requests to the SAME host (be polite
 # `throttle_group = "shopify"` and every site in the group queues behind one
 # clock at the delay below.
 #
-# 1.0s matches what the old serial run gave Shopify for free, which ran for
-# weeks without a single 429 — so it is a proven-safe rate, not a guess. It is
-# also the run's Shopify budget: 19 tagged sites at ~10 requests each is ~190s
-# of serialized work, which fits the 5-min window alongside everything else but
-# is the number to watch as Shopify sites are added. Lower it only on evidence.
+# 1.0s is the *ceiling* of what used to work, not a measured-safe rate — treat
+# it as provisional. Measured from the pre-parallel logs, the 18 enabled Shopify
+# sites make ~70 requests per run, and the serial run spread them across a
+# 157–336s wall (187s median): an average of ~0.37 req/s, touching 1 req/s only
+# in short per-site bursts. The group instead sustains a true 1.0 req/s for ~70
+# consecutive seconds. Against a token-bucket limiter that is materially heavier
+# than the configuration that ran for weeks without a 429, so if 429s come back
+# this is the first number to lower (0.5 → ~0.37 req/s would match the old
+# average). ~70s is also the run's Shopify budget — the number to watch as
+# Shopify sites are added, since the group is serial by construction.
 THROTTLE_GROUP_DELAY: dict[str, float] = {
     "shopify": 1.0,
 }
