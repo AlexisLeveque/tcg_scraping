@@ -2,3 +2,9 @@ requests>=2.31
 beautifulsoup4>=4.12
 python-dotenv>=1.0
 pytest>=8.0
+# Browser TLS fingerprint (BaseScraper.impersonate). Core, not optional: most of
+# the catalogue needs it — gentlemen_du_jeu, philibert, and every Shopify site
+# (enforced by tests/test_throttle_groups.py) — and a missing install makes those
+# sites fail hard rather than degrade. Headless browsing (requirements-headless.txt)
+# stays optional: only play-in needs it, and it pulls a whole Chromium.
+curl_cffi>=0.7

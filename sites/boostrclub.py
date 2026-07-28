@@ -64,6 +64,11 @@ class BoostrClub(BaseScraper):
     base_url = "https://www.boostrclub.com"
     # Shopify rate-limits per client IP across every store — see CLAUDE.md.
     throttle_group = "shopify"
+    # Fetched with a real browser TLS handshake: measured 2026-07-28, the same
+    # store seconds apart answered 429 to urllib3 and 200 to a Chrome
+    # fingerprint. Not proven across every store (the readings that day were
+    # contaminated by probing) but it costs nothing — see CLAUDE.md.
+    impersonate = "chrome"
 
     # (collection handle, Game) — one request per game per run.
     _LISTINGS = [

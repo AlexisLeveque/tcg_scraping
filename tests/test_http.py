@@ -518,10 +518,10 @@ def test_impersonate_sessions_are_per_thread_and_per_profile():
 
 
 def test_missing_curl_cffi_raises_rather_than_yielding_nothing():
-    """A missing optional dep must fail loudly, not look like an empty store."""
+    """A missing dep must fail loudly, not look like an empty store."""
     client = HttpClient(rate_limit_delay=0)
     with mock.patch.dict(sys.modules, {"curl_cffi": None, "curl_cffi.requests": None}):
-        with pytest.raises(ImpersonateUnavailable, match="requirements-impersonate"):
+        with pytest.raises(ImpersonateUnavailable, match="requirements.txt"):
             client._new_impersonate_session("chrome")
 
 

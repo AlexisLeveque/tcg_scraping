@@ -238,10 +238,10 @@ class HttpClient:
     def _new_impersonate_session(self, profile: str):
         try:
             from curl_cffi import requests as curl_requests
-        except ImportError as exc:  # pragma: no cover - depends on optional dep
+        except ImportError as exc:  # pragma: no cover - depends on the install
             raise ImpersonateUnavailable(
                 f"curl_cffi is required to fetch this site (impersonate={profile!r}) "
-                "but is not installed: pip install -r requirements-impersonate.txt"
+                "but is not installed: pip install -r requirements.txt"
             ) from exc
         # Deliberately NO custom headers: the whole point is to look exactly like
         # `profile`, and curl_cffi already sends that browser's own header set.

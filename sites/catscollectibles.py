@@ -43,6 +43,11 @@ class CatsCollectibles(BaseScraper):
     # Shopify site here queues behind one shared clock (see
     # BaseScraper.throttle_group) rather than one per host.
     throttle_group = "shopify"
+    # Fetched with a real browser TLS handshake: measured 2026-07-28, the same
+    # store seconds apart answered 429 to urllib3 and 200 to a Chrome
+    # fingerprint. Not proven across every store (the readings that day were
+    # contaminated by probing) but it costs nothing — see CLAUDE.md.
+    impersonate = "chrome"
 
     # US/English store; untagged names would otherwise default to "French" via
     # scraper.filters.is_french and wrongly qualify for the French-only deal

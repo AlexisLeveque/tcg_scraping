@@ -38,8 +38,7 @@ class GentlemenDuJeu(BaseScraper):
     # urllib3 outright: from 2026-07-28 the same URL, same IP, seconds apart,
     # answered 403 to `requests` (every header set and User-Agent tried) and 200
     # to curl and to Chromium. So this is fetched with a real browser
-    # fingerprint — see BaseScraper.impersonate; needs
-    # requirements-impersonate.txt.
+    # fingerprint — see BaseScraper.impersonate.
     impersonate = "chrome"
 
     def fetch(self) -> Iterable[Product]:

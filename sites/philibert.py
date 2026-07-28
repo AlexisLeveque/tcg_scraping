@@ -24,6 +24,17 @@ class Philibert(BaseScraper):
     name = "philibert"
     base_url = "https://www.philibertnet.com"
 
+    # A long shot, kept because it is free. Akamai has refused this box since
+    # 2026-07-27 and on 2026-07-28 it refused *every* client tried — curl,
+    # urllib3, curl_cffi with a perfect Chrome fingerprint, and a real headless
+    # Chromium — including the bare homepage, which points at an IP-level
+    # decision that no fingerprint can undo. But philibert is already failing,
+    # and SITE_MIN_INTERVAL now spaces it 3-6h apart, which is the cleanest
+    # (least volume-contaminated) test we will ever get of the other hypothesis.
+    # If it is still 403ing after a few days of this cadence, drop this line and
+    # disable the site rather than tuning further.
+    impersonate = "chrome"
+
     # (category path, game, static category label) — both are parent categories,
     # confirmed supersets of their respective subcategories (see spec).
     _listings = [

@@ -65,6 +65,11 @@ class OnePieceCards(BaseScraper):
     game_hint = Game.ONE_PIECE
     # Shopify rate-limits per client IP across every store it hosts.
     throttle_group = "shopify"
+    # Fetched with a real browser TLS handshake: measured 2026-07-28, the same
+    # store seconds apart answered 429 to urllib3 and 200 to a Chrome
+    # fingerprint. Not proven across every store (the readings that day were
+    # contaminated by probing) but it costs nothing — see CLAUDE.md.
+    impersonate = "chrome"
 
     def fetch(self) -> Iterable[Product]:
         # A product can sit in two collections at once (a pre-order feed and the

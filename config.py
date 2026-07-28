@@ -212,18 +212,25 @@ RATE_LIMIT_DELAY = 1.0    # seconds between requests to the SAME host (be polite
 # `throttle_group = "shopify"` and every site in the group queues behind one
 # clock at the delay below.
 #
-# 1.0s is the *ceiling* of what used to work, not a measured-safe rate — treat
-# it as provisional. Measured from the pre-parallel logs, the 18 enabled Shopify
-# sites make ~70 requests per run, and the serial run spread them across a
-# 157–336s wall (187s median): an average of ~0.37 req/s, touching 1 req/s only
-# in short per-site bursts. The group instead sustains a true 1.0 req/s for ~70
-# consecutive seconds. Against a token-bucket limiter that is materially heavier
-# than the configuration that ran for weeks without a 429, so if 429s come back
-# this is the first number to lower (0.5 → ~0.37 req/s would match the old
-# average). ~70s is also the run's Shopify budget — the number to watch as
+# The old 1.0s was the *ceiling* of what used to work, not a measured-safe rate.
+# Measured from the pre-parallel logs, the 18 enabled Shopify sites make ~70
+# requests per run, and the serial run spread them across a 157–336s wall (187s
+# median): an average of ~0.37 req/s, touching 1 req/s only in short per-site
+# bursts. The group instead sustained a true 1.0 req/s for ~70 consecutive
+# seconds — materially heavier than the configuration that ran for weeks without
+# a 429. 2.0s (~0.5 req/s) is comfortably under that historical average; the
+# Shopify budget becomes ~140s of the run, still well inside the 5-min cron
+# window and paid in parallel with every non-Shopify site. Watch that number as
 # Shopify sites are added, since the group is serial by construction.
+#
+# Do NOT read this as the fix for a 429 outbreak. Measured 2026-07-28, three
+# 20-store sweeps at 1.0s / 3.0s / 2.0s spacing scored 7 / 4 / 1 successes — the
+# score tracked the *order the sweeps ran in*, not the spacing, i.e. a long-window
+# cumulative counter that slowing down within a run does not outrun. The value
+# here reduces our sustained pressure, which is worth doing on its own terms; if
+# 429s appear anyway, stop probing and let the IP idle rather than tuning this.
 THROTTLE_GROUP_DELAY: dict[str, float] = {
-    "shopify": 1.0,
+    "shopify": 2.0,
 }
 
 # --- concurrency -----------------------------------------------------------
