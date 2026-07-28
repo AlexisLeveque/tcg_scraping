@@ -63,6 +63,8 @@ class OnePieceCards(BaseScraper):
     base_url = "https://onepiece-cards.com"
     # One Piece only — no Pokémon product anywhere on the site (see spec).
     game_hint = Game.ONE_PIECE
+    # Shopify rate-limits per client IP across every store it hosts.
+    throttle_group = "shopify"
 
     def fetch(self) -> Iterable[Product]:
         # A product can sit in two collections at once (a pre-order feed and the
