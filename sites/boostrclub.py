@@ -62,6 +62,8 @@ def _variant_price(variant: dict) -> float:
 class BoostrClub(BaseScraper):
     name = "boostrclub"
     base_url = "https://www.boostrclub.com"
+    # Shopify rate-limits per client IP across every store — see CLAUDE.md.
+    throttle_group = "shopify"
 
     # (collection handle, Game) — one request per game per run.
     _LISTINGS = [
