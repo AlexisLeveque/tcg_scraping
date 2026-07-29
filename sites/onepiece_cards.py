@@ -80,7 +80,7 @@ class OnePieceCards(BaseScraper):
         best: dict[str, Product] = {}
         for handle, kind in _COLLECTIONS:
             url = f"{self.base_url}/collections/{handle}/products.json?limit=250"
-            data = self.http.get_json(url)
+            data = self.get_json(url)
             for p in data.get("products", []):
                 product = self._parse_product(p, kind)
                 if product is None:

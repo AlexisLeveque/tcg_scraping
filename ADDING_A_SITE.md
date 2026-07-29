@@ -96,7 +96,13 @@ host, wait hours before believing the next result.
 - ❌ No keyword filtering — `config.KEYWORDS` / `EXCLUDE_KEYWORDS` are applied centrally.
 - ❌ No dedup / state — handled by `scraper/state.py`.
 - ❌ No Discord / console code — handled by `scraper/notify/`.
-- ❌ No `requests` setup — fetch via `self.get(url)` (shared client, retries, per-host throttle).
+- ❌ No `requests` setup — fetch via `self.get(url)`, or `self.get_json(url)` for a JSON API
+  (shared client, retries, per-host throttle).
+- ❌ **Never call `self.http.get*()` directly.** Only the `self.get` / `self.get_json` helpers
+  apply your `impersonate` and `throttle_group`; the client underneath defaults both to
+  `None`. The bypass looks correct and still fetches with urllib3's TLS fingerprint outside
+  the shared clock — `onepiece-cards` shipped exactly that and was the only Shopify site
+  rate-limited on 2026-07-29 while twenty peers were fine. CI now fails on it.
 - ❌ No module-level mutable state — your `fetch()` runs on a **worker thread** (sites are
   scraped in parallel, see CLAUDE.md → "Parallel runs"). Module-level tables are fine as
   long as they're read-only constants; a cache or counter that `fetch()` writes to is not.

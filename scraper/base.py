@@ -65,11 +65,28 @@ class BaseScraper(ABC):
 
     # --- helpers available to every scraper -------------------------------
 
-    def get(self, url: str, **kwargs) -> str:
-        """Fetch a URL and return its text body."""
+    def _fetch_kwargs(self, kwargs: dict) -> dict:
+        """Apply this scraper's fetching policy to an outgoing request.
+
+        The two class attributes below are the whole reason a site must fetch
+        through these helpers rather than reaching for ``self.http`` directly:
+        bypassing them silently drops the browser TLS fingerprint *and* the
+        shared throttle clock. That is not a hypothetical — ``onepiece-cards``
+        called ``self.http.get_json`` and was the only Shopify site to earn a
+        429 in the 2026-07-29 sweep, while twenty peers on ``impersonate``
+        fetched fine from the same IP in the same seconds.
+        """
         kwargs.setdefault("throttle_group", self.throttle_group)
         kwargs.setdefault("impersonate", self.impersonate)
-        return self.http.get_text(url, **kwargs)
+        return kwargs
+
+    def get(self, url: str, **kwargs) -> str:
+        """Fetch a URL and return its text body."""
+        return self.http.get_text(url, **self._fetch_kwargs(kwargs))
+
+    def get_json(self, url: str, **kwargs):
+        """Fetch a URL and decode it as JSON (same policy as :meth:`get`)."""
+        return self.http.get_json(url, **self._fetch_kwargs(kwargs))
 
     def soup(self, html: str) -> BeautifulSoup:
         return BeautifulSoup(html, "html.parser")
