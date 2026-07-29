@@ -96,7 +96,12 @@ def test_fetch_dedupes_a_product_listed_in_two_collections():
     keeping the most orderable reading rather than the last one seen."""
 
     class _FakeHttp:
-        def get_json(self, url):
+        # **kwargs absorbs the fetching policy BaseScraper.get_json applies
+        # (impersonate / throttle_group) — see tests/test_throttle_groups.py.
+        seen: list[dict] = []
+
+        def get_json(self, url, **kwargs):
+            self.seen.append(kwargs)
             raw = {
                 "id": 42,
                 "handle": "op17-display",
@@ -111,9 +116,16 @@ def test_fetch_dedupes_a_product_listed_in_two_collections():
                 return {"products": [raw]}
             return {"products": []}
 
-    products = list(OnePieceCards(http=_FakeHttp()).fetch())
+    http = _FakeHttp()
+    products = list(OnePieceCards(http=http).fetch())
     assert len(products) == 1
     assert products[0].availability == Availability.IN_STOCK
+    # Every request carries the Shopify policy. Fetching via `self.http` instead
+    # silently dropped both and earned the site a 429 on 2026-07-29.
+    assert http.seen and all(
+        kw["impersonate"] == "chrome" and kw["throttle_group"] == "shopify"
+        for kw in http.seen
+    )
 
 
 def test_coming_soon_kind_forces_coming_soon():
