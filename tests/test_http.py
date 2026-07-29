@@ -7,13 +7,18 @@ no longer making unrelated retailers queue behind each other.
 
 from __future__ import annotations
 
+import sys
 import threading
 import time
+from unittest import mock
 from concurrent.futures import ThreadPoolExecutor
 
+import pytest
 import requests
+from urllib3.util.retry import Retry
 
-from scraper.http import DEFAULT_HEADERS, HttpClient
+from scraper.base import BaseScraper
+from scraper.http import DEFAULT_HEADERS, HttpClient, ImpersonateUnavailable
 
 
 def test_session_sends_browser_headers():
@@ -200,6 +205,199 @@ def test_concurrent_hits_on_different_hosts_never_wait(monkeypatch):
     assert clock.waits == []
 
 
+# --- shared-provider throttle groups ---------------------------------------
+
+
+def test_throttle_group_shares_one_clock_across_hosts(monkeypatch):
+    """Sites on one provider share that provider's *per-IP* limit.
+
+    This is the Shopify case: 19 different retailers, one shared edge that
+    answers 429 for *every* store once the client bursts. Per-host budgets let
+    8 workers do exactly that, so a group collapses them onto one clock.
+    """
+    clock = _fake_clock(monkeypatch)
+    client = HttpClient(rate_limit_delay=5.0)
+
+    client._throttle("https://shop-a.example/products.json", "shopify")
+    client._throttle("https://shop-b.example/products.json", "shopify")
+    client._throttle("https://shop-c.example/products.json", "shopify")
+
+    # Three different hosts, so only the group clock ever makes anyone wait.
+    assert clock.waits == [5.0, 5.0]
+
+
+def test_grouped_site_still_honours_its_own_host_gap(monkeypatch):
+    """The group gates *in addition to* the host, never instead of it.
+
+    A group bounds what a shared provider sees; the per-host gap is a separate
+    promise to one retailer. If the group replaced it, lowering the group delay
+    would silently let a single store be hammered.
+    """
+    clock = _fake_clock(monkeypatch)
+    client = HttpClient(rate_limit_delay=5.0, group_delays={"shopify": 0.0})
+
+    client._throttle("https://shop-a.example/products.json?page=1", "shopify")
+    client._throttle("https://shop-a.example/products.json?page=2", "shopify")
+
+    assert clock.waits == [5.0]
+
+
+def test_zero_group_delay_disables_only_the_group_gate(monkeypatch):
+    """`0` means "no group pacing" — it must not unthrottle the hosts too."""
+    clock = _fake_clock(monkeypatch)
+    client = HttpClient(rate_limit_delay=5.0, group_delays={"shopify": 0.0})
+
+    client._throttle("https://shop-a.example/x", "shopify")
+    client._throttle("https://shop-b.example/x", "shopify")
+
+    assert clock.waits == []
+
+
+def test_ungrouped_hosts_keep_full_parallelism(monkeypatch):
+    """A grouped site must not slow down a retailer on its own infrastructure."""
+    clock = _fake_clock(monkeypatch)
+    client = HttpClient(rate_limit_delay=5.0)
+
+    client._throttle("https://shop-a.example/products.json", "shopify")
+    client._throttle("https://independent.example/page/1")
+
+    assert clock.waits == []
+
+
+def test_throttle_group_cannot_collide_with_a_hostname(monkeypatch):
+    """A group named after a real host must not share that host's budget."""
+    clock = _fake_clock(monkeypatch)
+    client = HttpClient(rate_limit_delay=5.0)
+
+    # Different hosts, so the per-host clock can't be what answers here: if the
+    # group key collided with the netloc "shopify", the second call would wait.
+    client._throttle("https://shopify/page/1", "shopify")
+    client._throttle("https://elsewhere.example/page/2")
+
+    assert clock.waits == []
+
+
+def test_group_delay_override(monkeypatch):
+    """A group can be paced differently from the per-host default."""
+    clock = _fake_clock(monkeypatch)
+    client = HttpClient(rate_limit_delay=5.0, group_delays={"shopify": 2.0})
+
+    client._throttle("https://shop-a.example/products.json", "shopify")
+    client._throttle("https://shop-b.example/products.json", "shopify")
+
+    assert clock.waits == [2.0]
+
+
+def test_group_without_a_configured_delay_uses_the_host_default(monkeypatch):
+    clock = _fake_clock(monkeypatch)
+    client = HttpClient(rate_limit_delay=5.0, group_delays={"shopify": 2.0})
+
+    client._throttle("https://a.example/x", "other")
+    client._throttle("https://b.example/x", "other")
+
+    assert clock.waits == [5.0]
+
+
+def test_scraper_get_applies_its_throttle_group():
+    """The group travels from the scraper class down to the throttle key.
+
+    Every site fetches via ``BaseScraper.get``, so tagging the class is all a
+    Shopify site should have to do.
+    """
+    seen: list[tuple[str, str | None]] = []
+
+    class _RecordingClient(HttpClient):
+        def get_text(self, url, **kwargs):
+            seen.append((url, kwargs.get("throttle_group")))
+            return ""
+
+    class _Grouped(BaseScraper):
+        name = "grouped"
+        base_url = "https://shop-a.example"
+        throttle_group = "shopify"
+
+        def fetch(self):
+            return []
+
+    class _Ungrouped(BaseScraper):
+        name = "ungrouped"
+        base_url = "https://independent.example"
+
+        def fetch(self):
+            return []
+
+    http = _RecordingClient()
+    _Grouped(http).get("https://shop-a.example/products.json")
+    _Ungrouped(http).get("https://independent.example/page/1")
+
+    assert seen == [
+        ("https://shop-a.example/products.json", "shopify"),
+        ("https://independent.example/page/1", None),
+    ]
+
+
+def test_429_is_not_retried():
+    """A 429 must fail fast, not burn 3 × ``Retry-After`` of a worker thread.
+
+    Retrying inside the run is the wrong unit of retry anyway: cron comes back
+    in 5 minutes. 5xx keeps its retries — that is the transient blip.
+    """
+    retry = HttpClient()._new_session().get_adapter("https://x/").max_retries
+
+    assert 429 not in retry.status_forcelist
+    assert {500, 502, 503, 504} <= set(retry.status_forcelist)
+
+
+def test_retry_after_header_is_ignored():
+    """Dropping 429 from the forcelist is not enough on its own.
+
+    urllib3 retries ``Retry-After`` for {413, 429, 503} and takes that sleep
+    *before* — and unbounded by — the backoff factor, so a ``503
+    Retry-After: 60`` would still block a worker ~180s while 503 stays in the
+    forcelist. That is the very burn this change exists to remove.
+    """
+    retry = HttpClient()._new_session().get_adapter("https://x/").max_retries
+
+    class _Resp:
+        status = 503
+        headers = {"Retry-After": "60"}
+
+        def get_redirect_location(self):
+            return False
+
+    slept: list[float] = []
+    with mock.patch("urllib3.util.retry.time.sleep", slept.append):
+        # Exhaust the retries the way a real 503 storm would, sleeping between.
+        state = retry
+        for _ in range(retry.total):
+            state.sleep(_Resp())
+            state = state.increment(method="GET", url="/x", response=_Resp())
+
+    assert 503 in Retry.RETRY_AFTER_STATUS_CODES  # the header *would* apply
+    assert retry.respect_retry_after_header is False
+    assert max(slept, default=0) < 60  # ...but we never take its 60s
+    assert sum(slept) < 10  # plain exponential backoff, not ~180s
+
+
+def test_throttle_wait_is_tallied_per_thread(monkeypatch):
+    """The runner subtracts queue time, so it has to be measured per worker."""
+    _fake_clock(monkeypatch)
+    client = HttpClient(rate_limit_delay=5.0, group_delays={"shopify": 5.0})
+
+    client._throttle("https://shop-a.example/x", "shopify")
+    assert client.throttle_wait() == 0.0  # first request never waits
+
+    client._throttle("https://shop-b.example/x", "shopify")
+    assert client.throttle_wait() == 5.0  # waited on the group clock only
+
+    seen: list[float] = []
+    thread = threading.Thread(target=lambda: seen.append(client.throttle_wait()))
+    thread.start()
+    thread.join()
+
+    assert seen == [0.0]  # another worker's tally is its own
+
+
 def test_session_is_per_thread():
     """Each thread gets its own Session, configured identically.
 
@@ -222,3 +420,120 @@ def test_session_is_per_thread():
     assert seen[0] is not main_session
     assert seen[0].headers["User-Agent"] == main_session.headers["User-Agent"]
     assert client.session is main_session
+
+
+# --- browser-TLS impersonation ---------------------------------------------
+
+
+def test_scraper_get_applies_its_impersonate_profile():
+    """The profile travels from the scraper class down to the client.
+
+    Same contract as ``throttle_group``: tagging the class is all a
+    TLS-fingerprinted site should have to do.
+    """
+    seen: list[tuple[str, str | None]] = []
+
+    class _RecordingClient(HttpClient):
+        def get_text(self, url, **kwargs):
+            seen.append((url, kwargs.get("impersonate")))
+            return ""
+
+    class _Impersonating(BaseScraper):
+        name = "impersonating"
+        base_url = "https://fingerprinted.example"
+        impersonate = "chrome"
+
+        def fetch(self):
+            return []
+
+    class _Plain(BaseScraper):
+        name = "plain"
+        base_url = "https://ordinary.example"
+
+        def fetch(self):
+            return []
+
+    client = _RecordingClient()
+    _Impersonating(http=client).get("https://fingerprinted.example/a")
+    _Plain(http=client).get("https://ordinary.example/b")
+
+    assert seen == [
+        ("https://fingerprinted.example/a", "chrome"),
+        ("https://ordinary.example/b", None),
+    ]
+
+
+def test_impersonated_get_uses_the_curl_session_not_requests():
+    """An impersonating site must not fall back to the urllib3 session.
+
+    That fallback is the whole bug: the 403 is decided from the TLS handshake,
+    so a silent downgrade to `requests` would look like a working config and
+    fail every run.
+    """
+    calls: list[str] = []
+
+    class _FakeResponse:
+        status_code = 200
+        text = "ok"
+
+        def raise_for_status(self):
+            return None
+
+    class _FakeSession:
+        def get(self, url, **kwargs):
+            calls.append(url)
+            return _FakeResponse()
+
+    client = HttpClient(rate_limit_delay=0)
+    client._new_impersonate_session = lambda profile: _FakeSession()
+
+    def _boom(*a, **k):  # the requests session must never be touched
+        raise AssertionError("fell back to the requests session")
+
+    client._new_session = _boom
+
+    assert client.get("https://fingerprinted.example/x", impersonate="chrome").text == "ok"
+    assert calls == ["https://fingerprinted.example/x"]
+
+
+def test_impersonate_sessions_are_per_thread_and_per_profile():
+    """Same reasoning as the requests session: no sharing across threads."""
+    client = HttpClient(rate_limit_delay=0)
+    client._new_impersonate_session = lambda profile: object()
+
+    seen: list[object] = []
+
+    def grab() -> None:
+        seen.append(client._impersonate_session("chrome"))
+        seen.append(client._impersonate_session("chrome"))  # stable in-thread
+
+    main = client._impersonate_session("chrome")
+    thread = threading.Thread(target=grab)
+    thread.start()
+    thread.join()
+
+    assert seen[0] is seen[1]
+    assert seen[0] is not main
+    assert client._impersonate_session("safari") is not main  # per profile
+
+
+def test_missing_curl_cffi_raises_rather_than_yielding_nothing():
+    """A missing dep must fail loudly, not look like an empty store."""
+    client = HttpClient(rate_limit_delay=0)
+    with mock.patch.dict(sys.modules, {"curl_cffi": None, "curl_cffi.requests": None}):
+        with pytest.raises(ImpersonateUnavailable, match="requirements.txt"):
+            client._new_impersonate_session("chrome")
+
+
+def test_impersonated_get_is_still_throttled():
+    """The TLS transport must not bypass the rate limit."""
+    client = HttpClient(rate_limit_delay=0)
+    client._new_impersonate_session = lambda profile: mock.Mock(
+        get=mock.Mock(return_value=mock.Mock(raise_for_status=lambda: None))
+    )
+    throttled: list[tuple[str, str | None]] = []
+    client._throttle = lambda url, group=None: throttled.append((url, group))
+
+    client.get("https://fingerprinted.example/y", impersonate="chrome")
+
+    assert throttled == [("https://fingerprinted.example/y", None)]

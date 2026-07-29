@@ -16,7 +16,6 @@ IN_STOCK). See specs/fuji_store.md for the full mapping.
 from __future__ import annotations
 
 import html as html_module
-import json
 import re
 from collections.abc import Iterable
 from datetime import date
@@ -69,10 +68,9 @@ class FujiStore(BaseScraper):
     def _scrape_category(self, category_id: int, game_hint: str) -> Iterable[Product]:
         page = 1
         while True:
-            resp = self.get(
+            data = self.get_json(
                 f"{self._api}?category={category_id}&per_page=100&page={page}"
             )
-            data = json.loads(resp)
             if not data:
                 break
             for item in data:
@@ -128,9 +126,19 @@ class FujiStore(BaseScraper):
 
     @staticmethod
     def _extract_release(description: str) -> str | None:
+        """Return the release *date* found near a "sortie" mention, if any.
+
+        Descriptions are free prose, so "sortie" alone matches marketing copy
+        ("sortie avec seulement très peu de displays…") that would be shown as a
+        release date in Discord. Only a phrase that actually carries a
+        `<jour> <mois> <année>` date is kept, and only that date is returned.
+        """
         text = html_module.unescape(description or "")
-        m = RELEASE_RE.search(text)
-        return m.group(0).strip() if m else None
+        for m in RELEASE_RE.finditer(text):
+            date_match = DATE_RE.search(m.group(0))
+            if date_match:
+                return date_match.group(0).strip()
+        return None
 
     @classmethod
     def _availability(

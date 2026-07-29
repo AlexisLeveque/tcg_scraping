@@ -26,6 +26,23 @@ Two layers — keep them separate.
     every requests-only site are unaffected; raises `RenderUnavailable` when the browser
     is absent (the scraper then warns + yields nothing). Only `sites/play_in.py` uses it —
     prefer `requests` for everything else. Install per `requirements-headless.txt`.
+  - **Browser-TLS fetching** (`BaseScraper.impersonate`, implemented in `http.py`) —
+    for a site whose CDN fingerprints the *TLS handshake* and refuses urllib3
+    before reading a single header. Set `impersonate = "chrome"` on the class and
+    that site alone is fetched via `curl_cffi` with a real browser fingerprint.
+    Used by `gentlemen_du_jeu`, `philibert`, and **every Shopify site** (enforced
+    by `tests/test_throttle_groups.py`) — most of the catalogue, which is why
+    `curl_cffi` lives in `requirements.txt` rather than an optional file
+    (2026-07-28). `render.py` stays optional: only `play-in` needs it, and it
+    pulls a whole Chromium.
+    Unlike `render.py`, a missing library **raises** (`ImpersonateUnavailable`)
+    rather than yielding nothing — an empty catalogue is indistinguishable from a
+    shop with no stock, whereas a failing site alarms and shows red on the status
+    board. Reach for this only with evidence: the tell is the *same* URL from the
+    *same* IP answering 403/429 to `requests` and 200 to `curl` seconds apart. It
+    does **not** help against an IP-level ban (see philibert below), and it does
+    **not** help against a long-window volume counter — for that the only lever is
+    sending fewer requests over hours, not looking different.
   - `filters.py` — central keyword targeting + game detection (driven by `config`).
   - `state.py` — per-site JSON dedup in `state/<name>.json`; legacy-state seeding. Plus two
     small run-level side-files, deliberately kept out of the per-site state: `.attempts.json`
@@ -273,6 +290,59 @@ What this does **not** change is the load any retailer sees. `RATE_LIMIT_DELAY` 
 **per host** (`scraper/http.py`), so a site's own pages are still fetched one per second;
 what went away is one site waiting on an unrelated site's clock, which never spared anyone.
 The `SITE_MIN_INTERVAL` back-off (philibert/Akamai) is untouched and still applies.
+
+**Shared hosting breaks the per-host assumption — `BaseScraper.throttle_group`.** Per-host
+was right for *independent* retailers and wrong for ones sharing a provider: 19 of the
+enabled sites are **Shopify** stores, and Shopify rate-limits **per client IP across every
+store**. Eight workers politely hitting eight different Shopify hosts still look like one
+client bursting at Shopify's shared edge, which then answers `429` + `Retry-After: 60` for
+*all* of them at once. That is exactly what happened when parallelism first landed (PR #66,
+2026-07-28): zero 429s beforehand, then every Shopify site failing every run within ~70
+minutes, self-sustaining because failed sites are dispatched *first* the next run — so all
+8 workers reliably restarted with Shopify sites together.
+
+The fix is a **throttle group**: a scraper sets `throttle_group = "shopify"` and
+`scraper/http.py` gates it on a clock shared by the whole group, paced by
+`config.THROTTLE_GROUP_DELAY`. Sites on their own infrastructure leave it `None` and keep
+full parallelism. Tag any new Shopify site (anything using `scraper/shopify.py` or hitting
+`/products.json`) — `tests/test_throttle_groups.py` fails CI if you forget.
+
+The group gates **in addition to** the per-host clock, never instead of it: the group bounds
+what a shared *provider* sees, while the per-host gap is a separate promise to one retailer,
+and a group must never weaken it (otherwise lowering the group delay to 0.3s would silently
+let one store be fetched at 3.3 req/s). The two are taken in sequence, never nested, so they
+cannot deadlock; a group delay of `0` disables the group gate alone.
+
+The delay is now **2.0s** (~0.5 req/s), lowered from a provisional 1.0s on 2026-07-28. The
+pre-parallel serial run averaged ~0.37 req/s to Shopify and only touched 1 req/s in short
+bursts, so the group's sustained 1 req/s was *heavier* than the configuration that ran for
+weeks without a 429; 2.0s puts us back under that historical average, at a cost of ~140s of
+Shopify budget per run (paid in parallel with every other site, so the 5-min window is not
+at risk).
+
+**Spacing is not a cure for an active 429 outbreak, and it is important not to reach for it
+as one.** Measured 2026-07-28, three full 20-store sweeps at 1.0s / 3.0s / 2.0s spacing
+scored 7 / 4 / 1 successes: the score tracked *the order the sweeps ran in*, not the
+spacing, so slowing down inside a run does not outrun what is a long-window cumulative
+counter. The corollary matters more — **every diagnostic sweep degrades the next one**, so
+once a block is live, stop probing and let the IP idle. Diagnose with single requests spaced
+many minutes apart; treat any reading taken hours after a sweep as contaminated.
+
+**429 is not retried, and `Retry-After` is ignored entirely**
+(`respect_retry_after_header=False`; `status_forcelist` covers 5xx only). Dropping 429 from
+the forcelist is not sufficient on its own: urllib3 honours `Retry-After` for
+`{413, 429, 503}` and takes that sleep *before* — and unbounded by — the backoff factor, so
+a `503 Retry-After: 60` still burned 3 × 60s of a worker thread. Backing off *within* a run
+is the wrong unit anyway: cron returns in 5 minutes, and that is the retry. A throttled site
+now fails in ~0.1s, 5xx keeps plain exponential backoff, and we stop hammering a host that
+asked us to.
+
+**Group queue time is excluded from a site's recorded duration.** `HttpClient.throttle_wait()`
+tallies throttle sleeping per worker thread and `runner._run_one` subtracts it. Time spent
+queued behind *peers* is not a property of the site, and the number feeds
+`state/.timings.json` and the slowest-first scheduler — counting it would let `vcollect`
+(~0.2s of real fetching) record tens of seconds and get dispatched ahead of `play-in`, the
+exact inversion that scheduler exists to prevent.
 
 Rules that keep this safe — worth knowing before touching the runner or writing a scraper:
 - **A `fetch()` runs on a worker thread.** Anything a scraper touches must be either its own

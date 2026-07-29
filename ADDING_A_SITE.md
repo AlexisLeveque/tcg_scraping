@@ -52,12 +52,57 @@ Reference example: [`sites/ultrajeux.py`](sites/ultrajeux.py) — copy it.
 | `image_url`    | —        | Optional. |
 | `game`         | —        | Usually leave default — the engine detects it from name/category. Set `game_hint` on the class if the whole site is one game. |
 
+## If the site is on Shopify, tag it
+
+Set `throttle_group = "shopify"` on the class (next to `base_url`). Shopify rate-limits
+**per client IP across every store**, so the per-host throttle isn't enough once sites are
+scraped in parallel — eight workers on eight different Shopify hosts still read as one
+client bursting, and the edge answers `429` for all of them. The group puts every Shopify
+site behind one shared 1 req/s clock. Anything that uses `scraper/shopify.py` or fetches
+`/products.json` needs it; untagged, it silently spends the group's budget without
+honouring it. Retailers on their own infrastructure leave it unset.
+
+## If the site 403s no matter what you send
+
+First rule out the ordinary causes (a wrong path, a missing `Referer`, an IP block). Then
+check the one that no header can fix — a CDN fingerprinting the **TLS handshake**:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' "$URL"                 # 200?
+.venv/bin/python -c "import requests;print(requests.get('$URL',timeout=20).status_code)"   # 403?
+```
+
+Same URL, same IP, seconds apart, curl 200 / `requests` 403 is the signature: the block is
+decided from the handshake, before a single header is read, so no User-Agent or header set
+will lift it. Set `impersonate = "chrome"` on the class and the site is fetched through
+`curl_cffi` with a real browser fingerprint (in `requirements.txt`, so it is always
+installed). Use it only on the sites that need it — every other site should stay on plain
+`requests`. **Every Shopify site is one of them**: set both
+`throttle_group = "shopify"` and `impersonate = "chrome"`, which
+`tests/test_throttle_groups.py` enforces in CI.
+
+If **curl, `requests` and headless Chromium are all refused**, it is an IP-level ban
+instead, and nothing client-side will reach it — see `philibert` and `SITE_MIN_INTERVAL`
+in `config.py`.
+
+**Before trusting any of the above, mind how you measured it.** Probing a hostile edge in
+loops manufactures the very block you are diagnosing, and then every subsequent reading is
+contaminated — this produced two wrong conclusions on 2026-07-28 (see the Shopify note in
+`CLAUDE.md`). Use single requests spaced minutes apart, and if you have already swept a
+host, wait hours before believing the next result.
+
 ## What you do NOT do
 
 - ❌ No keyword filtering — `config.KEYWORDS` / `EXCLUDE_KEYWORDS` are applied centrally.
 - ❌ No dedup / state — handled by `scraper/state.py`.
 - ❌ No Discord / console code — handled by `scraper/notify/`.
-- ❌ No `requests` setup — fetch via `self.get(url)` (shared client, retries, per-host throttle).
+- ❌ No `requests` setup — fetch via `self.get(url)`, or `self.get_json(url)` for a JSON API
+  (shared client, retries, per-host throttle).
+- ❌ **Never call `self.http.get*()` directly.** Only the `self.get` / `self.get_json` helpers
+  apply your `impersonate` and `throttle_group`; the client underneath defaults both to
+  `None`. The bypass looks correct and still fetches with urllib3's TLS fingerprint outside
+  the shared clock — `onepiece-cards` shipped exactly that and was the only Shopify site
+  rate-limited on 2026-07-29 while twenty peers were fine. CI now fails on it.
 - ❌ No module-level mutable state — your `fetch()` runs on a **worker thread** (sites are
   scraped in parallel, see CLAUDE.md → "Parallel runs"). Module-level tables are fine as
   long as they're read-only constants; a cache or counter that `fetch()` writes to is not.

@@ -188,6 +188,15 @@ def _cheapest_price(variants: list[dict], available: bool) -> str | None:
 class PokeGeek(BaseScraper):
     name = "poke_geek"
     base_url = "https://www.poke-geek.fr"
+    # Shopify rate-limits per client IP across *all* stores, so every
+    # Shopify site here queues behind one shared clock (see
+    # BaseScraper.throttle_group) rather than one per host.
+    throttle_group = "shopify"
+    # Fetched with a real browser TLS handshake: measured 2026-07-28, the same
+    # store seconds apart answered 429 to urllib3 and 200 to a Chrome
+    # fingerprint. Not proven across every store (the readings that day were
+    # contaminated by probing) but it costs nothing — see CLAUDE.md.
+    impersonate = "chrome"
 
     def fetch(self) -> Iterable[Product]:
         """Fetch each collection and yield one Product per item, deduped by id.

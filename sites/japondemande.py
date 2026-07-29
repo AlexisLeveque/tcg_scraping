@@ -42,6 +42,15 @@ RELEASE_RE = re.compile(r"Date de sortie\s*:\s*([0-9]{2}/[0-9]{2}/[0-9]{4})", re
 class JaponDemande(BaseScraper):
     name = "japondemande"
     base_url = "https://japondemande.com"
+    # Shopify rate-limits per client IP across *all* stores, so every
+    # Shopify site here queues behind one shared clock (see
+    # BaseScraper.throttle_group) rather than one per host.
+    throttle_group = "shopify"
+    # Fetched with a real browser TLS handshake: measured 2026-07-28, the same
+    # store seconds apart answered 429 to urllib3 and 200 to a Chrome
+    # fingerprint. Not proven across every store (the readings that day were
+    # contaminated by probing) but it costs nothing — see CLAUDE.md.
+    impersonate = "chrome"
 
     # The whole catalogue is Japanese import, and the titles say so nowhere —
     # without this the untagged names read as French (scraper.filters.is_french)

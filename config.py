@@ -22,6 +22,26 @@ load_dotenv(Path(__file__).parent / ".env")
 # --- sites -----------------------------------------------------------------
 # Names must match each scraper's `name` attribute. `python run.py --list`
 # shows every registered scraper and which are enabled here.
+#
+# Every Shopify site here was disabled 2026-07-28 (Shopify's edge 429ing this
+# box's IP across *all* stores at once) and RE-ENABLED 2026-07-29 after a full
+# dry run over all 39 registered sites. Of the 21 Shopify stores, 20 returned
+# complete catalogues with no 429 anywhere; the one holdout, `onepiece-cards`,
+# was our own bug rather than a block — it called `self.http.get_json` directly
+# and so fetched without the Chrome TLS fingerprint. Fixed the same day, and CI
+# now fails on that bypass (tests/test_throttle_groups.py).
+#
+# (catscollectibles fetched fine too but stays disabled for the unrelated
+# shipping reason noted further down.)
+#
+# That run is also the controlled experiment the contaminated probing of
+# 2026-07-28 never produced: same IP, same seconds, twenty stores through
+# curl_cffi got 200 while the one on plain urllib3 got 429. The browser TLS
+# handshake is doing the work, not the wait.
+#
+# If 429s come back, the lever is THROTTLE_GROUP_DELAY["shopify"] (2.0s), and the
+# thing NOT to do is probe: every diagnostic sweep degrades the next reading, so
+# read the cron logs over a few runs instead. See CLAUDE.md → "Parallel runs".
 SITES: list[str] = [
     "ultrajeux",
     "kyzuna",
@@ -57,6 +77,8 @@ SITES: list[str] = [
     "shop-tcg",
     "royaltcg",
     "parkage",
+    "boostrclub",
+    "onepiece-cards",
     "fuji-store",
     # play-in is JS-rendered: its scraper drives a headless Chromium (Playwright)
     # instead of plain requests — the ONLY such site. The cron box must have the
@@ -181,8 +203,36 @@ NOTIFY_ONLY_ORDERABLE = True
 
 # --- HTTP behaviour --------------------------------------------------------
 REQUEST_TIMEOUT = 15      # seconds per request
-RETRIES = 3               # retry attempts on 429/5xx
+RETRIES = 3               # retry attempts on 5xx (429 is never retried — see http.py)
 RATE_LIMIT_DELAY = 1.0    # seconds between requests to the SAME host (be polite)
+
+# Sites sharing a hosting provider share that provider's *per-IP* limit, so a
+# per-host gap doesn't bound what the provider sees: 8 workers on 8 Shopify
+# stores read as one client bursting, and the edge 429s every store at once
+# (which is exactly what broke the run when parallelism landed). A scraper sets
+# `throttle_group = "shopify"` and every site in the group queues behind one
+# clock at the delay below.
+#
+# The old 1.0s was the *ceiling* of what used to work, not a measured-safe rate.
+# Measured from the pre-parallel logs, the 18 enabled Shopify sites make ~70
+# requests per run, and the serial run spread them across a 157–336s wall (187s
+# median): an average of ~0.37 req/s, touching 1 req/s only in short per-site
+# bursts. The group instead sustained a true 1.0 req/s for ~70 consecutive
+# seconds — materially heavier than the configuration that ran for weeks without
+# a 429. 2.0s (~0.5 req/s) is comfortably under that historical average; the
+# Shopify budget becomes ~140s of the run, still well inside the 5-min cron
+# window and paid in parallel with every non-Shopify site. Watch that number as
+# Shopify sites are added, since the group is serial by construction.
+#
+# Do NOT read this as the fix for a 429 outbreak. Measured 2026-07-28, three
+# 20-store sweeps at 1.0s / 3.0s / 2.0s spacing scored 7 / 4 / 1 successes — the
+# score tracked the *order the sweeps ran in*, not the spacing, i.e. a long-window
+# cumulative counter that slowing down within a run does not outrun. The value
+# here reduces our sustained pressure, which is worth doing on its own terms; if
+# 429s appear anyway, stop probing and let the IP idle rather than tuning this.
+THROTTLE_GROUP_DELAY: dict[str, float] = {
+    "shopify": 2.0,
+}
 
 # --- concurrency -----------------------------------------------------------
 # How many sites the runner scrapes at once (threads; the work is network wait).
@@ -202,10 +252,21 @@ MAX_CONCURRENT_SITES = 8
 # fetches irregularly, so a bot-manager can't lock onto a fixed period. Sites
 # absent from this table are never throttled (unchanged behaviour). See
 # scraper.runner._throttled.
-#   philibert: sits behind Akamai Bot Manager, IP-blocked once by the flat 5-min
-#   cadence — held to ~25–40 min (≈36–58 fetches/day instead of 288).
+#   philibert: sits behind Akamai Bot Manager. Blocked 2026-07-05, re-enabled
+#   2026-07-24 at ~25–40 min, blocked AGAIN 2026-07-27 23:59 (last good fetch
+#   23:24) — so that cadence delayed the block by three days rather than
+#   avoiding it. Now held to ~3–6h (≈4–8 fetches/day, ~16–32 requests).
+#
+#   Be clear about what this back-off can and cannot do. The current block is
+#   *IP-level*, not a fingerprint check: curl, requests AND headless Chromium
+#   are all refused, including the bare homepage, and curl_cffi with a perfect
+#   Chrome fingerprint is refused too. So no client-side change reaches this
+#   site, and a longer interval will not itself lift the ban — it only stops us
+#   re-poking a hostile edge ~250 times a day while it decays, and keeps a cheap
+#   probe running so we notice the moment it does. The 2026-07-05 block did
+#   eventually lift; that is the precedent this is betting on.
 SITE_MIN_INTERVAL: dict[str, tuple[int, int]] = {
-    "philibert": (1500, 2400),
+    "philibert": (10800, 21600),
 }
 
 # --- paths -----------------------------------------------------------------

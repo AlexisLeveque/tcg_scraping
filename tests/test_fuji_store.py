@@ -55,6 +55,20 @@ def test_in_stock_with_past_release_date_and_stale_precommande_tag():
     assert p.availability == Availability.IN_STOCK
 
 
+def test_release_keeps_only_a_real_date_not_marketing_prose():
+    """"sortie" appears in free prose ("sortie avec seulement tres peu de
+    displays..."), which must not be surfaced as a release date."""
+    assert FujiStore._extract_release("Sortie le 5 septembre 2025 en boutique") == (
+        "5 septembre 2025"
+    )
+    assert (
+        FujiStore._extract_release(
+            "sortie avec seulement tres peu de displays par boutique"
+        )
+        is None
+    )
+
+
 def test_coming_soon_no_price_second_sample():
     products = _load("fuji_store_preorder_sample.json")
     p = next(p for p in products if p.id == "97856")

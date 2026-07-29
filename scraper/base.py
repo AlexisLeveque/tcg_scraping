@@ -32,6 +32,27 @@ class BaseScraper(ABC):
     #: :func:`scraper.filters.is_french`), which would wrongly route imports into
     #: the French-only deal channels.
     language_hint: str | None = None
+    #: Sites hosted by the same provider share that provider's *per-IP* rate
+    #: limit, so throttling each retailer's own host independently is not enough
+    #: once sites are scraped in parallel: 8 workers hitting 8 different Shopify
+    #: stores at once still look like one client bursting at Shopify's shared
+    #: edge, which answers 429 for *every* store at once. Set this to a provider
+    #: id (e.g. ``"shopify"``) and every scraper sharing it queues behind one
+    #: rate-limit clock instead of one per host — exactly the pacing a serial run
+    #: used to give them for free. Leave ``None`` for a retailer on its own
+    #: infrastructure; those keep full parallelism.
+    throttle_group: str | None = None
+    #: Some CDNs fingerprint the **TLS handshake** and refuse ``requests``
+    #: whatever headers it sends — the block is decided before a header is read,
+    #: so no User-Agent or header tweak can lift it. Set this to a curl_cffi
+    #: browser profile (e.g. ``"chrome"``) and this site alone is fetched with
+    #: that browser's real TLS/HTTP2 fingerprint (``curl_cffi``, in
+    #: ``requirements.txt``); leave ``None`` for every ordinary site, which then
+    #: stays on plain ``requests``. Reach for it only with evidence — the tell is
+    #: the *same* URL from the *same* IP answering 403/429 to ``requests`` and 200
+    #: to curl seconds apart. It cannot help against an IP-level ban, nor against
+    #: a long-window volume counter (there the only lever is fewer requests).
+    impersonate: str | None = None
 
     def __init__(self, http: HttpClient):
         self.http = http
@@ -44,9 +65,28 @@ class BaseScraper(ABC):
 
     # --- helpers available to every scraper -------------------------------
 
+    def _fetch_kwargs(self, kwargs: dict) -> dict:
+        """Apply this scraper's fetching policy to an outgoing request.
+
+        The two class attributes below are the whole reason a site must fetch
+        through these helpers rather than reaching for ``self.http`` directly:
+        bypassing them silently drops the browser TLS fingerprint *and* the
+        shared throttle clock. That is not a hypothetical — ``onepiece-cards``
+        called ``self.http.get_json`` and was the only Shopify site to earn a
+        429 in the 2026-07-29 sweep, while twenty peers on ``impersonate``
+        fetched fine from the same IP in the same seconds.
+        """
+        kwargs.setdefault("throttle_group", self.throttle_group)
+        kwargs.setdefault("impersonate", self.impersonate)
+        return kwargs
+
     def get(self, url: str, **kwargs) -> str:
         """Fetch a URL and return its text body."""
-        return self.http.get_text(url, **kwargs)
+        return self.http.get_text(url, **self._fetch_kwargs(kwargs))
+
+    def get_json(self, url: str, **kwargs):
+        """Fetch a URL and decode it as JSON (same policy as :meth:`get`)."""
+        return self.http.get_json(url, **self._fetch_kwargs(kwargs))
 
     def soup(self, html: str) -> BeautifulSoup:
         return BeautifulSoup(html, "html.parser")
