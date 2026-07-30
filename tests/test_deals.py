@@ -261,3 +261,49 @@ def test_embed_no_deal_field_when_absent():
     embed = DiscordNotifier(None)._embed(Event(EventType.NEW, p))
     assert all(f["name"] != "💰 Prix / booster" for f in embed["fields"])
     assert not embed["title"].startswith("🔥")
+
+
+# --- half displays ---------------------------------------------------------
+
+def test_demi_display_counts_eighteen_not_thirty_six():
+    """"Demi Display" precedes "display" in the defaults, so the specific wins.
+
+    A half display's name also contains "display"; at 36 it would read as half
+    its real per-booster price, which is what the great-deal flag is computed
+    from.
+    """
+    p = _p(game=Game.POKEMON, name="Demi Display EB08 - Poing de Fusion [FR]")
+    assert pack_count(p, DEFAULTS) == (18, True)
+
+
+def test_demi_display_hyphenated_also_counts_eighteen():
+    p = _p(game=Game.POKEMON, name="Demi-Display EB08")
+    assert pack_count(p, DEFAULTS) == (18, True)
+
+
+def test_english_half_display_counts_eighteen():
+    """Kept in step with deal_alert's rule, which is type-keyed and so applies
+    to both spellings and both games."""
+    p = _p(game=Game.POKEMON, name="Half Display EB08")
+    assert pack_count(p, DEFAULTS) == (18, True)
+
+
+def test_one_piece_half_display_counts_twelve():
+    p = _p(game=Game.ONE_PIECE, name="Demi Display OP09")
+    assert pack_count(p, DEFAULTS) == (12, True)
+
+
+def test_one_piece_full_display_still_counts_twenty_four():
+    p = _p(game=Game.ONE_PIECE, name="Display OP09")
+    assert pack_count(p, DEFAULTS) == (24, True)
+
+
+def test_full_display_still_counts_thirty_six():
+    p = _p(game=Game.POKEMON, name="Display EB12 - Tempête Argentée [FR]")
+    assert pack_count(p, DEFAULTS) == (36, True)
+
+
+def test_explicit_count_still_beats_the_demi_default():
+    # An explicit number in the name outranks every default (precedence 1).
+    p = _p(game=Game.POKEMON, name="Demi Display 18 Boosters EB08")
+    assert pack_count(p, DEFAULTS) == (18, False)
