@@ -122,13 +122,14 @@ def render_sites_embed(state: dict, registered: list[str], enabled: list[str]) -
     """Build the site-status embed from persisted state.
 
     Sites appear in three groups: failing first (that's what you open the channel
-    for), then healthy, then registered-but-disabled.
+    for), then healthy, then registered-but-disabled. Within each group they are
+    ordered alphabetically by name, so a site is easy to find at a glance.
     """
     sites = state.get("sites") or {}
     enabled_set = set(enabled)
 
     failing, healthy = [], []
-    for name in enabled:
+    for name in sorted(enabled):
         entry = sites.get(name)
         if not entry:
             healthy.append(f"⚪ **{name}** — pas encore exécuté")
@@ -147,7 +148,7 @@ def render_sites_embed(state: dict, registered: list[str], enabled: list[str]) -
                 f"　└ `{error[:180] or 'erreur inconnue'}`"
             )
 
-    disabled = [f"⚫ **{n}** — désactivé" for n in registered if n not in enabled_set]
+    disabled = [f"⚫ **{n}** — désactivé" for n in sorted(registered) if n not in enabled_set]
 
     lines: list[str] = []
     if failing:
