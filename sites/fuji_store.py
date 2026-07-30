@@ -21,7 +21,7 @@ from collections.abc import Iterable
 from datetime import date
 
 from scraper.base import BaseScraper
-from scraper.models import Availability, Product
+from scraper.models import Availability, Game, Product
 from scraper.registry import register
 
 RELEASE_RE = re.compile(r"sortie[^<.]{0,60}", re.IGNORECASE)
@@ -56,16 +56,20 @@ class FujiStore(BaseScraper):
     base_url = "https://fuji-store.fr"
 
     _api = "https://fuji-store.fr/wp-json/wc/store/v1/products"
+    # Each request is scoped to one game's WooCommerce category, so the game is
+    # known up front — stamped onto every Product rather than left to the
+    # runner's name/category keyword detection, which misses One Piece products
+    # whose name lacks "one piece" and whose (sub)category doesn't either.
     _categories = [
-        (16, "pokemon"),
-        (27, "one_piece"),
+        (16, Game.POKEMON),
+        (27, Game.ONE_PIECE),
     ]
 
     def fetch(self) -> Iterable[Product]:
-        for category_id, game_hint in self._categories:
-            yield from self._scrape_category(category_id, game_hint)
+        for category_id, game in self._categories:
+            yield from self._scrape_category(category_id, game)
 
-    def _scrape_category(self, category_id: int, game_hint: str) -> Iterable[Product]:
+    def _scrape_category(self, category_id: int, game: Game) -> Iterable[Product]:
         page = 1
         while True:
             data = self.get_json(
@@ -74,14 +78,14 @@ class FujiStore(BaseScraper):
             if not data:
                 break
             for item in data:
-                product = self._parse_product(item)
+                product = self._parse_product(item, game)
                 if product is not None:
                     yield product
             if len(data) < 100:
                 break
             page += 1
 
-    def _parse_product(self, item: dict) -> Product | None:
+    def _parse_product(self, item: dict, game: Game) -> Product | None:
         product_id = str(item.get("id") or "")
         if not product_id:
             return None
@@ -91,7 +95,7 @@ class FujiStore(BaseScraper):
 
         prices = item.get("prices") or {}
         price_minor = prices.get("price", "0")
-        price = self._format_price(prices)
+        price = self._format_price(price_minor, prices)
 
         release = self._extract_release(item.get("description") or "")
         is_in_stock = bool(item.get("is_in_stock"))
@@ -101,7 +105,11 @@ class FujiStore(BaseScraper):
         image_url = images[0]["src"] if images and images[0].get("src") else None
 
         categories = item.get("categories") or []
-        category = html_module.unescape(categories[0]["name"]) if categories else None
+        category = (
+            html_module.unescape(categories[0]["name"])
+            if categories and categories[0].get("name")
+            else None
+        )
 
         return Product(
             id=product_id,
@@ -112,17 +120,19 @@ class FujiStore(BaseScraper):
             availability=availability,
             image_url=image_url,
             category=category,
+            game=game,
         )
 
     @staticmethod
-    def _format_price(prices: dict) -> str | None:
-        raw = prices.get("price", "0")
-        if not raw or raw == "0":
+    def _format_price(price_minor: str, prices: dict) -> str | None:
+        if not price_minor or price_minor == "0":
             return None
         minor = prices.get("currency_minor_unit", 2)
-        amount = int(raw) / (10**minor)
-        suffix = prices.get("currency_suffix", "€")
-        return f"{amount:.2f} {suffix}".strip()
+        amount = int(price_minor) / (10**minor)
+        # unescape turns a "&nbsp;€" suffix into "\xa0€"; splitting on any
+        # whitespace (\xa0 included) and rejoining collapses it to one space.
+        suffix = html_module.unescape(prices.get("currency_suffix", "€"))
+        return " ".join(f"{amount:.2f} {suffix}".split())
 
     @staticmethod
     def _extract_release(description: str) -> str | None:

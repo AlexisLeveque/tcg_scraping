@@ -1,16 +1,20 @@
 import json
 from pathlib import Path
 
-from scraper.models import Availability
+from scraper.models import Availability, Game
 from sites.fuji_store import FujiStore
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
 
 
-def _load(name):
+def _load(name, game=Game.POKEMON):
     data = json.loads((FIXTURES / name).read_text(encoding="utf-8"))
     scraper = FujiStore(http=None)  # _parse_product doesn't touch the network
-    return [p for p in (scraper._parse_product(item) for item in data) if p is not None]
+    return [
+        p
+        for p in (scraper._parse_product(item, game) for item in data)
+        if p is not None
+    ]
 
 
 def test_parses_pokemon_fixture():
@@ -25,13 +29,24 @@ def test_parses_pokemon_fixture():
     assert p.price == "21.90 €"
     assert p.availability == Availability.IN_STOCK
     assert p.category == "Pokémon"
+    assert p.game == Game.POKEMON
 
 
 def test_parses_one_piece_fixture():
-    products = _load("fuji_store_one_piece.json")
+    products = _load("fuji_store_one_piece.json", game=Game.ONE_PIECE)
     assert len(products) == 100
     ids = {p.id for p in products}
     assert len(ids) == 100
+    # Every product is stamped with the category's game, not name-detected.
+    assert all(p.game == Game.ONE_PIECE for p in products)
+
+
+def test_price_suffix_is_html_unescaped():
+    # WooCommerce commonly formats the suffix as "&nbsp;€"; it must not leak
+    # the raw entity into the price string.
+    assert FujiStore._format_price(
+        "2190", {"currency_minor_unit": 2, "currency_suffix": "&nbsp;€"}
+    ) == "21.90 €"
 
 
 def test_coming_soon_no_price():
