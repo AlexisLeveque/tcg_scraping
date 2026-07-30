@@ -238,3 +238,76 @@ def test_real_product_with_an_accessory_bundled_still_qualifies():
            price="139.90 €"),
         RULES,
     )
+
+
+# --- partial (fractional) product types ------------------------------------
+
+def test_demi_display_does_not_match_the_display_rule():
+    """A half display under the full-display cap is not the deal the cap prices.
+
+    119,90 € for 18 boosters is the per-booster price of a 239,80 € display —
+    over the 210 € target, so it must not reach the curated channel.
+    """
+    assert not is_deal_alert(
+        _p(game=Game.POKEMON, name="Demi Display ME04 - Chaos Ascendant [FR]",
+           price="119,90 €"),
+        RULES,
+    )
+
+
+def test_a_full_display_mentioning_a_bundled_half_one_still_matches():
+    """Position decides, as it does for accessories.
+
+    Only the *qualified* occurrence is discounted, so the genuine display this
+    listing is selling still reaches the curated channel.
+    """
+    assert is_deal_alert(
+        _p(game=Game.POKEMON,
+           name="Display EB12 - Tempête Argentée (+ Demi Display EB07 offert)",
+           price="199,90 €"),
+        RULES,
+    )
+
+
+def test_a_demi_elsewhere_in_the_name_does_not_disqualify():
+    """"demi" only counts directly before the type keyword."""
+    assert is_deal_alert(
+        _p(game=Game.POKEMON, name="Display ME04 - Demi-Dieux [FR]",
+           price="199,90 €"),
+        RULES,
+    )
+
+
+def test_english_half_display_also_excluded():
+    assert not is_deal_alert(
+        _p(game=Game.POKEMON, name="Half Display ME04", price="119,90 €"),
+        RULES,
+    )
+
+
+def test_demi_display_hyphenated_also_excluded():
+    assert not is_deal_alert(
+        _p(game=Game.POKEMON, name="Demi-Display ME04 [FR]", price="119,90 €"),
+        RULES,
+    )
+
+
+def test_partial_phrase_only_disqualifies_the_type_it_qualifies():
+    """The phrase must not blanket-disqualify an unrelated type.
+
+    An ETB sold alongside a half display still matches the ETB rule.
+    """
+    assert is_deal_alert(
+        _p(game=Game.POKEMON,
+           name="Coffret Dresseur d'Élite ME04 (+ Demi Display offert)",
+           price="59,90 €"),
+        RULES,
+    )
+
+
+def test_full_display_still_matches_the_display_rule():
+    assert is_deal_alert(
+        _p(game=Game.POKEMON, name="Display EB12 - Tempête Argentée [FR]",
+           price="199,90 €"),
+        RULES,
+    )

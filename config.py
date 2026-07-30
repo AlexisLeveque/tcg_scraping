@@ -80,6 +80,7 @@ SITES: list[str] = [
     "boostrclub",
     "onepiece-cards",
     "fuji-store",
+    "kairyu",
     # play-in is JS-rendered: its scraper drives a headless Chromium (Playwright)
     # instead of plain requests — the ONLY such site. The cron box must have the
     # browser installed (.venv/bin/pip install playwright && .venv/bin/python -m
@@ -142,6 +143,18 @@ GREAT_DEAL_MIN: dict[str, float] = {"EUR": 3.0, "CHF": 3.0, "USD": 3.0}
 # (game, [type keywords matched in name/category], booster count); first match
 # wins. Price/booster from these is shown as an estimate ("≈ est.") in alerts.
 DEAL_PACK_DEFAULTS: list[tuple[Game, list[str], int]] = [
+    # Half displays must precede "display" — first match wins, and a half
+    # display's name also contains "display" (same bargain as mini tin / tin
+    # below). Kairyu sells them: at a full display's count they read as half
+    # their real per-booster price, which is what a 🔥 flag is computed from.
+    # Both games and both spellings, to stay in step with the curated-channel
+    # half-display rule (scraper/deal_alert.py `_PARTIAL_QUALIFIERS`), which is
+    # keyed by type and so is game- and language-agnostic.
+    # Note this table matches keywords anywhere in the text, so unlike the
+    # deal_alert rule it can't tell "Demi Display" from a full display that
+    # merely mentions one; that costs an estimate, never a false alert.
+    (Game.POKEMON,   ["demi display", "demi-display", "half display"], 18),
+    (Game.ONE_PIECE, ["demi display", "demi-display", "half display"], 12),
     (Game.POKEMON,   ["display", "presentoir", "boite de boosters", "booster box"], 36),
     (Game.ONE_PIECE, ["display", "presentoir", "boite de boosters", "booster box"], 24),
     (Game.POKEMON,   ["etb", "elite trainer"], 9),

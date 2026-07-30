@@ -56,6 +56,29 @@ _ACCESSORY_KEYWORDS: tuple[str, ...] = (
     "classeur", "portfolio", "rangement", "deck box", "tapis", "playmat",
 )
 
+# Words that, placed directly before a type keyword, name a *fraction* of that
+# type. A "Demi Display" is 18 boosters — half a display — so the display rule's
+# cap passes it at twice the per-booster price the cap was chosen for (119,90 €
+# for a half display is the per-booster price of a 239,80 € display, well over
+# the 210 € target). Like the accessory rule above, position decides — see
+# :func:`_qualifies_as_partial`: only the *qualified* occurrence is discounted,
+# so a genuine display that merely mentions one ("Display EB12 (+ Demi Display
+# offert)") still counts, and only the type actually qualified is affected.
+_PARTIAL_QUALIFIERS: dict[str, tuple[str, ...]] = {
+    "display": ("demi", "half"),
+}
+
+
+def _qualifies_as_partial(text: str, signal_pos: int, kind: str) -> bool:
+    """True if the type keyword at ``signal_pos`` is qualified as a fraction.
+
+    Only the text immediately before the keyword is considered, so "demi
+    display" / "demi-display" match while a "demi" elsewhere in the name does
+    not.
+    """
+    before = text[:signal_pos].rstrip(" -")
+    return any(before.endswith(q) for q in _PARTIAL_QUALIFIERS.get(kind, ()))
+
 
 def _leads_with_accessory(text: str, signal_pos: int) -> bool:
     """True if an accessory word precedes the type signal at ``signal_pos``.
@@ -78,10 +101,17 @@ def _matches_type(product: Product, kind: str) -> bool:
     empty pack-defaults so a bare "Display" can't fall through to the estimated
     36/24 and read as a booster pack. Either way a product that leads with an
     accessory word is not the product itself — see :data:`_ACCESSORY_KEYWORDS`.
+    An occurrence qualified as a fraction of the type ("demi display") does not
+    count as that type — see :data:`_PARTIAL_QUALIFIERS`.
     """
     text = normalize(f"{product.name} {product.category}")
+    # Every occurrence, not just the first: a name can mention the type twice
+    # ("Display EB12 (+ Demi Display offert)") and only one of them is qualified.
     positions = [
-        text.find(kw) for kw in _TYPE_KEYWORDS.get(kind, ()) if kw in text
+        m.start()
+        for kw in _TYPE_KEYWORDS.get(kind, ())
+        for m in re.finditer(re.escape(kw), text)
+        if not _qualifies_as_partial(text, m.start(), kind)
     ]
     if positions:
         return not _leads_with_accessory(text, min(positions))
