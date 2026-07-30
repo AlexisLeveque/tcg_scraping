@@ -44,6 +44,7 @@ load_dotenv(Path(__file__).parent / ".env")
 # read the cron logs over a few runs instead. See CLAUDE.md → "Parallel runs".
 SITES: list[str] = [
     "ultrajeux",
+    "pokuji",
     "kyzuna",
     "ludisphere",
     "ludiworld",
