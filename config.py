@@ -79,6 +79,7 @@ SITES: list[str] = [
     "parkage",
     "boostrclub",
     "onepiece-cards",
+    "fuji-store",
     # play-in is JS-rendered: its scraper drives a headless Chromium (Playwright)
     # instead of plain requests — the ONLY such site. The cron box must have the
     # browser installed (.venv/bin/pip install playwright && .venv/bin/python -m
