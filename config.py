@@ -95,6 +95,7 @@ SITES: list[str] = [
     # "catscollectibles" disabled 2026-07-20: the shop only ships to the UK, the
     # US and Canada — nothing it lists is orderable from France, so every alert
     # was noise. Scraper + spec + tests are kept in case delivery ever changes.
+    "pokemoms",
 ]
 
 # --- what to track ---------------------------------------------------------
