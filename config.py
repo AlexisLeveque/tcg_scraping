@@ -101,6 +101,7 @@ SITES: list[str] = [
     # was noise. Scraper + spec + tests are kept in case delivery ever changes.
     "pokemoms",
     "lectorshop",
+    "eldartcg",
 ]
 
 # --- what to track ---------------------------------------------------------
