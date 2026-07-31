@@ -100,6 +100,7 @@ SITES: list[str] = [
     # US and Canada — nothing it lists is orderable from France, so every alert
     # was noise. Scraper + spec + tests are kept in case delivery ever changes.
     "pokemoms",
+    "lectorshop",
     "lantredepo",
 ]
 
