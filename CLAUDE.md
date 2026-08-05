@@ -336,7 +336,8 @@ pure scheduling hint, so a missing or stale one costs a few seconds, never corre
 What this does **not** change is the load any retailer sees. `RATE_LIMIT_DELAY` is enforced
 **per host** (`scraper/http.py`), so a site's own pages are still fetched one per second;
 what went away is one site waiting on an unrelated site's clock, which never spared anyone.
-The `SITE_MIN_INTERVAL` back-off (philibert/Akamai) is untouched and still applies.
+The `SITE_MIN_INTERVAL` back-off (philibert/Akamai) is untouched and still applies — see
+"Per-site cadence" below.
 
 **Shared hosting breaks the per-host assumption — `BaseScraper.throttle_group`.** Per-host
 was right for *independent* retailers and wrong for ones sharing a provider: 19 of the
@@ -406,6 +407,39 @@ Rules that keep this safe — worth knowing before touching the runner or writin
   (`fetched 258, 12 tracked, 0 event(s) in 21.3s`) — the gap to the next line no longer
   means anything. That number also tells you which site is setting the run's wall time.
 - `MAX_CONCURRENT_SITES = 1` restores the fully serial run, if a bisect ever needs it.
+
+## Per-site cadence — interval + active hours
+
+Nearly every site is fetched on every ~5-min run. Two independent knobs hold back the
+few that can't be: `config.SITE_MIN_INTERVAL` decides **how often**, and
+`config.SITE_ACTIVE_HOURS` decides **when at all**. Both are checked serially in
+`runner.run()` before dispatch, both skip a site *whole* (no fetch, no `SiteReport`, so
+the status board keeps the site's last real entry instead of flapping and the alarm
+counters ignore it), and both are bypassed by an explicit `--site X` and by `--dry-run`
+— "run it now" must never be silently skipped.
+
+- **`SITE_MIN_INTERVAL[name] = (low, high)`** — fetch only once the last *attempt* is
+  older than a gap drawn **fresh each run** from that band. Gating on the last attempt
+  (not the last success) is what makes a blocked site back off instead of being re-hit
+  every 5 min; drawing per run makes the spacing irregular, so a bot-manager can't lock
+  onto a fixed period. Clock in `state/.attempts.json`.
+- **`SITE_ACTIVE_HOURS[name] = (weekdays, start_hour, end_hour)`** — Monday=0…Sunday=6,
+  half-open hours (`(8, 18)` ⇒ 08:00–17:59), in the **box's local time** (Europe/Paris —
+  the same clock cron uses, so no conversion to get wrong; the window follows DST, which
+  is what "working hours" means). Outside the window the site is skipped **without**
+  recording an attempt, so the throttle clock doesn't advance overnight and the first run
+  after the window opens fetches immediately rather than waiting out another interval.
+
+`philibert` uses both: ~25–35 min, Mon–Fri 08–18h (2026-08-05). It sits behind Akamai
+Bot Manager and has been IP-blocked twice by too flat a cadence, so the pairing is the
+point — ~80 requests/day, under a third of the ~180/day round-the-clock configuration
+that earned the 2026-07-27 block, and spent on the hours a pre-order actually drops.
+Nights and weekends cost nothing. When a block is live, no client-side change reaches
+the site (curl, urllib3, curl_cffi with a real Chrome fingerprint and headless Chromium
+were all refused, homepage included) — the only levers are this band and this window.
+Active hours are for a site under this kind of pressure, **not** a general power-saving
+knob: a pre-order that opens at 22:00 is still a pre-order, so an unproblematic site
+stays on the 5-min cadence.
 
 ## Logging
 
