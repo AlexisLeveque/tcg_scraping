@@ -14,6 +14,7 @@ from scraper.base import BaseScraper
 from scraper.events import EventType
 from scraper.models import Availability, Product
 from scraper import registry
+from scraper.notify.discord import DiscordNotifier
 from scraper.registry import _REGISTRY, register
 from scraper.runner import _dispatch_order, _outside_active_hours, _throttled, run
 from scraper.state import SiteTiming, StateStore
@@ -125,6 +126,74 @@ def test_duplicate_product_across_pools_fires_once(tmp_path, monkeypatch):
 
     back_in_stock = [e for e in result.events if e.type == EventType.BACK_IN_STOCK]
     assert len(back_in_stock) == 1
+
+
+def test_product_changing_twice_alerts_once(tmp_path, monkeypatch):
+    """A pre-order re-opening *and* dropping in price is one alert, not two.
+
+    Both changes are real, but the second card repeats the first: the price and
+    the status are both on it. The alert is led by the availability change and
+    carries the price change as `merged`, so nothing is lost — and the counts
+    the log line and the status board report stay one per product.
+    """
+    _make_scraper(
+        [
+            Product(
+                id="1",
+                name="Booster Pokémon",
+                url="http://stub/1",
+                price="29,90 €",
+                availability=Availability.PREORDER,
+            )
+        ]
+    )
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    StateStore(tmp_path).save(
+        STUB_NAME, {"1": {"price": "39,90 €", "availability": "out_of_stock"}}
+    )
+
+    result = run(config, sites=[STUB_NAME], dry_run=True)
+
+    assert len(result.events) == 1
+    assert result.events[0].type == EventType.PREORDER_OPEN
+    assert result.events[0].merged == (EventType.PRICE_CHANGED,)
+    assert result.reports[0].events == 1
+
+
+def test_price_rise_is_shown_when_another_change_alerts(tmp_path, monkeypatch):
+    """A restock that came back *dearer* still shows the old price.
+
+    NOTIFY_PRICE_INCREASE governs what may **trigger** an alert, not what an
+    alert may show. The restock was always going to fire, and a reader deciding
+    whether to buy right now needs to see the price moved since they last looked
+    — hiding it leaves a card whose price looks unchanged. The rise on its own is
+    still dropped (test_runner_applies_price_increase_policy).
+    """
+    _make_scraper(
+        [
+            Product(
+                id="1",
+                name="Booster Pokémon",
+                url="http://stub/1",
+                price="49,90 €",
+                availability=Availability.IN_STOCK,
+            )
+        ]
+    )
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(config, "NOTIFY_PRICE_INCREASE", False)
+    StateStore(tmp_path).save(
+        STUB_NAME, {"1": {"price": "39,90 €", "availability": "out_of_stock"}}
+    )
+
+    result = run(config, sites=[STUB_NAME], dry_run=True)
+
+    assert [e.type for e in result.events] == [EventType.BACK_IN_STOCK]
+    assert result.events[0].merged == (EventType.PRICE_CHANGED,)
+    # ...and that is what makes the embed render the strikethrough.
+    embed = DiscordNotifier(None)._embed(result.events[0])
+    prix = next(f["value"] for f in embed["fields"] if f["name"] == "💴 Prix")
+    assert prix == "~~39,90 €~~ → **49,90 €**"
 
 
 @pytest.mark.parametrize(

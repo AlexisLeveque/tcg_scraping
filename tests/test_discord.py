@@ -1,5 +1,10 @@
+from types import SimpleNamespace
+
+import pytest
+
 from scraper.events import Event, EventType
 from scraper.models import Availability, Game, Product
+from scraper.notify import discord as discord_notify
 from scraper.notify.discord import DiscordNotifier, _domain, _flag, _site_label
 
 
@@ -75,3 +80,167 @@ def test_embed_price_change_shows_old_and_new():
     )
     prix = next(f["value"] for f in embed["fields"] if f["name"] == "💴 Prix")
     assert prix == "~~149.00 €~~ → **120.00 €**"
+
+
+def test_embed_shows_old_price_when_the_drop_was_merged_in():
+    """A product that re-opened *and* dropped is one alert led by the re-opening,
+    so the strikethrough has to follow the merged price change — otherwise
+    collapsing the pair would quietly cost the reader the old price."""
+    p = _p(price="120.00 €", availability=Availability.PREORDER)
+    event = Event(
+        EventType.PREORDER_OPEN,
+        p,
+        previous={"price": "149.00 €", "availability": "out_of_stock"},
+        merged=(EventType.PRICE_CHANGED,),
+    )
+
+    embed = DiscordNotifier(None)._embed(event)
+
+    prix = next(f["value"] for f in embed["fields"] if f["name"] == "💴 Prix")
+    assert prix == "~~149.00 €~~ → **120.00 €**"
+    assert (
+        embed["author"]["name"]
+        == "Ludisphere — Précommande ouverte + Changement de prix !"
+    )
+
+
+class _Recorder:
+    """Stands in for send_embeds, recording each message posted."""
+
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, url, username, embeds, *, content=None):
+        self.calls.append({"embeds": embeds, "content": content})
+
+
+def _events(n: int) -> list[Event]:
+    return [
+        Event(EventType.PREORDER_OPEN, _p(id=str(i), name=f"Produit {i}"))
+        for i in range(n)
+    ]
+
+
+def test_per_product_sends_one_message_each_with_no_header(monkeypatch):
+    """The deal channels react to a push notification, and Discord reads the
+    message content when there is one — a "3 × Précommande ouverte" header would
+    put the event type on the lock screen instead of the product name. With no
+    content, the push falls back to the embed title, which leads with the name."""
+    recorder = _Recorder()
+    monkeypatch.setattr(discord_notify, "send_embeds", recorder)
+
+    DiscordNotifier("http://hook", per_product=True).notify(_events(3))
+
+    assert len(recorder.calls) == 3
+    assert all(call["content"] is None for call in recorder.calls)
+    assert all(len(call["embeds"]) == 1 for call in recorder.calls)
+    titles = [call["embeds"][0]["title"] for call in recorder.calls]
+    assert [t.split()[-1] for t in titles] == ["0", "1", "2"]
+
+
+def test_grouped_mode_still_batches_under_a_header(monkeypatch):
+    """The per-game channels are scanned, not reacted to, and far too
+    high-volume for a message per product — they keep the grouped layout."""
+    recorder = _Recorder()
+    monkeypatch.setattr(discord_notify, "send_embeds", recorder)
+
+    DiscordNotifier("http://hook").notify(_events(3))
+
+    assert len(recorder.calls) == 1
+    assert recorder.calls[0]["content"] == "🔔 **3 × Précommande ouverte**"
+    assert len(recorder.calls[0]["embeds"]) == 3
+
+
+def test_one_failed_message_does_not_drop_the_rest(monkeypatch):
+    """A request per product is many more chances to hit a 5xx / reset / timeout,
+    and the runner catches notifier exceptions per *notifier* — so an unguarded
+    loop would drop every product still queued behind the first failure."""
+    sent: list[str] = []
+
+    def flaky(url, username, embeds, *, content=None):
+        title = embeds[0]["title"]
+        if "1" in title:
+            raise RuntimeError("connection reset")
+        sent.append(title)
+
+    monkeypatch.setattr(discord_notify, "send_embeds", flaky)
+
+    DiscordNotifier("http://hook", per_product=True).notify(_events(3))
+
+    # Products 0 and 2 still went out; only the broken one was lost.
+    assert [t.split()[-1] for t in sent] == ["0", "2"]
+
+
+def test_rate_limited_message_is_retried_once(monkeypatch):
+    """A short 429 is worth sleeping off inside the run."""
+    slept: list[float] = []
+    responses = [
+        SimpleNamespace(
+            status_code=429,
+            headers={},
+            json=lambda: {"retry_after": 0.7},
+            raise_for_status=lambda: None,
+        ),
+        SimpleNamespace(status_code=204, raise_for_status=lambda: None),
+    ]
+    posted: list[dict] = []
+
+    def fake_post(url, json, timeout):
+        posted.append(json)
+        return responses[len(posted) - 1]
+
+    monkeypatch.setattr(discord_notify.requests, "post", fake_post)
+    monkeypatch.setattr(discord_notify.time, "sleep", slept.append)
+
+    discord_notify.send_embeds("http://hook", "TCG Watch", [{"title": "x"}])
+
+    assert len(posted) == 2 and posted[0] == posted[1]
+    assert slept == [0.7]
+
+
+def test_a_long_rate_limit_is_not_retried_at_all(monkeypatch):
+    """Sleeping less than Discord asked earns a second 429 for certain: the retry
+    would buy nothing and cost the wait. The next cron run is the retry."""
+    resp = SimpleNamespace(
+        status_code=429, headers={}, json=lambda: {"retry_after": 600}
+    )
+    assert discord_notify._retry_delay(resp) is None
+
+    slept: list[float] = []
+    posted: list[dict] = []
+
+    def fake_post(url, json, timeout):
+        posted.append(json)
+        return SimpleNamespace(
+            status_code=429,
+            headers={},
+            json=lambda: {"retry_after": 600},
+            raise_for_status=lambda: (_ for _ in ()).throw(RuntimeError("429")),
+        )
+
+    monkeypatch.setattr(discord_notify.requests, "post", fake_post)
+    monkeypatch.setattr(discord_notify.time, "sleep", slept.append)
+
+    with pytest.raises(RuntimeError):
+        discord_notify.send_embeds("http://hook", "TCG Watch", [{"title": "x"}])
+
+    assert len(posted) == 1, "no pointless second POST"
+    assert slept == [], "and no pointless sleep"
+
+
+def test_retry_delay_falls_back_to_the_header(monkeypatch):
+    """A Cloudflare edge 429 answers with HTML, not Discord's JSON — the standard
+    Retry-After header is all there is to read."""
+    html = SimpleNamespace(
+        status_code=429,
+        headers={"Retry-After": "2"},
+        json=lambda: (_ for _ in ()).throw(ValueError("not json")),
+    )
+    assert discord_notify._retry_delay(html) == 2.0
+
+    nothing = SimpleNamespace(
+        status_code=429,
+        headers={},
+        json=lambda: (_ for _ in ()).throw(ValueError("not json")),
+    )
+    assert discord_notify._retry_delay(nothing) == 1.0

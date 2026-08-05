@@ -36,7 +36,7 @@ from datetime import datetime, timezone
 from . import alarm
 from .base import BaseScraper
 from .deals import deal_info
-from .diff import diff, is_non_drop_price_change
+from .diff import collapse_by_product, diff, is_non_drop_price_change
 from .events import Event
 from .filters import detect_game, is_target
 from .http import HttpClient
@@ -216,10 +216,9 @@ def _run_one(
     if first_run:
         events: list[Event] = []
     else:
-        events = [
+        candidates = [
             e for e in diff(previous, kept)
             if e.type in config.ENABLED_EVENTS
-            and (config.NOTIFY_PRICE_INCREASE or not is_non_drop_price_change(e))
             # Notification policy: don't alert on products you provably can't act
             # on (coming-soon / out-of-stock). The event's product carries its
             # current availability, so a NEW/price change on such an item is
@@ -236,6 +235,25 @@ def _run_one(
                 or not config.NOTIFY_ONLY_ORDERABLE
                 or not is_unorderable(e.product)
             )
+        ]
+
+        # One alert per product: a product that changed in several ways this run
+        # (a pre-order re-opening *and* its price moving) would otherwise be sent
+        # twice in the same batch, once per heading, the second copy adding
+        # nothing the card didn't already show. Gates every channel at once and
+        # keeps the counts (log line, SiteReport, status board) at one per
+        # product. See diff.collapse_by_product.
+        #
+        # The price-increase policy is applied to the *collapsed* event, on
+        # purpose. It governs what may **trigger** an alert, not what an alert
+        # may show: a rise on its own is still dropped (it is the whole event, so
+        # is_non_drop_price_change sees it), but a rise riding along with a
+        # restock is kept and rendered, because a reader deciding whether to buy
+        # right now needs to know the price moved since they last saw it. This
+        # can never create an alert — the other change was always going to fire.
+        events = [
+            e for e in collapse_by_product(candidates)
+            if config.NOTIFY_PRICE_INCREASE or not is_non_drop_price_change(e)
         ]
 
     # The duration is logged per site because sites now run concurrently: their
@@ -256,8 +274,11 @@ def _run_one(
     )
     for e in events:
         logger.info(
+            # Every folded-in change is logged too ("preorder_open+price_changed"),
+            # so collapsing the alert never hides a transition from the log.
             "[%s] %s: %s (%s)",
-            scraper.name, e.type.value, e.product.name, e.product.price or "no price",
+            scraper.name, "+".join(t.value for t in e.types),
+            e.product.name, e.product.price or "no price",
         )
 
     if not dry_run:
