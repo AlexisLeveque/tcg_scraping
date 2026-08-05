@@ -1,0 +1,61 @@
+<!--
+Real pagination markup captured verbatim from lesgentlemendujeu.com on
+2026-08-05, used by tests/test_gentlemen_du_jeu.py to pin the next-link
+detection in sites/gentlemen_du_jeu.py.
+
+Captured from the *un-parameterized* category (24 products/page, 2 pages),
+because with resultsPerPage=100 both live categories fit on a single page and
+render no pagination at all - so this is the only way to exercise the real
+multi-page markup offline.
+
+Note the theme puts class="disabled" on the CURRENT PAGE NUMBER, never on the
+next anchor, and omits the next anchor entirely on the last page.
+-->
+
+<!-- ===== PAGE 1 of 2 - a further page exists ===== -->
+<div id="page1">
+<nav class="pagination">
+ <ul class="page-list clearfix text-center">
+  <li class="current">
+   <a class="disabled js-search-link" data-after-click="backToTop" href="https://lesgentlemendujeu.com/31-pokemon" rel="nofollow">
+    1
+   </a>
+  </li>
+  <li class="">
+   <a class="js-search-link" data-after-click="backToTop" href="https://lesgentlemendujeu.com/31-pokemon?page=2" rel="nofollow">
+    2
+   </a>
+  </li>
+  <li class="">
+   <a class="next js-search-link" data-after-click="backToTop" href="https://lesgentlemendujeu.com/31-pokemon?page=2" id="infinity-url-next" rel="next">
+    <i aria-hidden="true" class="fa fa-angle-right">
+    </i>
+   </a>
+  </li>
+ </ul>
+</nav>
+</div>
+
+<!-- ===== PAGE 2 of 2 - last page, no next anchor ===== -->
+<div id="page2">
+<nav class="pagination">
+ <ul class="page-list clearfix text-center">
+  <li class="">
+   <a class="previous js-search-link" data-after-click="backToTop" href="https://lesgentlemendujeu.com/31-pokemon" id="infinity-url-prev" rel="prev">
+    <i aria-hidden="true" class="fa fa-angle-left">
+    </i>
+   </a>
+  </li>
+  <li class="">
+   <a class="js-search-link" data-after-click="backToTop" href="https://lesgentlemendujeu.com/31-pokemon" rel="nofollow">
+    1
+   </a>
+  </li>
+  <li class="current">
+   <a class="disabled js-search-link" data-after-click="backToTop" href="https://lesgentlemendujeu.com/31-pokemon?page=2" rel="nofollow">
+    2
+   </a>
+  </li>
+ </ul>
+</nav>
+</div>
