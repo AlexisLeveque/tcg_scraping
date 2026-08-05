@@ -89,11 +89,11 @@ SITES: list[str] = [
     # playwright install --with-deps chromium); if it's absent the scraper logs a
     # warning and yields nothing (the run still succeeds). See specs/play-in.md.
     "play-in",
-    # philibert re-enabled 2026-07-22 after the 2026-07-05 Akamai block lifted.
-    # It sits behind Akamai Bot Manager and was IP-blocked once by the flat 5-min
-    # cadence, so it is NOT fetched every run: SITE_MIN_INTERVAL below throttles
-    # it to a randomized ~25–40 min gap (fewer requests + irregular spacing) to
-    # avoid re-earning the block. See scraper/runner.py and specs/philibert.md.
+    # philibert sits behind Akamai Bot Manager and has been IP-blocked twice
+    # (2026-07-05, 2026-07-27) by too flat a cadence, so it is NOT fetched every
+    # run. Two knobs below hold it back: SITE_MIN_INTERVAL (a randomized ~25–35
+    # min gap — fewer requests, irregular spacing) and SITE_ACTIVE_HOURS (Mon–Fri
+    # 08–18h only). See scraper/runner.py and specs/philibert.md.
     "philibert",
     "masteryeti",
     # "catscollectibles" disabled 2026-07-20: the shop only ships to the UK, the
@@ -275,19 +275,50 @@ MAX_CONCURRENT_SITES = 8
 # scraper.runner._throttled.
 #   philibert: sits behind Akamai Bot Manager. Blocked 2026-07-05, re-enabled
 #   2026-07-24 at ~25–40 min, blocked AGAIN 2026-07-27 23:59 (last good fetch
-#   23:24) — so that cadence delayed the block by three days rather than
-#   avoiding it. Now held to ~3–6h (≈4–8 fetches/day, ~16–32 requests).
+#   23:24), then held to ~3–6h while the ban decayed — which it did: the site
+#   has been answering 200 again since. Tightened 2026-08-05 to ~25–35 min so a
+#   pre-order is caught in useful time, but ONLY inside the working-hours window
+#   below (see SITE_ACTIVE_HOURS) — the two together are what keeps this under
+#   the cadence that got blocked, NOT the interval on its own.
 #
-#   Be clear about what this back-off can and cannot do. The current block is
+#   The arithmetic is the whole argument. The blocked configuration was ~32 min
+#   around the clock: ~45 fetches/day × 4 requests = ~180 requests/day, ~1260 a
+#   week. Mon–Fri 08–18h at ~30 min is 20 fetches/day × 4 = 80 requests/day and
+#   ~400 a week — under a third of what earned the block, and it concentrates
+#   them in the hours a pre-order actually drops. Nights and weekends, when an
+#   alert is least actionable anyway, cost zero requests.
+#
+#   Be clear about what this back-off can and cannot do. The 2026-07-27 block was
 #   *IP-level*, not a fingerprint check: curl, requests AND headless Chromium
-#   are all refused, including the bare homepage, and curl_cffi with a perfect
-#   Chrome fingerprint is refused too. So no client-side change reaches this
-#   site, and a longer interval will not itself lift the ban — it only stops us
-#   re-poking a hostile edge ~250 times a day while it decays, and keeps a cheap
-#   probe running so we notice the moment it does. The 2026-07-05 block did
-#   eventually lift; that is the precedent this is betting on.
+#   were all refused, including the bare homepage, and curl_cffi with a perfect
+#   Chrome fingerprint too. So no client-side change reaches this site when it
+#   decides to refuse us; spacing only lowers the odds of earning that decision
+#   again. If 403s return, the lever is this band (widen it) and the window
+#   (narrow it) — nothing on the client side will help.
 SITE_MIN_INTERVAL: dict[str, tuple[int, int]] = {
-    "philibert": (10800, 21600),
+    "philibert": (1500, 2100),
+}
+
+# --- per-site active hours -------------------------------------------------
+# A site listed here is fetched ONLY inside its window; outside it the site is
+# skipped whole, exactly like a throttled one (no fetch, no report, no attempt
+# recorded, so the clock isn't advanced and the first run back inside the window
+# fetches immediately). Sites absent from this table run at every hour, as
+# before. Each entry is (weekdays, start_hour, end_hour) where weekdays are
+# Python's Monday=0…Sunday=6 and the hour range is half-open — (8, 18) means
+# 08:00–17:59, so the last fetch of the day lands just before 18:00.
+#
+# Times are the SCRAPER BOX's local time (Europe/Paris), which is also what cron
+# schedules against — one clock, no conversion to get wrong. Note this means DST
+# shifts the window with the wall clock, which is the intent: "working hours".
+#
+# This exists to spend a site's request budget where it's worth something. It is
+# NOT a general power-saving knob: a site with no bot-manager problem should stay
+# on the 5-min cadence, since a pre-order that opens at 22:00 is still a
+# pre-order. See scraper.runner._outside_active_hours.
+SITE_ACTIVE_HOURS: dict[str, tuple[set[int], int, int]] = {
+    # Mon–Fri, 08:00–18:00. Paired with the ~25–35 min band above.
+    "philibert": ({0, 1, 2, 3, 4}, 8, 18),
 }
 
 # --- paths -----------------------------------------------------------------

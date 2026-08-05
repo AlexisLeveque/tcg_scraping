@@ -82,8 +82,9 @@ installed). Use it only on the sites that need it — every other site should st
 `tests/test_throttle_groups.py` enforces in CI.
 
 If **curl, `requests` and headless Chromium are all refused**, it is an IP-level ban
-instead, and nothing client-side will reach it — see `philibert` and `SITE_MIN_INTERVAL`
-in `config.py`.
+instead, and nothing client-side will reach it. The only levers are cadence ones:
+`SITE_MIN_INTERVAL` (how often the site is fetched) and `SITE_ACTIVE_HOURS` (which days
+and hours it is fetched at all) in `config.py` — see `philibert`, which uses both.
 
 **Before trusting any of the above, mind how you measured it.** Probing a hostile edge in
 loops manufactures the very block you are diagnosing, and then every subsequent reading is

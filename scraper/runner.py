@@ -104,6 +104,56 @@ def _throttled(name: str, store: StateStore, config) -> bool:
     return age < random.uniform(low, high)
 
 
+def _outside_active_hours(name: str, config, now: datetime | None = None) -> bool:
+    """Is this site currently outside the hours it may be fetched in?
+
+    Complements :func:`_throttled`: the interval decides *how often* a site is
+    fetched, this decides *when at all*. A site in ``config.SITE_ACTIVE_HOURS``
+    is skipped whole outside its ``(weekdays, start_hour, end_hour)`` window —
+    used for philibert, where the request budget is worth spending on the hours
+    a pre-order actually drops rather than on 3am.
+
+    The skip records **no attempt**, so the throttle clock does not advance while
+    the site is asleep and the first run after the window opens fetches straight
+    away instead of waiting out another interval.
+
+    Hours are the box's **local** time (the same clock cron schedules against);
+    the range is half-open, so ``(8, 18)`` ends at 17:59. Sites absent from the
+    table are never restricted — the default is unchanged.
+
+    A malformed entry **fails open** (logged, site unrestricted) rather than
+    raising or silently sleeping. Two failure modes make that the right default:
+    this runs in the serial dispatch loop, *outside* ``_run_one``'s per-site
+    try/except, so an unpackable-shape error here would abort the whole ~40-site
+    run; and a window that can never contain "now" (an inverted range like
+    ``(22, 6)``, which this does NOT wrap) would put the site to sleep forever
+    while the status board still shows it 🟢 from its last good run — dark and
+    unalarmed, since a skipped site emits no report. Failing open costs at worst
+    the cadence the site had before it was windowed, and says so in the log.
+    """
+    window = getattr(config, "SITE_ACTIVE_HOURS", {}).get(name)
+    if not window:
+        return False
+    try:
+        weekdays, start_hour, end_hour = window
+        valid = bool(weekdays) and 0 <= start_hour < end_hour <= 24
+    except (TypeError, ValueError):
+        valid = False
+    if not valid:
+        logger.error(
+            "[%s] ignoring malformed SITE_ACTIVE_HOURS entry %r — expected "
+            "(weekdays, start_hour, end_hour) with 0 <= start < end <= 24; "
+            "the site is running unrestricted",
+            name,
+            window,
+        )
+        return False
+    now = now or datetime.now().astimezone()
+    if now.weekday() not in weekdays:
+        return True
+    return not (start_hour <= now.hour < end_hour)
+
+
 def _run_one(
     scraper: BaseScraper,
     store: StateStore,
@@ -381,11 +431,20 @@ def run(
             logger.warning("[%s] listed more than once — running it once", scraper.name)
             continue
         seen.add(scraper.name)
-        # A throttled site is skipped whole: no fetch, no report, not in `ran`.
-        # Emitting no report is deliberate — status.update_state() folds reports
-        # in and leaves untouched sites alone, so the board keeps showing this
-        # site's last real run (its relative timestamp just keeps counting) and
-        # the alarm counters, which key off `ran`/`errors`, correctly ignore it.
+        # A throttled or out-of-hours site is skipped whole: no fetch, no report,
+        # not in `ran`. Emitting no report is deliberate — status.update_state()
+        # folds reports in and leaves untouched sites alone, so the board keeps
+        # showing this site's last real run (its relative timestamp just keeps
+        # counting) and the alarm counters, which key off `ran`/`errors`,
+        # correctly ignore it.
+        #
+        # The window is checked before the interval, and skips without calling
+        # mark_attempt: an out-of-hours run must not advance the throttle clock,
+        # or the first run after the window opens would be throttled by an
+        # "attempt" that never touched the network.
+        if throttling and _outside_active_hours(scraper.name, config):
+            logger.info("[%s] outside active hours — skipping this run", scraper.name)
+            continue
         if throttling and scraper.name in managed:
             if _throttled(scraper.name, store, config):
                 logger.info("[%s] throttled — skipping this run", scraper.name)

@@ -13,8 +13,9 @@ import config
 from scraper.base import BaseScraper
 from scraper.events import EventType
 from scraper.models import Availability, Product
+from scraper import registry
 from scraper.registry import _REGISTRY, register
-from scraper.runner import _dispatch_order, _throttled, run
+from scraper.runner import _dispatch_order, _outside_active_hours, _throttled, run
 from scraper.state import SiteTiming, StateStore
 
 
@@ -367,6 +368,179 @@ def test_failed_managed_site_still_backs_off(tmp_path, monkeypatch):
     second = run(config, sites=None, dry_run=False)
     assert second.errors == {}
     assert [r.site for r in second.reports] == []
+
+
+#: Mon–Fri 08:00–17:59, the philibert window — as (weekdays, start, end).
+_WORKING_HOURS = ({0, 1, 2, 3, 4}, 8, 18)
+
+
+def _at(day: int, hour: int) -> datetime:
+    """A local-time datetime on the given weekday (Mon=0) at the given hour.
+
+    2026-08-03 is a Monday, so adding ``day`` lands on that weekday.
+    """
+    return datetime(2026, 8, 3 + day, hour, 30).astimezone()
+
+
+@pytest.mark.parametrize(
+    "day,hour,outside",
+    [
+        (2, 10, False),  # Wednesday mid-morning: the normal case
+        (0, 8, False),   # Monday 08:30 — the window opens at 08:00 inclusive
+        (4, 17, False),  # Friday 17:30 — still in; the range ends AT 18:00
+        (4, 18, True),   # Friday 18:30 — half-open range, so 18:xx is out
+        (2, 7, True),    # Wednesday 07:30 — before opening
+        (2, 3, True),    # Wednesday 03:30 — the middle of the night
+        (5, 10, True),   # Saturday, inside the hours but not a working day
+        (6, 10, True),   # Sunday, same
+    ],
+)
+def test_active_hours_window(day, hour, outside):
+    """The window gates on weekday AND hour, with a half-open hour range."""
+    cfg = SimpleNamespace(SITE_ACTIVE_HOURS={"phil": _WORKING_HOURS})
+    assert _outside_active_hours("phil", cfg, _at(day, hour)) is outside
+
+
+def test_no_active_hours_means_always_active():
+    """A site absent from the table runs at any hour — the default is unchanged,
+    so adding this feature can't quietly put the other 40 sites to sleep."""
+    cfg = SimpleNamespace(SITE_ACTIVE_HOURS={"phil": _WORKING_HOURS})
+    assert _outside_active_hours("other", cfg, _at(6, 3)) is False
+    # And a config predating the setting entirely (getattr fallback).
+    assert _outside_active_hours("phil", SimpleNamespace(), _at(6, 3)) is False
+
+
+@pytest.mark.parametrize(
+    "window",
+    [
+        (set(), 8, 18),          # no weekday can ever match
+        ({0, 1, 2}, 22, 6),      # inverted range: NOT wrapped, so never matches
+        ({0, 1, 2}, 8, 8),       # empty half-open range
+        ({0, 1, 2}, -1, 18),     # hour out of range
+        ({0, 1, 2}, 8, 25),      # ditto
+        ({0, 1, 2}, 8),          # wrong arity — the easy hand-edit typo
+        "8-18",                  # not a tuple at all
+    ],
+)
+def test_malformed_window_fails_open(window, caplog):
+    """A malformed entry must neither raise nor silently sleep.
+
+    Raising would abort the WHOLE run: this is called from the serial dispatch
+    loop, outside _run_one's per-site try/except, so one typo would take all ~40
+    sites down. Sleeping forever is just as bad and quieter — a skipped site
+    emits no report, so the status board would keep showing it 🟢 from its last
+    good run, with no alarm. So: log, and leave the site unrestricted."""
+    cfg = SimpleNamespace(SITE_ACTIVE_HOURS={"phil": window})
+    with caplog.at_level("ERROR"):
+        assert _outside_active_hours("phil", cfg, _at(2, 3)) is False
+    assert "malformed SITE_ACTIVE_HOURS" in caplog.text
+
+
+def _window_excluding_now() -> tuple[set[int], int, int]:
+    """An every-weekday window whose HOUR range excludes the current hour.
+
+    Driving the runner-level skip through the *hour* branch matters: that is the
+    branch that fires ~14×/day for philibert, and a weekday-only test would stay
+    green if it ever short-circuited."""
+    hour = datetime.now().astimezone().hour
+    return ({0, 1, 2, 3, 4, 5, 6}, 0, hour) if hour else ({0, 1, 2, 3, 4, 5, 6}, 1, 24)
+
+
+def _window_including_now() -> tuple[set[int], int, int]:
+    """An every-weekday window containing exactly the current hour."""
+    hour = datetime.now().astimezone().hour
+    return ({0, 1, 2, 3, 4, 5, 6}, hour, hour + 1)
+
+
+def test_out_of_hours_site_skipped_without_advancing_the_clock(tmp_path, monkeypatch):
+    """Outside its window the site is skipped whole (no events, no report) and —
+    the part that matters — records NO attempt. Stamping one would make the first
+    run after the window opens throttle itself against a fetch that never
+    happened, delaying the day's first scrape by a whole interval."""
+    _make_scraper(
+        [Product(id="1", name="Booster Pokémon", url="http://stub/1", price="9,99 €")]
+    )
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(config, "SITES", [STUB_NAME])
+    monkeypatch.setattr(config, "SITE_MIN_INTERVAL", {STUB_NAME: (1500, 2100)})
+    monkeypatch.setattr(config, "SITE_ACTIVE_HOURS", {STUB_NAME: _window_excluding_now()})
+
+    result = run(config, sites=None, dry_run=False)
+
+    assert result.events == []
+    assert [r.site for r in result.reports] == []
+    assert StateStore(tmp_path).last_attempt(STUB_NAME) is None
+
+
+def test_out_of_days_site_skipped(tmp_path, monkeypatch):
+    """The weekday branch reaches the same skip — every day but today."""
+    _make_scraper(
+        [Product(id="1", name="Booster Pokémon", url="http://stub/1", price="9,99 €")]
+    )
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(config, "SITES", [STUB_NAME])
+    other_days = {0, 1, 2, 3, 4, 5, 6} - {datetime.now().astimezone().weekday()}
+    monkeypatch.setattr(config, "SITE_ACTIVE_HOURS", {STUB_NAME: (other_days, 0, 24)})
+
+    result = run(config, sites=None, dry_run=False)
+
+    assert [r.site for r in result.reports] == []
+
+
+def test_in_hours_site_runs_normally(tmp_path, monkeypatch):
+    """Inside the window the site behaves exactly as an unwindowed one."""
+    _make_scraper(
+        [Product(id="1", name="Booster Pokémon", url="http://stub/1", price="9,99 €")]
+    )
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(config, "SITES", [STUB_NAME])
+    # Pinned rather than inherited: the assertion below is about the window, so
+    # it must not quietly depend on the real config never gaining a stub key.
+    monkeypatch.setattr(config, "SITE_MIN_INTERVAL", {})
+    monkeypatch.setattr(config, "SITE_ACTIVE_HOURS", {STUB_NAME: _window_including_now()})
+
+    result = run(config, sites=None, dry_run=False)
+
+    assert [r.site for r in result.reports] == [STUB_NAME]
+    assert StateStore(tmp_path).last_attempt(STUB_NAME) is None  # not in the interval table
+
+
+def test_explicit_site_bypasses_active_hours(tmp_path, monkeypatch):
+    """`--site X` means 'run X now' — a 3am debugging run must not be silently
+    skipped, the same exemption the throttle interval already has."""
+    _make_scraper(
+        [Product(id="1", name="Booster Pokémon", url="http://stub/1", price="9,99 €")]
+    )
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(config, "SITE_ACTIVE_HOURS", {STUB_NAME: _window_excluding_now()})
+
+    result = run(config, sites=[STUB_NAME], dry_run=False)
+
+    assert [r.site for r in result.reports] == [STUB_NAME]
+
+
+def test_real_schedule_tables_are_well_formed():
+    """Both scheduling tables are keyed by site name and read with `.get()`, so a
+    typo doesn't raise — it silently un-schedules the site (philibert back to 288
+    fetches/day, which is what got it blocked). Check the real config's keys
+    against the registry, and that each window is a sane half-open range."""
+    registry.discover()
+    known = set(registry._REGISTRY)
+    for table in ("SITE_MIN_INTERVAL", "SITE_ACTIVE_HOURS"):
+        for name in getattr(config, table, {}):
+            assert name in known, f"{table} names an unregistered site: {name}"
+
+    # The runtime fails a malformed window open (logged, site unrestricted) so a
+    # typo can't abort the run or silently sleep a site; this keeps the committed
+    # config from relying on that safety net in the first place.
+    for name, window in config.SITE_ACTIVE_HOURS.items():
+        weekdays, start, end = window
+        assert weekdays and weekdays <= {0, 1, 2, 3, 4, 5, 6}, f"{name}: bad weekdays"
+        assert 0 <= start < end <= 24, f"{name}: bad hour range"
+        inside = _at(min(weekdays), start)  # first allowed weekday, opening hour
+        assert _outside_active_hours(name, config, inside) is False, (
+            f"{name}: window rejected as malformed at runtime"
+        )
 
 
 def test_explicit_site_bypasses_throttle(tmp_path, monkeypatch):
