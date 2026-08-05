@@ -57,6 +57,25 @@ PrestaShop's default page size on this theme is 24/page (confirmed: the un-param
   so this still costs 1 request each.
 - `resultsPerPage` is re-sent explicitly on every page rather than trusting the
   next link, which omits it — see the session-preference gotcha (#6) below.
+- **Verified live 2026-08-05** against the un-parameterized category (24/page,
+  2 pages — the only way to see real multi-page markup now that both categories
+  fit one page at 100). Markup captured in
+  `fixtures/gentlemen_du_jeu_pagination.html`:
+  - **While a further page exists:**
+    `<a class="next js-search-link" rel="next" id="infinity-url-next" href="?page=2">`.
+  - **On the last page the next anchor is absent entirely** — it is *not*
+    rendered as disabled. The `disabled` class appears on the **current page
+    number** instead (`<a class="disabled js-search-link">2</a>`), so a
+    selector keyed on `.disabled`, or on `js-search-link`, would page forever.
+    The scraper still applies `:not(.disabled)` as insurance against other
+    PrestaShop themes, which do disable the next anchor in place.
+  - **An out-of-range page (`?page=99`) answers HTTP 200 with zero products and
+    no `nav.pagination`** — it does not 404, so it cannot raise through
+    `raise_for_status` and fail the site; the scraper's empty-page guard ends
+    the category.
+  - Despite the `infinity-*` ids (this is the iqitCommerce theme, with
+    infinite-scroll support), the server-rendered `rel="next"` anchor is present
+    and is what the scraper uses — no AJAX/JS is required.
 - The original claim that a category exceeding the current size would still come
   back on one page **no longer holds**: past 100 products a category genuinely
   paginates, which is precisely why the stop condition above exists.

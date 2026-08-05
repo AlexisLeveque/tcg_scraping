@@ -35,11 +35,14 @@ for the full evidence table.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterable
 
 from scraper.base import BaseScraper
 from scraper.models import Availability, Product
 from scraper.registry import register
+
+logger = logging.getLogger(__name__)
 
 _LISTINGS = [
     ("https://lesgentlemendujeu.com/31-pokemon", "Pokémon"),
@@ -52,9 +55,10 @@ _LISTINGS = [
 _RESULTS_PER_PAGE = 100
 
 # A category is 28 products today against a page size of 100, so the next link
-# is never present. This only bounds the damage if the site one day paginates
-# without end (a redirect loop, a malformed link): a runaway would otherwise
-# hammer the retailer 288 times a day.
+# is never present and this cap is never approached. It is a last-resort bound
+# on a pagination loop (a clamping or malformed next link), which at 288 runs a
+# day is worth capping even though the three stop conditions in `fetch` should
+# all have fired first.
 _MAX_PAGES = 10
 
 
@@ -77,26 +81,60 @@ class GentlemenDuJeu(BaseScraper):
 
     def fetch(self) -> Iterable[Product]:
         for list_url, category in _LISTINGS:
+            seen: set[str] = set()
             for page in range(1, _MAX_PAGES + 1):
                 soup = self.soup(self.get(self._page_url(list_url, page)))
                 blocks = soup.select("article.product-miniature")
+                fresh = 0
                 for block in blocks:
                     product = self._parse_block(block, category)
-                    if product is not None:
-                        yield product
-                # The theme renders the "next" link only while a further page
-                # exists, so its absence ends the category. An empty page ends
-                # it too: without that, a category whose product count is an
-                # exact multiple of the page size could pay for a blank fetch.
-                if not blocks or not self._next_link(soup):
+                    if product is None or product.id in seen:
+                        continue
+                    seen.add(product.id)
+                    fresh += 1
+                    yield product
+                # Three independent stop conditions, because the cost of a
+                # runaway here is paid 288×/day against a Cloudflare-fronted
+                # host that has already 403'd us once:
+                #   - no next link (the normal end; verified below),
+                #   - an empty page (an out-of-range `?page=N` answers 200 with
+                #     zero products and no pagination at all — measured),
+                #   - a page that contributed nothing new, which is the guard
+                #     against a theme that clamps an out-of-range page back to
+                #     the last one and would otherwise loop to _MAX_PAGES.
+                if not blocks or not fresh or not self._next_link(soup):
                     break
+            else:
+                # Only reachable if _MAX_PAGES pages each had a next link — i.e.
+                # a category above ~1000 products or a pagination loop. Silence
+                # would hide it behind a merely inflated "fetched" count.
+                logger.warning(
+                    "%s: hit the %d-page cap on %s — listing may be truncated",
+                    self.name,
+                    _MAX_PAGES,
+                    list_url,
+                )
 
     @staticmethod
     def _next_link(soup):
-        # `rel` is space-separated and multi-valued, hence `~=` rather than
-        # `=`; the theme also marks the same anchor with class "next", so
-        # either tell is accepted.
-        return soup.select_one("nav.pagination a[rel~=next], nav.pagination a.next")
+        """The anchor to the next page, or ``None`` on the last page.
+
+        Verified against live markup on 2026-08-05 (see
+        ``fixtures/gentlemen_du_jeu_pagination.html``): while a further page
+        exists the theme renders ``<a class="next js-search-link" rel="next"
+        id="infinity-url-next">``, and on the last page it omits that anchor
+        entirely rather than disabling it.
+
+        ``rel`` is a space-separated, multi-valued attribute, hence ``~=``
+        rather than ``=``. ``:not(.disabled)`` is belt-and-braces: this theme
+        puts ``disabled`` on the *current page number*, never on the next
+        anchor, but other PrestaShop themes do disable it in place, and
+        excluding it cannot cost us a real next link.
+        """
+        return soup.select_one(
+            "nav.pagination a[rel~=next]:not(.disabled), "
+            "nav.pagination a.next:not(.disabled)"
+        )
 
     @staticmethod
     def _page_url(list_url: str, page: int) -> str:
