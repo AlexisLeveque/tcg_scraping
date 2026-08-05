@@ -24,15 +24,14 @@ class Philibert(BaseScraper):
     name = "philibert"
     base_url = "https://www.philibertnet.com"
 
-    # A long shot, kept because it is free. Akamai has refused this box since
-    # 2026-07-27 and on 2026-07-28 it refused *every* client tried — curl,
-    # urllib3, curl_cffi with a perfect Chrome fingerprint, and a real headless
-    # Chromium — including the bare homepage, which points at an IP-level
-    # decision that no fingerprint can undo. But philibert is already failing,
-    # and SITE_MIN_INTERVAL now spaces it 3-6h apart, which is the cleanest
-    # (least volume-contaminated) test we will ever get of the other hypothesis.
-    # If it is still 403ing after a few days of this cadence, drop this line and
-    # disable the site rather than tuning further.
+    # Kept because it is free, not because it is proven: during the 2026-07-27
+    # block Akamai refused *every* client tried — curl, urllib3, curl_cffi with a
+    # perfect Chrome fingerprint, and a real headless Chromium — including the
+    # bare homepage, which points at an IP-level decision no fingerprint undoes.
+    # The block decayed on its own (as the 2026-07-05 one had), so what got us
+    # back is cadence, not this line. Cadence is therefore where any future fix
+    # goes too: SITE_MIN_INTERVAL + SITE_ACTIVE_HOURS in config.py (2026-08-05:
+    # ~25–35 min, Mon–Fri 08–18h).
     impersonate = "chrome"
 
     # (category path, game, static category label) — both are parent categories,
