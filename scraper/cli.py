@@ -99,10 +99,16 @@ def main(argv: list[str] | None = None) -> int:
         # (config.WATCHLIST / watchlist.json) — but an implausibly-cheap "deal"
         # (per-booster price below the floor, i.e. too good to be true) is kept
         # out, the same suspicion that withholds the 🔥 flag.
+        # These two post one message per product (per_product): this is the
+        # channel you react to from a push notification, and the product name
+        # only reaches the lock screen when no grouping header precedes the card.
+        # The per-game channels above stay grouped — they're scanned, not reacted
+        # to, and are far too high-volume for a message each.
         notifiers.append(
             DiscordNotifier(
                 config.DISCORD_WEBHOOK_POKEMON_DEALS,
                 username="TCG Watch • Pokémon 🔥 Bons plans",
+                per_product=True,
                 event_filter=lambda e: e.product.game is Game.POKEMON
                 and not is_implausible_deal(e.product)
                 and (
@@ -115,6 +121,7 @@ def main(argv: list[str] | None = None) -> int:
             DiscordNotifier(
                 config.DISCORD_WEBHOOK_ONE_PIECE_DEALS,
                 username="TCG Watch • One Piece 🔥 Bons plans",
+                per_product=True,
                 event_filter=lambda e: e.product.game is Game.ONE_PIECE
                 and not is_implausible_deal(e.product)
                 and (

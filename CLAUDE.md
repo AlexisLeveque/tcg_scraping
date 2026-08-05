@@ -85,7 +85,9 @@ same-amount reformat (`29,90 €` → `29.90 €`, which a site can do to its wh
 at once) is pure noise. Detection stays unconditional — this is a *notification policy*,
 applied in `runner.py` next to the `ENABLED_EVENTS` filter via
 `diff.is_non_drop_price_change`. Only provable non-drops are suppressed (both prices
-parse, same currency); an unparseable string or a currency switch still alerts.
+parse, same currency); an unparseable string or a currency switch still alerts. And only
+a *standalone* rise is suppressed: one accompanying another change on the same product is
+shown on that alert — see "One alert per product per run" below.
 **Provably-unbuyable products don't alert** (`config.NOTIFY_ONLY_ORDERABLE = True`): the
 same philosophy — if you can't act on it, the alert is noise. An event whose product is
 `COMING_SOON` or `OUT_OF_STOCK` is dropped in `runner.py` (via `models.is_unorderable`),
@@ -98,6 +100,30 @@ still track the product, so the transition *into* orderability (`PREORDER_OPEN` 
 availability). Set `NOTIFY_ONLY_ORDERABLE = False` to alert regardless. Note the curated
 deal channels use the *stricter* `models.is_orderable` (`PREORDER`/`IN_STOCK` only — a
 high-signal buy channel excludes even `UNKNOWN`).
+**One alert per product per run.** `diff.py` detects price and availability changes
+independently, so a product that re-opened for pre-order *and* dropped in price produced
+two events — the same card twice in one batch, once under each heading, the second copy
+adding nothing (price and status are both *on* the card). `diff.collapse_by_product`
+keeps the most actionable change and folds the rest into `Event.merged`:
+`BACK_IN_STOCK` > `RELEASED` > `PREORDER_OPEN` > `PRICE_CHANGED` > `PRICE_APPEARED` >
+`NEW`. Availability wins because "you can buy it now" is the moment to act on, and an
+availability change has no representation *inside* a price alert, whereas the new price
+is on the card either way. Nothing is lost: the notifiers render every label
+("Précommande ouverte + Changement de prix"), the embed still shows the `~~old~~ → new`
+strikethrough when the price change was the merged one, and the runner logs every folded
+type (`preorder_open+price_changed`). Keyed on `(site, id)` — the same product at two
+retailers is genuinely two alerts. Gates every channel at once, and keeps the counts
+(log line, `SiteReport`, status board) at one per product.
+
+**Order matters in `runner.py`:** `ENABLED_EVENTS` and the orderability gate select the
+candidates, *then* the collapse runs, *then* the price-increase policy is applied to the
+**collapsed** event. That last ordering is deliberate — `NOTIFY_PRICE_INCREASE` governs
+what may *trigger* an alert, not what an alert may *show*. A rise on its own is still
+dropped (it is the whole event, so `is_non_drop_price_change` sees it); a rise riding
+along with a restock is kept and rendered, because a reader deciding whether to buy right
+now needs to know the item came back 10 € dearer than when they last saw it — and hiding
+it leaves a card whose price looks unchanged. This can never *create* an alert: the
+change it rides on was always going to fire.
 **First-run seeding:** a site's first *real* run (no `state/<name>.json` yet) is
 silent — the runner saves the baseline snapshot but emits no events, so a brand-new
 site never floods Discord with its whole catalogue. Only genuine changes on later runs
@@ -149,6 +175,27 @@ deal (per-booster below the floor — see above), and qualifies via **either** o
   omit = any); `max_price` optional cap (strict `<`, EUR/CHF 1:1; omit/`null` = any price);
   `language` optional (`"fr"` = French-only like the type rules; omit/`null` = any language, so
   US/JP imports qualify). A bad row is logged and skipped, never crashing the run.
+
+**One message per product (deal channels only).** These two channels are the ones you
+*react* to from a phone, so the push notification has to lead with the product name.
+Discord shows a message's `content` in the push when there is one and falls back to the
+embed title otherwise — so the `🔔 3 × Précommande ouverte` grouping header was putting
+the event type on the lock screen. The deal notifiers set `per_product=True`
+(`notify/discord.py`): one message per product, embed alone, **no content line**. The
+embed title leads with the name, so that is what the push shows (verified live,
+2026-08-05), and the channel gains no text duplicating the card right beneath it. The
+per-game channels stay grouped — they are scanned rather than reacted to, and are far
+too high-volume for a message each.
+
+A request per product also means many more chances to fail, so two guards come with it.
+Each send is wrapped individually: the runner catches notifier exceptions per *notifier*,
+so an unguarded loop would let the first failure drop every product still queued behind
+it — now one failure costs one product, logged, and the batch continues. And a **short**
+429 (`retry_after`, or the `Retry-After` header when a Cloudflare edge answers with HTML
+instead of Discord's JSON) is slept off once and retried. A 429 longer than
+`MAX_RETRY_AFTER` (5s) is **not** retried at all: sleeping less than we were asked earns
+a second 429 for certain, so the retry buys nothing and costs the wait — the next cron
+run is the real retry.
 
 **Language.** "Is this French?" is `filters.is_french_product`. French retailers list French
 products untagged and only tag imports, so an untagged name defaults to French — but a

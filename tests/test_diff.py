@@ -1,4 +1,4 @@
-from scraper.diff import diff_product, is_non_drop_price_change
+from scraper.diff import collapse_by_product, diff_product, is_non_drop_price_change
 from scraper.events import Event, EventType
 from scraper.models import Availability, Product
 
@@ -100,3 +100,76 @@ def test_back_in_stock():
     prev = {"price": "29,90 €", "availability": "out_of_stock"}
     p = _p(price="29,90 €", availability=Availability.IN_STOCK)
     assert any(e.type == EventType.BACK_IN_STOCK for e in diff_product(prev, p))
+
+
+def test_availability_wins_over_price_and_keeps_the_price_change():
+    """A product that came back in stock *and* dropped in price is one alert.
+
+    Availability wins (it's the moment to act on) and the price change is
+    recorded rather than dropped, so the embed can still show the old price.
+    """
+    prev = {"price": "39,90 €", "availability": "out_of_stock"}
+    p = _p(price="29,90 €", availability=Availability.IN_STOCK, site="s")
+    events = diff_product(prev, p)
+    assert len(events) == 2, "detection stays unconditional"
+
+    collapsed = collapse_by_product(events)
+
+    assert len(collapsed) == 1
+    assert collapsed[0].type == EventType.BACK_IN_STOCK
+    assert collapsed[0].merged == (EventType.PRICE_CHANGED,)
+    assert collapsed[0].types == (
+        EventType.BACK_IN_STOCK,
+        EventType.PRICE_CHANGED,
+    )
+    assert collapsed[0].labels == ["De retour en stock", "Changement de prix"]
+
+
+def test_preorder_open_wins_over_price_appeared():
+    """The other real pairing: a pre-order opening with its price at the same time."""
+    prev = {"price": None, "availability": "coming_soon"}
+    p = _p(price="29,90 €", availability=Availability.PREORDER, site="s")
+
+    collapsed = collapse_by_product(diff_product(prev, p))
+
+    assert [e.type for e in collapsed] == [EventType.PREORDER_OPEN]
+    assert collapsed[0].merged == (EventType.PRICE_APPEARED,)
+
+
+def test_collapse_leaves_a_lone_event_untouched():
+    event = Event(EventType.NEW, _p(site="s"))
+    assert collapse_by_product([event]) == [event]
+    assert event.merged == ()
+
+
+def test_collapse_keeps_distinct_products_and_first_appearance_order():
+    a = Event(EventType.NEW, _p(id="a", site="s"))
+    b = Event(EventType.NEW, _p(id="b", site="s"))
+    c = Event(EventType.NEW, _p(id="c", site="s"))
+    assert collapse_by_product([c, a, b]) == [c, a, b]
+
+
+def test_collapse_is_safe_to_apply_twice():
+    """Re-collapsing an already-collapsed list must not undo it.
+
+    Every group of a collapsed list is a singleton, so an implementation that
+    assigns `merged` unconditionally would reset it to empty — losing the extra
+    labels, the log line and the embed's old price, with nothing to notice it.
+    """
+    prev = {"price": "39,90 €", "availability": "out_of_stock"}
+    p = _p(price="29,90 €", availability=Availability.IN_STOCK, site="s")
+    once = collapse_by_product(diff_product(prev, p))
+
+    twice = collapse_by_product(once)
+
+    assert [e.type for e in twice] == [EventType.BACK_IN_STOCK]
+    assert twice[0].merged == (EventType.PRICE_CHANGED,)
+
+
+def test_collapse_is_scoped_per_site():
+    """Ids are only unique within a site, and the same product at two retailers
+    is genuinely two alerts — one per shop you'd buy from."""
+    here = Event(EventType.BACK_IN_STOCK, _p(id="1", site="ludisphere"))
+    there = Event(EventType.BACK_IN_STOCK, _p(id="1", site="ultrajeux"))
+
+    assert len(collapse_by_product([here, there])) == 2

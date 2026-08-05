@@ -1,15 +1,27 @@
-"""Discord webhook notifier: one embed per product, grouped by event type.
+"""Discord webhook notifier: one embed per product.
 
 The webhook URL is supplied per channel (alerts are split by game — see
 ``cli.py``), loaded from ``.env`` by config. If it's unset the notifier is a
 no-op with a warning, so the rest of the run still works (console output,
 state) without a webhook.
+
+Two layouts, chosen per channel with ``per_product``:
+
+* **Grouped** (default, the per-game channels) — embeds batched by event type
+  under a ``🔔 3 × Précommande ouverte`` header. Right for a channel you scan.
+* **Per product** (the curated deal channels) — one message per product, the
+  embed alone with no header. Discord's push notification reads the message's
+  ``content`` when there is one and falls back to the embed title otherwise, so
+  dropping the header is what puts the *product name* on the lock screen instead
+  of "Précommande ouverte" — verified live on 2026-08-05. It also keeps the
+  channel free of a text line duplicating the card right beneath it.
 """
 
 from __future__ import annotations
 
 import logging
 import re
+import time
 from datetime import datetime, timezone
 from typing import Callable
 from urllib.parse import urlparse
@@ -32,6 +44,12 @@ GAME_COLORS: dict[Game, int] = {
 DEFAULT_COLOR = 0x3498DB        # blue
 
 MAX_EMBEDS_PER_MESSAGE = 10     # Discord hard limit
+
+# Longest we'll ever sleep on a 429 before retrying once (seconds). Discord's
+# webhook bucket is narrow (~5 requests / 2s) and per-product messages can reach
+# it, but the run is on a 5-minute cron: a bounded pause is worth it, a long one
+# is not — the next run is the real retry.
+MAX_RETRY_AFTER = 5.0
 
 # Pretty site names for the embed header/footer (fallback: name.title()).
 SITE_NAMES: dict[str, str] = {
@@ -104,6 +122,35 @@ def _domain(url: str) -> str:
     return urlparse(url).netloc.removeprefix("www.")
 
 
+def _retry_delay(resp) -> float | None:
+    """Seconds to wait before retrying a 429, or ``None`` to not retry at all.
+
+    Discord answers a webhook 429 with a JSON ``retry_after``; a *Cloudflare
+    edge* 429 answers with HTML and only the standard ``Retry-After`` header, so
+    both are read before falling back to a second.
+
+    A delay longer than :data:`MAX_RETRY_AFTER` returns ``None`` rather than a
+    clamped one: sleeping less than we were asked earns a second 429 for certain,
+    so the "retry" would buy nothing and cost the wait. The next cron run is the
+    real retry.
+    """
+    delay: float | None = None
+    try:
+        delay = float(resp.json().get("retry_after"))
+    except Exception:  # non-JSON body, missing key, unparseable value
+        delay = None
+    if delay is None:
+        try:
+            delay = float(resp.headers.get("Retry-After"))
+        except (AttributeError, TypeError, ValueError):
+            delay = None
+    if delay is None:
+        delay = 1.0
+    if delay > MAX_RETRY_AFTER:
+        return None
+    return max(0.0, delay)
+
+
 def send_embeds(
     webhook_url: str,
     username: str,
@@ -114,11 +161,27 @@ def send_embeds(
     """POST one Discord message (``username`` + up to 10 ``embeds``, optional
     ``content`` header). Raises on HTTP failure — the single place the raw
     webhook call lives, shared by the product notifier and the alarm channel
-    (``scraper/alarm.py``), which wraps it best-effort."""
+    (``scraper/alarm.py``), which wraps it best-effort.
+
+    A short 429 is slept off once and retried, because a burst of per-product
+    messages can reach Discord's webhook bucket. A long one is left to raise —
+    see :func:`_retry_delay`.
+    """
     payload: dict = {"username": username, "embeds": embeds}
     if content is not None:
         payload["content"] = content
     resp = requests.post(webhook_url, json=payload, timeout=10)
+    if resp.status_code == 429:
+        delay = _retry_delay(resp)
+        if delay is None:
+            logger.warning(
+                "Discord rate-limited (429) for longer than %.0fs — not retrying "
+                "this run", MAX_RETRY_AFTER,
+            )
+        else:
+            logger.warning("Discord rate-limited (429) — retrying in %.1fs", delay)
+            time.sleep(delay)
+            resp = requests.post(webhook_url, json=payload, timeout=10)
     resp.raise_for_status()
 
 
@@ -128,12 +191,16 @@ class DiscordNotifier(Notifier):
         webhook_url: str | None,
         username: str = "TCG Watch",
         event_filter: Callable[[Event], bool] | None = None,
+        per_product: bool = False,
     ):
         self.webhook_url = webhook_url
         self.username = username
         # Optional predicate to select which events this channel handles. Lets
         # one webhook receive card products and another the rest (see cli.py).
         self.event_filter = event_filter
+        # One message per product, no grouping header — see the module docstring
+        # for why the curated deal channels want that and the per-game ones don't.
+        self.per_product = per_product
 
     def _embed(self, event: Event) -> dict:
         p = event.product
@@ -141,9 +208,12 @@ class DiscordNotifier(Notifier):
         emoji = EVENT_EMOJI.get(event.type, "🔔")
         flag = _flag(p)
 
-        # Price: show a strikethrough old → new when it changed.
+        # Price: show a strikethrough old → new when it changed. Reads every
+        # change the alert stands for, not just the primary one: when a price
+        # drop is folded into a pre-order re-opening, that drop is exactly what
+        # the reader needs to see.
         old_price = (event.previous or {}).get("price")
-        if event.type == EventType.PRICE_CHANGED and old_price and old_price != p.price:
+        if EventType.PRICE_CHANGED in event.types and old_price and old_price != p.price:
             price = f"~~{old_price}~~ → **{p.price or '—'}**"
         else:
             price = f"**{p.price}**" if p.price else "—"
@@ -182,7 +252,9 @@ class DiscordNotifier(Notifier):
         fire = "🔥 " if great_deal else ""
         title = f"{fire}{emoji} {flag + ' ' if flag else ''}{p.name}".strip()
         embed = {
-            "author": {"name": f"{site} — {event.label} !"},
+            # Every change this alert covers: "Précommande ouverte + Baisse de
+            # prix !" rather than two separate cards for the same product.
+            "author": {"name": f"{site} — {' + '.join(event.labels)} !"},
             "title": title[:256],
             "url": p.url,
             "color": DEAL_COLOR if great_deal else GAME_COLORS.get(p.game, DEFAULT_COLOR),
@@ -208,6 +280,33 @@ class DiscordNotifier(Notifier):
             return
 
         messages = 0
+        if self.per_product:
+            # No content header: the embed title (which leads with the product
+            # name) is what Discord then shows in the push notification.
+            for event in events:
+                try:
+                    send_embeds(
+                        self.webhook_url, self.username, [self._embed(event)]
+                    )
+                except Exception:
+                    # One message per product must also mean one *failure* per
+                    # product. The runner catches notifier exceptions per
+                    # notifier, so letting this propagate would drop every
+                    # product still queued behind it — and with a request per
+                    # product there are many more chances to hit a 5xx, a reset
+                    # or a timeout than the grouped layout ever had.
+                    logger.exception(
+                        "Discord: failed to send %r — skipping it, continuing "
+                        "with the rest", event.product.name,
+                    )
+                    continue
+                messages += 1
+            logger.info(
+                "Discord: sent %d/%d event(s), one message each.",
+                messages, len(events),
+            )
+            return
+
         for event_type, group in self.group_by_type(events).items():
             label = group[0].label
             emoji = EVENT_EMOJI.get(event_type, "🔔")
