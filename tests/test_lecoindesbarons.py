@@ -323,15 +323,21 @@ def _product(pid: int) -> dict:
     }
 
 
-def test_fetch_requests_one_listing_per_game_and_stops_on_a_short_page():
-    scraper = LeCoinDesBarons(http=_FakeHttp({}))
-    scraper.http.bodies = {}
-    list(scraper.fetch())
-    # An empty first page ends each listing: exactly one request per game.
-    assert len(scraper.http.urls) == len(LISTINGS)
-    assert "category=cartes-pokemon&" in scraper.http.urls[0]
-    assert "category=cartes-onepiece&" in scraper.http.urls[1]
-    assert "page=1" in scraper.http.urls[0]
+def test_fetch_requests_one_listing_per_game():
+    from sites.lecoindesbarons import LIST_URL
+
+    def url(slug, page):
+        return LIST_URL.format(slug=slug, page_size=PAGE_SIZE, page=page)
+
+    http = _FakeHttp({
+        url("cartes-pokemon", 1): json.dumps([_product(1)]),
+        url("cartes-onepiece", 1): json.dumps([_product(2)]),
+    })
+    products = list(LeCoinDesBarons(http=http).fetch())
+    assert len(products) == 2
+    assert http.urls == [url("cartes-pokemon", 1), url("cartes-onepiece", 1)]
+    # The game comes from the listing, never from the product.
+    assert [p.game for p in products] == [Game.POKEMON, Game.ONE_PIECE]
 
 
 def test_fetch_paginates_until_a_short_page():
@@ -347,10 +353,10 @@ def test_fetch_paginates_until_a_short_page():
     http = _FakeHttp({
         url("cartes-pokemon", 1): full,
         url("cartes-pokemon", 2): tail,
+        url("cartes-onepiece", 1): json.dumps([_product(2000)]),
     })
     products = list(LeCoinDesBarons(http=http).fetch())
-    assert len(products) == PAGE_SIZE + 3
-    # Pokémon: pages 1 and 2 (2 stops it). One Piece: page 1 only (empty).
+    assert len(products) == PAGE_SIZE + 3 + 1
     assert http.urls == [
         url("cartes-pokemon", 1),
         url("cartes-pokemon", 2),
@@ -358,11 +364,90 @@ def test_fetch_paginates_until_a_short_page():
     ]
 
 
-def test_non_json_response_ends_the_listing_without_raising():
+def test_a_later_empty_page_is_ordinary_pagination():
+    """An exact multiple of PAGE_SIZE asks for one more page and gets `[]`.
+
+    That is the end of the listing, not a failure — only an empty *first* page
+    is a broken query.
+    """
+    from sites.lecoindesbarons import LIST_URL
+
+    def url(slug, page):
+        return LIST_URL.format(slug=slug, page_size=PAGE_SIZE, page=page)
+
+    http = _FakeHttp({
+        url("cartes-pokemon", 1): json.dumps([_product(i) for i in range(1, PAGE_SIZE + 1)]),
+        url("cartes-pokemon", 2): "[]",
+        url("cartes-onepiece", 1): json.dumps([_product(2000)]),
+    })
+    products = list(LeCoinDesBarons(http=http).fetch())
+    assert len(products) == PAGE_SIZE + 1
+
+
+# --- fetch must never yield a partial catalogue ---------------------------
+# `absence_means_unavailable` makes a missing product read as sold out, so a
+# silently-truncated run would mark the shortfall OUT_OF_STOCK and alert the lot
+# as BACK_IN_STOCK next run. Every malformed response must raise instead.
+
+def test_the_scraper_declares_absence_means_unavailable():
+    assert LeCoinDesBarons.absence_means_unavailable is True
+
+
+def test_non_json_response_raises():
     from sites.lecoindesbarons import LIST_URL
 
     http = _FakeHttp({
         LIST_URL.format(slug="cartes-pokemon", page_size=PAGE_SIZE, page=1):
-            "<html>Cloudflare</html>",
+            "<html>Cloudflare challenge</html>",
     })
-    assert list(LeCoinDesBarons(http=http).fetch()) == []
+    with pytest.raises(ValueError, match="non-JSON"):
+        list(LeCoinDesBarons(http=http).fetch())
+
+
+def test_non_list_json_raises():
+    from sites.lecoindesbarons import LIST_URL
+
+    http = _FakeHttp({
+        LIST_URL.format(slug="cartes-pokemon", page_size=PAGE_SIZE, page=1):
+            '{"code":"rest_invalid_param"}',
+    })
+    with pytest.raises(ValueError, match="expected a JSON array"):
+        list(LeCoinDesBarons(http=http).fetch())
+
+
+def test_empty_first_page_raises():
+    from sites.lecoindesbarons import LIST_URL
+
+    http = _FakeHttp({
+        LIST_URL.format(slug="cartes-pokemon", page_size=PAGE_SIZE, page=1): "[]",
+    })
+    with pytest.raises(ValueError, match="empty catalogue"):
+        list(LeCoinDesBarons(http=http).fetch())
+
+
+def test_a_failing_second_listing_fails_the_whole_fetch():
+    """The One Piece listing failing must not let 83 Pokémon products stand
+    alone as "the catalogue" — that would bury the other game's 28 as sold out."""
+    from sites.lecoindesbarons import LIST_URL
+
+    def url(slug, page):
+        return LIST_URL.format(slug=slug, page_size=PAGE_SIZE, page=page)
+
+    http = _FakeHttp({
+        url("cartes-pokemon", 1): json.dumps([_product(1)]),
+        url("cartes-onepiece", 1): "<html>error</html>",
+    })
+    with pytest.raises(ValueError):
+        list(LeCoinDesBarons(http=http).fetch())
+
+
+def test_page_cap_raises_rather_than_truncating():
+    from sites.lecoindesbarons import LIST_URL, MAX_PAGES
+
+    full = json.dumps([_product(i) for i in range(1, PAGE_SIZE + 1)])
+    http = _FakeHttp({
+        LIST_URL.format(slug="cartes-pokemon", page_size=PAGE_SIZE, page=p): full
+        for p in range(1, MAX_PAGES + 1)
+    })
+    with pytest.raises(ValueError, match="page cap"):
+        list(LeCoinDesBarons(http=http).fetch())

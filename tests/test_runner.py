@@ -928,3 +928,134 @@ def test_parallel_sites_write_their_own_state(tmp_path, monkeypatch):
     store = StateStore(tmp_path)
     for name in names:
         assert list(store.load(name)) == [f"{name}-1"]
+
+
+# --- BaseScraper.absence_means_unavailable ---------------------------------
+# Most sites list a sold-out product as out of stock, so a product missing from
+# a run is a fetch gap and its snapshot is carried forward. A shop that *hides*
+# unavailable products inverts that: there, absence is the out-of-stock signal.
+
+
+def _absence_scraper(products, *, absence_means_unavailable: bool):
+    @register
+    class _AbsenceStub(BaseScraper):
+        name = STUB_NAME
+        base_url = "http://stub"
+
+        def fetch(self):
+            return iter(products)
+
+    _AbsenceStub.absence_means_unavailable = absence_means_unavailable
+    return _AbsenceStub
+
+
+def _seed_two(tmp_path):
+    """State holding two in-stock products at 29,90 €."""
+    StateStore(tmp_path).save(
+        STUB_NAME,
+        {
+            "1": {"price": "29,90 €", "availability": "in_stock"},
+            "2": {"price": "29,90 €", "availability": "in_stock"},
+        },
+    )
+
+
+def _still_here():
+    return [
+        Product(
+            id="1",
+            name="Booster Pokémon",
+            url="http://stub/1",
+            price="29,90 €",
+            availability=Availability.IN_STOCK,
+        )
+    ]
+
+
+def _restocked():
+    return _still_here() + [
+        Product(
+            id="2",
+            name="Display Pokémon",
+            url="http://stub/2",
+            price="29,90 €",
+            availability=Availability.IN_STOCK,
+        )
+    ]
+
+
+def test_missing_product_is_carried_forward_by_default(tmp_path, monkeypatch):
+    """Default: absence is a fetch gap, so the snapshot survives untouched."""
+    _absence_scraper(_still_here(), absence_means_unavailable=False)
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    _seed_two(tmp_path)
+
+    run(config, sites=[STUB_NAME], dry_run=False)
+
+    saved = StateStore(tmp_path).load(STUB_NAME)
+    assert saved["2"]["availability"] == "in_stock"
+
+
+def test_missing_product_is_marked_out_of_stock_when_absence_means_unavailable(
+    tmp_path, monkeypatch
+):
+    """Opt-in: absence is the sell-out signal, so the snapshot flips to OOS."""
+    _absence_scraper(_still_here(), absence_means_unavailable=True)
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    _seed_two(tmp_path)
+
+    run(config, sites=[STUB_NAME], dry_run=False)
+
+    saved = StateStore(tmp_path).load(STUB_NAME)
+    assert saved["2"]["availability"] == "out_of_stock"
+    # The rest of the snapshot is kept, so dedup history is not lost...
+    assert saved["2"]["price"] == "29,90 €"
+    # ...and the product still present this run is untouched.
+    assert saved["1"]["availability"] == "in_stock"
+
+
+def test_restock_at_the_same_price_alerts_when_absence_means_unavailable(
+    tmp_path, monkeypatch
+):
+    """The bug this flag exists for: a sell-out then a restock at the old price.
+
+    Carried forward verbatim, the returning product diffs equal to its stale
+    in-stock snapshot and emits *nothing* — losing the single most valuable
+    alert this project sends. Marking the absence OUT_OF_STOCK arms the
+    transition, so the return fires BACK_IN_STOCK.
+    """
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+
+    # Run 1: product "2" has sold out and dropped out of the catalogue.
+    _absence_scraper(_still_here(), absence_means_unavailable=True)
+    _seed_two(tmp_path)
+    result = run(config, sites=[STUB_NAME], dry_run=False)
+    assert result.events == []  # a sell-out alerts nobody
+
+    # Run 2: it is restocked, at exactly the price it left at.
+    _REGISTRY.pop(STUB_NAME, None)
+    _absence_scraper(_restocked(), absence_means_unavailable=True)
+    result = run(config, sites=[STUB_NAME], dry_run=False)
+
+    assert [(e.type, e.product.id) for e in result.events] == [
+        (EventType.BACK_IN_STOCK, "2")
+    ]
+
+
+def test_restock_at_the_same_price_is_silent_without_the_flag(tmp_path, monkeypatch):
+    """The same sequence on the default: nothing fires.
+
+    Documents why the opt-in is needed, and pins the carry-forward behaviour
+    every other site relies on to survive a transient fetch gap.
+    """
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+
+    _absence_scraper(_still_here(), absence_means_unavailable=False)
+    _seed_two(tmp_path)
+    run(config, sites=[STUB_NAME], dry_run=False)
+
+    _REGISTRY.pop(STUB_NAME, None)
+    _absence_scraper(_restocked(), absence_means_unavailable=False)
+    result = run(config, sites=[STUB_NAME], dry_run=False)
+
+    assert result.events == []

@@ -75,11 +75,18 @@ Availability
 Out-of-stock products are **hidden from the catalogue** (WooCommerce's "hide
 out of stock items" setting): a 100-product store-wide sample returned
 ``is_in_stock: True`` with zero exceptions, so a sold-out item *vanishes* from
-the API rather than flipping. That needs no handling — ``diff`` only walks
-products present this run, so the item is pruned from state and its return
-fires ``NEW`` rather than ``BACK_IN_STOCK``. Synthesising an out-of-stock
-snapshot for missing ids would fire a spurious event every time the shop
-merely re-slugged a product.
+the API rather than flipping.
+
+That is exactly what :attr:`BaseScraper.absence_means_unavailable` exists for,
+and this scraper sets it. Without it the runner carries an unseen product's last
+snapshot forward verbatim, which here would make a sell-out invisible **and
+silence the restock**: the product returns at its old price, diffs equal to its
+stale ``in_stock`` snapshot, and emits nothing at all — losing the most valuable
+alert this project sends. With the flag the runner records the missing product
+``OUT_OF_STOCK``, which arms ``BACK_IN_STOCK`` for its return.
+
+The flag's price is that a truncated response would mark the shortfall sold out,
+which is why :meth:`fetch` raises rather than yielding a partial catalogue.
 
 ``is_on_backorder`` is this shop's pre-order signal, and it is *not* the
 generic WooCommerce reading of "buyable now, ships late". The theme renders
@@ -199,7 +206,31 @@ class LeCoinDesBarons(BaseScraper):
     # No throttle_group/impersonate — plain WooCommerce Store API behind a
     # pass-through Cloudflare, no TLS-fingerprint concern (see docstring).
 
+    # This shop hides sold-out products from the catalogue, so a product missing
+    # from a run has sold out rather than been missed. fetch() upholds the
+    # attribute's contract: it returns the complete catalogue or raises.
+    absence_means_unavailable = True
+
     def fetch(self) -> Iterable[Product]:
+        """Yield both games' whole catalogues, or raise.
+
+        Never yields a *partial* catalogue: because this scraper sets
+        ``absence_means_unavailable``, a product missing from the run is recorded
+        as sold out, so a silently-truncated response would mark the shortfall
+        OUT_OF_STOCK and alert the lot as BACK_IN_STOCK next run. With one
+        listing per game that cuts both ways — a failed Pokémon request must not
+        let the 28 One Piece products stand as "the catalogue" and bury the other
+        83. Any malformed or empty response therefore raises, failing the site
+        loudly (red on the status board, and the alarm channel after
+        ``ALARM_MIN_CONSECUTIVE_FAILURES`` runs) instead of going quietly dark.
+        The runner materialises this generator with ``list()``, so a raise part
+        way through discards the products already yielded and saves no state.
+
+        Deliberately stricter than the sibling ``lantredepo`` / ``all4play``
+        scrapers, which treat a non-JSON body as the end of pagination — a
+        reading only safe for a site whose state does not depend on the
+        catalogue being complete.
+        """
         for slug, game, label in LISTINGS:
             yield from self._fetch_listing(slug, game, label)
 
@@ -209,22 +240,25 @@ class LeCoinDesBarons(BaseScraper):
             url = LIST_URL.format(slug=slug, page_size=PAGE_SIZE, page=page)
             try:
                 data = json.loads(self.get(url))
-            except json.JSONDecodeError:
-                # A 200 that isn't JSON (a WAF/cache HTML page) is treated as the
-                # end of pagination, not a hard failure — same as lantredepo.
-                logger.warning(
-                    "[%s] non-JSON response for %s; stopping pagination",
-                    self.name, url,
-                )
-                return
+            except json.JSONDecodeError as exc:
+                # A 200 that isn't JSON is a WAF challenge or a cached HTML error
+                # page, never an empty catalogue.
+                raise ValueError(
+                    f"{self.name}: non-JSON response for {url}"
+                ) from exc
             if not isinstance(data, list):
-                logger.warning(
-                    "[%s] expected a JSON array from %s, got %s; stopping pagination",
-                    self.name, url, type(data).__name__,
+                raise ValueError(
+                    f"{self.name}: expected a JSON array from {url}, "
+                    f"got {type(data).__name__}"
                 )
-                return
             if not data:
-                return
+                if page == 1:
+                    # Neither game's tree is ever empty (83 and 28 products), so
+                    # this is a broken query or a cold cache, not a real state.
+                    raise ValueError(
+                        f"{self.name}: empty catalogue for {slug} from {url}"
+                    )
+                return  # a later page running out is ordinary pagination
 
             for item in data:
                 product = self._parse_item(item, game, label)
@@ -233,9 +267,9 @@ class LeCoinDesBarons(BaseScraper):
 
             if len(data) < PAGE_SIZE:
                 return
-        logger.warning(
-            "[%s] %s hit the %d-page cap; results may be truncated",
-            self.name, slug, MAX_PAGES,
+        raise ValueError(
+            f"{self.name}: {slug} hit the {MAX_PAGES}-page cap; "
+            f"catalogue may be truncated"
         )
 
     def _parse_item(self, item: dict, game: Game, label: str) -> Product | None:

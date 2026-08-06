@@ -148,12 +148,37 @@ store-wide sample** (all categories, not just ours) returned `is_in_stock: true`
 with **zero** exceptions; 29 of those were backorders. A sold-out product
 *vanishes* from the API rather than flipping to out-of-stock.
 
-**This needs no handling and must not get any.** `diff` only walks products
-present this run and `StateStore.save` rewrites the snapshot wholesale, so a
-vanished product is pruned from state and its return fires `NEW`. Restocks still
-alert — they read *"nouveau"* rather than *"de retour en stock"*. Synthesising an
-`OUT_OF_STOCK` snapshot for missing ids would fire a spurious event every time
-the shop merely re-slugged or re-ordered a product.
+This scraper therefore sets **`absence_means_unavailable`** (added to
+`BaseScraper` on 2026-08-06 with `lecercledujeu`, the same situation).
+
+The naive reading — "a vanished product is pruned from state, so its return
+fires `NEW`" — is **wrong**, and it is worth spelling out because it is the
+tempting one. `runner._run_one` *carries* the snapshot of any previously-seen
+product missing from a run, so that a transient fetch gap doesn't lose dedup
+history. Here that inverts the meaning: the sell-out becomes invisible **and the
+restock is silenced** — the product returns at its old price, diffs equal to its
+stale `in_stock` snapshot, and emits nothing at all. That is the single most
+valuable alert this project sends, lost silently.
+
+With the flag the runner records a missing product `OUT_OF_STOCK`, which arms
+`BACK_IN_STOCK` for its return.
+
+**The flag's price:** a truncated response would mark the shortfall sold out and
+alert the lot as `BACK_IN_STOCK` the next run. So `fetch()` **raises** rather
+than yielding a partial catalogue — on a non-JSON body (a WAF challenge or a
+cached error page), on a non-list JSON body, on an empty *first* page (neither
+tree is ever empty), and on hitting the page cap. A later empty page is ordinary
+pagination and still just ends the listing.
+
+With one listing per game this cuts both ways: a failed Pokémon request must not
+let the 28 One Piece products stand as "the catalogue" and bury the other 83. The
+runner materialises `fetch()` with `list()`, so a raise part way through discards
+what was already yielded and saves no state; the site fails loudly instead (red
+on the status board, alarm channel after `ALARM_MIN_CONSECUTIVE_FAILURES`).
+
+This is deliberately stricter than the sibling `lantredepo` / `all4play`
+scrapers, which treat a non-JSON body as the end of pagination — safe only for a
+site whose state does not depend on the catalogue being complete.
 
 ### Language — the Korean trap
 
