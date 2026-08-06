@@ -53,6 +53,21 @@ class BaseScraper(ABC):
     #: to curl seconds apart. It cannot help against an IP-level ban, nor against
     #: a long-window volume counter (there the only lever is fewer requests).
     impersonate: str | None = None
+    #: Most sites list a sold-out product as out of stock, so a product missing
+    #: from a run is a *fetch gap* (a dropped page, a cache hiccup) and the runner
+    #: keeps its last snapshot rather than losing the dedup history. A few shops
+    #: instead **hide** unavailable products from the catalogue entirely
+    #: (WooCommerce's "hide out of stock items" setting), which inverts that
+    #: reading: there, absence is the out-of-stock signal itself. Set this True and
+    #: the runner marks any previously-seen product missing from the run as
+    #: ``OUT_OF_STOCK`` instead of preserving it verbatim — so the restock alerts
+    #: as ``BACK_IN_STOCK`` (or ``PREORDER_OPEN``) when it reappears, which it
+    #: otherwise would not do at all if it came back at its old price.
+    #:
+    #: Only set it on a site whose ``fetch()`` returns the **complete** catalogue
+    #: every run and raises (rather than yielding a partial list) on any fetch
+    #: problem — otherwise a truncated run silently marks the shortfall sold out.
+    absence_means_unavailable: bool = False
 
     def __init__(self, http: HttpClient):
         self.http = http

@@ -40,7 +40,7 @@ from .diff import collapse_by_product, diff, is_non_drop_price_change
 from .events import Event
 from .filters import detect_game, is_target
 from .http import HttpClient
-from .models import Game, is_unorderable
+from .models import Availability, Game, is_unorderable
 from .notify.base import Notifier
 from .registry import get_enabled
 from .state import SiteTiming, StateStore
@@ -285,8 +285,21 @@ def _run_one(
         snapshots = {p.id: p.snapshot() for p in kept}
         # Preserve products not seen this run (e.g. transient fetch gaps) so we
         # don't lose dedup history; current products overwrite their entries.
-        merged = {**previous, **snapshots}
-        store.save(scraper.name, merged)
+        carried = {k: v for k, v in previous.items() if k not in snapshots}
+        if carried and scraper.absence_means_unavailable:
+            # ...unless the site *hides* unavailable products, where absence is
+            # the out-of-stock signal rather than a gap. Carrying the last
+            # snapshot verbatim there would make a sell-out invisible and, worse,
+            # silence the restock: back at the same price, the returning product
+            # diffs equal to its stale snapshot and emits nothing at all. Marking
+            # it OUT_OF_STOCK keeps the history *and* arms the transition, so the
+            # return fires BACK_IN_STOCK (or PREORDER_OPEN — diff allows both out
+            # of OUT_OF_STOCK). See BaseScraper.absence_means_unavailable.
+            carried = {
+                k: {**v, "availability": Availability.OUT_OF_STOCK.value}
+                for k, v in carried.items()
+            }
+        store.save(scraper.name, {**carried, **snapshots})
 
     return events, SiteReport(
         site=scraper.name,
