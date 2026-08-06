@@ -105,6 +105,7 @@ SITES: list[str] = [
     "lantredepo",
     "fantasysphere",
     "lecercledujeu",
+    "lecoindesbarons",
 ]
 
 # --- what to track ---------------------------------------------------------
