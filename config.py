@@ -107,6 +107,7 @@ SITES: list[str] = [
     "lecercledujeu",
     "lecoindesbarons",
     "lemaitredejeux",
+    "ironshop",
 ]
 
 # --- what to track ---------------------------------------------------------

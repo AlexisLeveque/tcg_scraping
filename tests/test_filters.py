@@ -96,3 +96,26 @@ def test_is_french_product_respects_explicit_language():
     fr = _p("Display Pokémon EV08 (EN)")
     fr.language = "fr"
     assert is_french_product(fr)          # explicit language wins over the tag.
+
+
+def test_is_target_exclusion_matches_plurals_and_suffixes():
+    """The exclusion is anchored at the start of a word only, so the wording
+    variants a shop actually uses still exclude."""
+    for name in ("Pokémon Tournois", "Pokémon Event", "Pokémon Events",
+                 "Pokémon Évènement"):
+        assert not is_target(_p(name), ["pokemon"], ["event", "evenement", "tournoi"])
+
+
+def test_is_target_exclusion_does_not_fire_inside_a_longer_word():
+    """"prévente"/"revente" contain "event" once accents are stripped — and a
+    pre-sale is the single most valuable thing this project tracks."""
+    excludes = ["event", "evenement", "tournoi"]
+    assert is_target(_p("One Piece OP-16 - Booster Double Pack FR - PRÉVENTE"),
+                     ["one piece"], excludes)
+    assert is_target(_p("Pokémon display - revente"), ["pokemon"], excludes)
+
+
+def test_is_target_multiword_exclusion_tolerates_punctuation():
+    assert not is_target(
+        _p("Pokémon - Avant Première du set"), ["pokemon"], ["avant premiere"]
+    )
