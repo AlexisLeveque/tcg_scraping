@@ -1,0 +1,1584 @@
+[
+ {
+  "id": 48855,
+  "name": "Pokémon Portfolio 4-Poches Illustré",
+  "permalink": "https://2nains.ch/shop/pokemon-portfolio-4-poches-illustre/",
+  "prices": {
+   "price": "1390",
+   "regular_price": "1390",
+   "sale_price": "1390",
+   "price_range": null,
+   "currency_code": "CHF",
+   "currency_symbol": "CHF",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ".",
+   "currency_thousand_separator": "'",
+   "currency_prefix": "CHF ",
+   "currency_suffix": ""
+  },
+  "images": [
+   {
+    "id": 48856,
+    "src": "https://2nains.ch/wp-content/uploads/2023/03/ultra-pro-portfolio-pokemon-illustre.png",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2023/03/ultra-pro-portfolio-pokemon-illustre-300x300.png",
+    "srcset": "https://2nains.ch/wp-content/uploads/2023/03/ultra-pro-portfolio-pokemon-illustre.png 754w, https://2nains.ch/wp-content/uploads/2023/03/ultra-pro-portfolio-pokemon-illustre-640x637.png 640w, https://2nains.ch/wp-content/uploads/2023/03/ultra-pro-portfolio-pokemon-illustre-400x398.png 400w, https://2nains.ch/wp-content/uploads/2023/03/ultra-pro-portfolio-pokemon-illustre-600x597.png 600w",
+    "sizes": "(max-width: 754px) 100vw, 754px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "ultra-pro-portfolio-pokemon-illustre.png",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 37,
+    "name": "Accessoires",
+    "slug": "accessoires",
+    "link": "https://2nains.ch/produits/accessoires/"
+   },
+   {
+    "id": 91,
+    "name": "Classeurs",
+    "slug": "classeurs",
+    "link": "https://2nains.ch/produits/accessoires/classeurs/"
+   },
+   {
+    "id": 74,
+    "name": "Pokémon",
+    "slug": "pokemon",
+    "link": "https://2nains.ch/produits/jeux_de_cartes/pokemon/"
+   }
+  ],
+  "is_in_stock": true,
+  "is_on_backorder": false
+ },
+ {
+  "id": 96019,
+  "name": "Pokémon: Coffret Académie de Combat V3",
+  "permalink": "https://2nains.ch/shop/pokemon-coffret-academie-de-combat-v3/",
+  "prices": {
+   "price": "3490",
+   "regular_price": "3490",
+   "sale_price": "3490",
+   "price_range": null,
+   "currency_code": "CHF",
+   "currency_symbol": "CHF",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ".",
+   "currency_thousand_separator": "'",
+   "currency_prefix": "CHF ",
+   "currency_suffix": ""
+  },
+  "images": [
+   {
+    "id": 96208,
+    "src": "https://2nains.ch/wp-content/uploads/2024/06/Coffret-de-combat-pokemon-V3.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2024/06/Coffret-de-combat-pokemon-V3-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2024/06/Coffret-de-combat-pokemon-V3.webp 878w, https://2nains.ch/wp-content/uploads/2024/06/Coffret-de-combat-pokemon-V3-768x744.webp 768w, https://2nains.ch/wp-content/uploads/2024/06/Coffret-de-combat-pokemon-V3-640x620.webp 640w, https://2nains.ch/wp-content/uploads/2024/06/Coffret-de-combat-pokemon-V3-400x387.webp 400w, https://2nains.ch/wp-content/uploads/2024/06/Coffret-de-combat-pokemon-V3-600x581.webp 600w",
+    "sizes": "(max-width: 878px) 100vw, 878px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "Coffret de combat pokemon V3",
+    "alt": ""
+   },
+   {
+    "id": 96209,
+    "src": "https://2nains.ch/wp-content/uploads/2024/06/Coffret-de-combat-pokemon-V3c1.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2024/06/Coffret-de-combat-pokemon-V3c1-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2024/06/Coffret-de-combat-pokemon-V3c1.webp 460w, https://2nains.ch/wp-content/uploads/2024/06/Coffret-de-combat-pokemon-V3c1-400x400.webp 400w",
+    "sizes": "(max-width: 460px) 100vw, 460px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "Coffret de combat pokemon V3c1",
+    "alt": ""
+   },
+   {
+    "id": 96210,
+    "src": "https://2nains.ch/wp-content/uploads/2024/06/Coffret-de-combat-pokemon-V3c2.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2024/06/Coffret-de-combat-pokemon-V3c2-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2024/06/Coffret-de-combat-pokemon-V3c2.webp 460w, https://2nains.ch/wp-content/uploads/2024/06/Coffret-de-combat-pokemon-V3c2-400x400.webp 400w",
+    "sizes": "(max-width: 460px) 100vw, 460px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "Coffret de combat pokemon V3c2",
+    "alt": ""
+   },
+   {
+    "id": 96211,
+    "src": "https://2nains.ch/wp-content/uploads/2024/06/Coffret-de-combat-pokemon-V3c3.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2024/06/Coffret-de-combat-pokemon-V3c3-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2024/06/Coffret-de-combat-pokemon-V3c3.webp 460w, https://2nains.ch/wp-content/uploads/2024/06/Coffret-de-combat-pokemon-V3c3-400x400.webp 400w",
+    "sizes": "(max-width: 460px) 100vw, 460px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "Coffret de combat pokemon V3c3",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 74,
+    "name": "Pokémon",
+    "slug": "pokemon",
+    "link": "https://2nains.ch/produits/jeux_de_cartes/pokemon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 104143,
+  "name": "Puzzle 1000 pcs &#8211; Challenge Pikachu",
+  "permalink": "https://2nains.ch/shop/puzzle-1000-pcs-challenge-pikachu/",
+  "prices": {
+   "price": "2390",
+   "regular_price": "2390",
+   "sale_price": "2390",
+   "price_range": null,
+   "currency_code": "CHF",
+   "currency_symbol": "CHF",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ".",
+   "currency_thousand_separator": "'",
+   "currency_prefix": "CHF ",
+   "currency_suffix": ""
+  },
+  "images": [
+   {
+    "id": 104256,
+    "src": "https://2nains.ch/wp-content/uploads/2024/10/Ravensburger_Puzzle_Pikachu.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2024/10/Ravensburger_Puzzle_Pikachu-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2024/10/Ravensburger_Puzzle_Pikachu.webp 963w, https://2nains.ch/wp-content/uploads/2024/10/Ravensburger_Puzzle_Pikachu-768x764.webp 768w, https://2nains.ch/wp-content/uploads/2024/10/Ravensburger_Puzzle_Pikachu-640x637.webp 640w, https://2nains.ch/wp-content/uploads/2024/10/Ravensburger_Puzzle_Pikachu-400x398.webp 400w, https://2nains.ch/wp-content/uploads/2024/10/Ravensburger_Puzzle_Pikachu-600x597.webp 600w",
+    "sizes": "(max-width: 963px) 100vw, 963px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "Ravensburger_Puzzle_Pikachu",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 74,
+    "name": "Pokémon",
+    "slug": "pokemon",
+    "link": "https://2nains.ch/produits/jeux_de_cartes/pokemon/"
+   },
+   {
+    "id": 67,
+    "name": "Puzzles",
+    "slug": "puzzles",
+    "link": "https://2nains.ch/produits/defis_logiques/puzzles/"
+   }
+  ],
+  "is_in_stock": true,
+  "is_on_backorder": false
+ },
+ {
+  "id": 112653,
+  "name": "Pokémon Deck Combat-Ex: Miraidon/ Victini",
+  "permalink": "https://2nains.ch/shop/pokemon-deck-combat-de-ligue-miraidon-2/",
+  "prices": {
+   "price": "0",
+   "regular_price": "0",
+   "sale_price": "0",
+   "price_range": null,
+   "currency_code": "CHF",
+   "currency_symbol": "CHF",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ".",
+   "currency_thousand_separator": "'",
+   "currency_prefix": "CHF ",
+   "currency_suffix": ""
+  },
+  "images": [
+   {
+    "id": 114298,
+    "src": "https://2nains.ch/wp-content/uploads/2025/01/miraidon.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2025/01/miraidon-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2025/01/miraidon.webp 600w, https://2nains.ch/wp-content/uploads/2025/01/miraidon-400x400.webp 400w",
+    "sizes": "(max-width: 600px) 100vw, 600px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "miraidon",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 74,
+    "name": "Pokémon",
+    "slug": "pokemon",
+    "link": "https://2nains.ch/produits/jeux_de_cartes/pokemon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 116533,
+  "name": "Pokémon Deck Combat-Ex",
+  "permalink": "https://2nains.ch/shop/pokemon-deck-combat-ex/",
+  "prices": {
+   "price": "0",
+   "regular_price": "0",
+   "sale_price": "0",
+   "price_range": null,
+   "currency_code": "CHF",
+   "currency_symbol": "CHF",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ".",
+   "currency_thousand_separator": "'",
+   "currency_prefix": "CHF ",
+   "currency_suffix": ""
+  },
+  "images": [
+   {
+    "id": 117760,
+    "src": "https://2nains.ch/wp-content/uploads/2025/03/deckpokemondemolosse.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2025/03/deckpokemondemolosse-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2025/03/deckpokemondemolosse.webp 950w, https://2nains.ch/wp-content/uploads/2025/03/deckpokemondemolosse-768x787.webp 768w, https://2nains.ch/wp-content/uploads/2025/03/deckpokemondemolosse-640x655.webp 640w, https://2nains.ch/wp-content/uploads/2025/03/deckpokemondemolosse-400x410.webp 400w, https://2nains.ch/wp-content/uploads/2025/03/deckpokemondemolosse-600x615.webp 600w",
+    "sizes": "(max-width: 950px) 100vw, 950px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "deckpokemondemolosse",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 74,
+    "name": "Pokémon",
+    "slug": "pokemon",
+    "link": "https://2nains.ch/produits/jeux_de_cartes/pokemon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 120700,
+  "name": "Pokémon &#8211; Boite Métal &#8211; Légendes Tranchantes",
+  "permalink": "https://2nains.ch/shop/pokemon-boite-metal-legendes-tranchantes/",
+  "prices": {
+   "price": "0",
+   "regular_price": "0",
+   "sale_price": "0",
+   "price_range": null,
+   "currency_code": "CHF",
+   "currency_symbol": "CHF",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ".",
+   "currency_thousand_separator": "'",
+   "currency_prefix": "CHF ",
+   "currency_suffix": ""
+  },
+  "images": [
+   {
+    "id": 123483,
+    "src": "https://2nains.ch/wp-content/uploads/2025/05/pokemonzacian-1.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2025/05/pokemonzacian-1-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2025/05/pokemonzacian-1.webp 800w, https://2nains.ch/wp-content/uploads/2025/05/pokemonzacian-1-768x768.webp 768w, https://2nains.ch/wp-content/uploads/2025/05/pokemonzacian-1-640x640.webp 640w, https://2nains.ch/wp-content/uploads/2025/05/pokemonzacian-1-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2025/05/pokemonzacian-1-600x600.webp 600w",
+    "sizes": "(max-width: 800px) 100vw, 800px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "pokemonzacian",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 74,
+    "name": "Pokémon",
+    "slug": "pokemon",
+    "link": "https://2nains.ch/produits/jeux_de_cartes/pokemon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 121834,
+  "name": "Pokémon Booster EV10 &#8211; Rivalités Destinées",
+  "permalink": "https://2nains.ch/shop/pokemon-booster-ev-10-rivalites-destinees/",
+  "prices": {
+   "price": "690",
+   "regular_price": "690",
+   "sale_price": "690",
+   "price_range": null,
+   "currency_code": "CHF",
+   "currency_symbol": "CHF",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ".",
+   "currency_thousand_separator": "'",
+   "currency_prefix": "CHF ",
+   "currency_suffix": ""
+  },
+  "images": [
+   {
+    "id": 130629,
+    "src": "https://2nains.ch/wp-content/uploads/2025/05/priv-pok-mon-booster-ev-10-rivalit-s-destin-es.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2025/05/priv-pok-mon-booster-ev-10-rivalit-s-destin-es-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2025/05/priv-pok-mon-booster-ev-10-rivalit-s-destin-es.webp 520w, https://2nains.ch/wp-content/uploads/2025/05/priv-pok-mon-booster-ev-10-rivalit-s-destin-es-400x400.webp 400w",
+    "sizes": "(max-width: 520px) 100vw, 520px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "priv-pok-mon-booster-ev-10-rivalit-s-destin-es",
+    "alt": ""
+   },
+   {
+    "id": 130630,
+    "src": "https://2nains.ch/wp-content/uploads/2025/05/priv-pok-mon-booster-ev-10-rivalit-s-destin-es_1.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2025/05/priv-pok-mon-booster-ev-10-rivalit-s-destin-es_1-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2025/05/priv-pok-mon-booster-ev-10-rivalit-s-destin-es_1.webp 820w, https://2nains.ch/wp-content/uploads/2025/05/priv-pok-mon-booster-ev-10-rivalit-s-destin-es_1-768x768.webp 768w, https://2nains.ch/wp-content/uploads/2025/05/priv-pok-mon-booster-ev-10-rivalit-s-destin-es_1-640x640.webp 640w, https://2nains.ch/wp-content/uploads/2025/05/priv-pok-mon-booster-ev-10-rivalit-s-destin-es_1-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2025/05/priv-pok-mon-booster-ev-10-rivalit-s-destin-es_1-600x600.webp 600w",
+    "sizes": "(max-width: 820px) 100vw, 820px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "priv-pok-mon-booster-ev-10-rivalit-s-destin-es_1",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 74,
+    "name": "Pokémon",
+    "slug": "pokemon",
+    "link": "https://2nains.ch/produits/jeux_de_cartes/pokemon/"
+   }
+  ],
+  "is_in_stock": true,
+  "is_on_backorder": false
+ },
+ {
+  "id": 122482,
+  "name": "Pokémon Portfolio 9-Poches Illustré",
+  "permalink": "https://2nains.ch/shop/pokemon-portfolio-9-poches-illustre-2/",
+  "prices": {
+   "price": "1690",
+   "regular_price": "1690",
+   "sale_price": "1690",
+   "price_range": {
+    "min_amount": "1690",
+    "max_amount": "1790"
+   },
+   "currency_code": "CHF",
+   "currency_symbol": "CHF",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ".",
+   "currency_thousand_separator": "'",
+   "currency_prefix": "CHF ",
+   "currency_suffix": ""
+  },
+  "images": [
+   {
+    "id": 123940,
+    "src": "https://2nains.ch/wp-content/uploads/2025/06/pokemonforgelina-1.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2025/06/pokemonforgelina-1-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2025/06/pokemonforgelina-1.webp 850w, https://2nains.ch/wp-content/uploads/2025/06/pokemonforgelina-1-768x768.webp 768w, https://2nains.ch/wp-content/uploads/2025/06/pokemonforgelina-1-640x640.webp 640w, https://2nains.ch/wp-content/uploads/2025/06/pokemonforgelina-1-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2025/06/pokemonforgelina-1-600x600.webp 600w",
+    "sizes": "(max-width: 850px) 100vw, 850px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "pokemonforgelina",
+    "alt": ""
+   },
+   {
+    "id": 159736,
+    "src": "https://2nains.ch/wp-content/uploads/2026/06/portfolio-9-pochette-pok-mon-amphinobi_1.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2026/06/portfolio-9-pochette-pok-mon-amphinobi_1-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2026/06/portfolio-9-pochette-pok-mon-amphinobi_1.webp 820w, https://2nains.ch/wp-content/uploads/2026/06/portfolio-9-pochette-pok-mon-amphinobi_1-768x768.webp 768w, https://2nains.ch/wp-content/uploads/2026/06/portfolio-9-pochette-pok-mon-amphinobi_1-640x640.webp 640w, https://2nains.ch/wp-content/uploads/2026/06/portfolio-9-pochette-pok-mon-amphinobi_1-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2026/06/portfolio-9-pochette-pok-mon-amphinobi_1-560x560.webp 560w, https://2nains.ch/wp-content/uploads/2026/06/portfolio-9-pochette-pok-mon-amphinobi_1-367x367.webp 367w, https://2nains.ch/wp-content/uploads/2026/06/portfolio-9-pochette-pok-mon-amphinobi_1-600x600.webp 600w",
+    "sizes": "(max-width: 820px) 100vw, 820px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "portfolio-9-pochette-pok-mon-amphinobi_1",
+    "alt": ""
+   },
+   {
+    "id": 127571,
+    "src": "https://2nains.ch/wp-content/uploads/2025/08/pokemon-portfolio-a4-forgelina.jpg",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2025/08/pokemon-portfolio-a4-forgelina-300x300.jpg",
+    "srcset": "https://2nains.ch/wp-content/uploads/2025/08/pokemon-portfolio-a4-forgelina.jpg 1024w, https://2nains.ch/wp-content/uploads/2025/08/pokemon-portfolio-a4-forgelina-768x768.jpg 768w, https://2nains.ch/wp-content/uploads/2025/08/pokemon-portfolio-a4-forgelina-640x640.jpg 640w, https://2nains.ch/wp-content/uploads/2025/08/pokemon-portfolio-a4-forgelina-400x400.jpg 400w, https://2nains.ch/wp-content/uploads/2025/08/pokemon-portfolio-a4-forgelina-600x600.jpg 600w",
+    "sizes": "(max-width: 1024px) 100vw, 1024px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "pokemon-portfolio-a4-forgelina",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 91,
+    "name": "Classeurs",
+    "slug": "classeurs",
+    "link": "https://2nains.ch/produits/accessoires/classeurs/"
+   },
+   {
+    "id": 74,
+    "name": "Pokémon",
+    "slug": "pokemon",
+    "link": "https://2nains.ch/produits/jeux_de_cartes/pokemon/"
+   }
+  ],
+  "is_in_stock": true,
+  "is_on_backorder": false
+ },
+ {
+  "id": 128417,
+  "name": "Pokémon : Deck des Championnats du Monde 2024",
+  "permalink": "https://2nains.ch/shop/pokemon-deck-des-championnats-du-monde-2024/",
+  "prices": {
+   "price": "2990",
+   "regular_price": "2990",
+   "sale_price": "2990",
+   "price_range": null,
+   "currency_code": "CHF",
+   "currency_symbol": "CHF",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ".",
+   "currency_thousand_separator": "'",
+   "currency_prefix": "CHF ",
+   "currency_suffix": ""
+  },
+  "images": [
+   {
+    "id": 128760,
+    "src": "https://2nains.ch/wp-content/uploads/2025/08/pokemondeckchampjesseparker.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2025/08/pokemondeckchampjesseparker-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2025/08/pokemondeckchampjesseparker.webp 1024w, https://2nains.ch/wp-content/uploads/2025/08/pokemondeckchampjesseparker-1001x1024.webp 1001w, https://2nains.ch/wp-content/uploads/2025/08/pokemondeckchampjesseparker-768x786.webp 768w, https://2nains.ch/wp-content/uploads/2025/08/pokemondeckchampjesseparker-640x655.webp 640w, https://2nains.ch/wp-content/uploads/2025/08/pokemondeckchampjesseparker-400x409.webp 400w, https://2nains.ch/wp-content/uploads/2025/08/pokemondeckchampjesseparker-600x614.webp 600w",
+    "sizes": "(max-width: 1024px) 100vw, 1024px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "pokemondeckchampjesseparker",
+    "alt": ""
+   },
+   {
+    "id": 128761,
+    "src": "https://2nains.ch/wp-content/uploads/2025/08/image-Photoroom.png",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2025/08/image-Photoroom-300x300.png",
+    "srcset": "https://2nains.ch/wp-content/uploads/2025/08/image-Photoroom.png 973w, https://2nains.ch/wp-content/uploads/2025/08/image-Photoroom-768x789.png 768w, https://2nains.ch/wp-content/uploads/2025/08/image-Photoroom-640x658.png 640w, https://2nains.ch/wp-content/uploads/2025/08/image-Photoroom-400x411.png 400w, https://2nains.ch/wp-content/uploads/2025/08/image-Photoroom-600x617.png 600w",
+    "sizes": "(max-width: 973px) 100vw, 973px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "image-Photoroom",
+    "alt": ""
+   },
+   {
+    "id": 128763,
+    "src": "https://2nains.ch/wp-content/uploads/2025/08/image-Photoroom-2-1.png",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2025/08/image-Photoroom-2-1-300x300.png",
+    "srcset": "https://2nains.ch/wp-content/uploads/2025/08/image-Photoroom-2-1.png 1189w, https://2nains.ch/wp-content/uploads/2025/08/image-Photoroom-2-1-951x1024.png 951w, https://2nains.ch/wp-content/uploads/2025/08/image-Photoroom-2-1-768x827.png 768w, https://2nains.ch/wp-content/uploads/2025/08/image-Photoroom-2-1-640x689.png 640w, https://2nains.ch/wp-content/uploads/2025/08/image-Photoroom-2-1-400x431.png 400w, https://2nains.ch/wp-content/uploads/2025/08/image-Photoroom-2-1-600x646.png 600w",
+    "sizes": "(max-width: 1189px) 100vw, 1189px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "image-Photoroom (2)",
+    "alt": ""
+   },
+   {
+    "id": 128762,
+    "src": "https://2nains.ch/wp-content/uploads/2025/08/image-Photoroom-1-1.png",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2025/08/image-Photoroom-1-1.png",
+    "srcset": "",
+    "sizes": "(max-width: 300px) 100vw, 300px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "image-Photoroom (1)",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 74,
+    "name": "Pokémon",
+    "slug": "pokemon",
+    "link": "https://2nains.ch/produits/jeux_de_cartes/pokemon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 129621,
+  "name": "Pokémon &#8211; Boite Métal &#8211; Rivalité Destinées",
+  "permalink": "https://2nains.ch/shop/pokemon-boite-metal-rivalite-destinees/",
+  "prices": {
+   "price": "3190",
+   "regular_price": "3190",
+   "sale_price": "3190",
+   "price_range": null,
+   "currency_code": "CHF",
+   "currency_symbol": "CHF",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ".",
+   "currency_thousand_separator": "'",
+   "currency_prefix": "CHF ",
+   "currency_suffix": ""
+  },
+  "images": [
+   {
+    "id": 155264,
+    "src": "https://2nains.ch/wp-content/uploads/2026/05/pokebox-team-rocket-nidoking-ex-pokemon-tcg-Photoroom.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2026/05/pokebox-team-rocket-nidoking-ex-pokemon-tcg-Photoroom-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2026/05/pokebox-team-rocket-nidoking-ex-pokemon-tcg-Photoroom.webp 800w, https://2nains.ch/wp-content/uploads/2026/05/pokebox-team-rocket-nidoking-ex-pokemon-tcg-Photoroom-768x768.webp 768w, https://2nains.ch/wp-content/uploads/2026/05/pokebox-team-rocket-nidoking-ex-pokemon-tcg-Photoroom-640x640.webp 640w, https://2nains.ch/wp-content/uploads/2026/05/pokebox-team-rocket-nidoking-ex-pokemon-tcg-Photoroom-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2026/05/pokebox-team-rocket-nidoking-ex-pokemon-tcg-Photoroom-560x560.webp 560w, https://2nains.ch/wp-content/uploads/2026/05/pokebox-team-rocket-nidoking-ex-pokemon-tcg-Photoroom-367x367.webp 367w, https://2nains.ch/wp-content/uploads/2026/05/pokebox-team-rocket-nidoking-ex-pokemon-tcg-Photoroom-600x600.webp 600w",
+    "sizes": "(max-width: 800px) 100vw, 800px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "pokebox-team-rocket-nidoking-ex-pokemon-tcg-Photoroom",
+    "alt": ""
+   },
+   {
+    "id": 155265,
+    "src": "https://2nains.ch/wp-content/uploads/2026/05/pokebox-team-rocket-persian-ex-pokemon-tcg-Photoroom.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2026/05/pokebox-team-rocket-persian-ex-pokemon-tcg-Photoroom-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2026/05/pokebox-team-rocket-persian-ex-pokemon-tcg-Photoroom.webp 800w, https://2nains.ch/wp-content/uploads/2026/05/pokebox-team-rocket-persian-ex-pokemon-tcg-Photoroom-768x768.webp 768w, https://2nains.ch/wp-content/uploads/2026/05/pokebox-team-rocket-persian-ex-pokemon-tcg-Photoroom-640x640.webp 640w, https://2nains.ch/wp-content/uploads/2026/05/pokebox-team-rocket-persian-ex-pokemon-tcg-Photoroom-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2026/05/pokebox-team-rocket-persian-ex-pokemon-tcg-Photoroom-560x560.webp 560w, https://2nains.ch/wp-content/uploads/2026/05/pokebox-team-rocket-persian-ex-pokemon-tcg-Photoroom-367x367.webp 367w, https://2nains.ch/wp-content/uploads/2026/05/pokebox-team-rocket-persian-ex-pokemon-tcg-Photoroom-600x600.webp 600w",
+    "sizes": "(max-width: 800px) 100vw, 800px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "pokebox-team-rocket-persian-ex-pokemon-tcg-Photoroom",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 74,
+    "name": "Pokémon",
+    "slug": "pokemon",
+    "link": "https://2nains.ch/produits/jeux_de_cartes/pokemon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 135664,
+  "name": "Pokemon Coffret Méga-Kangourex EX",
+  "permalink": "https://2nains.ch/shop/pokemon-pack-4-boosters-novembre-2025/",
+  "prices": {
+   "price": "2990",
+   "regular_price": "2990",
+   "sale_price": "2990",
+   "price_range": null,
+   "currency_code": "CHF",
+   "currency_symbol": "CHF",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ".",
+   "currency_thousand_separator": "'",
+   "currency_prefix": "CHF ",
+   "currency_suffix": ""
+  },
+  "images": [
+   {
+    "id": 136856,
+    "src": "https://2nains.ch/wp-content/uploads/2025/11/coffret-m-ga-kangourex-ex.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2025/11/coffret-m-ga-kangourex-ex-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2025/11/coffret-m-ga-kangourex-ex.webp 820w, https://2nains.ch/wp-content/uploads/2025/11/coffret-m-ga-kangourex-ex-768x768.webp 768w, https://2nains.ch/wp-content/uploads/2025/11/coffret-m-ga-kangourex-ex-640x640.webp 640w, https://2nains.ch/wp-content/uploads/2025/11/coffret-m-ga-kangourex-ex-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2025/11/coffret-m-ga-kangourex-ex-560x560.webp 560w, https://2nains.ch/wp-content/uploads/2025/11/coffret-m-ga-kangourex-ex-367x367.webp 367w, https://2nains.ch/wp-content/uploads/2025/11/coffret-m-ga-kangourex-ex-600x600.webp 600w",
+    "sizes": "(max-width: 820px) 100vw, 820px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "coffret-m-ga-kangourex-ex",
+    "alt": ""
+   },
+   {
+    "id": 136857,
+    "src": "https://2nains.ch/wp-content/uploads/2025/11/coffret-m-ga-kangourex-ex_1.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2025/11/coffret-m-ga-kangourex-ex_1-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2025/11/coffret-m-ga-kangourex-ex_1.webp 820w, https://2nains.ch/wp-content/uploads/2025/11/coffret-m-ga-kangourex-ex_1-768x768.webp 768w, https://2nains.ch/wp-content/uploads/2025/11/coffret-m-ga-kangourex-ex_1-640x640.webp 640w, https://2nains.ch/wp-content/uploads/2025/11/coffret-m-ga-kangourex-ex_1-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2025/11/coffret-m-ga-kangourex-ex_1-560x560.webp 560w, https://2nains.ch/wp-content/uploads/2025/11/coffret-m-ga-kangourex-ex_1-367x367.webp 367w, https://2nains.ch/wp-content/uploads/2025/11/coffret-m-ga-kangourex-ex_1-600x600.webp 600w",
+    "sizes": "(max-width: 820px) 100vw, 820px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "coffret-m-ga-kangourex-ex_1",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 74,
+    "name": "Pokémon",
+    "slug": "pokemon",
+    "link": "https://2nains.ch/produits/jeux_de_cartes/pokemon/"
+   }
+  ],
+  "is_in_stock": true,
+  "is_on_backorder": false
+ },
+ {
+  "id": 138225,
+  "name": "Pokémon: Coffre aux Trésors 2025",
+  "permalink": "https://2nains.ch/shop/pokemon-coffre-aux-tresors-2025/",
+  "prices": {
+   "price": "3990",
+   "regular_price": "3990",
+   "sale_price": "3990",
+   "price_range": null,
+   "currency_code": "CHF",
+   "currency_symbol": "CHF",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ".",
+   "currency_thousand_separator": "'",
+   "currency_prefix": "CHF ",
+   "currency_suffix": ""
+  },
+  "images": [
+   {
+    "id": 156100,
+    "src": "https://2nains.ch/wp-content/uploads/2025/12/pok-mon-coffre-aux-tr-sors-2025.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2025/12/pok-mon-coffre-aux-tr-sors-2025-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2025/12/pok-mon-coffre-aux-tr-sors-2025.webp 525w, https://2nains.ch/wp-content/uploads/2025/12/pok-mon-coffre-aux-tr-sors-2025-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2025/12/pok-mon-coffre-aux-tr-sors-2025-367x367.webp 367w",
+    "sizes": "(max-width: 525px) 100vw, 525px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "pok-mon-coffre-aux-tr-sors-2025",
+    "alt": ""
+   },
+   {
+    "id": 156101,
+    "src": "https://2nains.ch/wp-content/uploads/2025/12/pok-mon-coffre-aux-tr-sors-2025_1.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2025/12/pok-mon-coffre-aux-tr-sors-2025_1-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2025/12/pok-mon-coffre-aux-tr-sors-2025_1.webp 594w, https://2nains.ch/wp-content/uploads/2025/12/pok-mon-coffre-aux-tr-sors-2025_1-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2025/12/pok-mon-coffre-aux-tr-sors-2025_1-560x560.webp 560w, https://2nains.ch/wp-content/uploads/2025/12/pok-mon-coffre-aux-tr-sors-2025_1-367x367.webp 367w",
+    "sizes": "(max-width: 594px) 100vw, 594px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "pok-mon-coffre-aux-tr-sors-2025_1",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 74,
+    "name": "Pokémon",
+    "slug": "pokemon",
+    "link": "https://2nains.ch/produits/jeux_de_cartes/pokemon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 142749,
+  "name": "Pokémon: Pack 2 boosters Janvier 2026",
+  "permalink": "https://2nains.ch/shop/pokemon-pack-2-boosters-janvier-2026/",
+  "prices": {
+   "price": "1490",
+   "regular_price": "1490",
+   "sale_price": "1490",
+   "price_range": null,
+   "currency_code": "CHF",
+   "currency_symbol": "CHF",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ".",
+   "currency_thousand_separator": "'",
+   "currency_prefix": "CHF ",
+   "currency_suffix": ""
+  },
+  "images": [
+   {
+    "id": 146432,
+    "src": "https://2nains.ch/wp-content/uploads/2026/01/pok-mon-pack-2-boosters-janvier-2026.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2026/01/pok-mon-pack-2-boosters-janvier-2026-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2026/01/pok-mon-pack-2-boosters-janvier-2026.webp 820w, https://2nains.ch/wp-content/uploads/2026/01/pok-mon-pack-2-boosters-janvier-2026-768x768.webp 768w, https://2nains.ch/wp-content/uploads/2026/01/pok-mon-pack-2-boosters-janvier-2026-640x640.webp 640w, https://2nains.ch/wp-content/uploads/2026/01/pok-mon-pack-2-boosters-janvier-2026-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2026/01/pok-mon-pack-2-boosters-janvier-2026-560x560.webp 560w, https://2nains.ch/wp-content/uploads/2026/01/pok-mon-pack-2-boosters-janvier-2026-367x367.webp 367w, https://2nains.ch/wp-content/uploads/2026/01/pok-mon-pack-2-boosters-janvier-2026-600x600.webp 600w",
+    "sizes": "(max-width: 820px) 100vw, 820px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "pok-mon-pack-2-boosters-janvier-2026",
+    "alt": ""
+   },
+   {
+    "id": 146433,
+    "src": "https://2nains.ch/wp-content/uploads/2026/01/pok-mon-pack-2-boosters-janvier-2026_1.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2026/01/pok-mon-pack-2-boosters-janvier-2026_1-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2026/01/pok-mon-pack-2-boosters-janvier-2026_1.webp 820w, https://2nains.ch/wp-content/uploads/2026/01/pok-mon-pack-2-boosters-janvier-2026_1-768x768.webp 768w, https://2nains.ch/wp-content/uploads/2026/01/pok-mon-pack-2-boosters-janvier-2026_1-640x640.webp 640w, https://2nains.ch/wp-content/uploads/2026/01/pok-mon-pack-2-boosters-janvier-2026_1-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2026/01/pok-mon-pack-2-boosters-janvier-2026_1-560x560.webp 560w, https://2nains.ch/wp-content/uploads/2026/01/pok-mon-pack-2-boosters-janvier-2026_1-367x367.webp 367w, https://2nains.ch/wp-content/uploads/2026/01/pok-mon-pack-2-boosters-janvier-2026_1-600x600.webp 600w",
+    "sizes": "(max-width: 820px) 100vw, 820px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "pok-mon-pack-2-boosters-janvier-2026_1",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 74,
+    "name": "Pokémon",
+    "slug": "pokemon",
+    "link": "https://2nains.ch/produits/jeux_de_cartes/pokemon/"
+   }
+  ],
+  "is_in_stock": true,
+  "is_on_backorder": false
+ },
+ {
+  "id": 145060,
+  "name": "Pokémon: Coffret Day 26",
+  "permalink": "https://2nains.ch/shop/pokemon-coffret-day-26/",
+  "prices": {
+   "price": "2190",
+   "regular_price": "2190",
+   "sale_price": "2190",
+   "price_range": null,
+   "currency_code": "CHF",
+   "currency_symbol": "CHF",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ".",
+   "currency_thousand_separator": "'",
+   "currency_prefix": "CHF ",
+   "currency_suffix": ""
+  },
+  "images": [
+   {
+    "id": 150820,
+    "src": "https://2nains.ch/wp-content/uploads/2026/03/pok-mon-coffret-day-26.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2026/03/pok-mon-coffret-day-26-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2026/03/pok-mon-coffret-day-26.webp 820w, https://2nains.ch/wp-content/uploads/2026/03/pok-mon-coffret-day-26-768x768.webp 768w, https://2nains.ch/wp-content/uploads/2026/03/pok-mon-coffret-day-26-640x640.webp 640w, https://2nains.ch/wp-content/uploads/2026/03/pok-mon-coffret-day-26-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2026/03/pok-mon-coffret-day-26-560x560.webp 560w, https://2nains.ch/wp-content/uploads/2026/03/pok-mon-coffret-day-26-367x367.webp 367w, https://2nains.ch/wp-content/uploads/2026/03/pok-mon-coffret-day-26-600x600.webp 600w",
+    "sizes": "(max-width: 820px) 100vw, 820px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "pok-mon-coffret-day-26",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 74,
+    "name": "Pokémon",
+    "slug": "pokemon",
+    "link": "https://2nains.ch/produits/jeux_de_cartes/pokemon/"
+   }
+  ],
+  "is_in_stock": true,
+  "is_on_backorder": false
+ },
+ {
+  "id": 145132,
+  "name": "Pokémon EN : Coffret Day 26",
+  "permalink": "https://2nains.ch/shop/pokemon-en-coffret-day-26/",
+  "prices": {
+   "price": "2190",
+   "regular_price": "2190",
+   "sale_price": "2190",
+   "price_range": null,
+   "currency_code": "CHF",
+   "currency_symbol": "CHF",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ".",
+   "currency_thousand_separator": "'",
+   "currency_prefix": "CHF ",
+   "currency_suffix": ""
+  },
+  "images": [
+   {
+    "id": 155263,
+    "src": "https://2nains.ch/wp-content/uploads/2026/05/pok-mon-en-coffret-day-26.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2026/05/pok-mon-en-coffret-day-26-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2026/05/pok-mon-en-coffret-day-26.webp 740w, https://2nains.ch/wp-content/uploads/2026/05/pok-mon-en-coffret-day-26-640x640.webp 640w, https://2nains.ch/wp-content/uploads/2026/05/pok-mon-en-coffret-day-26-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2026/05/pok-mon-en-coffret-day-26-560x560.webp 560w, https://2nains.ch/wp-content/uploads/2026/05/pok-mon-en-coffret-day-26-367x367.webp 367w, https://2nains.ch/wp-content/uploads/2026/05/pok-mon-en-coffret-day-26-600x600.webp 600w",
+    "sizes": "(max-width: 740px) 100vw, 740px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "pok-mon-en-coffret-day-26",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 74,
+    "name": "Pokémon",
+    "slug": "pokemon",
+    "link": "https://2nains.ch/produits/jeux_de_cartes/pokemon/"
+   }
+  ],
+  "is_in_stock": true,
+  "is_on_backorder": false
+ },
+ {
+  "id": 147325,
+  "name": "Pokémon &#8211; Mini Tin Héros Transcendants",
+  "permalink": "https://2nains.ch/shop/pokemon-mini-tin-heros-transcendants/",
+  "prices": {
+   "price": "1390",
+   "regular_price": "1390",
+   "sale_price": "1390",
+   "price_range": null,
+   "currency_code": "CHF",
+   "currency_symbol": "CHF",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ".",
+   "currency_thousand_separator": "'",
+   "currency_prefix": "CHF ",
+   "currency_suffix": ""
+  },
+  "images": [
+   {
+    "id": 162635,
+    "src": "https://2nains.ch/wp-content/uploads/2026/02/pok-mon-mini-tin-h-ros-transcendants.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2026/02/pok-mon-mini-tin-h-ros-transcendants-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2026/02/pok-mon-mini-tin-h-ros-transcendants.webp 820w, https://2nains.ch/wp-content/uploads/2026/02/pok-mon-mini-tin-h-ros-transcendants-768x768.webp 768w, https://2nains.ch/wp-content/uploads/2026/02/pok-mon-mini-tin-h-ros-transcendants-640x640.webp 640w, https://2nains.ch/wp-content/uploads/2026/02/pok-mon-mini-tin-h-ros-transcendants-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2026/02/pok-mon-mini-tin-h-ros-transcendants-560x560.webp 560w, https://2nains.ch/wp-content/uploads/2026/02/pok-mon-mini-tin-h-ros-transcendants-367x367.webp 367w, https://2nains.ch/wp-content/uploads/2026/02/pok-mon-mini-tin-h-ros-transcendants-600x600.webp 600w",
+    "sizes": "(max-width: 820px) 100vw, 820px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "pok-mon-mini-tin-h-ros-transcendants",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 74,
+    "name": "Pokémon",
+    "slug": "pokemon",
+    "link": "https://2nains.ch/produits/jeux_de_cartes/pokemon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 148839,
+  "name": "Pokémon : Duo Pack Booster 2026",
+  "permalink": "https://2nains.ch/shop/pokemon-duo-pack-booster-2026/",
+  "prices": {
+   "price": "1450",
+   "regular_price": "1450",
+   "sale_price": "1450",
+   "price_range": null,
+   "currency_code": "CHF",
+   "currency_symbol": "CHF",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ".",
+   "currency_thousand_separator": "'",
+   "currency_prefix": "CHF ",
+   "currency_suffix": ""
+  },
+  "images": [
+   {
+    "id": 149181,
+    "src": "https://2nains.ch/wp-content/uploads/2026/03/pok-mon-duo-pack-booster-2026.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2026/03/pok-mon-duo-pack-booster-2026-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2026/03/pok-mon-duo-pack-booster-2026.webp 820w, https://2nains.ch/wp-content/uploads/2026/03/pok-mon-duo-pack-booster-2026-768x768.webp 768w, https://2nains.ch/wp-content/uploads/2026/03/pok-mon-duo-pack-booster-2026-640x640.webp 640w, https://2nains.ch/wp-content/uploads/2026/03/pok-mon-duo-pack-booster-2026-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2026/03/pok-mon-duo-pack-booster-2026-560x560.webp 560w, https://2nains.ch/wp-content/uploads/2026/03/pok-mon-duo-pack-booster-2026-367x367.webp 367w, https://2nains.ch/wp-content/uploads/2026/03/pok-mon-duo-pack-booster-2026-600x600.webp 600w",
+    "sizes": "(max-width: 820px) 100vw, 820px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "pok-mon-duo-pack-booster-2026",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 74,
+    "name": "Pokémon",
+    "slug": "pokemon",
+    "link": "https://2nains.ch/produits/jeux_de_cartes/pokemon/"
+   }
+  ],
+  "is_in_stock": true,
+  "is_on_backorder": false
+ },
+ {
+  "id": 150749,
+  "name": "Pokémon Booster ME03 – Méga Evolution &#8211; Equilibre parfait",
+  "permalink": "https://2nains.ch/shop/pokemon-booster-me03-mega-evolution-equilibre-parfait/",
+  "prices": {
+   "price": "690",
+   "regular_price": "690",
+   "sale_price": "690",
+   "price_range": null,
+   "currency_code": "CHF",
+   "currency_symbol": "CHF",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ".",
+   "currency_thousand_separator": "'",
+   "currency_prefix": "CHF ",
+   "currency_suffix": ""
+  },
+  "images": [
+   {
+    "id": 158184,
+    "src": "https://2nains.ch/wp-content/uploads/2026/03/pok-mon-booster-me03-m-ga-evolution-equilibre-parfait.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2026/03/pok-mon-booster-me03-m-ga-evolution-equilibre-parfait-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2026/03/pok-mon-booster-me03-m-ga-evolution-equilibre-parfait.webp 820w, https://2nains.ch/wp-content/uploads/2026/03/pok-mon-booster-me03-m-ga-evolution-equilibre-parfait-768x768.webp 768w, https://2nains.ch/wp-content/uploads/2026/03/pok-mon-booster-me03-m-ga-evolution-equilibre-parfait-640x640.webp 640w, https://2nains.ch/wp-content/uploads/2026/03/pok-mon-booster-me03-m-ga-evolution-equilibre-parfait-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2026/03/pok-mon-booster-me03-m-ga-evolution-equilibre-parfait-560x560.webp 560w, https://2nains.ch/wp-content/uploads/2026/03/pok-mon-booster-me03-m-ga-evolution-equilibre-parfait-367x367.webp 367w, https://2nains.ch/wp-content/uploads/2026/03/pok-mon-booster-me03-m-ga-evolution-equilibre-parfait-600x600.webp 600w",
+    "sizes": "(max-width: 820px) 100vw, 820px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "pok-mon-booster-me03-m-ga-evolution-equilibre-parfait",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 74,
+    "name": "Pokémon",
+    "slug": "pokemon",
+    "link": "https://2nains.ch/produits/jeux_de_cartes/pokemon/"
+   }
+  ],
+  "is_in_stock": true,
+  "is_on_backorder": false
+ },
+ {
+  "id": 150751,
+  "name": "Pokémon: Pack 3 boosters &#8211; Méga Evolution &#8211; Equilibre Parfait",
+  "permalink": "https://2nains.ch/shop/pokemon-pack-3-boosters-mega-evolution-equilibre-parfait/",
+  "prices": {
+   "price": "1890",
+   "regular_price": "1890",
+   "sale_price": "1890",
+   "price_range": null,
+   "currency_code": "CHF",
+   "currency_symbol": "CHF",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ".",
+   "currency_thousand_separator": "'",
+   "currency_prefix": "CHF ",
+   "currency_suffix": ""
+  },
+  "images": [
+   {
+    "id": 156089,
+    "src": "https://2nains.ch/wp-content/uploads/2026/03/pok-mon-pack-3-boosters-m-ga-evolution-equilibre-parfait.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2026/03/pok-mon-pack-3-boosters-m-ga-evolution-equilibre-parfait-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2026/03/pok-mon-pack-3-boosters-m-ga-evolution-equilibre-parfait.webp 820w, https://2nains.ch/wp-content/uploads/2026/03/pok-mon-pack-3-boosters-m-ga-evolution-equilibre-parfait-768x768.webp 768w, https://2nains.ch/wp-content/uploads/2026/03/pok-mon-pack-3-boosters-m-ga-evolution-equilibre-parfait-640x640.webp 640w, https://2nains.ch/wp-content/uploads/2026/03/pok-mon-pack-3-boosters-m-ga-evolution-equilibre-parfait-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2026/03/pok-mon-pack-3-boosters-m-ga-evolution-equilibre-parfait-560x560.webp 560w, https://2nains.ch/wp-content/uploads/2026/03/pok-mon-pack-3-boosters-m-ga-evolution-equilibre-parfait-367x367.webp 367w, https://2nains.ch/wp-content/uploads/2026/03/pok-mon-pack-3-boosters-m-ga-evolution-equilibre-parfait-600x600.webp 600w",
+    "sizes": "(max-width: 820px) 100vw, 820px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "pok-mon-pack-3-boosters-m-ga-evolution-equilibre-parfait",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 74,
+    "name": "Pokémon",
+    "slug": "pokemon",
+    "link": "https://2nains.ch/produits/jeux_de_cartes/pokemon/"
+   }
+  ],
+  "is_in_stock": true,
+  "is_on_backorder": false
+ },
+ {
+  "id": 150752,
+  "name": "Pokémon Coffret Dresseur d&rsquo;Elite – Méga Evolution &#8211; Equilibre parfait",
+  "permalink": "https://2nains.ch/shop/pokemon-coffret-dresseur-delite-mega-evolution-equilibre-parfait/",
+  "prices": {
+   "price": "7390",
+   "regular_price": "7390",
+   "sale_price": "7390",
+   "price_range": null,
+   "currency_code": "CHF",
+   "currency_symbol": "CHF",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ".",
+   "currency_thousand_separator": "'",
+   "currency_prefix": "CHF ",
+   "currency_suffix": ""
+  },
+  "images": [
+   {
+    "id": 156190,
+    "src": "https://2nains.ch/wp-content/uploads/2026/03/pok-mon-coffret-dresseur-d-elite-m-ga-evolution-equilibre-parfait.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2026/03/pok-mon-coffret-dresseur-d-elite-m-ga-evolution-equilibre-parfait-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2026/03/pok-mon-coffret-dresseur-d-elite-m-ga-evolution-equilibre-parfait.webp 820w, https://2nains.ch/wp-content/uploads/2026/03/pok-mon-coffret-dresseur-d-elite-m-ga-evolution-equilibre-parfait-768x768.webp 768w, https://2nains.ch/wp-content/uploads/2026/03/pok-mon-coffret-dresseur-d-elite-m-ga-evolution-equilibre-parfait-640x640.webp 640w, https://2nains.ch/wp-content/uploads/2026/03/pok-mon-coffret-dresseur-d-elite-m-ga-evolution-equilibre-parfait-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2026/03/pok-mon-coffret-dresseur-d-elite-m-ga-evolution-equilibre-parfait-560x560.webp 560w, https://2nains.ch/wp-content/uploads/2026/03/pok-mon-coffret-dresseur-d-elite-m-ga-evolution-equilibre-parfait-367x367.webp 367w, https://2nains.ch/wp-content/uploads/2026/03/pok-mon-coffret-dresseur-d-elite-m-ga-evolution-equilibre-parfait-600x600.webp 600w",
+    "sizes": "(max-width: 820px) 100vw, 820px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "pok-mon-coffret-dresseur-d-elite-m-ga-evolution-equilibre-parfait",
+    "alt": ""
+   },
+   {
+    "id": 156191,
+    "src": "https://2nains.ch/wp-content/uploads/2026/03/pok-mon-coffret-dresseur-d-elite-m-ga-evolution-equilibre-parfait_1.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2026/03/pok-mon-coffret-dresseur-d-elite-m-ga-evolution-equilibre-parfait_1-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2026/03/pok-mon-coffret-dresseur-d-elite-m-ga-evolution-equilibre-parfait_1.webp 400w, https://2nains.ch/wp-content/uploads/2026/03/pok-mon-coffret-dresseur-d-elite-m-ga-evolution-equilibre-parfait_1-367x367.webp 367w",
+    "sizes": "(max-width: 400px) 100vw, 400px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "pok-mon-coffret-dresseur-d-elite-m-ga-evolution-equilibre-parfait_1",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 74,
+    "name": "Pokémon",
+    "slug": "pokemon",
+    "link": "https://2nains.ch/produits/jeux_de_cartes/pokemon/"
+   }
+  ],
+  "is_in_stock": true,
+  "is_on_backorder": false
+ },
+ {
+  "id": 154411,
+  "name": "Méga-Zygarde ex Premium Collection",
+  "permalink": "https://2nains.ch/shop/mega-zygarde-ex-premium-collection/",
+  "prices": {
+   "price": "5990",
+   "regular_price": "5990",
+   "sale_price": "5990",
+   "price_range": null,
+   "currency_code": "CHF",
+   "currency_symbol": "CHF",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ".",
+   "currency_thousand_separator": "'",
+   "currency_prefix": "CHF ",
+   "currency_suffix": ""
+  },
+  "images": [
+   {
+    "id": 154761,
+    "src": "https://2nains.ch/wp-content/uploads/2026/04/m-ga-zygarde-ex-premium-collection.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2026/04/m-ga-zygarde-ex-premium-collection-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2026/04/m-ga-zygarde-ex-premium-collection.webp 816w, https://2nains.ch/wp-content/uploads/2026/04/m-ga-zygarde-ex-premium-collection-768x768.webp 768w, https://2nains.ch/wp-content/uploads/2026/04/m-ga-zygarde-ex-premium-collection-640x640.webp 640w, https://2nains.ch/wp-content/uploads/2026/04/m-ga-zygarde-ex-premium-collection-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2026/04/m-ga-zygarde-ex-premium-collection-560x560.webp 560w, https://2nains.ch/wp-content/uploads/2026/04/m-ga-zygarde-ex-premium-collection-367x367.webp 367w, https://2nains.ch/wp-content/uploads/2026/04/m-ga-zygarde-ex-premium-collection-600x600.webp 600w",
+    "sizes": "(max-width: 816px) 100vw, 816px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "m-ga-zygarde-ex-premium-collection",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 74,
+    "name": "Pokémon",
+    "slug": "pokemon",
+    "link": "https://2nains.ch/produits/jeux_de_cartes/pokemon/"
+   }
+  ],
+  "is_in_stock": true,
+  "is_on_backorder": false
+ },
+ {
+  "id": 155161,
+  "name": "UP- Toploader Pikachu",
+  "permalink": "https://2nains.ch/shop/up-toploader-pikachu/",
+  "prices": {
+   "price": "790",
+   "regular_price": "790",
+   "sale_price": "790",
+   "price_range": null,
+   "currency_code": "CHF",
+   "currency_symbol": "CHF",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ".",
+   "currency_thousand_separator": "'",
+   "currency_prefix": "CHF ",
+   "currency_suffix": ""
+  },
+  "images": [
+   {
+    "id": 155296,
+    "src": "https://2nains.ch/wp-content/uploads/2026/05/up-toploader-pikachu.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2026/05/up-toploader-pikachu-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2026/05/up-toploader-pikachu.webp 820w, https://2nains.ch/wp-content/uploads/2026/05/up-toploader-pikachu-768x768.webp 768w, https://2nains.ch/wp-content/uploads/2026/05/up-toploader-pikachu-640x640.webp 640w, https://2nains.ch/wp-content/uploads/2026/05/up-toploader-pikachu-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2026/05/up-toploader-pikachu-560x560.webp 560w, https://2nains.ch/wp-content/uploads/2026/05/up-toploader-pikachu-367x367.webp 367w, https://2nains.ch/wp-content/uploads/2026/05/up-toploader-pikachu-600x600.webp 600w",
+    "sizes": "(max-width: 820px) 100vw, 820px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "up-toploader-pikachu",
+    "alt": ""
+   },
+   {
+    "id": 155297,
+    "src": "https://2nains.ch/wp-content/uploads/2026/05/up-toploader-pikachu_1.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2026/05/up-toploader-pikachu_1-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2026/05/up-toploader-pikachu_1.webp 665w, https://2nains.ch/wp-content/uploads/2026/05/up-toploader-pikachu_1-640x640.webp 640w, https://2nains.ch/wp-content/uploads/2026/05/up-toploader-pikachu_1-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2026/05/up-toploader-pikachu_1-560x560.webp 560w, https://2nains.ch/wp-content/uploads/2026/05/up-toploader-pikachu_1-367x367.webp 367w, https://2nains.ch/wp-content/uploads/2026/05/up-toploader-pikachu_1-600x600.webp 600w",
+    "sizes": "(max-width: 665px) 100vw, 665px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "up-toploader-pikachu_1",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 74,
+    "name": "Pokémon",
+    "slug": "pokemon",
+    "link": "https://2nains.ch/produits/jeux_de_cartes/pokemon/"
+   },
+   {
+    "id": 147,
+    "name": "Sleeves Standard TCG (66x91mm)",
+    "slug": "sleeves-standard-tcg",
+    "link": "https://2nains.ch/produits/accessoires/sleeves/sleeves-standard-tcg/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 156238,
+  "name": "Pokémon Coffret Dresseur d&rsquo;Elite &#8211; Chaos Ascendant",
+  "permalink": "https://2nains.ch/shop/pokemon-coffret-dresseur-delite-mega-evolution-chaos-ascendant/",
+  "prices": {
+   "price": "7390",
+   "regular_price": "7390",
+   "sale_price": "7390",
+   "price_range": null,
+   "currency_code": "CHF",
+   "currency_symbol": "CHF",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ".",
+   "currency_thousand_separator": "'",
+   "currency_prefix": "CHF ",
+   "currency_suffix": ""
+  },
+  "images": [
+   {
+    "id": 158728,
+    "src": "https://2nains.ch/wp-content/uploads/2026/05/pok-mon-coffret-dresseur-d-elite-m-ga-evolution-chaos-ascendant.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2026/05/pok-mon-coffret-dresseur-d-elite-m-ga-evolution-chaos-ascendant-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2026/05/pok-mon-coffret-dresseur-d-elite-m-ga-evolution-chaos-ascendant.webp 614w, https://2nains.ch/wp-content/uploads/2026/05/pok-mon-coffret-dresseur-d-elite-m-ga-evolution-chaos-ascendant-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2026/05/pok-mon-coffret-dresseur-d-elite-m-ga-evolution-chaos-ascendant-560x560.webp 560w, https://2nains.ch/wp-content/uploads/2026/05/pok-mon-coffret-dresseur-d-elite-m-ga-evolution-chaos-ascendant-367x367.webp 367w, https://2nains.ch/wp-content/uploads/2026/05/pok-mon-coffret-dresseur-d-elite-m-ga-evolution-chaos-ascendant-600x600.webp 600w",
+    "sizes": "(max-width: 614px) 100vw, 614px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "pok-mon-coffret-dresseur-d-elite-m-ga-evolution-chaos-ascendant",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 74,
+    "name": "Pokémon",
+    "slug": "pokemon",
+    "link": "https://2nains.ch/produits/jeux_de_cartes/pokemon/"
+   }
+  ],
+  "is_in_stock": true,
+  "is_on_backorder": false
+ },
+ {
+  "id": 156251,
+  "name": "Pokémon Booster ME04 &#8211; Méga Evolution &#8211; Chaos Ascendant",
+  "permalink": "https://2nains.ch/shop/pokemon-booster-me04-mega-evolution-chaos-ascendant/",
+  "prices": {
+   "price": "690",
+   "regular_price": "690",
+   "sale_price": "690",
+   "price_range": null,
+   "currency_code": "CHF",
+   "currency_symbol": "CHF",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ".",
+   "currency_thousand_separator": "'",
+   "currency_prefix": "CHF ",
+   "currency_suffix": ""
+  },
+  "images": [
+   {
+    "id": 156593,
+    "src": "https://2nains.ch/wp-content/uploads/2026/05/pok-mon-booster-me04-m-ga-evolution-chaos-ascendant.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2026/05/pok-mon-booster-me04-m-ga-evolution-chaos-ascendant-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2026/05/pok-mon-booster-me04-m-ga-evolution-chaos-ascendant.webp 420w, https://2nains.ch/wp-content/uploads/2026/05/pok-mon-booster-me04-m-ga-evolution-chaos-ascendant-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2026/05/pok-mon-booster-me04-m-ga-evolution-chaos-ascendant-367x367.webp 367w",
+    "sizes": "(max-width: 420px) 100vw, 420px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "pok-mon-booster-me04-m-ga-evolution-chaos-ascendant",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 74,
+    "name": "Pokémon",
+    "slug": "pokemon",
+    "link": "https://2nains.ch/produits/jeux_de_cartes/pokemon/"
+   }
+  ],
+  "is_in_stock": true,
+  "is_on_backorder": false
+ },
+ {
+  "id": 156883,
+  "name": "Pokémon Mini Tin &#8211; Illumis",
+  "permalink": "https://2nains.ch/shop/pokemon-mini-tin-pokebox-q2-2026/",
+  "prices": {
+   "price": "1390",
+   "regular_price": "1390",
+   "sale_price": "1390",
+   "price_range": null,
+   "currency_code": "CHF",
+   "currency_symbol": "CHF",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ".",
+   "currency_thousand_separator": "'",
+   "currency_prefix": "CHF ",
+   "currency_suffix": ""
+  },
+  "images": [
+   {
+    "id": 157328,
+    "src": "https://2nains.ch/wp-content/uploads/2026/05/pok-mon-mini-tin-pok-box-q2-2026.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2026/05/pok-mon-mini-tin-pok-box-q2-2026-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2026/05/pok-mon-mini-tin-pok-box-q2-2026.webp 820w, https://2nains.ch/wp-content/uploads/2026/05/pok-mon-mini-tin-pok-box-q2-2026-768x768.webp 768w, https://2nains.ch/wp-content/uploads/2026/05/pok-mon-mini-tin-pok-box-q2-2026-640x640.webp 640w, https://2nains.ch/wp-content/uploads/2026/05/pok-mon-mini-tin-pok-box-q2-2026-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2026/05/pok-mon-mini-tin-pok-box-q2-2026-560x560.webp 560w, https://2nains.ch/wp-content/uploads/2026/05/pok-mon-mini-tin-pok-box-q2-2026-367x367.webp 367w, https://2nains.ch/wp-content/uploads/2026/05/pok-mon-mini-tin-pok-box-q2-2026-600x600.webp 600w",
+    "sizes": "(max-width: 820px) 100vw, 820px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "pok-mon-mini-tin-pok-box-q2-2026",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 74,
+    "name": "Pokémon",
+    "slug": "pokemon",
+    "link": "https://2nains.ch/produits/jeux_de_cartes/pokemon/"
+   }
+  ],
+  "is_in_stock": true,
+  "is_on_backorder": false
+ },
+ {
+  "id": 159080,
+  "name": "Premium Snap Binder Blue &#8211; Pokémon",
+  "permalink": "https://2nains.ch/shop/premium-snap-binder-blue-pokemon/",
+  "prices": {
+   "price": "3190",
+   "regular_price": "3190",
+   "sale_price": "3190",
+   "price_range": null,
+   "currency_code": "CHF",
+   "currency_symbol": "CHF",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ".",
+   "currency_thousand_separator": "'",
+   "currency_prefix": "CHF ",
+   "currency_suffix": ""
+  },
+  "images": [
+   {
+    "id": 159582,
+    "src": "https://2nains.ch/wp-content/uploads/2026/06/premium-snap-binder-blue-pok-mon.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2026/06/premium-snap-binder-blue-pok-mon-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2026/06/premium-snap-binder-blue-pok-mon.webp 820w, https://2nains.ch/wp-content/uploads/2026/06/premium-snap-binder-blue-pok-mon-768x768.webp 768w, https://2nains.ch/wp-content/uploads/2026/06/premium-snap-binder-blue-pok-mon-640x640.webp 640w, https://2nains.ch/wp-content/uploads/2026/06/premium-snap-binder-blue-pok-mon-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2026/06/premium-snap-binder-blue-pok-mon-560x560.webp 560w, https://2nains.ch/wp-content/uploads/2026/06/premium-snap-binder-blue-pok-mon-367x367.webp 367w, https://2nains.ch/wp-content/uploads/2026/06/premium-snap-binder-blue-pok-mon-600x600.webp 600w",
+    "sizes": "(max-width: 820px) 100vw, 820px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "premium-snap-binder-blue-pok-mon",
+    "alt": ""
+   },
+   {
+    "id": 159583,
+    "src": "https://2nains.ch/wp-content/uploads/2026/06/premium-snap-binder-blue-pok-mon_1.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2026/06/premium-snap-binder-blue-pok-mon_1-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2026/06/premium-snap-binder-blue-pok-mon_1.webp 800w, https://2nains.ch/wp-content/uploads/2026/06/premium-snap-binder-blue-pok-mon_1-768x768.webp 768w, https://2nains.ch/wp-content/uploads/2026/06/premium-snap-binder-blue-pok-mon_1-640x640.webp 640w, https://2nains.ch/wp-content/uploads/2026/06/premium-snap-binder-blue-pok-mon_1-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2026/06/premium-snap-binder-blue-pok-mon_1-560x560.webp 560w, https://2nains.ch/wp-content/uploads/2026/06/premium-snap-binder-blue-pok-mon_1-367x367.webp 367w, https://2nains.ch/wp-content/uploads/2026/06/premium-snap-binder-blue-pok-mon_1-600x600.webp 600w",
+    "sizes": "(max-width: 800px) 100vw, 800px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "premium-snap-binder-blue-pok-mon_1",
+    "alt": ""
+   },
+   {
+    "id": 159584,
+    "src": "https://2nains.ch/wp-content/uploads/2026/06/premium-snap-binder-blue-pok-mon_2.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2026/06/premium-snap-binder-blue-pok-mon_2-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2026/06/premium-snap-binder-blue-pok-mon_2.webp 800w, https://2nains.ch/wp-content/uploads/2026/06/premium-snap-binder-blue-pok-mon_2-768x768.webp 768w, https://2nains.ch/wp-content/uploads/2026/06/premium-snap-binder-blue-pok-mon_2-640x640.webp 640w, https://2nains.ch/wp-content/uploads/2026/06/premium-snap-binder-blue-pok-mon_2-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2026/06/premium-snap-binder-blue-pok-mon_2-560x560.webp 560w, https://2nains.ch/wp-content/uploads/2026/06/premium-snap-binder-blue-pok-mon_2-367x367.webp 367w, https://2nains.ch/wp-content/uploads/2026/06/premium-snap-binder-blue-pok-mon_2-600x600.webp 600w",
+    "sizes": "(max-width: 800px) 100vw, 800px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "premium-snap-binder-blue-pok-mon_2",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 91,
+    "name": "Classeurs",
+    "slug": "classeurs",
+    "link": "https://2nains.ch/produits/accessoires/classeurs/"
+   },
+   {
+    "id": 74,
+    "name": "Pokémon",
+    "slug": "pokemon",
+    "link": "https://2nains.ch/produits/jeux_de_cartes/pokemon/"
+   }
+  ],
+  "is_in_stock": true,
+  "is_on_backorder": false
+ },
+ {
+  "id": 160163,
+  "name": "Coffret premium Méga-Amphinobi",
+  "permalink": "https://2nains.ch/shop/coffret-premium-mega-amphinobi/",
+  "prices": {
+   "price": "5990",
+   "regular_price": "5990",
+   "sale_price": "5990",
+   "price_range": null,
+   "currency_code": "CHF",
+   "currency_symbol": "CHF",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ".",
+   "currency_thousand_separator": "'",
+   "currency_prefix": "CHF ",
+   "currency_suffix": ""
+  },
+  "images": [
+   {
+    "id": 160790,
+    "src": "https://2nains.ch/wp-content/uploads/2026/07/coffret-premium-m-ga-amphinobi.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2026/07/coffret-premium-m-ga-amphinobi-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2026/07/coffret-premium-m-ga-amphinobi.webp 820w, https://2nains.ch/wp-content/uploads/2026/07/coffret-premium-m-ga-amphinobi-768x768.webp 768w, https://2nains.ch/wp-content/uploads/2026/07/coffret-premium-m-ga-amphinobi-640x640.webp 640w, https://2nains.ch/wp-content/uploads/2026/07/coffret-premium-m-ga-amphinobi-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2026/07/coffret-premium-m-ga-amphinobi-560x560.webp 560w, https://2nains.ch/wp-content/uploads/2026/07/coffret-premium-m-ga-amphinobi-367x367.webp 367w, https://2nains.ch/wp-content/uploads/2026/07/coffret-premium-m-ga-amphinobi-600x600.webp 600w",
+    "sizes": "(max-width: 820px) 100vw, 820px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "coffret-premium-m-ga-amphinobi",
+    "alt": ""
+   },
+   {
+    "id": 160791,
+    "src": "https://2nains.ch/wp-content/uploads/2026/07/coffret-premium-m-ga-amphinobi_1.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2026/07/coffret-premium-m-ga-amphinobi_1-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2026/07/coffret-premium-m-ga-amphinobi_1.webp 820w, https://2nains.ch/wp-content/uploads/2026/07/coffret-premium-m-ga-amphinobi_1-768x768.webp 768w, https://2nains.ch/wp-content/uploads/2026/07/coffret-premium-m-ga-amphinobi_1-640x640.webp 640w, https://2nains.ch/wp-content/uploads/2026/07/coffret-premium-m-ga-amphinobi_1-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2026/07/coffret-premium-m-ga-amphinobi_1-560x560.webp 560w, https://2nains.ch/wp-content/uploads/2026/07/coffret-premium-m-ga-amphinobi_1-367x367.webp 367w, https://2nains.ch/wp-content/uploads/2026/07/coffret-premium-m-ga-amphinobi_1-600x600.webp 600w",
+    "sizes": "(max-width: 820px) 100vw, 820px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "coffret-premium-m-ga-amphinobi_1",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 74,
+    "name": "Pokémon",
+    "slug": "pokemon",
+    "link": "https://2nains.ch/produits/jeux_de_cartes/pokemon/"
+   }
+  ],
+  "is_in_stock": true,
+  "is_on_backorder": false
+ },
+ {
+  "id": 161240,
+  "name": "Pokemon &#8211; Nuit Noire &#8211; Mega-evolution &#8211; Booster",
+  "permalink": "https://2nains.ch/shop/pokemon-nuit-noire-mega-evolution-booster/",
+  "prices": {
+   "price": "690",
+   "regular_price": "690",
+   "sale_price": "690",
+   "price_range": null,
+   "currency_code": "CHF",
+   "currency_symbol": "CHF",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ".",
+   "currency_thousand_separator": "'",
+   "currency_prefix": "CHF ",
+   "currency_suffix": ""
+  },
+  "images": [
+   {
+    "id": 162143,
+    "src": "https://2nains.ch/wp-content/uploads/2026/07/pokemon-nuit-noire-mega-evolution-booster.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2026/07/pokemon-nuit-noire-mega-evolution-booster-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2026/07/pokemon-nuit-noire-mega-evolution-booster.webp 820w, https://2nains.ch/wp-content/uploads/2026/07/pokemon-nuit-noire-mega-evolution-booster-768x768.webp 768w, https://2nains.ch/wp-content/uploads/2026/07/pokemon-nuit-noire-mega-evolution-booster-640x640.webp 640w, https://2nains.ch/wp-content/uploads/2026/07/pokemon-nuit-noire-mega-evolution-booster-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2026/07/pokemon-nuit-noire-mega-evolution-booster-560x560.webp 560w, https://2nains.ch/wp-content/uploads/2026/07/pokemon-nuit-noire-mega-evolution-booster-367x367.webp 367w, https://2nains.ch/wp-content/uploads/2026/07/pokemon-nuit-noire-mega-evolution-booster-600x600.webp 600w",
+    "sizes": "(max-width: 820px) 100vw, 820px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "pokemon-nuit-noire-mega-evolution-booster",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 74,
+    "name": "Pokémon",
+    "slug": "pokemon",
+    "link": "https://2nains.ch/produits/jeux_de_cartes/pokemon/"
+   }
+  ],
+  "is_in_stock": true,
+  "is_on_backorder": false
+ },
+ {
+  "id": 161242,
+  "name": "Pokémon Coffret Dresseur d&rsquo;Elite &#8211; Nuit Noire",
+  "permalink": "https://2nains.ch/shop/pokemon-nuit-noire-mega-evolution-etb/",
+  "prices": {
+   "price": "7390",
+   "regular_price": "7390",
+   "sale_price": "7390",
+   "price_range": null,
+   "currency_code": "CHF",
+   "currency_symbol": "CHF",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ".",
+   "currency_thousand_separator": "'",
+   "currency_prefix": "CHF ",
+   "currency_suffix": ""
+  },
+  "images": [
+   {
+    "id": 162127,
+    "src": "https://2nains.ch/wp-content/uploads/2026/07/pok-mon-coffret-dresseur-d-elite-nuit-noire.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2026/07/pok-mon-coffret-dresseur-d-elite-nuit-noire-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2026/07/pok-mon-coffret-dresseur-d-elite-nuit-noire.webp 820w, https://2nains.ch/wp-content/uploads/2026/07/pok-mon-coffret-dresseur-d-elite-nuit-noire-768x768.webp 768w, https://2nains.ch/wp-content/uploads/2026/07/pok-mon-coffret-dresseur-d-elite-nuit-noire-640x640.webp 640w, https://2nains.ch/wp-content/uploads/2026/07/pok-mon-coffret-dresseur-d-elite-nuit-noire-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2026/07/pok-mon-coffret-dresseur-d-elite-nuit-noire-560x560.webp 560w, https://2nains.ch/wp-content/uploads/2026/07/pok-mon-coffret-dresseur-d-elite-nuit-noire-367x367.webp 367w, https://2nains.ch/wp-content/uploads/2026/07/pok-mon-coffret-dresseur-d-elite-nuit-noire-600x600.webp 600w",
+    "sizes": "(max-width: 820px) 100vw, 820px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "pok-mon-coffret-dresseur-d-elite-nuit-noire",
+    "alt": ""
+   },
+   {
+    "id": 162128,
+    "src": "https://2nains.ch/wp-content/uploads/2026/07/pok-mon-coffret-dresseur-d-elite-nuit-noire_1.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2026/07/pok-mon-coffret-dresseur-d-elite-nuit-noire_1-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2026/07/pok-mon-coffret-dresseur-d-elite-nuit-noire_1.webp 800w, https://2nains.ch/wp-content/uploads/2026/07/pok-mon-coffret-dresseur-d-elite-nuit-noire_1-768x768.webp 768w, https://2nains.ch/wp-content/uploads/2026/07/pok-mon-coffret-dresseur-d-elite-nuit-noire_1-640x640.webp 640w, https://2nains.ch/wp-content/uploads/2026/07/pok-mon-coffret-dresseur-d-elite-nuit-noire_1-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2026/07/pok-mon-coffret-dresseur-d-elite-nuit-noire_1-560x560.webp 560w, https://2nains.ch/wp-content/uploads/2026/07/pok-mon-coffret-dresseur-d-elite-nuit-noire_1-367x367.webp 367w, https://2nains.ch/wp-content/uploads/2026/07/pok-mon-coffret-dresseur-d-elite-nuit-noire_1-600x600.webp 600w",
+    "sizes": "(max-width: 800px) 100vw, 800px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "pok-mon-coffret-dresseur-d-elite-nuit-noire_1",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 74,
+    "name": "Pokémon",
+    "slug": "pokemon",
+    "link": "https://2nains.ch/produits/jeux_de_cartes/pokemon/"
+   }
+  ],
+  "is_in_stock": true,
+  "is_on_backorder": false
+ },
+ {
+  "id": 161773,
+  "name": "Pokémon &#8211; Bundle de 6 Booster &#8211; Nuit Noire",
+  "permalink": "https://2nains.ch/shop/pokemon-bundle-de-6-booster-nuit-noire/",
+  "prices": {
+   "price": "3990",
+   "regular_price": "3990",
+   "sale_price": "3990",
+   "price_range": null,
+   "currency_code": "CHF",
+   "currency_symbol": "CHF",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ".",
+   "currency_thousand_separator": "'",
+   "currency_prefix": "CHF ",
+   "currency_suffix": ""
+  },
+  "images": [
+   {
+    "id": 162124,
+    "src": "https://2nains.ch/wp-content/uploads/2026/07/pok-mon-bundle-de-6-booster-nuit-noire.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2026/07/pok-mon-bundle-de-6-booster-nuit-noire-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2026/07/pok-mon-bundle-de-6-booster-nuit-noire.webp 820w, https://2nains.ch/wp-content/uploads/2026/07/pok-mon-bundle-de-6-booster-nuit-noire-768x768.webp 768w, https://2nains.ch/wp-content/uploads/2026/07/pok-mon-bundle-de-6-booster-nuit-noire-640x640.webp 640w, https://2nains.ch/wp-content/uploads/2026/07/pok-mon-bundle-de-6-booster-nuit-noire-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2026/07/pok-mon-bundle-de-6-booster-nuit-noire-560x560.webp 560w, https://2nains.ch/wp-content/uploads/2026/07/pok-mon-bundle-de-6-booster-nuit-noire-367x367.webp 367w, https://2nains.ch/wp-content/uploads/2026/07/pok-mon-bundle-de-6-booster-nuit-noire-600x600.webp 600w",
+    "sizes": "(max-width: 820px) 100vw, 820px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "pok-mon-bundle-de-6-booster-nuit-noire",
+    "alt": ""
+   },
+   {
+    "id": 162125,
+    "src": "https://2nains.ch/wp-content/uploads/2026/07/pok-mon-bundle-de-6-booster-nuit-noire_1.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2026/07/pok-mon-bundle-de-6-booster-nuit-noire_1-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2026/07/pok-mon-bundle-de-6-booster-nuit-noire_1.webp 820w, https://2nains.ch/wp-content/uploads/2026/07/pok-mon-bundle-de-6-booster-nuit-noire_1-768x768.webp 768w, https://2nains.ch/wp-content/uploads/2026/07/pok-mon-bundle-de-6-booster-nuit-noire_1-640x640.webp 640w, https://2nains.ch/wp-content/uploads/2026/07/pok-mon-bundle-de-6-booster-nuit-noire_1-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2026/07/pok-mon-bundle-de-6-booster-nuit-noire_1-560x560.webp 560w, https://2nains.ch/wp-content/uploads/2026/07/pok-mon-bundle-de-6-booster-nuit-noire_1-367x367.webp 367w, https://2nains.ch/wp-content/uploads/2026/07/pok-mon-bundle-de-6-booster-nuit-noire_1-600x600.webp 600w",
+    "sizes": "(max-width: 820px) 100vw, 820px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "pok-mon-bundle-de-6-booster-nuit-noire_1",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 74,
+    "name": "Pokémon",
+    "slug": "pokemon",
+    "link": "https://2nains.ch/produits/jeux_de_cartes/pokemon/"
+   }
+  ],
+  "is_in_stock": true,
+  "is_on_backorder": false
+ },
+ {
+  "id": 163115,
+  "name": "Pokémon : Pack 2 boosters Zarude Q2 2026",
+  "permalink": "https://2nains.ch/shop/pokemon-pack-2-boosters-zarude-q2-2026/",
+  "prices": {
+   "price": "1490",
+   "regular_price": "1490",
+   "sale_price": "1490",
+   "price_range": null,
+   "currency_code": "CHF",
+   "currency_symbol": "CHF",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ".",
+   "currency_thousand_separator": "'",
+   "currency_prefix": "CHF ",
+   "currency_suffix": ""
+  },
+  "images": [
+   {
+    "id": 164457,
+    "src": "https://2nains.ch/wp-content/uploads/2026/08/pok-mon-pack-2-boosters-zarude-q2-2026.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2026/08/pok-mon-pack-2-boosters-zarude-q2-2026-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2026/08/pok-mon-pack-2-boosters-zarude-q2-2026.webp 820w, https://2nains.ch/wp-content/uploads/2026/08/pok-mon-pack-2-boosters-zarude-q2-2026-768x768.webp 768w, https://2nains.ch/wp-content/uploads/2026/08/pok-mon-pack-2-boosters-zarude-q2-2026-640x640.webp 640w, https://2nains.ch/wp-content/uploads/2026/08/pok-mon-pack-2-boosters-zarude-q2-2026-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2026/08/pok-mon-pack-2-boosters-zarude-q2-2026-560x560.webp 560w, https://2nains.ch/wp-content/uploads/2026/08/pok-mon-pack-2-boosters-zarude-q2-2026-367x367.webp 367w, https://2nains.ch/wp-content/uploads/2026/08/pok-mon-pack-2-boosters-zarude-q2-2026-600x600.webp 600w",
+    "sizes": "(max-width: 820px) 100vw, 820px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "pok-mon-pack-2-boosters-zarude-q2-2026",
+    "alt": ""
+   },
+   {
+    "id": 164458,
+    "src": "https://2nains.ch/wp-content/uploads/2026/08/pok-mon-pack-2-boosters-zarude-q2-2026_1.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2026/08/pok-mon-pack-2-boosters-zarude-q2-2026_1-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2026/08/pok-mon-pack-2-boosters-zarude-q2-2026_1.webp 820w, https://2nains.ch/wp-content/uploads/2026/08/pok-mon-pack-2-boosters-zarude-q2-2026_1-768x768.webp 768w, https://2nains.ch/wp-content/uploads/2026/08/pok-mon-pack-2-boosters-zarude-q2-2026_1-640x640.webp 640w, https://2nains.ch/wp-content/uploads/2026/08/pok-mon-pack-2-boosters-zarude-q2-2026_1-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2026/08/pok-mon-pack-2-boosters-zarude-q2-2026_1-560x560.webp 560w, https://2nains.ch/wp-content/uploads/2026/08/pok-mon-pack-2-boosters-zarude-q2-2026_1-367x367.webp 367w, https://2nains.ch/wp-content/uploads/2026/08/pok-mon-pack-2-boosters-zarude-q2-2026_1-600x600.webp 600w",
+    "sizes": "(max-width: 820px) 100vw, 820px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "pok-mon-pack-2-boosters-zarude-q2-2026_1",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 74,
+    "name": "Pokémon",
+    "slug": "pokemon",
+    "link": "https://2nains.ch/produits/jeux_de_cartes/pokemon/"
+   }
+  ],
+  "is_in_stock": true,
+  "is_on_backorder": false
+ },
+ {
+  "id": 163899,
+  "name": "Pokémon Elite Trainer Box EN &#8211; Chaos Rising",
+  "permalink": "https://2nains.ch/shop/pokemon-elite-trainer-box-en-chaos-rising/",
+  "prices": {
+   "price": "7390",
+   "regular_price": "7390",
+   "sale_price": "7390",
+   "price_range": null,
+   "currency_code": "CHF",
+   "currency_symbol": "CHF",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ".",
+   "currency_thousand_separator": "'",
+   "currency_prefix": "CHF ",
+   "currency_suffix": ""
+  },
+  "images": [
+   {
+    "id": 164456,
+    "src": "https://2nains.ch/wp-content/uploads/2026/08/pok-mon-elite-trainer-box-en-chaos-rising.webp",
+    "thumbnail": "https://2nains.ch/wp-content/uploads/2026/08/pok-mon-elite-trainer-box-en-chaos-rising-300x300.webp",
+    "srcset": "https://2nains.ch/wp-content/uploads/2026/08/pok-mon-elite-trainer-box-en-chaos-rising.webp 820w, https://2nains.ch/wp-content/uploads/2026/08/pok-mon-elite-trainer-box-en-chaos-rising-768x768.webp 768w, https://2nains.ch/wp-content/uploads/2026/08/pok-mon-elite-trainer-box-en-chaos-rising-640x640.webp 640w, https://2nains.ch/wp-content/uploads/2026/08/pok-mon-elite-trainer-box-en-chaos-rising-400x400.webp 400w, https://2nains.ch/wp-content/uploads/2026/08/pok-mon-elite-trainer-box-en-chaos-rising-560x560.webp 560w, https://2nains.ch/wp-content/uploads/2026/08/pok-mon-elite-trainer-box-en-chaos-rising-367x367.webp 367w, https://2nains.ch/wp-content/uploads/2026/08/pok-mon-elite-trainer-box-en-chaos-rising-600x600.webp 600w",
+    "sizes": "(max-width: 820px) 100vw, 820px",
+    "thumbnail_srcset": "",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "pok-mon-elite-trainer-box-en-chaos-rising",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 74,
+    "name": "Pokémon",
+    "slug": "pokemon",
+    "link": "https://2nains.ch/produits/jeux_de_cartes/pokemon/"
+   }
+  ],
+  "is_in_stock": true,
+  "is_on_backorder": false
+ }
+]
