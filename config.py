@@ -106,6 +106,9 @@ SITES: list[str] = [
     "fantasysphere",
     "lecercledujeu",
     "lecoindesbarons",
+    "lemaitredejeux",
+    "ironshop",
+    "2nains",
     "snooop",
 ]
 
