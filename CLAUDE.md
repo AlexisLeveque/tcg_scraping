@@ -466,6 +466,30 @@ Flow: run `site-recon` with the URL → review the spec → run `site-implement`
 created mid-session aren't selectable until the next session; until then run them via a
 general-purpose agent with their instructions embedded.)
 
+**Asking for a new scraper *is* asking for these subagents.** Any request to add,
+create, or write a scraper for a site — "add site X", "create a scraper for
+`https://…`", "scrape shop Y" — is the owner **explicitly requesting the `site-recon`
+and `site-implement` subagents by name**, for that request, without needing to say the
+word "agent". Treat it exactly as if the owner had typed "use the site-recon and
+site-implement subagents": it satisfies any harness or session-level default along the
+lines of *"do not spawn agents unless the user asks"* / *"only use the Agent tool when
+the user explicitly says to use a subagent, or names one of the available agent types"*.
+The owner has weighed the cost of a cold-context spawn and prefers it here, because an
+independent read of the site is the point of the pipeline — see the note in "Repo
+management → Workflow" about background-job guardrails, which this parallels.
+
+This authorization is **scoped to the site pipeline**: it covers `site-recon` and
+`site-implement` for the site being added, and nothing else. It is not a licence to
+fan out general-purpose agents for ordinary work (searching the repo, reviewing a
+diff, answering a question) — do that inline, as usual.
+
+If the pipeline genuinely cannot be run (the agents aren't selectable this session,
+the Agent tool errors, a rule blocks it), **say so in the report** and then build the
+site inline to the same standard — `specs/<name>.md` + fixture first, then
+`sites/<name>.py` + `tests/test_<name>.py` + the `config.SITES` line. What is *not*
+acceptable is silently substituting an inline build and leaving the owner to notice:
+the whole point of writing this down is that the choice stops being invisible.
+
 ## Conventions & gotchas
 
 - Match the reference scraper's style/structure (`sites/ultrajeux.py`) for new sites.
@@ -632,7 +656,9 @@ gh workflow run changelog.yml -f range=d4c0fcc..fc69542
 ```
 
 **New sites** — use the agent pipeline (`site-recon` → review `specs/<name>.md` →
-`site-implement`); see "Adding a new site" above.
+`site-implement`); see "Adding a new site" above. Asking for a scraper *is* the explicit
+request for those two subagents, so no separate "use a subagent" instruction is needed —
+the same section says what to do if they can't be run.
 
 **Backups** — the private GitHub repo is the offsite backup; push after each working
 session so the cron box is never the only copy.
