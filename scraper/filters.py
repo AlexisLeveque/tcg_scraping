@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from functools import lru_cache
 
 from .models import Game, Product
 
@@ -48,6 +49,31 @@ def detect_game(text: str, game_keywords: dict[Game, list[str]]) -> Game:
     return Game.OTHER
 
 
+@lru_cache(maxsize=None)
+def _exclusion_pattern(keyword: str) -> re.Pattern[str]:
+    """Compile an exclusion keyword into a word-boundary matcher.
+
+    Anchors the match at a word boundary (leading ``\\b``) so a short keyword
+    can't fire from inside a longer, unrelated word, while leaving the trailing
+    side open so plurals and suffixes still match ("event" -> "events",
+    "tournoi" -> "tournois"). Same construction — and same reasoning — as
+    :func:`scraper.deals._keyword_pattern`.
+
+    A plain substring test made ``EXCLUDE_KEYWORDS = ["event", ...]`` reject
+    every product whose accent-stripped text contains "event" *anywhere*, and
+    French puts it inside two words this project cares about a great deal:
+    "pr(event)e" and "r(event)e". A shop that titles its pre-sales "… -
+    PRÉVENTE" (ironshop.fr does) therefore had exactly its pre-orders dropped
+    — silently, since an untracked product leaves no trace anywhere.
+
+    Only the *exclusion* side is anchored. The inclusion keywords are matched
+    as before: they are long, unambiguous game names ("one piece", "pokemon"),
+    and a false negative there costs a missed alert.
+    """
+    tokens = normalize(keyword).split()
+    return re.compile(r"\b" + r"\W+".join(re.escape(t) for t in tokens))
+
+
 def is_target(
     product: Product,
     keywords: list[str],
@@ -55,7 +81,7 @@ def is_target(
 ) -> bool:
     """True if the product matches a tracked keyword and no excluded one."""
     text = normalize(f"{product.name} {product.category}")
-    if any(normalize(kw) in text for kw in exclude_keywords):
+    if any(_exclusion_pattern(kw).search(text) for kw in exclude_keywords):
         return False
     return any(normalize(kw) in text for kw in keywords)
 
