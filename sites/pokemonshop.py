@@ -41,7 +41,11 @@ from collections.abc import Iterable
 from scraper.base import BaseScraper
 from scraper.models import Availability, Product
 from scraper.registry import register
-from scraper.shopify import iter_collection_products, parse_common_fields
+from scraper.shopify import (
+    cheapest_orderable_price,
+    iter_collection_products,
+    parse_common_fields,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -50,31 +54,6 @@ MAX_PAGES = 3  # headroom; today's 242-product catalogue needs just 1 page
 # "Préco"/"Précommande" in the title is this site's only signal that a listing
 # is a pre-order rather than an ordinary release — see specs/pokemonshop.md.
 PRECO_RE = re.compile(r"pr[ée]co(?:mmande)?", re.IGNORECASE)
-
-
-def _cheapest_price(variants: list[dict], available: bool) -> str | None:
-    """Cheapest orderable variant price, formatted as ``"74.90 €"``.
-
-    Only orderable variants are considered while any exist, so the alert always
-    quotes a price you can actually pay. When nothing is orderable the cheapest
-    listed price is the useful preview. A non-positive Shopify placeholder
-    (``"0.00"``) is treated as "no price yet" — see
-    :func:`scraper.shopify.parse_common_fields` for why passing it through
-    fires a bogus PRICE_APPEARED then a spurious drop.
-    """
-    prices = []
-    for v in variants:
-        if available and not v.get("available"):
-            continue
-        try:
-            price = float(v["price"])
-        except (KeyError, TypeError, ValueError):
-            continue
-        if price > 0:
-            prices.append(price)
-    if not prices:
-        return None
-    return f"{min(prices):.2f} €"
 
 
 @register
@@ -120,7 +99,7 @@ class PokemonShop(BaseScraper):
             id=f.id,
             name=name,
             url=f.url,
-            price=_cheapest_price(variants, available),
+            price=cheapest_orderable_price(variants),
             release=None,  # no release-date field exists anywhere in this API
             availability=self._availability(name, available),
             image_url=f.image_url,

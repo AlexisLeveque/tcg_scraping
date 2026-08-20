@@ -5,10 +5,10 @@ from urllib.parse import parse_qs, urlparse
 
 from scraper.filters import is_target
 from scraper.models import Availability, Game
+from scraper.woocommerce import PAGE_SIZE
 from sites.deuxnains import (
     LABEL_BY_GAME,
     LISTINGS,
-    PAGE_SIZE,
     PREORDER_SLUG,
     DeuxNains,
 )

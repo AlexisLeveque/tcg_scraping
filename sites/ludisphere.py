@@ -20,7 +20,6 @@ structured data and avoids CSS-selector fragility.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterable
 
 from scraper.base import BaseScraper
@@ -66,7 +65,7 @@ class Ludisphere(BaseScraper):
                 f"{self.base_url}/collections/{handle}"
                 f"/products.json?limit=250&page={page}"
             )
-            data = json.loads(self.get(url))
+            data = self.get_json(url)
             products = data.get("products", [])
             if not products:
                 break

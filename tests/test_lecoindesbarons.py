@@ -7,7 +7,8 @@ import pytest
 from scraper.filters import is_target
 from scraper.filters import is_french_product
 from scraper.models import Availability, Game
-from sites.lecoindesbarons import LISTINGS, PAGE_SIZE, LeCoinDesBarons
+from scraper.woocommerce import PAGE_SIZE
+from sites.lecoindesbarons import LISTINGS, LeCoinDesBarons
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
 # One fixture per listing, in the same order as LISTINGS — each is the verbatim
@@ -442,7 +443,8 @@ def test_a_failing_second_listing_fails_the_whole_fetch():
 
 
 def test_page_cap_raises_rather_than_truncating():
-    from sites.lecoindesbarons import LIST_URL, MAX_PAGES
+    from scraper.woocommerce import MAX_PAGES
+    from sites.lecoindesbarons import LIST_URL
 
     full = json.dumps([_product(i) for i in range(1, PAGE_SIZE + 1)])
     http = _FakeHttp({

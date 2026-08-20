@@ -9,13 +9,13 @@ TCG"``) for the core's game detection and the deal-type rules to work from.
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Iterable
 
 from scraper.base import BaseScraper
 from scraper.models import Availability, Product
 from scraper.registry import register
+from scraper.woocommerce import iter_products
 
 RELEASE_RE = re.compile(r"[Ss]ortie[^—-]*")
 
@@ -33,21 +33,21 @@ class ShopTcg(BaseScraper):
             yield from self._scrape_category(category)
 
     def _scrape_category(self, category: str) -> Iterable[Product]:
-        page = 1
-        while True:
-            resp = self.get(
-                f"{self._api}?per_page=100&category={category}&page={page}"
-            )
-            data = json.loads(resp)
-            if not data:
-                break
-            for p in data:
-                product = self._parse_product(p)
-                if product is not None:
-                    yield product
-            if len(data) < 100:
-                break
-            page += 1
+        """Paginate one game's category, guarded by the shared Store API loop.
+
+        This used to be an unbounded ``while True``: an endpoint that ignored
+        ``?page`` and kept answering a full page (WAF, edge cache) would have
+        spun requests forever and hung the run. ``iter_products`` bounds it at
+        ``MAX_PAGES`` and adds the non-JSON / non-array guards.
+        """
+        for p in iter_products(
+            self,
+            f"{self._api}?per_page={{page_size}}&category={category}&page={{page}}",
+            what=f"category {category}",
+        ):
+            product = self._parse_product(p)
+            if product is not None:
+                yield product
 
     def _parse_product(self, p: dict) -> Product | None:
         pid = str(p.get("id") or "")

@@ -244,3 +244,26 @@ def test_retry_delay_falls_back_to_the_header(monkeypatch):
         json=lambda: (_ for _ in ()).throw(ValueError("not json")),
     )
     assert discord_notify._retry_delay(nothing) == 1.0
+
+
+def test_every_registered_site_has_a_pretty_name():
+    """SITE_NAMES must cover every scraper, so no alert falls back to .title().
+
+    The fallback only reads well for a one-word name: it renders the separators
+    a scraper id may contain ("Gentlemen_Du_Jeu", "Shop-Tcg") and lowercases
+    initialisms ("Eldartcg"), and this label leads the embed's author line and
+    footer on every alert. Adding a site therefore means adding a line to
+    SITE_NAMES; this is what says so when it is forgotten.
+    """
+    from scraper.registry import all_scrapers
+
+    missing = sorted(set(all_scrapers()) - set(discord_notify.SITE_NAMES))
+    assert not missing, f"add these to SITE_NAMES: {missing}"
+
+
+def test_pretty_names_do_not_outlive_their_scraper():
+    """And the table must not accumulate names for sites that no longer exist."""
+    from scraper.registry import all_scrapers
+
+    stale = sorted(set(discord_notify.SITE_NAMES) - set(all_scrapers()))
+    assert not stale, f"remove these from SITE_NAMES: {stale}"

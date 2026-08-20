@@ -38,7 +38,6 @@ The date itself must be parsed and compared against "today" (injectable, see
 from __future__ import annotations
 
 import html
-import json
 import logging
 import re
 from collections.abc import Iterable
@@ -48,18 +47,9 @@ from scraper.base import BaseScraper
 from scraper.filters import normalize
 from scraper.models import Availability, Product
 from scraper.registry import register
+from scraper.woocommerce import iter_products, parse_common_fields
 
 logger = logging.getLogger(__name__)
-
-# The Store API's confirmed hard cap (per_page=150 returns HTTP 400); also our
-# stop signal — a short page is the last one.
-PAGE_SIZE = 100
-
-# Hard ceiling on pages per category, in case the endpoint ever ignores ?page
-# and keeps returning a full page (WAF, edge cache). All three target
-# categories fit in a single page today (15, 2, 12 products), so this is
-# generous headroom.
-MAX_PAGES = 10
 
 # Card-protector accessories mis-categorized into the sealed-product tree
 # (see specs/pokemoms.md "Excluding the 2 non-sealed accessory items").
@@ -141,46 +131,15 @@ class Pokemoms(BaseScraper):
         would discard every product already yielded, not just the failed
         page.
         """
-        for page in range(1, MAX_PAGES + 1):
-            url = (
-                f"{self.base_url}/wp-json/wc/store/v1/products"
-                f"?category={category_id}&per_page={PAGE_SIZE}&page={page}"
-            )
-            try:
-                data = json.loads(self.get(url))
-            except json.JSONDecodeError:
-                logger.warning(
-                    "[%s] non-JSON response for %s; skipping rest of category",
-                    self.name, url,
-                )
-                return
-            # A valid-JSON but non-list 200 body (e.g. a WooCommerce error
-            # object `{"code":..., "message":...}` served with status 200, or
-            # an edge/WAF error page as JSON) slips past the JSONDecodeError
-            # guard above; iterating it would hand `_parse_item` a bare string
-            # key and raise AttributeError out of the whole site fetch — the
-            # exact "discard everything already yielded" failure the guard
-            # exists to prevent. Treat it as the end of the category instead.
-            if not isinstance(data, list):
-                logger.warning(
-                    "[%s] expected a JSON array from %s, got %s; skipping rest "
-                    "of category", self.name, url, type(data).__name__,
-                )
-                return
-            if not data:
-                return
-
-            for item in data:
-                product = self._parse_item(item, game_label)
-                if product is not None:
-                    yield product
-
-            if len(data) < PAGE_SIZE:
-                return
-        logger.warning(
-            "[%s] category %s hit the %d-page cap; results may be truncated",
-            self.name, category_id, MAX_PAGES,
-        )
+        for item in iter_products(
+            self,
+            f"{self.base_url}/wp-json/wc/store/v1/products"
+            f"?category={category_id}&per_page={{page_size}}&page={{page}}",
+            what=f"category {category_id}",
+        ):
+            product = self._parse_item(item, game_label)
+            if product is not None:
+                yield product
 
     def _parse_item(self, item: dict, game_label: str) -> Product | None:
         """Parse a single WooCommerce Store API product dict.
@@ -189,56 +148,45 @@ class Pokemoms(BaseScraper):
         derived, or when the product is one of the "Protection Acrylique"
         accessories that are mis-categorized into the sealed-product tree.
         """
-        product_id = item.get("id")
-        if not product_id:
+        # Returns None without a stable id, or without a permalink — url is
+        # load-bearing (the Discord alert links to it) and an empty one would
+        # resolve to the site homepage.
+        fields = parse_common_fields(item, self)
+        if fields is None:
             return None
 
-        # `url` is a load-bearing field (the Discord alert links to it). An
-        # empty permalink would resolve via self.absolute("") to the site
-        # homepage, alerting with a link that points nowhere useful — skip the
-        # product entirely, as with a missing id. The Store API always
-        # populates permalink, so this is a defensive guard, not a live case.
-        permalink = item.get("permalink") or ""
-        if not permalink:
-            return None
-
-        categories = item.get("categories") or []
-        # Category names carry HTML entities (e.g. "Coffrets &amp; Boosters")
-        # on this site — unescape before comparing against the generic-name
-        # set, otherwise the entity-bearing form never matches its plain
-        # counterpart and umbrella categories leak through as "specific".
-        cat_names = [html.unescape(c.get("name", "")) for c in categories]
+        # Unescaped here, not taken from `fields.category`: that is the *joined*
+        # string, while the per-term comparison below needs the names apart.
+        # `fields.categories` holds the raw API dicts, so the entities this site
+        # carries ("Coffrets &amp; Boosters") must still be decoded — without
+        # that, the entity-bearing form never matches its plain counterpart in
+        # _GENERIC_CATEGORY_NAMES and umbrella categories leak through as
+        # "specific". `or ""` because a present-but-null name would otherwise
+        # raise TypeError out of fetch() and discard the whole site.
+        cat_names = [html.unescape(c.get("name") or "") for c in fields.categories]
         if set(cat_names) & _EXCLUDED_CATEGORY_NAMES:
             return None  # card-protector accessory, not sealed TCG product
 
-        name = html.unescape(item.get("name", ""))
-
-        price = None
-        minor = (item.get("prices") or {}).get("price")
-        if minor not in (None, ""):
-            price = f"{int(minor) / 100:.2f}".replace(".", ",") + " €"
+        name = fields.name
 
         is_in_stock = bool(item.get("is_in_stock"))
         is_on_backorder = bool(item.get("is_on_backorder"))
         release_text, release_date = self._release(item.get("short_description") or "")
         availability = self._availability(is_in_stock, is_on_backorder, release_date)
 
-        images = item.get("images") or []
-        image_url = images[0].get("src") if images else None
-
         specific = [n for n in cat_names if n not in _GENERIC_CATEGORY_NAMES]
         product_type = (specific or cat_names)[0] if cat_names else ""
         category = _combine_category(game_label, product_type)
 
         return Product(
-            id=str(product_id),
+            id=fields.id,
             name=name,
-            url=self.absolute(permalink),
+            url=fields.url,
             category=category,
-            price=price,
+            price=fields.price,
             release=release_text,
             availability=availability,
-            image_url=image_url,
+            image_url=fields.image_url,
         )
 
     @staticmethod

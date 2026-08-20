@@ -45,7 +45,6 @@ partial catalogue. See specs/lecercledujeu.md "Gotchas".
 from __future__ import annotations
 
 import html
-import json
 import logging
 import unicodedata
 from collections.abc import Iterable
@@ -53,17 +52,9 @@ from collections.abc import Iterable
 from scraper.base import BaseScraper
 from scraper.models import Availability, Game, Product
 from scraper.registry import register
+from scraper.woocommerce import iter_products, parse_common_fields
 
 logger = logging.getLogger(__name__)
-
-# The Store API's server-enforced cap (per_page=200 returns HTTP 400
-# rest_invalid_param); also our stop signal — a short page is the last one.
-PAGE_SIZE = 100
-
-# Hard ceiling on pages: today's combined catalogue is a single page (25
-# products, X-WP-TotalPages: 1), so this is generous headroom in case the
-# endpoint ever ignores ?page and keeps returning a full page (WAF, cache).
-MAX_PAGES = 10
 
 # The apex host, not www. — www.lecercledujeu.fr 301s here, and paying a
 # redirect on every one of ~288 daily runs buys nothing.
@@ -115,41 +106,20 @@ class LeCercleDuJeu(BaseScraper):
         This is deliberately stricter than the sibling ``lantredepo`` /
         ``all4play`` scrapers, which treat a non-JSON body as the end of
         pagination — a reading that is only safe for a site whose state does not
-        depend on the catalogue being complete.
+        depend on the catalogue being complete. ``allow_empty=False`` covers the
+        remaining case: a TCG shop with zero Pokémon *and* zero One Piece
+        products is a broken query or a cold cache, never a real catalogue.
         """
-        for page in range(1, MAX_PAGES + 1):
-            url = LIST_URL.format(page_size=PAGE_SIZE, page=page)
-            body = self.get(url)
-            try:
-                data = json.loads(body)
-            except json.JSONDecodeError as exc:
-                # A 200 that isn't JSON is a WAF challenge or a cached HTML error
-                # page, never an empty catalogue.
-                raise ValueError(
-                    f"{self.name}: non-JSON response for {url}"
-                ) from exc
-            if not isinstance(data, list):
-                raise ValueError(
-                    f"{self.name}: expected a JSON array from {url}, "
-                    f"got {type(data).__name__}"
-                )
-            if not data:
-                if page == 1:
-                    # A TCG shop with zero Pokémon *and* zero One Piece products
-                    # is a broken query or a cold cache, not a real catalogue.
-                    raise ValueError(f"{self.name}: empty catalogue from {url}")
-                return  # a later page running out is ordinary pagination
-
-            for item in data:
-                product = self._parse_item(item)
-                if product is not None:
-                    yield product
-
-            if len(data) < PAGE_SIZE:
-                return
-        raise ValueError(
-            f"{self.name}: hit the {MAX_PAGES}-page cap; catalogue may be truncated"
-        )
+        for item in iter_products(
+            self,
+            LIST_URL,
+            strict=True,
+            allow_empty=False,
+            what="category=pokemon,one-piece",
+        ):
+            product = self._parse_item(item)
+            if product is not None:
+                yield product
 
     def _parse_item(self, item: dict) -> Product | None:
         """Parse a single WooCommerce Store API product dict.
@@ -158,13 +128,12 @@ class LeCercleDuJeu(BaseScraper):
         product carries neither target game's category slug (shouldn't
         happen given the query, but guarded defensively).
         """
-        product_id = item.get("id")
-        if not product_id:
+        fields = parse_common_fields(item, self)
+        if fields is None:
             return None
 
-        categories = item.get("categories") or []
         game = Game.OTHER
-        for c in categories:
+        for c in fields.categories:
             mapped = _SLUG_TO_GAME.get(c.get("slug"))
             if mapped is None:
                 continue
@@ -178,44 +147,16 @@ class LeCercleDuJeu(BaseScraper):
         if game is Game.OTHER:
             return None
 
-        # Join every category name (like lantredepo/all4play) so both signals
-        # in Product.category survive: several products lead with a non-game
-        # category ("Accessoires, Dés, ..., One Piece (TCG)"), so categories[0]
-        # would drop the game *and* the product type.
-        category_name = ", ".join(
-            html.unescape(c.get("name", "")) for c in categories
-        )
-
-        # The API HTML-escapes names (&#8211; for the en dash, &rsquo;, &amp;).
-        name = html.unescape(item.get("name", ""))
-
-        # `price` is the *current* price — already the discounted one on a sale
-        # item, with the original left in `regular_price`. Minor units, as a
-        # string ("2750" + currency_minor_unit 2 -> "27,50 €").
-        prices = item.get("prices") or {}
-        price_minor = prices.get("price")
-        price = None
-        if price_minor not in (None, "", "0"):
-            minor_unit = prices.get("currency_minor_unit", 2)
-            euros, cents = divmod(int(price_minor), 10 ** minor_unit)
-            price = f"{euros},{cents:0{minor_unit}d} €"
-
-        availability = self._availability(item)
-
-        images = item.get("images") or []
-        src = images[0].get("src") if images else None
-        image_url = self.absolute(src) if src else None
-
         return Product(
-            id=str(product_id),
-            name=name,
-            url=self.absolute(item.get("permalink", "")),
+            id=fields.id,
+            name=fields.name,
+            url=fields.url,
             game=game,
-            category=category_name,
-            price=price,
+            category=fields.category,
+            price=fields.price,
             release=None,  # not exposed anywhere in the Store API
-            availability=availability,
-            image_url=image_url,
+            availability=self._availability(item),
+            image_url=fields.image_url,
         )
 
     def _availability(self, item: dict) -> Availability:

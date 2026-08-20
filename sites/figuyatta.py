@@ -30,26 +30,13 @@ infallible, though, so a ``fr`` tag is dropped when the name says otherwise
 
 from __future__ import annotations
 
-import html
-import json
-import logging
 from collections.abc import Iterable
 
 from scraper.base import BaseScraper
 from scraper.filters import is_french
 from scraper.models import Availability, Product
 from scraper.registry import register
-
-logger = logging.getLogger(__name__)
-
-# The Store API's confirmed hard cap (per_page=150 returns HTTP 400); also our
-# stop signal — a short page is the last one.
-PAGE_SIZE = 100
-
-# Hard ceiling on pages per category, in case the endpoint ever ignores ?page
-# and keeps returning a full page (WAF, edge cache). Both categories fit in a
-# single page today (26 and 12 products), so this is generous headroom.
-MAX_PAGES = 10
+from scraper.woocommerce import iter_products, parse_common_fields
 
 # Product tag slugs the site uses to mark a product's language variant.
 _LANG_TAG_SLUGS = {"fr", "en", "jp", "cn", "kr"}
@@ -87,61 +74,35 @@ class Figuyatta(BaseScraper):
         would discard every product already yielded, not just the failed
         page.
         """
-        for page in range(1, MAX_PAGES + 1):
-            url = (
-                f"{self.base_url}/wp-json/wc/store/v1/products"
-                f"?category={category_id}&per_page={PAGE_SIZE}&page={page}"
-            )
-            try:
-                data = json.loads(self.get(url))
-            except json.JSONDecodeError:
-                logger.warning(
-                    "[%s] non-JSON response for %s; skipping rest of category",
-                    self.name, url,
-                )
-                return
-            if not data:
-                return
-
-            for item in data:
-                product = self._parse_item(item)
-                if product is not None:
-                    yield product
-
-            if len(data) < PAGE_SIZE:
-                return
-        logger.warning(
-            "[%s] category %s hit the %d-page cap; results may be truncated",
-            self.name, category_id, MAX_PAGES,
-        )
+        for item in iter_products(
+            self,
+            f"{self.base_url}/wp-json/wc/store/v1/products"
+            f"?category={category_id}&per_page={{page_size}}&page={{page}}",
+            what=f"category {category_id}",
+        ):
+            product = self._parse_item(item)
+            if product is not None:
+                yield product
 
     def _parse_item(self, item: dict) -> Product | None:
         """Parse a single WooCommerce Store API product dict.
 
         Returns ``None`` when no stable ``id`` can be derived.
         """
-        product_id = item.get("id")
-        if not product_id:
+        fields = parse_common_fields(item, self)
+        if fields is None:
             return None
-
-        name = html.unescape(item.get("name", ""))
-
-        price = None
-        minor = (item.get("prices") or {}).get("price")
-        if minor not in (None, ""):
-            price = f"{int(minor) / 100:.2f}".replace(".", ",") + " €"
+        name = fields.name
 
         is_in_stock = bool(item.get("is_in_stock"))
         is_preorder = (item.get("add_to_cart") or {}).get("text") == "Précommander"
-        availability = self._availability(price, is_preorder, is_in_stock)
+        availability = self._availability(fields.price, is_preorder, is_in_stock)
 
-        images = item.get("images") or []
-        image_url = images[0].get("src") if images else None
-
-        categories = item.get("categories") or []
-        # Unlike konobacards, categories are not mutually exclusive here:
-        # every target product also carries the shared parent alongside its
-        # own leaf. Prefer the leaf (non-parent) entry for a specific label.
+        # Not `fields.category` (which joins every term): unlike konobacards,
+        # categories are not mutually exclusive here — every target product
+        # also carries the shared parent alongside its own leaf. Prefer the
+        # leaf (non-parent) entry for a specific label.
+        categories = fields.categories
         leaf = [c for c in categories if c.get("name") != _PARENT_CATEGORY_NAME]
         category = (leaf or categories)[0].get("name", "") if (leaf or categories) else ""
 
@@ -161,14 +122,14 @@ class Figuyatta(BaseScraper):
             language = None
 
         return Product(
-            id=str(product_id),
+            id=fields.id,
             name=name,
-            url=self.absolute(item.get("permalink", "")),
+            url=fields.url,
             category=category,
-            price=price,
+            price=fields.price,
             release=None,
             availability=availability,
-            image_url=image_url,
+            image_url=fields.image_url,
             language=language,
         )
 

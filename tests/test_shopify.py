@@ -5,11 +5,20 @@ a misbehaving endpoint can't spin an unbounded request loop, a JSON-decode guard
 so a non-JSON body ends one collection cleanly instead of aborting the run, and a
 non-object guard for valid JSON that isn't a products object. Plus the two URL
 shapes: a named collection, and the store-wide root catalogue (``handle=None``).
+
+The second half covers :func:`cheapest_orderable_price`, the pricing rule the
+multi-variant stores share — which variant an alert should quote when a product
+is split into Shrink/No-shrink, colour or character options.
 """
 
 import json
 
-from scraper.shopify import MAX_PAGES, PAGE_SIZE, iter_collection_products
+from scraper.shopify import (
+    MAX_PAGES,
+    PAGE_SIZE,
+    cheapest_orderable_price,
+    iter_collection_products,
+)
 
 
 class FakeScraper:
@@ -89,3 +98,107 @@ def test_runaway_endpoint_is_bounded_by_max_pages():
     products = list(iter_collection_products(scraper, "h"))
     assert scraper.calls == MAX_PAGES
     assert len(products) == MAX_PAGES * PAGE_SIZE
+
+
+# --- cheapest orderable variant --------------------------------------------
+# Shared by the nine multi-variant stores (vcollect, snooop, poke_geek, kairyu,
+# monpokestore, pokemonshop, relictcg, boostrclub, onepiece-cards), each of
+# which used to carry its own near-identical copy of this rule.
+
+
+def test_single_variant_price_is_just_its_price():
+    assert cheapest_orderable_price([{"price": "74.90", "available": True}]) == "74.90 €"
+
+
+def test_the_dearer_first_variant_does_not_set_the_price():
+    """The "Shrink"/"Scellé" variant is listed first on several stores and
+    costs 15-20 € more, so variants[0] overstates the price."""
+    variants = [
+        {"price": "199.00", "available": True},
+        {"price": "179.00", "available": True},
+    ]
+    assert cheapest_orderable_price(variants) == "179.00 €"
+
+
+def test_a_sold_out_cheap_variant_is_ignored_while_others_are_orderable():
+    """A plain min() would quote a price nobody can actually pay."""
+    variants = [
+        {"price": "99.00", "available": False},
+        {"price": "229.90", "available": True},
+    ]
+    assert cheapest_orderable_price(variants) == "229.90 €"
+
+
+def test_a_sold_out_first_variant_does_not_hide_the_orderable_ones():
+    """snooop lists a sold-out 259,90 Dracaufeu ahead of three at 229,90."""
+    variants = [
+        {"price": "259.90", "available": False},
+        {"price": "229.90", "available": True},
+        {"price": "229.90", "available": True},
+    ]
+    assert cheapest_orderable_price(variants) == "229.90 €"
+
+
+def test_a_fully_sold_out_product_keeps_the_cheapest_listed_price():
+    """Nothing is orderable, so the listed price is the useful preview of what
+    it will cost when it comes back."""
+    variants = [
+        {"price": "39.90", "available": False},
+        {"price": "14.90", "available": False},
+    ]
+    assert cheapest_orderable_price(variants) == "14.90 €"
+
+
+def test_a_zero_placeholder_reads_as_no_price_yet():
+    """Shopify's "0.00" on an announced product: diff._has_price accepts
+    "0.00 €" as a real price while deals.parse_price rejects it, so carrying it
+    fires a bogus PRICE_APPEARED now and a bogus drop when the real one lands."""
+    assert cheapest_orderable_price([{"price": "0.00", "available": True}]) is None
+
+
+def test_a_zero_variant_does_not_undercut_a_real_one():
+    variants = [
+        {"price": "0.00", "available": True},
+        {"price": "59.90", "available": True},
+    ]
+    assert cheapest_orderable_price(variants) == "59.90 €"
+
+
+def test_unparseable_and_missing_prices_are_skipped():
+    variants = [
+        {"available": True},
+        {"price": None, "available": True},
+        {"price": "n/a", "available": True},
+        {"price": "42.00", "available": True},
+    ]
+    assert cheapest_orderable_price(variants) == "42.00 €"
+
+
+def test_no_usable_price_anywhere_is_none():
+    assert cheapest_orderable_price([{"price": "abc", "available": True}]) is None
+    assert cheapest_orderable_price([]) is None
+
+
+def test_a_missing_available_key_counts_as_not_orderable():
+    """Then nothing is orderable, so every variant is a pricing candidate."""
+    assert cheapest_orderable_price([{"price": "10.00"}]) == "10.00 €"
+
+
+def test_a_non_euro_store_labels_its_own_currency():
+    """deals.parse_price reads the currency back off the string to pick the
+    threshold, so labelling a US store's prices in euros would judge them
+    against GREAT_DEAL_THRESHOLD["EUR"] (6.4) rather than USD's (5.0) and flag
+    ordinary US retail pricing as a great deal."""
+    variants = [{"price": "114.99", "available": True}]
+    assert cheapest_orderable_price(variants, currency="USD") == "114.99 USD"
+    assert cheapest_orderable_price(variants, currency="CHF") == "114.99 CHF"
+
+
+def test_the_currency_round_trips_through_the_deal_engine():
+    """The whole point of writing it into the string."""
+    from scraper.deals import parse_price
+
+    price = cheapest_orderable_price(
+        [{"price": "114.99", "available": True}], currency="USD"
+    )
+    assert parse_price(price) == (114.99, "USD")

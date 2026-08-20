@@ -119,8 +119,18 @@ def test_multi_variant_uses_cheapest_buyable():
     assert p.availability == Availability.IN_STOCK
 
 
-def test_zero_price_is_kept():
-    """A 0-priced variant must not read as 'no price yet' (spurious PRICE_APPEARED)."""
+def test_zero_price_reads_as_no_price_yet():
+    """A Shopify "0.00" placeholder is "no price set yet", not a 0 € product.
+
+    This is the project-wide rule (scraper.shopify.cheapest_orderable_price and
+    parse_common_fields, scraper.deals.parse_price): "0.00 €" reads as a real
+    price to diff._has_price but not to deals.parse_price, so carrying it fires
+    a PRICE_APPEARED on the run the placeholder shows up and then a bogus
+    "drop" when the real price lands. Reporting None instead means the single
+    PRICE_APPEARED fires when the price actually appears, which is the event
+    the reader wants. No live product on this store carries one — the case is
+    synthetic, and this pins the shared behaviour.
+    """
     scraper = BoostrClub(http=None)
     item = {
         "id": 790,
@@ -130,7 +140,7 @@ def test_zero_price_is_kept():
         "body_html": "",
         "images": [],
     }
-    assert scraper._parse_item(item, Game.POKEMON).price == "0.00 €"
+    assert scraper._parse_item(item, Game.POKEMON).price is None
 
 
 def test_release_day_sellout_is_out_of_stock():

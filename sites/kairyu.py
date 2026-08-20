@@ -91,10 +91,13 @@ import re
 from collections.abc import Iterable
 
 from scraper.base import BaseScraper
-from scraper.deals import parse_price
 from scraper.models import Availability, Product
 from scraper.registry import register
-from scraper.shopify import iter_collection_products, parse_common_fields
+from scraper.shopify import (
+    cheapest_orderable_price,
+    iter_collection_products,
+    parse_common_fields,
+)
 
 _COLLECTION = "frjap-scelle"
 # The shop's own pre-order list — membership is the authoritative signal, and
@@ -104,26 +107,6 @@ _PREORDER_COLLECTION = "precommandes"
 _RELEASE_RE = re.compile(r"Date de sortie\s*:</span>\s*([^<]+)")
 
 _LANGUAGE_MAP = {"Français": "fr", "Japonais": "jp", "Chinois": "cn"}
-
-
-def _cheapest_price(variants: list[dict], available: bool) -> str | None:
-    """Price of the cheapest orderable variant (or of any, when none is).
-
-    Mirrors ``sites/monpokestore.py``'s helper of the same name: a variant
-    excluded from the buyer's reach when the product overall is orderable is
-    skipped, so a sold-out cheap option can't undercut the price the buyer can
-    actually pay. A variant whose price doesn't parse to a positive amount is
-    skipped too (a Shopify ``"0.00"`` placeholder reads as "no price yet").
-    """
-    prices = [
-        parsed[0]
-        for v in variants
-        if not (available and not v.get("available"))
-        and (parsed := parse_price(str(v.get("price") or ""))) is not None
-    ]
-    if not prices:
-        return None
-    return f"{min(prices):.2f} €"
 
 
 @register
@@ -166,7 +149,7 @@ class Kairyu(BaseScraper):
 
         variants = p.get("variants") or []
         available = any(bool(v.get("available")) for v in variants)
-        price = _cheapest_price(variants, available)
+        price = cheapest_orderable_price(variants)
 
         m = _RELEASE_RE.search(common.body_html)
         release = m.group(1).strip() if m else None

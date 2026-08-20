@@ -6,7 +6,8 @@ import pytest
 import config
 from scraper import filters
 from scraper.models import Availability, Game
-from sites.lemaitredejeux import LISTINGS, MAX_PAGES, PAGE_SIZE, LeMaitreDeJeux
+from scraper.woocommerce import MAX_PAGES, PAGE_SIZE
+from sites.lemaitredejeux import LISTINGS, LeMaitreDeJeux
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
 CARD_TREE = FIXTURES / "lemaitredejeux_jeux_de_cartes.json"

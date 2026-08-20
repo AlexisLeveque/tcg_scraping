@@ -44,7 +44,11 @@ from scraper.base import BaseScraper
 from scraper.dates_fr import is_future
 from scraper.models import Availability, Product
 from scraper.registry import register
-from scraper.shopify import iter_collection_products, parse_common_fields
+from scraper.shopify import (
+    cheapest_orderable_price,
+    iter_collection_products,
+    parse_common_fields,
+)
 
 # The seven collections scraped, as (handle, language) in fetch order.
 #
@@ -153,37 +157,6 @@ _RELEASE_RE = re.compile(
 )
 
 
-def _cheapest_price(variants: list[dict], available: bool) -> str | None:
-    """Cheapest orderable variant price, formatted as ``"96.90 €"``.
-
-    Only orderable variants are considered while any exist, so the alert always
-    quotes a price you can actually pay. Both directions of error are live on
-    this store: the dearer "Scellé (Shrink)" variant is usually listed *first*
-    (so ``variants[0]`` overstates), and on at least one display the cheap
-    variant is sold out (so a plain ``min()`` understates, hiding an unbuyable
-    price behind every price cap). When nothing is orderable the product is
-    ``COMING_SOON``/``OUT_OF_STOCK`` anyway and the cheapest listed price is the
-    useful preview.
-
-    Returns ``None`` if no variant carries a positive numeric price, matching
-    the shared helper's "a Shopify ``0.00`` placeholder means no price yet"
-    rule so ``diff`` and ``deals`` agree.
-    """
-    prices = []
-    for v in variants:
-        if available and not v.get("available"):
-            continue
-        try:
-            price = float(v["price"])
-        except (KeyError, TypeError, ValueError):
-            continue
-        if price > 0:
-            prices.append(price)
-    if not prices:
-        return None
-    return f"{min(prices):.2f} €"
-
-
 @register
 class PokeGeek(BaseScraper):
     name = "poke_geek"
@@ -243,7 +216,7 @@ class PokeGeek(BaseScraper):
 
         variants = p.get("variants") or []
         available = any(v.get("available") for v in variants)
-        price = _cheapest_price(variants, available)
+        price = cheapest_orderable_price(variants)
 
         # Clean once — both the pre-order signal and the release date read it.
         body = _clean_body(common.body_html)

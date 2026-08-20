@@ -21,30 +21,15 @@ id 18101 open).
 
 from __future__ import annotations
 
-import html
-import json
-import logging
 import re
 from collections.abc import Iterable
 
 from scraper.base import BaseScraper
 from scraper.models import Availability, Product
 from scraper.registry import register
-
-logger = logging.getLogger(__name__)
+from scraper.woocommerce import iter_products, parse_common_fields
 
 PREORDER_RE = re.compile(r"pr[ée]commandes?\b", re.IGNORECASE)
-
-# The Store API's confirmed hard cap (per_page=150 returns HTTP 400); also our
-# stop signal — a short page is the last one, so a 3-page search costs exactly
-# 3 requests rather than 4.
-PAGE_SIZE = 100
-
-# Hard ceiling on pages per search: the biggest query is 3 pages today, so this
-# is generous headroom (1000 items) while bounding the request loop if the
-# endpoint ever ignores ?page and keeps returning a full page (WAF, edge cache).
-# Same guard as scraper/shopify.py's MAX_PAGES, for the same reason.
-MAX_PAGES = 10
 
 
 @register
@@ -73,69 +58,45 @@ class KonobaCards(BaseScraper):
         materialises ``fetch()`` with ``list()``, so an exception here would
         discard every product already yielded, not just the failed page.
         """
-        for page in range(1, MAX_PAGES + 1):
-            url = (
-                f"{self.base_url}/wp-json/wc/store/v1/products"
-                f"?search={query}&per_page={PAGE_SIZE}&page={page}"
-            )
-            try:
-                data = json.loads(self.get(url))
-            except json.JSONDecodeError:
-                logger.warning(
-                    "[%s] non-JSON response for %s; skipping rest of search",
-                    self.name, url,
-                )
-                return
-            if not data:
-                return
-
-            for item in data:
-                product = self._parse_item(item)
-                if product is not None:
-                    yield product
-
-            if len(data) < PAGE_SIZE:
-                return
-        logger.warning(
-            "[%s] search %r hit the %d-page cap; results may be truncated",
-            self.name, query, MAX_PAGES,
-        )
+        for item in iter_products(
+            self,
+            f"{self.base_url}/wp-json/wc/store/v1/products"
+            f"?search={query}&per_page={{page_size}}&page={{page}}",
+            what=f"search {query!r}",
+        ):
+            product = self._parse_item(item)
+            if product is not None:
+                yield product
 
     def _parse_item(self, item: dict) -> Product | None:
         """Parse a single WooCommerce Store API product dict.
 
         Returns ``None`` when no stable ``id`` can be derived.
         """
-        product_id = item.get("id")
-        if not product_id:
+        fields = parse_common_fields(item, self)
+        if fields is None:
             return None
 
-        name = html.unescape(item.get("name", ""))
+        availability = self._availability(
+            fields.price,
+            bool(PREORDER_RE.search(fields.name)),
+            bool(item.get("is_in_stock")),
+        )
 
-        price = None
-        minor = (item.get("prices") or {}).get("price")
-        if minor not in (None, ""):
-            price = f"{int(minor) / 100:.2f}".replace(".", ",") + " €"
-
-        is_in_stock = bool(item.get("is_in_stock"))
-        is_preorder = bool(PREORDER_RE.search(name))
-        availability = self._availability(price, is_preorder, is_in_stock)
-
-        images = item.get("images") or []
-        image_url = images[0].get("src") if images else None
-
-        categories = item.get("categories") or []
+        # Not `fields.category`: this store's categories are mutually exclusive,
+        # so the first (only) one is already the specific label.
+        categories = fields.categories
         category = categories[0].get("name", "") if categories else ""
 
         return Product(
-            id=str(product_id),
-            name=name,
-            url=self.absolute(item.get("permalink", "")),
+            id=fields.id,
+            name=fields.name,
+            url=fields.url,
             category=category,
-            price=price,
+            price=fields.price,
             release=None,
             availability=availability,
-            image_url=image_url,
+            image_url=fields.image_url,
         )
 
     @staticmethod

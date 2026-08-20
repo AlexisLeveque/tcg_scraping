@@ -25,28 +25,15 @@ necessary for correct game detection.
 
 from __future__ import annotations
 
-import html
-import json
-import logging
 import re
 from collections.abc import Iterable
 
 from scraper.base import BaseScraper
 from scraper.models import Availability, Product
 from scraper.registry import register
-
-logger = logging.getLogger(__name__)
+from scraper.woocommerce import iter_products, parse_common_fields
 
 PREORDER_RE = re.compile(r"pr[ée]commandes?\b", re.IGNORECASE)
-
-# The Store API's confirmed hard cap (per_page=150 returns HTTP 400); also our
-# stop signal — a short page is the last one.
-PAGE_SIZE = 100
-
-# Hard ceiling on pages: the catalogue is 2 pages today (183 products), so
-# this is generous headroom while bounding the request loop if the endpoint
-# ever ignores ?page and keeps returning a full page (WAF, edge cache).
-MAX_PAGES = 10
 
 
 @register
@@ -64,61 +51,25 @@ class CuriousPop(BaseScraper):
         follow. No search/category filter is applied on purpose (see module
         docstring) — this must yield the *entire* catalogue.
         """
-        for page in range(1, MAX_PAGES + 1):
-            url = (
-                f"{self.base_url}/wp-json/wc/store/v1/products"
-                f"?per_page={PAGE_SIZE}&page={page}"
-            )
-            try:
-                data = json.loads(self.get(url))
-            except json.JSONDecodeError:
-                logger.warning(
-                    "[%s] non-JSON response for %s; stopping pagination",
-                    self.name, url,
-                )
-                return
-            if not data:
-                return
-
-            for item in data:
-                product = self._parse_item(item)
-                if product is not None:
-                    yield product
-
-            if len(data) < PAGE_SIZE:
-                return
-        logger.warning(
-            "[%s] hit the %d-page cap; results may be truncated",
-            self.name, MAX_PAGES,
-        )
+        for item in iter_products(
+            self,
+            f"{self.base_url}/wp-json/wc/store/v1/products"
+            f"?per_page={{page_size}}&page={{page}}",
+            what="whole catalogue",
+        ):
+            product = self._parse_item(item)
+            if product is not None:
+                yield product
 
     def _parse_item(self, item: dict) -> Product | None:
         """Parse a single WooCommerce Store API product dict.
 
         Returns ``None`` when no stable ``id`` can be derived.
         """
-        product_id = item.get("id")
-        if not product_id:
-            return None
-
-        name = html.unescape(item.get("name", ""))
-
-        price = None
-        minor = (item.get("prices") or {}).get("price")
-        if minor not in (None, ""):
-            price = f"{int(minor) / 100:.2f}".replace(".", ",") + " €"
-
-        is_in_stock = bool(item.get("is_in_stock"))
-        is_preorder = bool(PREORDER_RE.search(name))
-        availability = self._availability(price, is_preorder, is_in_stock)
-
-        images = item.get("images") or []
-        image_url = images[0].get("src") if images else None
-
-        # Join *all* categories rather than just categories[0]: a product can
-        # carry 2-3 (e.g. id 2379: "Cartes pokémon" + "Displays Pokémon
-        # Japonaises" + "Pokémon Japonais"), and the game-level one isn't
-        # always first (id 1337's categories[0] is the grading category
+        # `category` joins *all* the terms rather than taking categories[0]: a
+        # product can carry 2-3 (e.g. id 2379: "Cartes pokémon" + "Displays
+        # Pokémon Japonaises" + "Pokémon Japonais"), and the game-level one
+        # isn't always first (id 1337's categories[0] is the grading category
         # "Cartes gradées PCA PSA", not "Cartes pokémon"). Central filtering
         # (scraper.filters.is_target/detect_game) only ever sees
         # product.category as a single string, so using just categories[0]
@@ -126,18 +77,23 @@ class CuriousPop(BaseScraper):
         # carries no "pokemon" text at all and rely entirely on category to
         # be picked up (see specs/curiouspop.md "Games are mixed into other
         # categories").
-        categories = item.get("categories") or []
-        category = ", ".join(c.get("name", "") for c in categories)
+        fields = parse_common_fields(item, self)
+        if fields is None:
+            return None
 
         return Product(
-            id=str(product_id),
-            name=name,
-            url=self.absolute(item.get("permalink", "")),
-            category=category,
-            price=price,
+            id=fields.id,
+            name=fields.name,
+            url=fields.url,
+            category=fields.category,
+            price=fields.price,
             release=None,
-            availability=availability,
-            image_url=image_url,
+            availability=self._availability(
+                fields.price,
+                bool(PREORDER_RE.search(fields.name)),
+                bool(item.get("is_in_stock")),
+            ),
+            image_url=fields.image_url,
         )
 
     @staticmethod

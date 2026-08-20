@@ -59,28 +59,12 @@ a broken query shows red on the status board rather than going quietly dark.
 
 from __future__ import annotations
 
-import html
-import json
 from collections.abc import Iterable
 
 from scraper.base import BaseScraper
 from scraper.models import Availability, Product
 from scraper.registry import register
-
-# The Store API's server-enforced cap (per_page=200 returns HTTP 400
-# rest_invalid_param); also our stop signal — a short page is the last one.
-PAGE_SIZE = 100
-
-# Hard ceiling on pages *per listing*: the largest listing is 58 products
-# (1 page), so this is headroom in case the endpoint ever ignores ?page and
-# keeps returning a full page (WAF, cache).
-MAX_PAGES = 10
-
-# Only the fields Product uses. `images` is requested WHOLE on purpose: the
-# nested form `images.src` is accepted and returns "images": [] for every
-# product — a silent way to lose every alert thumbnail. `description` (the full
-# marketing copy) is the bulk of the untrimmed payload and is dropped.
-_FIELDS = "id,name,permalink,prices,is_in_stock,is_on_backorder,categories,images"
+from scraper.woocommerce import FIELDS, iter_products, parse_common_fields
 
 LIST_URL = (
     "https://shop.lemaitredejeux.ch/wp-json/wc/store/v1/products"
@@ -89,7 +73,7 @@ LIST_URL = (
     # merchant edit can shift *between* two page requests, moving a product
     # across the page boundary. Ids are immutable.
     "&orderby=id&order=asc"
-    f"&per_page={{page_size}}&page={{page}}&_fields={_FIELDS}"
+    f"&per_page={{page_size}}&page={{page}}&_fields={FIELDS}"
 )
 
 # (query string, may this listing legitimately come back empty?).
@@ -130,39 +114,17 @@ class LeMaitreDeJeux(BaseScraper):
 
     def _fetch_listing(self, query: str, allow_empty: bool) -> Iterable[Product]:
         """Yield one listing's products, page by page until a short page."""
-        for page in range(1, MAX_PAGES + 1):
-            url = LIST_URL.format(query=query, page_size=PAGE_SIZE, page=page)
-            try:
-                data = json.loads(self.get(url))
-            except json.JSONDecodeError as exc:
-                # A 200 that isn't JSON is a WAF challenge or a cached HTML error
-                # page, never an empty catalogue.
-                raise ValueError(
-                    f"{self.name}: non-JSON response for {url}"
-                ) from exc
-            if not isinstance(data, list):
-                raise ValueError(
-                    f"{self.name}: expected a JSON array from {url}, "
-                    f"got {type(data).__name__}"
-                )
-            if not data:
-                if page == 1 and not allow_empty:
-                    raise ValueError(
-                        f"{self.name}: empty catalogue for {query} from {url}"
-                    )
-                return  # a later page running out is ordinary pagination
-
-            for item in data:
-                product = self._parse_item(item)
-                if product is not None:
-                    yield product
-
-            if len(data) < PAGE_SIZE:
-                return
-        raise ValueError(
-            f"{self.name}: {query} hit the {MAX_PAGES}-page cap; "
-            f"catalogue may be truncated"
-        )
+        for item in iter_products(
+            self,
+            LIST_URL,
+            params={"query": query},
+            strict=True,
+            allow_empty=allow_empty,
+            what=query,
+        ):
+            product = self._parse_item(item)
+            if product is not None:
+                yield product
 
     def _parse_item(self, item: dict) -> Product | None:
         """Parse one Store API product dict, or ``None`` if it has no stable id.
@@ -171,47 +133,22 @@ class LeMaitreDeJeux(BaseScraper):
         category, and no product type is invented here: the category names are
         the merchant's own and carry the type deal detection reads.
         """
-        product_id = item.get("id")
-        if not product_id:
-            return None
-
-        # Join every category name, so a product filed under several terms keeps
+        # `category` joins every term, so a product filed under several keeps
         # both the game and the type signal. Empty for the uncategorized
         # products this shop has (id 21949) — their name carries the game.
-        categories = item.get("categories") or []
-        category_name = ", ".join(
-            html.unescape(c.get("name", "")) for c in categories
-        )
-
-        # The API HTML-escapes names (&#8211; for the en dash, &rsquo;, &amp;).
-        name = html.unescape(item.get("name", ""))
-
-        # `price` is the *current* price — already the discounted one on a sale
-        # item, with the original left in `regular_price`. Minor units, as a
-        # string ("4990" + currency_minor_unit 2 -> "49.90 CHF"). The currency
-        # goes in the string because scraper/deals.py reads it back off there to
-        # judge the item against the Swiss thresholds rather than the euro ones.
-        prices = item.get("prices") or {}
-        price_minor = prices.get("price")
-        price = None
-        if price_minor not in (None, "", "0"):
-            minor_unit = prices.get("currency_minor_unit", 2)
-            currency = prices.get("currency_code") or "CHF"
-            major, minor = divmod(int(price_minor), 10 ** minor_unit)
-            price = f"{major}.{minor:0{minor_unit}d} {currency}"
-
-        images = item.get("images") or []
-        src = images[0].get("src") if images else None
+        fields = parse_common_fields(item, self, default_currency="CHF")
+        if fields is None:
+            return None
 
         return Product(
-            id=str(product_id),
-            name=name,
-            url=self.absolute(item.get("permalink", "")),
-            category=category_name,
-            price=price,
+            id=fields.id,
+            name=fields.name,
+            url=fields.url,
+            category=fields.category,
+            price=fields.price,
             release=None,  # not exposed anywhere in the Store API
             availability=self._availability(item),
-            image_url=self.absolute(src) if src else None,
+            image_url=fields.image_url,
         )
 
     @staticmethod

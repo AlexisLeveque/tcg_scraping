@@ -50,7 +50,7 @@ from collections.abc import Iterable
 from scraper.base import BaseScraper
 from scraper.models import Availability, Product
 from scraper.registry import register
-from scraper.shopify import iter_collection_products
+from scraper.shopify import cheapest_orderable_price, iter_collection_products
 
 # "📅 Date de sortie officielle : <strong>28/08/2026</strong>". The markup between
 # the label and the date varies with whichever editor wrote the description —
@@ -113,42 +113,6 @@ def _language_of(name: str) -> str | None:
     return None
 
 
-def _cheapest_price(variants: list[dict], available: bool) -> str | None:
-    """Cheapest orderable variant price, formatted as ``"229.90 €"``.
-
-    Only orderable variants count while any exist, so the alert always quotes a
-    price you can actually pay (see the module docstring's XY Évolutions case).
-    When nothing is orderable, the cheapest listed price is the useful preview
-    of a sold-out item.
-
-    One product in 695 lists a damaged variant ("Pierroteknik blister abimé",
-    99,90 € beside four intact ones at 119,90 €), so the reported price flips as
-    that variant goes in and out of stock — a redundant PRICE_CHANGED "drop" on a
-    product whose real price never moved. Accepted deliberately (see spec gotcha
-    #6): the cheap price is genuinely buyable, and skipping damage-marked variants
-    would quote an unbuyable price the day only the damaged one is left.
-
-    A non-positive price is the store's "announced, price not set yet"
-    placeholder and yields ``None`` — the same call ``scraper.shopify``'s shared
-    ``parse_common_fields`` makes, and for the same reason: ``"0.00 €"`` reads as
-    a real price to ``diff._has_price`` (bogus ``PRICE_APPEARED`` now, bogus
-    "drop" when the real price lands) but not to ``deals.parse_price``.
-    """
-    prices = []
-    for v in variants:
-        if available and not v.get("available"):
-            continue
-        try:
-            price = float(v["price"])
-        except (KeyError, TypeError, ValueError):
-            continue
-        if price > 0:
-            prices.append(price)
-    if not prices:
-        return None
-    return f"{min(prices):.2f} €"
-
-
 @register
 class Snooop(BaseScraper):
     name = "snooop"
@@ -207,9 +171,17 @@ class Snooop(BaseScraper):
             return None
 
         name = (p.get("title") or "").strip()
-        # Not variants[0] — see the module docstring and _cheapest_price.
+        # Not variants[0] — see the module docstring and the shared helper.
+        #
+        # One product in 695 lists a damaged variant ("Pierroteknik blister
+        # abimé", 99,90 € beside four intact ones at 119,90 €), so the reported
+        # price flips as that variant goes in and out of stock — a redundant
+        # PRICE_CHANGED "drop" on a product whose real price never moved.
+        # Accepted deliberately (see spec gotcha #6): the cheap price is
+        # genuinely buyable, and skipping damage-marked variants would quote an
+        # unbuyable price the day only the damaged one is left.
         available = any(v.get("available") for v in variants)
-        price = _cheapest_price(variants, available)
+        price = cheapest_orderable_price(variants)
 
         release = _release_of(p.get("body_html") or "")
 

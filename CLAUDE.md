@@ -43,6 +43,21 @@ Two layers — keep them separate.
     does **not** help against an IP-level ban (see philibert below), and it does
     **not** help against a long-window volume counter — for that the only lever is
     sending fewer requests over hours, not looking different.
+  - `shopify.py` / `woocommerce.py` — **per-platform helpers**, for the two families
+    most sites belong to. Both own the same two things: the guarded pagination loop
+    (page cap, non-JSON guard, non-array guard — so a WAF page or a runaway endpoint
+    can't spin requests or crash a parser) and the field extraction every store of
+    that platform shares (`parse_common_fields`). Shopify adds
+    `cheapest_orderable_price` for the multi-variant stores (never read
+    `variants[0]` — the dearer *or* the sold-out variant is routinely listed first);
+    WooCommerce adds `format_price`, which converts the Store API's minor-units
+    string and writes the currency the way its shops do (`"27,50 €"` / `"49.90 CHF"`,
+    which `deals.parse_price` reads back to pick the right threshold). A new site on
+    either platform should use these rather than re-deriving them — that is what
+    keeps the guards from being forgotten one file at a time.
+    What stays in the site plugin is what genuinely differs: which listings cover
+    the catalogue, the availability mapping (the pre-order tell differs per shop),
+    and the game attribution.
   - `filters.py` — central keyword targeting + game detection (driven by `config`).
   - `state.py` — per-site JSON dedup in `state/<name>.json`; legacy-state seeding. Plus two
     small run-level side-files, deliberately kept out of the per-site state: `.attempts.json`

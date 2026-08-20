@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 from scraper.models import Availability, Game
+from scraper import woocommerce
 from sites.eldartcg import EldarTcg
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
@@ -225,8 +226,6 @@ def test_valid_json_but_non_list_body_ends_category_without_raising(monkeypatch,
 
 
 def test_pagination_is_bounded_when_endpoint_ignores_page(monkeypatch, caplog):
-    from sites import eldartcg
-
     scraper = EldarTcg(http=None)
     full_page = json.dumps(
         [
@@ -240,7 +239,7 @@ def test_pagination_is_bounded_when_endpoint_ignores_page(monkeypatch, caplog):
                 "images": [],
                 "categories": [],
             }
-            for i in range(1, eldartcg.PAGE_SIZE + 1)
+            for i in range(1, woocommerce.PAGE_SIZE + 1)
         ]
     )
     calls: list[str] = []
@@ -254,5 +253,5 @@ def test_pagination_is_bounded_when_endpoint_ignores_page(monkeypatch, caplog):
     with caplog.at_level("WARNING"):
         list(scraper.fetch())
 
-    assert len(calls) == 2 * eldartcg.MAX_PAGES
+    assert len(calls) == 2 * woocommerce.MAX_PAGES
     assert "page cap" in caplog.text
