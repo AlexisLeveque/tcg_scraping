@@ -25,7 +25,9 @@ ln -sfn ../../../.venv .venv
 ## 2. Recon
 
 Run the **`site-recon`** subagent. Asking for a scraper *is* an explicit request for this
-agent (see CLAUDE.md) — it satisfies any harness default about not spawning agents.
+agent (see CLAUDE.md) — it satisfies any harness default about not spawning agents. It
+produces **both** `specs/<name>.md` and `fixtures/<name>.html`; the implementer creates
+neither, so confirm both exist before moving on.
 
 Treat recon's **observations as authoritative**: do not re-run `curl` to double-check its
 conclusions, and do not challenge a reported blocker. Re-testing burns requests against the
@@ -41,12 +43,17 @@ Report it to the owner for a decision, remove the worktree, and do not implement
 
 ## 3. Implement
 
-Run the **`site-implement`** subagent. It writes `sites/<name>.py`, `tests/test_<name>.py`,
-saves the fixture, and enables the site in `config.SITES`.
+Run the **`site-implement`** subagent. It **consumes** `specs/<name>.md` and
+`fixtures/<name>.html` — recon produced both in step 2; if the fixture is missing, go back
+rather than proceeding, since the offline test has nothing to parse. It writes
+`sites/<name>.py` and `tests/test_<name>.py`, and enables the site in `config.SITES`.
 
 Two rules it must not violate:
-- **No filtering inside the plugin.** Yield everything the listing shows; the core decides
-  what is tracked. A plugin-side keyword or substring gate silently drops real products.
+- **Don't re-implement `filters.is_target` in the plugin.** Yield everything the listing
+  shows; the core decides what is tracked. A plugin-side keyword gate silently drops real
+  products. Excluding a product *class the core cannot distinguish* is the one legitimate
+  exception — e.g. `sites/japondemande.py` drops single cards via `filters.is_card_product`
+  because those collections mix in hundreds of singles whose titles also name the game.
 - **Tag Shopify sites** with `throttle_group = "shopify"` (anything using `scraper/shopify.py`
   or hitting `/products.json`). `tests/test_throttle_groups.py` fails CI if you forget.
 
@@ -115,21 +122,27 @@ The merge commit is squashed away on merge, so `main` stays linear.
 
 In this order, or cleanup half-happens:
 
-1. **Remove the worktree first.** A branch checked out in a worktree cannot be deleted, so
-   `--delete-branch` removes only the *remote* branch and silently leaves the local one.
-   `cd` to the main checkout first (`git worktree remove` refuses from inside its own
-   worktree), then `git worktree remove .claude/worktrees/<name>` and `git worktree prune`.
+1. **Leave the worktree with the `ExitWorktree` tool** (`action: "remove"`). Because step 1
+   entered via `EnterWorktree`, this session is worktree-isolated and the harness **refuses**
+   any bash command that `cd`s to the main checkout to run git — so the usual
+   `cd ../../.. && git worktree remove …` is not available here and will error. Use the tool.
+   It must come before deleting the branch: a branch checked out in a worktree cannot be
+   deleted, which is why `--delete-branch` removes only the *remote* branch and silently
+   leaves the local one behind.
 2. **Delete the local branch.** Try `git branch -d <name>` first. Squash-merged branches
    never look merged by ancestry, so it will refuse; confirm the content actually landed
    (`git diff main <branch> -- <files the branch touched>` comes back empty), then
    `git branch -D <name>`. If the content is *not* in `main`, **stop and tell the owner** —
    that is unmerged work, not cleanup.
 3. **Resync `main`**: `git pull --ff-only` then `git fetch --prune`.
-4. **Verify the remote branch really went.** `--delete-branch` often errors during the
-   local checkout switch, leaving the remote branch alive:
+4. **Verify the remote branch really went.** `--delete-branch` often errors during the local
+   checkout switch, leaving the remote branch alive — and step 3's `--prune` means
+   `git branch -a` won't reveal it. Ask the remote directly (empty output ⇒ gone):
    ```bash
-   gh pr view <n> --json headRefName,state
+   git ls-remote --heads origin <branch>
    ```
+   `gh pr view --json headRefName` cannot answer this: it returns the ref *name* whether or
+   not the branch still exists.
 5. Confirm and report: `git branch -a`, `git worktree list`, `git status` — feature branch
    gone, no leftover worktree, clean tree.
 

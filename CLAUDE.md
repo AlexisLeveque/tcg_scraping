@@ -44,7 +44,8 @@ Two layers — keep them separate.
     **not** help against a long-window volume counter — for that the only lever is
     sending fewer requests over hours, not looking different.
   - `filters.py` — central keyword targeting + game detection (driven by `config`).
-  - `state.py` — per-site JSON dedup in `state/<name>.json`; legacy-state seeding. Plus two
+  - `state.py` — per-site JSON dedup; `state/<name>.json` is the sole source of dedup/diff
+    state. Plus two
     small run-level side-files, deliberately kept out of the per-site state: `.attempts.json`
     (throttle clock) and `.timings.json` (scheduling hint).
   - `diff.py` / `events.py` — change detection → events.
@@ -156,59 +157,23 @@ the miscalc stays visible.
 
 ## Curated deal channels & watchlist
 
-Separate from the generic per-booster flag above, two extra Discord channels (one per game,
-`DISCORD_WEBHOOK_POKEMON_DEALS` / `DISCORD_WEBHOOK_ONE_PIECE_DEALS`) surface only the products
-the owner actively wants to buy. A product is routed there — **in addition** to its normal
-per-game channel — when it is orderable (preorder / in stock), is **not** an implausible
-deal (per-booster below the floor — see above), and qualifies via **either** of:
+Two extra Discord channels (`DISCORD_WEBHOOK_POKEMON_DEALS` /
+`DISCORD_WEBHOOK_ONE_PIECE_DEALS`) surface only what the owner actively wants to buy. A
+product goes there — **in addition** to its normal per-game channel — when it is orderable,
+is **not** an implausible deal, and matches **either** the type rules
+(`config.DEAL_ALERT_RULES`) or the **watchlist** (`watchlist.json`, edited from the status
+channel; **not tracked in git** — it is live data the box owns, see
+`watchlist.example.json`).
 
-- **Type rules** (`scraper/deal_alert.py`, `config.DEAL_ALERT_RULES`): the type-based,
-  French-only shortlist (display / etb / upc / booster6 / duopack) under per-game target
-  prices, with a booster-count fallback. Unchanged, code-driven.
-- **Watchlist** (`scraper/watchlist.py`, `watchlist.json`): specific one-off items **by name**.
-  Add an item either from the Discord status channel (see below — the usual way) or by
-  editing `watchlist.json` directly; no code change either way. It is a JSON array of
-  `{"keyword", "game"?, "max_price"?, "language"?}` objects and is **not tracked in git**
-  (it is live data the box owns, and the status channel writes to it — see
-  `watchlist.example.json` for the shape). `keyword`
-  is an accent-insensitive substring of name+category; `game` optional (routes per game;
-  omit = any); `max_price` optional cap (strict `<`, EUR/CHF 1:1; omit/`null` = any price);
-  `language` optional (`"fr"` = French-only like the type rules; omit/`null` = any language, so
-  US/JP imports qualify). A bad row is logged and skipped, never crashing the run.
+Two consequences that reach outside this feature: a watchlist keyword **widens the tracking
+gate** in `runner.py` (`is_target(...) or matched_watchlist(...)`), so an item named without
+"pokemon"/"one piece" is still followed; and these two channels send **one message per
+product** (`per_product=True`), because the push notification has to lead with the product
+name — the per-game channels stay grouped.
 
-**One message per product (deal channels only).** These two channels are the ones you
-*react* to from a phone, so the push notification has to lead with the product name.
-Discord shows a message's `content` in the push when there is one and falls back to the
-embed title otherwise — so the `🔔 3 × Précommande ouverte` grouping header was putting
-the event type on the lock screen. The deal notifiers set `per_product=True`
-(`notify/discord.py`): one message per product, embed alone, **no content line**. The
-embed title leads with the name, so that is what the push shows (verified live,
-2026-08-05), and the channel gains no text duplicating the card right beneath it. The
-per-game channels stay grouped — they are scanned rather than reacted to, and are far
-too high-volume for a message each.
-
-A request per product also means many more chances to fail, so two guards come with it.
-Each send is wrapped individually: the runner catches notifier exceptions per *notifier*,
-so an unguarded loop would let the first failure drop every product still queued behind
-it — now one failure costs one product, logged, and the batch continues. And a **short**
-429 (`retry_after`, or the `Retry-After` header when a Cloudflare edge answers with HTML
-instead of Discord's JSON) is slept off once and retried. A 429 longer than
-`MAX_RETRY_AFTER` (5s) is **not** retried at all: sleeping less than we were asked earns
-a second 429 for certain, so the retry buys nothing and costs the wait — the next cron
-run is the real retry.
-
-**Language.** "Is this French?" is `filters.is_french_product`. French retailers list French
-products untagged and only tag imports, so an untagged name defaults to French — but a
-whole-catalogue import store (Jap'On Demande) tags nothing, and every product would read as
-French. Such a site sets `language_hint = "jp"` on its scraper class (mirrors `game_hint`);
-the runner copies it into `Product.language`, which wins over the name heuristic in both the
-type rules and the watchlist, and drives the flag emoji in Discord embeds. `language` is
-derived, not persisted — it stays out of `snapshot()`.
-
-A watchlist keyword also **widens the tracking gate** in `runner.py` (`is_target(...) or
-matched_watchlist(...)`), so an item named without "pokemon"/"one piece" is still followed —
-scoped to the curated watchlist, so it can't drag in other games the way the broad type
-keywords would.
+Routing criteria, the watchlist row schema, the per-product send guards, and how
+`language_hint` / `filters.is_french_product` decide "is this French?" are in
+**`docs/deal-channels-and-watchlist.md`**.
 
 ## Commands
 
@@ -233,7 +198,7 @@ every `pytest` / `--dry-run` fails until you link it. First command after enteri
 
 - `config.py` — `SITES` (enabled), `KEYWORDS`, `EXCLUDE_KEYWORDS`, `GAME_KEYWORDS`,
   `ENABLED_EVENTS`, HTTP settings (`RATE_LIMIT_DELAY` is **per host**),
-  `MAX_CONCURRENT_SITES`, paths, `LEGACY_STATE`.
+  `MAX_CONCURRENT_SITES`, paths.
 - `.env` (gitignored) — two per-game channels: `DISCORD_WEBHOOK_POKEMON` /
   `DISCORD_WEBHOOK_ONE_PIECE`. Every product is routed by game in `cli.py`, regardless of
   product type (Pokémon channel also catches anything with no clear game); Pokémon falls
@@ -278,8 +243,9 @@ This changes nothing about the load a retailer sees: `RATE_LIMIT_DELAY` is still
 
 **Shared hosting breaks the per-host assumption — `BaseScraper.throttle_group`.** Shopify
 rate-limits **per client IP across every store**, so 8 workers on 8 different Shopify hosts
-read as one client bursting at a shared edge, which answers `429` to all of them at once
-(this took every Shopify site down for ~70 minutes on 2026-07-28). A scraper sets
+read as one client bursting at a shared edge, which answers `429` to all of them at once (on
+2026-07-28 every Shopify site was failing within ~70 minutes, and the IP penalty then
+outlived the code fix by **days** — the stores were only re-enabled on 2026-08-05). A scraper sets
 `throttle_group = "shopify"` and `scraper/http.py` gates it on a clock shared by the whole
 group, paced by `config.THROTTLE_GROUP_DELAY` (**2.0s**, ~0.5 req/s). Sites on their own
 infrastructure leave it `None` and keep full parallelism. **Tag any new Shopify site**
@@ -410,11 +376,15 @@ leaving the owner to notice is the one unacceptable outcome.
 
 **Correctness guardrails** — each of these has silently dropped real products:
 
-- **Never gate the catalogue by keyword or substring inside a site plugin.** Yield
-  everything the listing shows and let the core decide what is tracked (`filters.py`) —
-  that separation is the contract. A plugin-side gate, or a `category` that omits the game,
-  drops products invisibly: 209 of 221 on one site, 129 of 134 on another. The count that
-  proves coverage is **tracked**, not fetched.
+- **Never re-implement `filters.is_target` inside a site plugin.** Yield everything the
+  listing shows and let the core decide what is tracked — that separation is the contract.
+  A plugin-side keyword gate, or a `category` that omits the game, drops products
+  invisibly: 209 of 221 on one site, 129 of 134 on another. The count that proves coverage
+  is **tracked**, not fetched. The one legitimate plugin-side filter is excluding a product
+  *class the core cannot distinguish* — `sites/japondemande.py` drops single cards via
+  `filters.is_card_product`, because those collections mix in hundreds of singles whose
+  titles also contain "Pokemon"/"One Piece". Scoping out a class is fine; re-deciding what
+  counts as a target is not.
 - **Match tokens, not substrings.** Substring tests collide in ways that look fine until
   they don't: a set code read as a pack count (`EB12` → "12 boosters" → a false 🔥 deal), a
   brand containing a type word (`Displayz` ⊃ `display`), a bare `in` on a string. Anchor on
@@ -515,7 +485,10 @@ confirmation between steps:
   3. Back on `main`: `git pull --ff-only`, `git fetch --prune`.
   4. **Confirm the remote branch actually went.** `--delete-branch` often errors partway
      through the local checkout switch, leaving the remote branch alive even though the
-     merge succeeded: `gh pr view <n> --json headRefName,state`.
+     merge succeeded — and step 3's `--prune` means `git branch -a` won't show it either.
+     Ask the remote directly: `git ls-remote --heads origin <name>` (empty ⇒ gone). Note
+     `gh pr view --json headRefName` cannot answer this — it returns the ref *name*
+     whether or not the branch still exists.
   5. Verify and report: `git branch -a`, `git worktree list`, and `git status` — the
      feature branch gone, no leftover worktree, working tree clean.
 - **If `-d` refuses and the content is *not* in `main`, stop and tell the owner** — that is
@@ -569,10 +542,7 @@ secret** (never in `.env` or source; unset ⇒ the job no-ops). Setup, and how t
 when GitHub silently drops a push event (no CI run *and* no changelog post), are in
 **`docs/changelog-channel.md`**.
 
-**New sites** — use the agent pipeline (`site-recon` → review `specs/<name>.md` →
-`site-implement`); see "Adding a new site" above. Asking for a scraper *is* the explicit
-request for those two subagents, so no separate "use a subagent" instruction is needed —
-the same section says what to do if they can't be run.
+**New sites** — follow the `/new-scraper` skill; see "Adding a new site" above.
 
 **Backups** — the private GitHub repo is the offsite backup; push after each working
 session so the cron box is never the only copy.
