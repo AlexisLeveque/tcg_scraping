@@ -5,6 +5,7 @@ from pathlib import Path
 
 from scraper.filters import is_french_product
 from scraper.models import Availability
+from scraper import woocommerce
 from sites import figuyatta
 from sites.figuyatta import Figuyatta
 
@@ -323,7 +324,7 @@ def test_pagination_is_bounded_when_endpoint_ignores_page(monkeypatch, caplog):
                 "categories": [],
                 "tags": [],
             }
-            for i in range(1, figuyatta.PAGE_SIZE + 1)
+            for i in range(1, woocommerce.PAGE_SIZE + 1)
         ]
     )
     calls: list[str] = []
@@ -338,8 +339,8 @@ def test_pagination_is_bounded_when_endpoint_ignores_page(monkeypatch, caplog):
         products = list(scraper.fetch())
 
     # Both categories stop at the cap rather than looping forever.
-    assert len(calls) == 2 * figuyatta.MAX_PAGES
-    assert len(products) == 2 * figuyatta.MAX_PAGES * figuyatta.PAGE_SIZE
+    assert len(calls) == 2 * woocommerce.MAX_PAGES
+    assert len(products) == 2 * woocommerce.MAX_PAGES * woocommerce.PAGE_SIZE
     assert "page cap" in caplog.text
 
 

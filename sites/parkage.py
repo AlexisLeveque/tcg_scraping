@@ -10,7 +10,6 @@ full field mapping / availability rules and how the API endpoint was found.
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Iterable
 
@@ -42,7 +41,7 @@ class Parkage(BaseScraper):
     def fetch(self) -> Iterable[Product]:
         for category_id, game in self._LISTINGS:
             url = f"{self._API}?category_id={category_id}&limit=100&offset=0"
-            data = json.loads(self.get(url))
+            data = self.get_json(url)
             for item in data.get("data", {}).get("list", []):
                 product = self._parse_item(item, game)
                 if product is not None:

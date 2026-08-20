@@ -12,7 +12,6 @@ specs/boostrclub.md for the full field mapping and availability rules.
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Iterable
 from datetime import date
@@ -20,6 +19,7 @@ from datetime import date
 from scraper.base import BaseScraper
 from scraper.models import Availability, Game, Product
 from scraper.registry import register
+from scraper.shopify import cheapest_orderable_price
 
 _RELEASE_RE = re.compile(r"Sortie\s*:\s*([^<]+)")
 _DATE_RE = re.compile(r"(\d{1,2})\s+(\w+)\s+(\d{4})")
@@ -50,14 +50,6 @@ def _parse_release(text: str | None) -> date | None:
     return None
 
 
-def _variant_price(variant: dict) -> float:
-    """Sort key: a variant with an unparseable price sorts last, never first."""
-    try:
-        return float(variant.get("price"))
-    except (TypeError, ValueError):
-        return float("inf")
-
-
 @register
 class BoostrClub(BaseScraper):
     name = "boostrclub"
@@ -79,7 +71,7 @@ class BoostrClub(BaseScraper):
     def fetch(self) -> Iterable[Product]:
         for handle, game in self._LISTINGS:
             url = f"{self.base_url}/collections/{handle}/products.json?limit=250"
-            data = json.loads(self.get(url))
+            data = self.get_json(url)
             for item in data.get("products", []):
                 product = self._parse_item(item, game)
                 if product is not None:
@@ -98,10 +90,7 @@ class BoostrClub(BaseScraper):
         # the cheapest overall — so a dearer variant listed first neither hides
         # the real price nor makes a buyable product read as out of stock.
         available = any(v.get("available") for v in variants)
-        candidates = [v for v in variants if v.get("available")] if available else variants
-        variant = min(candidates, key=_variant_price)
-        price_val = variant.get("price")
-        price = f"{price_val} €" if price_val is not None and price_val != "" else None
+        price = cheapest_orderable_price(variants)
 
         m = _RELEASE_RE.search(item.get("body_html") or "")
         release_text = m.group(1).strip() if m else None

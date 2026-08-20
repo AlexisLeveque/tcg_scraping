@@ -51,11 +51,72 @@ MAX_EMBEDS_PER_MESSAGE = 10     # Discord hard limit
 # is not — the next run is the real retry.
 MAX_RETRY_AFTER = 5.0
 
-# Pretty site names for the embed header/footer (fallback: name.title()).
+# Pretty site names for the embed header/footer — the retailer's own spelling,
+# which is what a reader recognises when deciding where to buy.
+#
+# The `name.title()` fallback (see `_site_label`) is only right for a one-word
+# name: it renders the separators a scraper id is allowed to contain, so
+# `gentlemen_du_jeu` came out as "Gentlemen_Du_Jeu", `poke_geek` as "Poke_Geek"
+# and `shop-tcg` as "Shop-Tcg", and it lowercases initialisms ("Eldartcg" for
+# EldarTCG). Every registered site is listed here so no alert shows one of
+# those; keep adding a line when adding a site, and `tests/test_discord.py`
+# fails if one is missed.
 SITE_NAMES: dict[str, str] = {
-    "ultrajeux": "UltraJeux",
+    "2nains": "Les 2 Nains",
+    "all4play": "All4Play",
+    "blazingtail": "BlazingTail",
+    "boostrclub": "BoostrClub",
+    "catscollectibles": "Cats Collectibles",
+    "curiouspop": "CuriousPop",
+    "derivegeek": "DeriveGeek",
+    "destocktcg": "DestockTCG",
+    "displayz": "Displayz",
+    "dracaugames": "DracauGames",
+    "eldartcg": "EldarTCG",
+    "fantasysphere": "Fantasy Sphere",
+    "figuyatta": "Figuyatta",
+    "fuji-store": "Fuji-Store",
+    "gamesavenue": "Games Avenue",
+    "gentlemen_du_jeu": "Les Gentlemen du Jeu",
+    "givet": "Givet Jouer",
+    "hasardludique": "Hasard Ludique",
+    "hikaru": "Hikaru Distribution",
+    "hitndrop": "Hit'n'Drop",
+    "ironshop": "IronShop",
+    "japondemande": "Jap'On Demande",
+    "kairyu": "Kairyu",
+    "konobacards": "Konoba Cards",
     "kyzuna": "Kyzuna",
+    "lantredepo": "L'Antre Dépôt",
+    "lecercledujeu": "Le Cercle du Jeu",
+    "lecoindesbarons": "Le Coin des Barons",
+    "lectorshop": "LectorShop",
+    "lemaitredejeux": "Le Maître de Jeux",
     "ludisphere": "Ludisphere",
+    "ludiworld": "LudiWorld",
+    "masterset": "MasterSet",
+    "masteryeti": "MasterYeti",
+    "monpokestore": "MonPokeStore",
+    "onepiece-cards": "OnePiece-Cards",
+    "outpost": "Outpost Brussels",
+    "parkage": "Parkage",
+    "philibert": "Philibert",
+    "pika_boutique": "Pika Boutique",
+    "play-in": "Play-in",
+    "poke_geek": "Poke-Geek",
+    "pokemoms": "PokeMoms",
+    "pokemonshop": "PokemonShop",
+    "pokuji": "Pokuji",
+    "relictcg": "RelicTCG",
+    "royaltcg": "RoyalTCG",
+    "shop-tcg": "Shop-TCG",
+    "snooop": "Snooop",
+    "sortileges": "Sortilèges",
+    "tcgspeed": "TCGSpeed",
+    "tradingcardsxxx": "TradingCardsXXX",
+    "ultrajeux": "UltraJeux",
+    "vcollect": "Vcollect",
+    "vegastore": "VegaStore",
 }
 
 # An emoji per event type, shown in the embed title and header.

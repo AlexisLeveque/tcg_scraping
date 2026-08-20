@@ -122,9 +122,6 @@ rest.
 
 from __future__ import annotations
 
-import html
-import json
-import logging
 import re
 import unicodedata
 from collections.abc import Iterable
@@ -132,27 +129,13 @@ from collections.abc import Iterable
 from scraper.base import BaseScraper
 from scraper.models import Availability, Game, Product
 from scraper.registry import register
-
-logger = logging.getLogger(__name__)
-
-# The Store API's server-enforced cap (per_page=200 returns HTTP 400
-# rest_invalid_param); also our stop signal — a short page is the last one.
-PAGE_SIZE = 100
-
-# Hard ceiling on pages *per listing*: the larger listing is 83 products, so
-# this is generous headroom in case the endpoint ever ignores ?page and keeps
-# returning a full page (WAF, cache).
-MAX_PAGES = 10
-
-# Only the fields Product uses — see the module docstring on why `images` is
-# kept whole and `description` is dropped.
-_FIELDS = "id,name,permalink,prices,is_in_stock,is_on_backorder,categories,images"
+from scraper.woocommerce import FIELDS, iter_products, parse_common_fields
 
 LIST_URL = (
     "https://lecoindesbarons.com/wp-json/wc/store/v1/products"
     "?category={slug}"
     "&orderby=id&order=asc"
-    f"&per_page={{page_size}}&page={{page}}&_fields={_FIELDS}"
+    f"&per_page={{page_size}}&page={{page}}&_fields={FIELDS}"
 )
 
 # (top-level category slug, game, label prepended to Product.category).
@@ -235,42 +218,22 @@ class LeCoinDesBarons(BaseScraper):
             yield from self._fetch_listing(slug, game, label)
 
     def _fetch_listing(self, slug: str, game: Game, label: str) -> Iterable[Product]:
-        """Yield every product of one game's category tree, page by page."""
-        for page in range(1, MAX_PAGES + 1):
-            url = LIST_URL.format(slug=slug, page_size=PAGE_SIZE, page=page)
-            try:
-                data = json.loads(self.get(url))
-            except json.JSONDecodeError as exc:
-                # A 200 that isn't JSON is a WAF challenge or a cached HTML error
-                # page, never an empty catalogue.
-                raise ValueError(
-                    f"{self.name}: non-JSON response for {url}"
-                ) from exc
-            if not isinstance(data, list):
-                raise ValueError(
-                    f"{self.name}: expected a JSON array from {url}, "
-                    f"got {type(data).__name__}"
-                )
-            if not data:
-                if page == 1:
-                    # Neither game's tree is ever empty (83 and 28 products), so
-                    # this is a broken query or a cold cache, not a real state.
-                    raise ValueError(
-                        f"{self.name}: empty catalogue for {slug} from {url}"
-                    )
-                return  # a later page running out is ordinary pagination
+        """Yield every product of one game's category tree, page by page.
 
-            for item in data:
-                product = self._parse_item(item, game, label)
-                if product is not None:
-                    yield product
-
-            if len(data) < PAGE_SIZE:
-                return
-        raise ValueError(
-            f"{self.name}: {slug} hit the {MAX_PAGES}-page cap; "
-            f"catalogue may be truncated"
-        )
+        ``allow_empty=False``: neither game's tree is ever empty (83 and 28
+        products), so an empty one is a broken query or a cold cache.
+        """
+        for item in iter_products(
+            self,
+            LIST_URL,
+            params={"slug": slug},
+            strict=True,
+            allow_empty=False,
+            what=slug,
+        ):
+            product = self._parse_item(item, game, label)
+            if product is not None:
+                yield product
 
     def _parse_item(self, item: dict, game: Game, label: str) -> Product | None:
         """Parse one WooCommerce Store API product from a known game's listing.
@@ -279,30 +242,12 @@ class LeCoinDesBarons(BaseScraper):
         module docstring), so they are never guessed. Returns ``None`` when no
         stable ``id`` can be derived, or when the product is a single card.
         """
-        product_id = item.get("id")
-        if not product_id:
+        fields = parse_common_fields(item, self)
+        if fields is None:
             return None
 
-        categories = item.get("categories") or []
-        if any((c.get("slug") or "") in _EXCLUDED_SLUGS for c in categories):
+        if fields.slugs & _EXCLUDED_SLUGS:
             return None
-
-        # The game label first, then the merchant's own taxonomy terms — which
-        # carry the product type ("Display Pokémon", "Coffret One Piece") that
-        # deal detection reads. See the module docstring.
-        category_name = ", ".join(
-            [label] + [html.unescape(c.get("name", "")) for c in categories]
-        )
-
-        name = html.unescape(item.get("name", ""))
-
-        prices = item.get("prices") or {}
-        price_minor = prices.get("price")
-        price = None
-        if price_minor not in (None, "", "0"):
-            minor_unit = prices.get("currency_minor_unit", 2)
-            euros, cents = divmod(int(price_minor), 10 ** minor_unit)
-            price = f"{euros},{cents:0{minor_unit}d} €"
 
         # Backorder first: a backordered item also reports is_in_stock True,
         # so testing stock first would hide every pre-order behind IN_STOCK.
@@ -313,19 +258,18 @@ class LeCoinDesBarons(BaseScraper):
         else:
             availability = Availability.OUT_OF_STOCK
 
-        images = item.get("images") or []
-        src = images[0].get("src") if images else None
-        image_url = self.absolute(src) if src else None
-
         return Product(
-            id=str(product_id),
-            name=name,
-            url=self.absolute(item.get("permalink", "")),
+            id=fields.id,
+            name=fields.name,
+            url=fields.url,
             game=game,
-            category=category_name,
-            price=price,
+            # The game label first, then the merchant's own taxonomy terms —
+            # which carry the product type ("Display Pokémon", "Coffret One
+            # Piece") that deal detection reads. See the module docstring.
+            category=", ".join(filter(None, [label, fields.category])),
+            price=fields.price,
             release=None,
             availability=availability,
-            image_url=image_url,
-            language=_language_of(name),
+            image_url=fields.image_url,
+            language=_language_of(fields.name),
         )

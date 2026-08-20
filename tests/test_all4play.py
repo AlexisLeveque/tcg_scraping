@@ -4,6 +4,7 @@ from pathlib import Path
 
 from scraper.filters import is_target
 from scraper.models import Availability, Game
+from scraper import woocommerce
 from sites import all4play
 from sites.all4play import All4Play
 
@@ -215,7 +216,10 @@ def test_pagination_is_bounded_when_endpoint_ignores_page(monkeypatch, caplog):
     unbounded loop — MAX_PAGES bounds it (per category) and logs a warning."""
     scraper = All4Play(http=None)
     full_page = json.dumps(
-        [{"id": i, "name": f"x{i}"} for i in range(1, all4play.PAGE_SIZE + 1)]
+        [
+            {"id": i, "name": f"x{i}", "permalink": f"https://all4play.fr/p{i}"}
+            for i in range(1, woocommerce.PAGE_SIZE + 1)
+        ]
     )
 
     def fake_get(url, **kwargs):
@@ -227,7 +231,7 @@ def test_pagination_is_bounded_when_endpoint_ignores_page(monkeypatch, caplog):
         products = list(scraper.fetch())
 
     # Two categories, each capped at MAX_PAGES full pages.
-    assert len(products) == 2 * all4play.MAX_PAGES * all4play.PAGE_SIZE
+    assert len(products) == 2 * woocommerce.MAX_PAGES * woocommerce.PAGE_SIZE
     assert "page cap" in caplog.text
 
 

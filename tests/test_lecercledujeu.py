@@ -5,7 +5,8 @@ from pathlib import Path
 import pytest
 
 from scraper.models import Availability, Game
-from sites.lecercledujeu import MAX_PAGES, PAGE_SIZE, LeCercleDuJeu
+from scraper.woocommerce import MAX_PAGES, PAGE_SIZE
+from sites.lecercledujeu import LeCercleDuJeu
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
 COMBINED = FIXTURES / "lecercledujeu_pokemon_one_piece.json"

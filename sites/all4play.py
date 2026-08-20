@@ -28,26 +28,12 @@ specific store, per the spec.
 
 from __future__ import annotations
 
-import html
-import json
-import logging
 from collections.abc import Iterable
 
 from scraper.base import BaseScraper
 from scraper.models import Availability, Game, Product
 from scraper.registry import register
-
-logger = logging.getLogger(__name__)
-
-# The Store API's server-enforced cap (per_page=200 returns HTTP 400
-# rest_invalid_param); also our stop signal — a short page is the last one.
-PAGE_SIZE = 100
-
-# Hard ceiling on pages per category: both catalogues are a single page today
-# (42 Pokémon, 22 One Piece), so this is generous headroom while bounding the
-# request loop if the endpoint ever ignores ?page and keeps returning a full
-# page (WAF, edge cache).
-MAX_PAGES = 10
+from scraper.woocommerce import iter_products, parse_common_fields
 
 # Each request is scoped to one game's WooCommerce category slug, so the game
 # is known up front and stamped onto every Product directly (see module
@@ -78,95 +64,49 @@ class All4Play(BaseScraper):
     def _scrape_category(self, category_slug: str, game: Game) -> Iterable[Product]:
         """Paginate one game's category and yield a Product per item.
 
-        Plain WordPress REST offset pagination: loop until a page returns fewer
-        than ``PAGE_SIZE`` items (or an empty array). Bounded by ``MAX_PAGES``
-        so a misbehaving endpoint can't spin an unbounded request loop.
+        Plain WordPress REST offset pagination, bounded and guarded by
+        :func:`scraper.woocommerce.iter_products`. Lenient (``strict=False``):
+        this shop lists its sold-out products rather than hiding them, so a
+        short read is late data, not a wave of false OUT_OF_STOCK.
         """
-        for page in range(1, MAX_PAGES + 1):
-            url = (
-                f"{self.base_url}/wp-json/wc/store/v1/products"
-                f"?category={category_slug}&per_page={PAGE_SIZE}&page={page}"
-            )
-            try:
-                data = json.loads(self.get(url))
-            except json.JSONDecodeError:
-                logger.warning(
-                    "[%s] non-JSON response for %s; stopping pagination",
-                    self.name, url,
-                )
-                return
-            # A 4xx that still returns a JSON *object* (a WooCommerce REST error
-            # body like {"code": "rest_invalid_param", ...}) decodes cleanly but
-            # is not the product array we expect; iterating it would yield string
-            # keys and crash _parse_item. Treat anything but a list as the end.
-            if not isinstance(data, list):
-                logger.warning(
-                    "[%s] expected a JSON array from %s, got %s; stopping pagination",
-                    self.name, url, type(data).__name__,
-                )
-                return
-            if not data:
-                return
-
-            for item in data:
-                product = self._parse_item(item, game)
-                if product is not None:
-                    yield product
-
-            if len(data) < PAGE_SIZE:
-                return
-        logger.warning(
-            "[%s] hit the %d-page cap on category %s; results may be truncated",
-            self.name, MAX_PAGES, category_slug,
-        )
+        for item in iter_products(
+            self,
+            f"{self.base_url}/wp-json/wc/store/v1/products"
+            f"?category={category_slug}&per_page={{page_size}}&page={{page}}",
+            what=f"category {category_slug}",
+        ):
+            product = self._parse_item(item, game)
+            if product is not None:
+                yield product
 
     def _parse_item(self, item: dict, game: Game) -> Product | None:
         """Parse a single WooCommerce Store API product dict.
 
         Returns ``None`` when no stable ``id`` can be derived.
         """
-        product_id = item.get("id")
-        if not product_id:
+        fields = parse_common_fields(item, self)
+        if fields is None:
             return None
 
-        name = html.unescape(item.get("name", ""))
-
-        prices = item.get("prices") or {}
-        price_minor = prices.get("price", "0")
-        in_stock = bool(item.get("is_in_stock"))
-
-        slugs = [c.get("slug") for c in (item.get("categories") or [])]
-
-        # Format from the integer minor-units directly (divmod, not float
-        # division) so the rendered price is exact. A priced item keeps its
-        # price whatever its stock state, so PRICE_CHANGED can still fire while
-        # it is out of stock.
-        price = None
-        if price_minor not in (None, "", "0"):
-            minor_unit = prices.get("currency_minor_unit", 2)
-            euros, cents = divmod(int(price_minor), 10 ** minor_unit)
-            price = f"{euros},{cents:0{minor_unit}d} €"
-
-        availability = self._availability(price_minor, in_stock, slugs)
-
-        images = item.get("images") or []
-        src = images[0].get("src") if images else None
-        image_url = self.absolute(src) if src else None
-
-        # categories[].name can carry HTML entities ("Booster &amp; Display").
-        categories = item.get("categories") or []
-        category = ", ".join(html.unescape(c.get("name", "")) for c in categories)
+        # The raw minor-units value, which `_availability` keys on: this store
+        # zeroes the price of an announced (or delisted) product, and that is
+        # its only "not orderable yet" signal.
+        price_minor = (item.get("prices") or {}).get("price", "0")
 
         return Product(
-            id=str(product_id),
-            name=name,
-            url=self.absolute(item.get("permalink", "")),
+            id=fields.id,
+            name=fields.name,
+            url=fields.url,
             game=game,
-            category=category,
-            price=price,
+            category=fields.category,
+            price=fields.price,
             release=None,
-            availability=availability,
-            image_url=image_url,
+            availability=self._availability(
+                price_minor,
+                bool(item.get("is_in_stock")),
+                sorted(fields.slugs),
+            ),
+            image_url=fields.image_url,
         )
 
     @staticmethod

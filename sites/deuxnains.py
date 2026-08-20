@@ -81,8 +81,6 @@ would only re-derive what ``_LANG_CODE_RE`` gets right.
 
 from __future__ import annotations
 
-import html
-import json
 import logging
 from collections.abc import Iterable
 
@@ -91,27 +89,15 @@ from scraper.base import BaseScraper
 from scraper.filters import detect_game
 from scraper.models import Availability, Game, Product
 from scraper.registry import register
+from scraper.woocommerce import FIELDS, iter_products, parse_common_fields
 
 logger = logging.getLogger(__name__)
-
-# The Store API's server-enforced cap (per_page=200 returns HTTP 400
-# rest_invalid_param); also our stop signal — a short page is the last one.
-PAGE_SIZE = 100
-
-# Hard ceiling on pages *per listing*: the largest listing is 32 products, so
-# this is generous headroom in case the endpoint ever ignores ?page and keeps
-# returning a full page (WAF, cache).
-MAX_PAGES = 10
-
-# Only the fields Product uses — see the module docstring on why `images` is
-# kept whole and `description` is dropped.
-_FIELDS = "id,name,permalink,prices,is_in_stock,is_on_backorder,categories,images"
 
 LIST_URL = (
     "https://2nains.ch/wp-json/wc/store/v1/products"
     "?category={slug}"
     "&orderby=id&order=asc"
-    f"&per_page={{page_size}}&page={{page}}&_fields={_FIELDS}"
+    f"&per_page={{page_size}}&page={{page}}&_fields={FIELDS}"
 )
 
 # The shop's pre-order term. Its *only* pre-order signal — see `_availability`.
@@ -173,53 +159,41 @@ class DeuxNains(BaseScraper):
         legitimately, and treating it as a failure would alarm every run and
         take the two game listings down with it.
         """
-        for page in range(1, MAX_PAGES + 1):
-            url = LIST_URL.format(slug=slug, page_size=PAGE_SIZE, page=page)
-            try:
-                data = json.loads(self.get(url))
-            except json.JSONDecodeError as exc:
-                # A 200 that isn't JSON is a WAF challenge or a cached HTML error
-                # page, never an empty catalogue.
-                raise ValueError(f"{self.name}: non-JSON response for {url}") from exc
-            if not isinstance(data, list):
-                raise ValueError(
-                    f"{self.name}: expected a JSON array from {url}, "
-                    f"got {type(data).__name__}"
-                )
-            if not data:
-                if page == 1 and slug in GAME_BY_SLUG:
-                    raise ValueError(
-                        f"{self.name}: empty catalogue for {slug} from {url}"
-                    )
-                if page == 1:
-                    # WARNING, not INFO: this is also the only way the pre-order
-                    # term breaking shows up. PREORDER_SLUG does double duty —
-                    # the listing fetched here and the term `_availability`
-                    # reads — and the Store API answers an unknown slug with an
-                    # empty array rather than an error. So a merchant rename
-                    # would empty this listing *and* silently make every
-                    # pre-order on the site report IN_STOCK for ever, with
-                    # nothing red on the status board to say so.
-                    logger.warning(
-                        "[%s] %s listing is empty: either no pre-orders are "
-                        "open, or the term was renamed (pre-orders would then "
-                        "silently read as in-stock)",
-                        self.name,
-                        slug,
-                    )
-                return  # a later page running out is ordinary pagination
+        items = 0
+        for item in iter_products(
+            self,
+            LIST_URL,
+            params={"slug": slug},
+            strict=True,
+            # Only a game listing is guaranteed non-empty; see above for why the
+            # pre-order term legitimately empties.
+            allow_empty=slug not in GAME_BY_SLUG,
+            what=slug,
+        ):
+            items += 1
+            product = self._parse_item(item, slug)
+            if product is not None:
+                yield product
 
-            for item in data:
-                product = self._parse_item(item, slug)
-                if product is not None:
-                    yield product
-
-            if len(data) < PAGE_SIZE:
-                return
-        raise ValueError(
-            f"{self.name}: {slug} hit the {MAX_PAGES}-page cap; "
-            f"catalogue may be truncated"
-        )
+        if slug == PREORDER_SLUG and not items:
+            # WARNING, not INFO: this is also the only way the pre-order term
+            # breaking shows up. PREORDER_SLUG does double duty — the listing
+            # fetched here and the term `_availability` reads — and the Store
+            # API answers an unknown slug with an empty array rather than an
+            # error. So a merchant rename would empty this listing *and*
+            # silently make every pre-order on the site report IN_STOCK for
+            # ever, with nothing red on the status board to say so.
+            #
+            # Counted on raw items, not yielded products: most of this listing
+            # is other games, which `_parse_item` drops, so a product count
+            # would warn on every healthy run.
+            logger.warning(
+                "[%s] %s listing is empty: either no pre-orders are "
+                "open, or the term was renamed (pre-orders would then "
+                "silently read as in-stock)",
+                self.name,
+                slug,
+            )
 
     def _parse_item(self, item: dict, slug: str) -> Product | None:
         """Parse one Store API product returned by the ``slug`` listing.
@@ -229,13 +203,11 @@ class DeuxNains(BaseScraper):
         name; a product that names no tracked game is **dropped** (see below).
         Returns ``None`` when no stable ``id`` can be derived.
         """
-        product_id = item.get("id")
-        if not product_id:
+        fields = parse_common_fields(item, self, default_currency="CHF")
+        if fields is None:
             return None
 
-        categories = item.get("categories") or []
-        slugs = {c.get("slug") or "" for c in categories}
-
+        slugs = fields.slugs
         game = GAME_BY_SLUG.get(slug)
         if game is None:
             # Pre-order listing: attribute from the product's own terms…
@@ -255,44 +227,27 @@ class DeuxNains(BaseScraper):
             # the Discord status channel — matches on name alone. A rule like
             # "display" would otherwise start tracking this shop's MTG, Lorcana
             # and Riftbound pre-orders and route them to the Pokémon channel.
-            game = detect_game(
-                html.unescape(item.get("name", "")), config.GAME_KEYWORDS
-            )
+            game = detect_game(fields.name, config.GAME_KEYWORDS)
             if game not in LABEL_BY_GAME:
                 return None
 
-        # The game label first, then the merchant's own taxonomy terms — which
-        # carry the product type that deal detection reads. `filters.is_target`
-        # matches KEYWORDS against name + category, so the label is what keeps a
-        # product named without its game ("Coffret premium Méga-Amphinobi")
-        # inside the gate.
-        term_names = [html.unescape(c.get("name", "")) for c in categories]
-        category_name = ", ".join([LABEL_BY_GAME[game]] + term_names)
-
-        prices = item.get("prices") or {}
-        price_minor = prices.get("price")
-        price = None
-        if price_minor not in (None, "", "0"):
-            minor_unit = prices.get("currency_minor_unit", 2)
-            francs, cents = divmod(int(price_minor), 10**minor_unit)
-            # Switzerland writes the decimal point as "." — the CHF format
-            # `deals.parse_price` documents.
-            price = f"{francs}.{cents:0{minor_unit}d} CHF"
-
-        images = item.get("images") or []
-        src = images[0].get("src") if images else None
-        image_url = self.absolute(src) if src else None
-
         return Product(
-            id=str(product_id),
-            name=html.unescape(item.get("name", "")),
-            url=self.absolute(item.get("permalink", "")),
+            id=fields.id,
+            name=fields.name,
+            url=fields.url,
             game=game,
-            category=category_name,
-            price=price,
+            # The game label first, then the merchant's own taxonomy terms —
+            # which carry the product type that deal detection reads.
+            # `filters.is_target` matches KEYWORDS against name + category, so
+            # the label is what keeps a product named without its game
+            # ("Coffret premium Méga-Amphinobi") inside the gate.
+            category=", ".join(
+                filter(None, [LABEL_BY_GAME[game], fields.category])
+            ),
+            price=fields.price,
             release=None,
             availability=self._availability(item, slugs),
-            image_url=image_url,
+            image_url=fields.image_url,
         )
 
     @staticmethod

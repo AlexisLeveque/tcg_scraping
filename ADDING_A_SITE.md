@@ -52,6 +52,31 @@ Reference example: [`sites/ultrajeux.py`](sites/ultrajeux.py) — copy it.
 | `image_url`    | —        | Optional. |
 | `game`         | —        | Usually leave default — the engine detects it from name/category. Set `game_hint` on the class if the whole site is one game. |
 
+## If the site is on Shopify or WooCommerce, use the shared helper
+
+Most sites belong to one of two families, and each has a module that already owns the
+fiddly half. Use it — it is where the safety guards live (a page cap, so an endpoint
+that ignores `?page` can't spin requests forever; a non-JSON guard, because a WAF
+challenge served with HTTP 200 is not an empty catalogue; a non-array guard, because a
+JSON *error object* decodes fine and then crashes the parser).
+
+- **Shopify** (`scraper/shopify.py`) — `iter_collection_products(self, handle)` to
+  paginate `/products.json`, `parse_common_fields(p, self.base_url)` for the shared
+  fields. If the store splits products into variants (Shrink/No-shrink, colours,
+  characters), price it with `cheapest_orderable_price(variants)` and take
+  orderability as `any(v["available"] for v in variants)` — never `variants[0]`, which
+  is routinely the dearer *or* the sold-out one.
+- **WooCommerce Store API** (`scraper/woocommerce.py`) — `iter_products(self, LIST_URL)`
+  to paginate `/wp-json/wc/store/v1/products`, `parse_common_fields(item, self)` for the
+  shared fields, `format_price` for the minor-units conversion. Pass `strict=True` if
+  the site sets `absence_means_unavailable` (a truncated read would then mark the
+  shortfall sold out, so it must fail loudly instead), and `allow_empty=False` for a
+  listing that is never legitimately empty.
+
+Keep in your site file only what genuinely differs: which listings cover the catalogue,
+the availability mapping (every shop signals a pre-order differently), and the game
+attribution.
+
 ## If the site is on Shopify, tag it
 
 Set `throttle_group = "shopify"` on the class (next to `base_url`). Shopify rate-limits

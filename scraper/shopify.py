@@ -39,6 +39,18 @@ tag means "pre-order") and the release-date extraction::
     if f is None:
         return None
     return Product(..., availability=self._availability(f.available), ...)
+
+A **multi-variant** store needs one thing more. ``parse_common_fields`` reads
+``variants[0]``, which is only safe where the first-listed variant is the one
+the buyer would get; on a store that splits a product into Shrink/No-shrink,
+colour or character options it is not, in both directions — the dearer variant
+is often listed first (overstating the price), and the cheap one can be the
+sold-out one (so a plain ``min()`` would quote a price nobody can pay). Those
+sites take orderability across *all* variants and the price from
+:func:`cheapest_orderable_price`::
+
+    available = any(v.get("available") for v in variants)
+    price = cheapest_orderable_price(variants)
 """
 
 from __future__ import annotations
@@ -131,6 +143,60 @@ def parse_common_fields(p: dict, base_url: str) -> CommonFields | None:
         category=p.get("product_type") or "",
         body_html=p.get("body_html") or "",
     )
+
+
+def cheapest_orderable_price(
+    variants: list[dict], *, currency: str = "EUR"
+) -> str | None:
+    """Price of the cheapest **orderable** variant, as ``"229.90 €"``.
+
+    Pass ``currency`` for a store that doesn't sell in euros — it is written
+    into the string (``"114.99 USD"``, the shape ``sites/catscollectibles.py``
+    uses) because :func:`scraper.deals.parse_price` reads it back off there to
+    judge the item against its own market's threshold. Defaulting to EUR and
+    labelling a US store's prices in euros would measure them against
+    ``GREAT_DEAL_THRESHOLD["EUR"]`` (6.4) instead of the USD figure (5.0), and
+    flag ordinary US retail pricing as a 🔥 great deal.
+
+    Reading ``variants[0]`` is wrong on any store that splits a product into
+    options, and it is wrong in both directions: the dearer "Shrink"/"Scellé"
+    variant is commonly listed first (``vcollect``, ``poke_geek``), and the
+    first variant can equally be a sold-out one sitting ahead of orderable
+    stock — ``snooop`` lists a sold-out 259,90 € "Dracaufeu" ahead of three
+    identical items at 229,90 €, so reading it reports the product out of stock
+    at a price nobody can pay.
+
+    So: while **any** variant is orderable only those count, which keeps the
+    alert quoting a price you can actually pay. When nothing is orderable the
+    product is sold out / announced anyway, and the cheapest listed price is
+    the useful preview of what it costs when it returns.
+
+    A variant whose price doesn't parse to a **positive** amount is skipped,
+    and ``None`` comes back when none is left. That is the same call
+    :func:`parse_common_fields` makes on the single-variant path and for the
+    same reason: Shopify's ``"0.00"`` placeholder on an announced product reads
+    as a real price to :func:`scraper.diff._has_price` but not to
+    :func:`scraper.deals.parse_price`, so passing it through fires a bogus
+    PRICE_APPEARED now and a bogus "drop" when the real price lands.
+
+    Note the price a caller gets can move when a *variant* sells out rather
+    than when the product's price changes (the cheap option going out of stock
+    reads as a rise). That is deliberate and costs nothing: a rise never alerts
+    (``config.NOTIFY_PRICE_INCREASE`` is False) and the drop back when it
+    returns is genuinely actionable.
+    """
+    prices = []
+    orderable = any(v.get("available") for v in variants)
+    for v in variants:
+        if orderable and not v.get("available"):
+            continue
+        parsed = parse_price(str(v.get("price") or ""))
+        if parsed is not None and parsed[0] > 0:
+            prices.append(parsed[0])
+    if not prices:
+        return None
+    amount = f"{min(prices):.2f}"
+    return f"{amount} €" if currency == "EUR" else f"{amount} {currency}"
 
 
 def iter_collection_products(

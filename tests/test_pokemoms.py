@@ -6,6 +6,7 @@ from pathlib import Path
 import config
 from scraper.filters import is_target
 from scraper.models import Availability
+from scraper import woocommerce
 from sites import pokemoms
 from sites.pokemoms import Pokemoms
 
@@ -310,7 +311,7 @@ def test_pagination_is_bounded_when_endpoint_ignores_page(monkeypatch, caplog):
                 "images": [],
                 "categories": [],
             }
-            for i in range(1, pokemoms.PAGE_SIZE + 1)
+            for i in range(1, woocommerce.PAGE_SIZE + 1)
         ]
     )
     calls: list[str] = []
@@ -324,5 +325,5 @@ def test_pagination_is_bounded_when_endpoint_ignores_page(monkeypatch, caplog):
     with caplog.at_level("WARNING"):
         list(scraper.fetch())
 
-    assert len(calls) == 3 * pokemoms.MAX_PAGES
+    assert len(calls) == 3 * woocommerce.MAX_PAGES
     assert "page cap" in caplog.text

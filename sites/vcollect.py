@@ -18,11 +18,14 @@ specialist and every product, including the protective accessories, is
 Pokémon-branded merchandise — see specs/vcollect.md's "category derivation
 rule" for the full rationale.
 
-**Variants matter here**, unlike on the project's other Shopify sites. Many
-displays are split into "Shrink" / "No shrink" (the dearer one listed first,
-15-20 € apart), so both orderability and price are taken across *all* variants
-rather than from ``variants[0]``: available if any variant is, priced at the
-cheapest orderable one. See :func:`_cheapest_price`.
+**Variants matter here.** Many displays are split into "Shrink" / "No shrink"
+(the dearer one listed first, 15-20 € apart), so both orderability and price
+are taken across *all* variants rather than from ``variants[0]``: available if
+any variant is, priced at the cheapest orderable one. See
+:func:`scraper.shopify.cheapest_orderable_price`, shared with the other
+multi-variant stores. The price therefore rises when the cheap variant sells
+out — which never alerts (``config.NOTIFY_PRICE_INCREASE`` is False) — and
+drops back when it returns, which is a genuinely actionable alert.
 
 **Availability** is driven by that any-variant orderability flag (the sole
 signal on this store — there is no "coming soon, no price" placeholder, every
@@ -49,6 +52,7 @@ from scraper.base import BaseScraper
 from scraper.dates_fr import is_future
 from scraper.models import Availability, Game, Product
 from scraper.registry import register
+from scraper.shopify import cheapest_orderable_price
 
 logger = logging.getLogger(__name__)
 
@@ -61,32 +65,6 @@ MAX_PAGES = 3    # generous headroom over today's 1 page
 # is handed to `scraper.dates_fr.is_future`, which owns the date parsing —
 # including the vague "4e trimestre 2026" that simply reads as not-future.
 RELEASE_RE = re.compile(r'<th scope="row">(Sortie[^<]*)</th>\s*<td>([^<]*)</td>')
-
-
-def _cheapest_price(variants: list[dict], available: bool) -> str | None:
-    """Cheapest orderable variant price, formatted as ``"74.90 €"``.
-
-    Only orderable variants are considered while any exist, so the alert always
-    quotes a price you can actually pay: on this store the "Shrink" variant is
-    listed first and costs 15-20 € more than "No shrink", and either can sell
-    out on its own. When nothing is orderable the whole product is
-    ``COMING_SOON``, and the cheapest listed price is the useful preview.
-
-    The price therefore rises when the cheap variant sells out — which never
-    alerts (``config.NOTIFY_PRICE_INCREASE`` is False) — and drops back when it
-    returns, which is a genuinely actionable alert.
-    """
-    prices = []
-    for v in variants:
-        if available and not v.get("available"):
-            continue
-        try:
-            prices.append(float(v["price"]))
-        except (KeyError, TypeError, ValueError):
-            continue
-    if not prices:
-        return None
-    return f"{min(prices):.2f} €"
 
 
 @register
@@ -169,7 +147,7 @@ class Vcollect(BaseScraper):
         # cap (watchlist max_price, DEAL_ALERT_RULES, the per-booster deal
         # threshold) — the expensive direction of error for a buying alert.
         available = any(v.get("available") for v in variants)
-        price = _cheapest_price(variants, available)
+        price = cheapest_orderable_price(variants)
 
         m = RELEASE_RE.search(p.get("body_html") or "")
         release = m.group(2).strip() if m else None

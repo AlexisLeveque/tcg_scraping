@@ -5,6 +5,7 @@ from collections import Counter
 from pathlib import Path
 
 from scraper.models import Availability
+from scraper import woocommerce
 from sites import konobacards
 from sites.konobacards import KonobaCards
 
@@ -260,8 +261,8 @@ def test_pagination_is_bounded_when_endpoint_ignores_page(monkeypatch, caplog):
         products = list(scraper.fetch())
 
     # Both searches stop at the cap rather than looping forever.
-    assert len(calls) == 2 * konobacards.MAX_PAGES
-    assert len(products) == 2 * konobacards.MAX_PAGES * 100
+    assert len(calls) == 2 * woocommerce.MAX_PAGES
+    assert len(products) == 2 * woocommerce.MAX_PAGES * 100
     assert "page cap" in caplog.text
 
 

@@ -23,6 +23,12 @@ from datetime import date
 from scraper.base import BaseScraper
 from scraper.models import Availability, Game, Product
 from scraper.registry import register
+from scraper.woocommerce import iter_products
+
+# Page cap for this site alone — see `_scrape_category`. 25 pages is 2500
+# products against today's 611, where the shared default (10) would leave only
+# three pages of headroom on the project's largest Store API catalogue.
+MAX_PAGES = 25
 
 RELEASE_RE = re.compile(r"sortie[^<.]{0,60}", re.IGNORECASE)
 
@@ -70,20 +76,33 @@ class FujiStore(BaseScraper):
             yield from self._scrape_category(category_id, game)
 
     def _scrape_category(self, category_id: int, game: Game) -> Iterable[Product]:
-        page = 1
-        while True:
-            data = self.get_json(
-                f"{self._api}?category={category_id}&per_page=100&page={page}"
-            )
-            if not data:
-                break
-            for item in data:
-                product = self._parse_product(item, game)
-                if product is not None:
-                    yield product
-            if len(data) < 100:
-                break
-            page += 1
+        """Paginate one game's category, guarded by the shared Store API loop.
+
+        This used to be an unbounded ``while True``: an endpoint that ignored
+        ``?page`` and kept answering a full page (WAF, edge cache) would have
+        spun requests forever and hung the run. ``iter_products`` bounds it and
+        adds the non-JSON / non-array guards.
+
+        The bound is raised well above the shared default here, because this is
+        the project's biggest Store API listing by far: the Pokémon category is
+        **611 products / 7 pages** (specs/fuji_store.md), where every other
+        WooCommerce site fits in one or two. The default 10 would leave three
+        pages of headroom on a catalogue that grows with every single card
+        added — and since this site is lenient, outgrowing it would not fail
+        loudly: the run would log a warning, end the listing, and still report
+        the site green with a full SiteReport, so a pre-order sitting past the
+        last page would simply never fire a NEW event.
+        """
+        for item in iter_products(
+            self,
+            f"{self._api}?category={category_id}"
+            f"&per_page={{page_size}}&page={{page}}",
+            max_pages=MAX_PAGES,
+            what=f"category {category_id}",
+        ):
+            product = self._parse_product(item, game)
+            if product is not None:
+                yield product
 
     def _parse_product(self, item: dict, game: Game) -> Product | None:
         product_id = str(item.get("id") or "")

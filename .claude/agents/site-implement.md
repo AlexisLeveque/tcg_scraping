@@ -35,6 +35,19 @@ spec or scrape the site to reconstruct one.
    - Set `name`, `base_url`, and `game_hint` only if the spec says the listing is a
      single game.
    - Implement `fetch()` to paginate per the spec and `yield Product(...)` per block.
+   - **If the site is Shopify or WooCommerce, do not write your own pagination loop
+     or field extraction** — use the platform helper, which already carries the page
+     cap and the non-JSON / non-array guards:
+     - Shopify: `scraper.shopify.iter_collection_products` + `parse_common_fields`,
+       plus `cheapest_orderable_price(variants)` when products have several variants
+       (never price off `variants[0]` — the dearer or the sold-out one is routinely
+       listed first).
+     - WooCommerce Store API: `scraper.woocommerce.iter_products` +
+       `parse_common_fields` + `format_price`. Pass `strict=True` when the site sets
+       `absence_means_unavailable`, and `allow_empty=False` for a listing the spec
+       says is never empty.
+     Your file should then contain only what differs per shop: the listings, the
+     availability mapping, and the game attribution.
    - Keep parsing in a small helper (e.g. `_parse_block`) like the reference.
    - Set `id`, `name`, `url` always; set `price`, `release`, `availability`,
      `image_url`, `category` when the spec provides them. Use `self.absolute(href)` for

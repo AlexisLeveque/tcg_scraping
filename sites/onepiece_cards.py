@@ -16,6 +16,7 @@ from collections.abc import Iterable
 from scraper.base import BaseScraper
 from scraper.models import Availability, Game, Product
 from scraper.registry import register
+from scraper.shopify import cheapest_orderable_price
 
 # (collection_handle, availability_kind) — availability_kind is "coming_soon",
 # "preorder", or "released" (released collections use variant["available"] to
@@ -47,14 +48,6 @@ _ORDERABILITY = {
 
 def _orderability(product: Product) -> int:
     return _ORDERABILITY.get(product.availability, 0)
-
-
-def _price_value(price: str | None) -> float:
-    """Shopify prices are decimal strings ("192.00"); unparseable sorts last."""
-    try:
-        return float(price)
-    except (TypeError, ValueError):
-        return float("inf")
 
 
 @register
@@ -104,8 +97,7 @@ class OnePieceCards(BaseScraper):
         # buyable if *any* variant is, and the price shown is the cheapest
         # buyable one (falling back to the cheapest overall when none is).
         available = any(v.get("available") for v in variants)
-        candidates = [v for v in variants if v.get("available")] or variants
-        variant = min(candidates, key=lambda v: _price_value(v.get("price")))
+        price = cheapest_orderable_price(variants)
 
         if kind == "coming_soon":
             availability = Availability.COMING_SOON
@@ -128,13 +120,11 @@ class OnePieceCards(BaseScraper):
             product_type = ""
         category = f"One Piece {product_type}".strip()
 
-        price = variant.get("price")
-
         return Product(
             id=str(product_id),
             name=p.get("title", ""),
             url=self.absolute(f"/products/{handle}"),
-            price=f"{price} €" if price else None,
+            price=price,
             release=None,
             availability=availability,
             image_url=image_url,

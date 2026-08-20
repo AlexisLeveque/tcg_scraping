@@ -5,6 +5,7 @@ from pathlib import Path
 
 from scraper.filters import is_target
 from scraper.models import Availability
+from scraper import woocommerce
 from sites import curiouspop
 from sites.curiouspop import CuriousPop
 
@@ -268,8 +269,8 @@ def test_pagination_is_bounded_when_endpoint_ignores_page(monkeypatch, caplog):
     with caplog.at_level("WARNING"):
         products = list(scraper.fetch())
 
-    assert len(calls) == curiouspop.MAX_PAGES
-    assert len(products) == curiouspop.MAX_PAGES * 100
+    assert len(calls) == woocommerce.MAX_PAGES
+    assert len(products) == woocommerce.MAX_PAGES * 100
     assert "page cap" in caplog.text
 
 

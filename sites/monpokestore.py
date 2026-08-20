@@ -37,10 +37,13 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from scraper.base import BaseScraper
-from scraper.deals import parse_price
 from scraper.models import Availability, Game, Product
 from scraper.registry import register
-from scraper.shopify import iter_collection_products, parse_common_fields
+from scraper.shopify import (
+    cheapest_orderable_price,
+    iter_collection_products,
+    parse_common_fields,
+)
 
 # Store tag (lowercased) -> the game it claims. Rival-game tags (magic,
 # yu-gi-oh, fow, lol, lorcana, altered) are deliberately absent: an unmapped tag
@@ -70,29 +73,6 @@ def _tagged_game(p: dict) -> Game | None:
     if len(games) != 1:
         return None
     return games.pop()
-
-
-def _cheapest_price(variants: list[dict], available: bool) -> str | None:
-    """Price of the cheapest orderable variant (or of any, when none is).
-
-    Three live products are split into option variants (plush characters,
-    Re-Ment figures) whose availability differs per option, so pricing off
-    ``variants[0]`` could quote an option the buyer can't order. Prices are
-    uniform across today's splits, but the rule costs nothing and stays correct
-    if that changes — same reasoning as ``sites/relictcg.py`` and
-    ``sites/vcollect.py``. A variant whose price doesn't parse to a positive
-    amount is skipped, so a Shopify ``"0.00"`` placeholder reads as "no price
-    yet" rather than a 0 € deal.
-    """
-    prices = [
-        parsed[0]
-        for v in variants
-        if not (available and not v.get("available"))
-        and (parsed := parse_price(str(v.get("price") or ""))) is not None
-    ]
-    if not prices:
-        return None
-    return f"{min(prices):.2f} €"
 
 
 @register
@@ -142,7 +122,7 @@ class Monpokestore(BaseScraper):
             id=common.id,
             name=common.title,
             url=common.url,
-            price=_cheapest_price(variants, available),
+            price=cheapest_orderable_price(variants),
             availability=(
                 Availability.IN_STOCK if available else Availability.OUT_OF_STOCK
             ),
