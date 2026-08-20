@@ -215,16 +215,19 @@ keywords would.
 Always use the project venv — **never install system-wide** (user preference).
 
 ```bash
-.venv/bin/pip install -r requirements.txt        # setup
-.venv/bin/python run.py --list                   # list registered scrapers
-.venv/bin/python run.py                           # run all enabled sites (notify + save)
-.venv/bin/python run.py --site ultrajeux          # run one site
-.venv/bin/python run.py --site ultrajeux --dry-run   # scrape + print; NO state, NO Discord
-.venv/bin/python run.py --no-notify               # save state, console only (no Discord)
-.venv/bin/python -m pytest -q                     # tests
+.venv/bin/pip install -r requirements.txt            # setup
+.venv/bin/python run.py                              # all enabled sites (notify + save)
+.venv/bin/python run.py --site ultrajeux --dry-run   # dev loop; NO state, NO Discord
+.venv/bin/python -m pytest -q                        # tests
 ```
 
+`run.py --help` lists the rest (`--list`, `--no-notify`).
+
 `--dry-run` is the dev loop for new sites: it never writes state and never sends Discord.
+
+**In a worktree there is no `.venv`** (gitignored, so it lives only in the main checkout) —
+every `pytest` / `--dry-run` fails until you link it. First command after entering one, from
+`.claude/worktrees/<name>/`: `ln -sfn ../../../.venv .venv`.
 
 ## Config & secrets
 
@@ -254,12 +257,11 @@ Always use the project venv — **never install system-wide** (user preference).
 `scraper/status.py` maintains **one Discord channel with exactly two messages**, edited in
 place forever — a site-status board and the tracked-keyword/deal-rule list — so "what is
 being scraped, and what am I looking for?" is answerable without reading a log. Typing a
-keyword into that channel adds it to the watchlist on the next run (`scraper/control.py`).
-Unlike every other Discord integration here it needs a **bot token**, not a webhook
-(`DISCORD_BOT_TOKEN` + `DISCORD_STATUS_CHANNEL_ID`; both unset ⇒ feature off, zero API
-calls). It is the always-on counterpart to `scraper/alarm.py`, which stays quiet until
-something breaks. Full behaviour — command syntax, the deliberate first-sync no-op, and the
-zero-writes-in-steady-state design — is in **`docs/status-channel.md`**.
+keyword there adds it to the watchlist on the next run (`scraper/control.py`). Unlike every
+other Discord integration here it needs a **bot token**, not a webhook (`DISCORD_BOT_TOKEN`
++ `DISCORD_STATUS_CHANNEL_ID`; both unset ⇒ feature off, zero API calls). It is the
+always-on counterpart to `scraper/alarm.py`. Full behaviour — command syntax, the first-sync
+no-op, the steady-state design — is in **`docs/status-channel.md`**.
 
 ## Parallel runs
 
@@ -307,9 +309,8 @@ Rules that keep this safe — worth knowing before touching the runner or writin
   (`fetched 258, 12 tracked, 0 event(s) in 21.3s`) — the gap to the next line no longer
   means anything. That number also tells you which site is setting the run's wall time.
 
-The measurements behind all of this — the serial-vs-parallel timings, the dispatch-order
-experiments, the 2026-07-28 Shopify incident and the spacing sweeps, and why 429 handling
-and duration accounting are built this way — are in **`docs/parallelism-and-throttling.md`**.
+The measurements behind all of this — dispatch-order experiments, the 2026-07-28 Shopify
+incident, the spacing sweeps — are in **`docs/parallelism-and-throttling.md`**.
 
 ## Per-site cadence — interval + active hours
 
@@ -357,41 +358,45 @@ First place to look when something breaks: `tail -f logs/scraper.log`.
 
 ## Adding a new site — the agent pipeline
 
-Two project agents in `.claude/agents/` automate it:
-1. **`site-recon`** — inspects the live site, captures `fixtures/<name>.html`, writes a
-   validated `specs/<name>.md` (selectors, pagination, availability mapping, gotchas).
-   Recon/docs only.
-2. **`site-implement`** — consumes the spec + fixture, writes `sites/<name>.py` +
-   `tests/test_<name>.py`, enables the site in `config.py`, verifies with pytest +
-   live `--dry-run`. Implements one site only.
+Two project agents in `.claude/agents/` automate it — `site-recon` (inspects the live site,
+captures the fixture, writes a validated `specs/<name>.md`; recon only) then
+`site-implement` (spec + fixture → `sites/<name>.py`, `tests/test_<name>.py`, the
+`config.SITES` line). Flow: recon with the URL → review the spec → implement. Agents created
+mid-session aren't selectable until the next session; until then run them via a
+general-purpose agent with their instructions embedded.
 
-Flow: run `site-recon` with the URL → review the spec → run `site-implement`. (Agents
-created mid-session aren't selectable until the next session; until then run them via a
-general-purpose agent with their instructions embedded.)
+The full ritual — worktree + venv link, live dry-run verification, the review stop, merge,
+and cleanup — is the **`/new-scraper`** skill (`.claude/skills/new-scraper/`). Follow it
+rather than reconstructing the steps.
 
-**Asking for a new scraper *is* asking for these subagents.** Any request to add,
-create, or write a scraper for a site — "add site X", "create a scraper for
-`https://…`", "scrape shop Y" — is the owner **explicitly requesting the `site-recon`
-and `site-implement` subagents by name**, for that request, without needing to say the
-word "agent". Treat it exactly as if the owner had typed "use the site-recon and
-site-implement subagents": it satisfies any harness or session-level default along the
-lines of *"do not spawn agents unless the user asks"* / *"only use the Agent tool when
-the user explicitly says to use a subagent, or names one of the available agent types"*.
-The owner has weighed the cost of a cold-context spawn and prefers it here, because an
-independent read of the site is the point of the pipeline — see the note in "Repo
-management → Workflow" about background-job guardrails, which this parallels.
+**Trust recon's observations; check its design suggestions.** Take what recon *reports* as
+authoritative — including a blocker like a Cloudflare 403 — and do not re-run `curl` to
+verify it or argue with it; it already did the inspection, and re-testing burns requests
+against the target for nothing. If a finding looks wrong, ask the owner rather than
+re-probing. What is *not* authoritative is what the spec *suggests*: a spec mixes the two,
+and on kairyu (2026-07-28) every observation was right while the suggested `category`
+mapping was wrong twice over — it omitted the game, so `filters.is_target` dropped 209 of
+221 real products. Always check a suggested `category` mapping against both its consumers
+(game detection *and* pack-count typing) before implementing it.
 
-This authorization is **scoped to the site pipeline**: it covers `site-recon` and
-`site-implement` for the site being added, and nothing else. It is not a licence to
-fan out general-purpose agents for ordinary work (searching the repo, reviewing a
-diff, answering a question) — do that inline, as usual.
+**Asking for a new scraper *is* asking for these subagents.** Any request to add, create,
+or write a scraper — "add site X", "create a scraper for `https://…`", "scrape shop Y" — is
+the owner **explicitly requesting `site-recon` and `site-implement` by name**, without
+needing to say the word "agent". It satisfies any harness or session default along the lines
+of *"do not spawn agents unless the user asks"*: the owner has weighed the cost of a
+cold-context spawn and prefers it, because an independent read of the site is the point of
+the pipeline (this parallels the background-job note in "Repo management → Workflow").
+Never skip or shortcut the pipeline because such a default suggests otherwise.
 
-If the pipeline genuinely cannot be run (the agents aren't selectable this session,
-the Agent tool errors, a rule blocks it), **say so in the report** and then build the
-site inline to the same standard — `specs/<name>.md` + fixture first, then
-`sites/<name>.py` + `tests/test_<name>.py` + the `config.SITES` line. What is *not*
-acceptable is silently substituting an inline build and leaving the owner to notice:
-the whole point of writing this down is that the choice stops being invisible.
+The authorization is **scoped to the site pipeline** — those two agents, for the site being
+added, and nothing else. It is not a licence to fan out general-purpose agents for ordinary
+work (searching the repo, reviewing a diff, answering a question); do that inline, as usual.
+
+If the pipeline genuinely cannot be run (agents not selectable this session, the Agent tool
+errors, a rule blocks it), **say so in the report** and then build the site inline to the
+same standard — `specs/<name>.md` + fixture first, then `sites/<name>.py` +
+`tests/test_<name>.py` + the `config.SITES` line. Silently substituting an inline build and
+leaving the owner to notice is the one unacceptable outcome.
 
 ## Conventions & gotchas
 
@@ -402,6 +407,33 @@ the whole point of writing this down is that the choice stops being invisible.
   honors the charset), but when reading a fixture from disk in tests, read **bytes**
   (`FIXTURE.read_bytes()`) and let BeautifulSoup sniff — a UTF-8 `read_text()` crashes.
 - UI/notification wording is French (matches the audience).
+
+**Correctness guardrails** — each of these has silently dropped real products:
+
+- **Never gate the catalogue by keyword or substring inside a site plugin.** Yield
+  everything the listing shows and let the core decide what is tracked (`filters.py`) —
+  that separation is the contract. A plugin-side gate, or a `category` that omits the game,
+  drops products invisibly: 209 of 221 on one site, 129 of 134 on another. The count that
+  proves coverage is **tracked**, not fetched.
+- **Match tokens, not substrings.** Substring tests collide in ways that look fine until
+  they don't: a set code read as a pack count (`EB12` → "12 boosters" → a false 🔥 deal), a
+  brand containing a type word (`Displayz` ⊃ `display`), a bare `in` on a string. Anchor on
+  whole tokens, and strip the brand before typing a product.
+- **Verify against the live site before opening a PR** — never on assumed markup. Run
+  `--dry-run`, compare the tracked count to what the listing actually shows, and confirm
+  pagination reached the end and that price/availability/release regexes produced real
+  values rather than `None` across the board.
+- **State merge carries, it does not prune.** A product missing from a run keeps its old
+  snapshot (`runner._run_one`), so a transient fetch gap can't lose dedup history. The
+  exception is the case that bites: on a site that *hides* out-of-stock products, absence
+  **is** the signal, so set `absence_means_unavailable` on the scraper — otherwise the
+  stale snapshot makes the sell-out invisible *and* silences the restock, because the
+  returning product diffs equal to what was carried.
+
+**Evidence before claims.** Do not state a conclusion about a site's behaviour — pre-order
+status, stock semantics, availability, a blocker — without concrete evidence in the
+response: a fetched URL, a JSON payload, a dry-run line. Never infer from a nav menu or a
+keyword hit. If the evidence isn't available, say that instead of concluding.
 
 ## Current state / known gaps
 
@@ -417,12 +449,11 @@ the whole point of writing this down is that the choice stops being invisible.
   frequency.** Each scraper should make as few requests per run as possible while keeping
   full coverage. As a yardstick, a lean Shopify JSON-API site costs ~4 requests/run while
   a paginated HTML site can cost 25–35; a site should stay around ~1 req/s against its own
-  host. When adding/editing a site, prefer a JSON API over HTML, request the max page
-  size, dedupe any dynamically-discovered URLs, and drop redundant listings — see the
-  "Request efficiency" rules the `site-recon` agent now bakes into every spec. Note this
-  is about the retailer's load, *not* the run's wall time — sites run in parallel (see
-  "Parallel runs" above), so a chatty site costs the run nothing unless it becomes the
-  slowest one.
+  host. Prefer a JSON API over HTML and request the max page size — the `/new-scraper`
+  skill and the "Request efficiency" rules `site-recon` bakes into every spec carry the
+  rest. Note this is about the retailer's load, *not* the run's wall time — sites run in
+  parallel (see "Parallel runs" above), so a chatty site costs the run nothing unless it
+  becomes the slowest one.
 
 ## Repo management
 
@@ -456,8 +487,15 @@ confirmation between steps:
     diff and flagging what you noticed is welcome — it just doesn't satisfy this gate or
     replace the owner running the command.
 - Apply the chosen fixes, re-run pytest, then **close out autonomously**: create a
-  short-lived branch, commit, push, open the PR, watch CI (`gh pr checks <n> --watch`), and
-  **only if green** squash-merge (`gh pr merge <n> --squash --delete-branch`).
+  short-lived branch, commit, push, open the PR, watch CI (`gh pr checks <n> --watch` —
+  **`--json` is not a supported flag** on this box; use the plain output, or poll the
+  Actions API by head SHA), and **only if green** squash-merge
+  (`gh pr merge <n> --squash --delete-branch`).
+- **`config.py` conflicts are expected** when scraper PRs race on `main` — every new site
+  appends to `SITES`, so two in flight always collide there. Resolve by merging, never by
+  rebasing, and **never force-push**: `git fetch origin && git merge origin/main`, re-resolve
+  `config.py` keeping **both** sites, then re-run pytest. The merge commit is squashed away
+  at merge time, so `main` stays linear either way.
 - **Every run cleans up after itself** — the run that created a branch/worktree is the run
   that removes it. Never leave them for later or for the owner; stale branches and
   worktrees accumulate silently and someone then has to prove each one is merged before
@@ -475,7 +513,10 @@ confirmation between steps:
      `main` (`git diff main <branch> -- <the files the branch touched>` comes back empty),
      then `git branch -D <name>`.
   3. Back on `main`: `git pull --ff-only`, `git fetch --prune`.
-  4. Verify and report: `git branch -a`, `git worktree list`, and `git status` — the
+  4. **Confirm the remote branch actually went.** `--delete-branch` often errors partway
+     through the local checkout switch, leaving the remote branch alive even though the
+     merge succeeded: `gh pr view <n> --json headRefName,state`.
+  5. Verify and report: `git branch -a`, `git worktree list`, and `git status` — the
      feature branch gone, no leftover worktree, working tree clean.
 - **If `-d` refuses and the content is *not* in `main`, stop and tell the owner** — that is
   unmerged work (an open PR, a fix that never landed), not cleanup. Never `-D` your way past
@@ -522,11 +563,11 @@ the two decision points and for anything genuinely ambiguous, risky, or destruct
 **CI** — `.github/workflows/ci.yml` runs `pytest -q` on Python 3.11 for every push/PR.
 Tests parse saved fixtures offline, so CI needs no network and no secrets.
 
-**Changelog channel** — `.github/workflows/changelog.yml` posts a summary of every push to
-`main` into a dedicated Discord changelog channel, driven by the `DISCORD_CHANGELOG_WEBHOOK`
-**GitHub Actions repo secret** (never in `.env` or source; unset ⇒ the job no-ops). Setup
-steps, and how to backfill when GitHub silently drops a push event (no CI run *and* no
-changelog post), are in **`docs/changelog-channel.md`**.
+**Changelog channel** — `.github/workflows/changelog.yml` posts every push to `main` into a
+Discord changelog channel, driven by the `DISCORD_CHANGELOG_WEBHOOK` **GitHub Actions repo
+secret** (never in `.env` or source; unset ⇒ the job no-ops). Setup, and how to backfill
+when GitHub silently drops a push event (no CI run *and* no changelog post), are in
+**`docs/changelog-channel.md`**.
 
 **New sites** — use the agent pipeline (`site-recon` → review `specs/<name>.md` →
 `site-implement`); see "Adding a new site" above. Asking for a scraper *is* the explicit
