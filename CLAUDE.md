@@ -232,8 +232,9 @@ Always use the project venv — **never install system-wide** (user preference).
   `ENABLED_EVENTS`, HTTP settings (`RATE_LIMIT_DELAY` is **per host**),
   `MAX_CONCURRENT_SITES`, paths, `LEGACY_STATE`.
 - `.env` (gitignored) — two per-game channels: `DISCORD_WEBHOOK_POKEMON` /
-  `DISCORD_WEBHOOK_ONE_PIECE`. Every product is routed by game (Pokémon channel also
-  catches anything with no clear game); Pokémon falls back to legacy `DISCORD_WEBHOOK`.
+  `DISCORD_WEBHOOK_ONE_PIECE`. Every product is routed by game in `cli.py`, regardless of
+  product type (Pokémon channel also catches anything with no clear game); Pokémon falls
+  back to legacy `DISCORD_WEBHOOK`.
   Loaded via python-dotenv. Never hardcode secrets in source. If a channel's webhook is
   unset, that channel is skipped with a warning (console still works).
   `LOG_LEVEL` (e.g. `DEBUG`) can also be set in `.env`.
@@ -251,146 +252,45 @@ Always use the project venv — **never install system-wide** (user preference).
 ## Status / transparency channel
 
 `scraper/status.py` maintains **one Discord channel with exactly two messages**, edited in
-place forever (never re-posted), answering "what is being scraped, and what am I looking
-for?" without reading a log:
-
-1. **Site status** — every registered scraper: 🟢 healthy (products seen/tracked, last run)
-   / 🔴 failing (consecutive-failure count, failing-since, the error) / ⚫ disabled.
-   Fed by `runner.RunResult.reports` (`SiteReport` per site) — the runner already computed
-   these counts for its log line.
-2. **Tracked keywords** — `KEYWORDS`, `EXCLUDE_KEYWORDS`, and the watchlist rules, plus the
-   how-to for editing them. It also renders the **type-based deal rules**
-   (`DEAL_ALERT_RULES`) with each cap's **per-booster equivalent**, and the 🔥
-   `GREAT_DEAL_THRESHOLD` — the two gates use different criteria (an absolute cap per type
-   vs. a price per booster), so showing them side by side is what makes a near-miss
-   explicable without reading `config.py`.
-
-**Adding keywords from Discord.** Type a keyword into the channel; the next run (≤5 min)
-parses it, adds it to the watchlist, re-renders message 2, and **deletes your message**, so
-the channel settles back to two. Syntax (`scraper/control.py`): `dracaufeu ex` on its own,
-or with comma-separated options — `max 65` / `<65`, `pokemon` / `one piece`, `fr`. Remove
-with a leading `-`. A message that doesn't parse gets a ❌ and is **left in place** (a typo
-must stay visible); a repeated option is an error too, which is what catches the decimal
-comma (`max 65,50` → use `max 65.50`).
-
-Unlike every other Discord integration here this needs a **bot token**, not a webhook: a
-webhook is write-only and can neither read nor delete. `DISCORD_BOT_TOKEN` +
-`DISCORD_STATUS_CHANNEL_ID` in `.env` (both unset ⇒ feature entirely off, zero API calls);
-setup steps are in `.env.example` and `scraper/discord_bot.py`. Still no persistent process
-— it's a few REST calls inside the existing cron run.
-
-Keywords are written straight back to **`watchlist.json`**, which is deliberately **not
-tracked in git**: it is live data owned by the box running the scraper, edited from Discord
-between deploys, so tracking it would mean a conflict on every `git pull`.
-`watchlist.example.json` documents the shape for a fresh checkout.
-
-**First sync is a no-op on purpose.** With no cursor yet, the initial fetch returns whatever
-history the channel already had; executing that as commands would delete the owner's
-messages and turn each line into a keyword. So the first run adopts the channel as-is
-(records where it came in, acts on nothing) and only handles what is typed afterwards. The
-cursor advances even when a delete fails, so a bot missing *Manage Messages* still can't
-replay old commands.
-
-Cost at 288 runs/day is one read per run and **zero writes in steady state**: relative times
-use Discord's client-rendered `<t:epoch:R>` markup, so a healthy site renders identical text
-run to run and the embed is only PATCHed when it actually changed.
-
-This is the always-on counterpart to `scraper/alarm.py` (which stays quiet until something
-breaks) — the two are complementary, not redundant.
+place forever — a site-status board and the tracked-keyword/deal-rule list — so "what is
+being scraped, and what am I looking for?" is answerable without reading a log. Typing a
+keyword into that channel adds it to the watchlist on the next run (`scraper/control.py`).
+Unlike every other Discord integration here it needs a **bot token**, not a webhook
+(`DISCORD_BOT_TOKEN` + `DISCORD_STATUS_CHANNEL_ID`; both unset ⇒ feature off, zero API
+calls). It is the always-on counterpart to `scraper/alarm.py`, which stays quiet until
+something breaks. Full behaviour — command syntax, the deliberate first-sync no-op, and the
+zero-writes-in-steady-state design — is in **`docs/status-channel.md`**.
 
 ## Parallel runs
 
 Sites are scraped **concurrently** — `config.MAX_CONCURRENT_SITES` (8) worker threads in
-`runner._scrape_all`. Serially the run cost the *sum* of every site's fetching, which grew
-with each new site and was creeping toward the 5-minute cron window (measured: 157s min /
-187s median / 336s max over 40 runs, with 36 sites). In parallel the run costs what its
-**slowest single site** costs, and nothing more. Threads, not processes: the work is
-network wait.
+`runner._scrape_all` — so a run costs what its **slowest single site** costs, not the sum.
+Sites are *started* slowest-first (`runner._dispatch_order`, fed by `state/.timings.json`),
+with never-run and last-run-failed sites dispatched first since we have no usable estimate
+for them. Consequence: **`play-in` alone is the run's wall time**; if a run ever needs to be
+faster, that is the only lever. Timings are a scheduling hint only — a missing or stale one
+costs seconds, never correctness. `MAX_CONCURRENT_SITES = 1` restores the serial run.
 
-**Slowest-first dispatch.** Sites are *started* in descending order of how long they took
-last time (`runner._dispatch_order`, fed by `state/.timings.json`). This matters as much
-as the pool itself: `play-in` — the one headless-browser site, 40–110s depending on the
-day — sits at index 34 of 36 in `SITES`, so in config order it only started once the queue
-had drained and its whole cost landed on the tail (58s wall for a 42s site). Started first
-it runs *underneath* everything else: measured 59.9s wall for a 59.5s play-in, and 110.7s
-for a 110.4s one — ~0.4s of overhead either way, with all 35 other sites done by +25s. It
-also keeps the wall time flat as sites are added: new short sites fill the other workers
-instead of pushing the slow one later.
+This changes nothing about the load a retailer sees: `RATE_LIMIT_DELAY` is still enforced
+**per host**, and the `SITE_MIN_INTERVAL` back-off still applies (see "Per-site cadence").
 
-Two kinds of site are dispatched **first**, both because we have no usable estimate for
-them and guessing wrong is asymmetric (a site that turns out fast frees its worker at once;
-a slow one left until last lands entirely on the tail): one that has never completed a
-scrape, and one whose **last run failed**. A failure is an unreliable timer in both
-directions — a 403 returns in 0.1s, a hanging host burns `REQUEST_TIMEOUT` × `RETRIES` — so
-its elapsed time is never recorded; `state/.timings.json` keeps the last *successful*
-duration and sets `failed`, which is what the scheduler reads. Recording the failure's own
-time instead would let one fast failure demote play-in to last and hand the next recovered
-run its full cost on the tail; and keeping only the last good duration, without the flag,
-would leave a normally-fast site that starts *hanging* scheduled last, which is the case
-that actually hurts.
+**Shared hosting breaks the per-host assumption — `BaseScraper.throttle_group`.** Shopify
+rate-limits **per client IP across every store**, so 8 workers on 8 different Shopify hosts
+read as one client bursting at a shared edge, which answers `429` to all of them at once
+(this took every Shopify site down for ~70 minutes on 2026-07-28). A scraper sets
+`throttle_group = "shopify"` and `scraper/http.py` gates it on a clock shared by the whole
+group, paced by `config.THROTTLE_GROUP_DELAY` (**2.0s**, ~0.5 req/s). Sites on their own
+infrastructure leave it `None` and keep full parallelism. **Tag any new Shopify site**
+(anything using `scraper/shopify.py` or hitting `/products.json`) —
+`tests/test_throttle_groups.py` fails CI if you forget. The group gates **in addition to**
+the per-host clock, never instead of it, and the two are taken in sequence, never nested,
+so they cannot deadlock.
 
-Two consequences worth knowing: **`play-in` alone is the run's wall time** (if the run ever
-needs to be faster, that is the only lever — nothing else is close), and the timings are a
-pure scheduling hint, so a missing or stale one costs a few seconds, never correctness.
-
-What this does **not** change is the load any retailer sees. `RATE_LIMIT_DELAY` is enforced
-**per host** (`scraper/http.py`), so a site's own pages are still fetched one per second;
-what went away is one site waiting on an unrelated site's clock, which never spared anyone.
-The `SITE_MIN_INTERVAL` back-off (philibert/Akamai) is untouched and still applies — see
-"Per-site cadence" below.
-
-**Shared hosting breaks the per-host assumption — `BaseScraper.throttle_group`.** Per-host
-was right for *independent* retailers and wrong for ones sharing a provider: 19 of the
-enabled sites are **Shopify** stores, and Shopify rate-limits **per client IP across every
-store**. Eight workers politely hitting eight different Shopify hosts still look like one
-client bursting at Shopify's shared edge, which then answers `429` + `Retry-After: 60` for
-*all* of them at once. That is exactly what happened when parallelism first landed (PR #66,
-2026-07-28): zero 429s beforehand, then every Shopify site failing every run within ~70
-minutes, self-sustaining because failed sites are dispatched *first* the next run — so all
-8 workers reliably restarted with Shopify sites together.
-
-The fix is a **throttle group**: a scraper sets `throttle_group = "shopify"` and
-`scraper/http.py` gates it on a clock shared by the whole group, paced by
-`config.THROTTLE_GROUP_DELAY`. Sites on their own infrastructure leave it `None` and keep
-full parallelism. Tag any new Shopify site (anything using `scraper/shopify.py` or hitting
-`/products.json`) — `tests/test_throttle_groups.py` fails CI if you forget.
-
-The group gates **in addition to** the per-host clock, never instead of it: the group bounds
-what a shared *provider* sees, while the per-host gap is a separate promise to one retailer,
-and a group must never weaken it (otherwise lowering the group delay to 0.3s would silently
-let one store be fetched at 3.3 req/s). The two are taken in sequence, never nested, so they
-cannot deadlock; a group delay of `0` disables the group gate alone.
-
-The delay is now **2.0s** (~0.5 req/s), lowered from a provisional 1.0s on 2026-07-28. The
-pre-parallel serial run averaged ~0.37 req/s to Shopify and only touched 1 req/s in short
-bursts, so the group's sustained 1 req/s was *heavier* than the configuration that ran for
-weeks without a 429; 2.0s puts us back under that historical average, at a cost of ~140s of
-Shopify budget per run (paid in parallel with every other site, so the 5-min window is not
-at risk).
-
-**Spacing is not a cure for an active 429 outbreak, and it is important not to reach for it
-as one.** Measured 2026-07-28, three full 20-store sweeps at 1.0s / 3.0s / 2.0s spacing
-scored 7 / 4 / 1 successes: the score tracked *the order the sweeps ran in*, not the
-spacing, so slowing down inside a run does not outrun what is a long-window cumulative
-counter. The corollary matters more — **every diagnostic sweep degrades the next one**, so
-once a block is live, stop probing and let the IP idle. Diagnose with single requests spaced
-many minutes apart; treat any reading taken hours after a sweep as contaminated.
-
-**429 is not retried, and `Retry-After` is ignored entirely**
-(`respect_retry_after_header=False`; `status_forcelist` covers 5xx only). Dropping 429 from
-the forcelist is not sufficient on its own: urllib3 honours `Retry-After` for
-`{413, 429, 503}` and takes that sleep *before* — and unbounded by — the backoff factor, so
-a `503 Retry-After: 60` still burned 3 × 60s of a worker thread. Backing off *within* a run
-is the wrong unit anyway: cron returns in 5 minutes, and that is the retry. A throttled site
-now fails in ~0.1s, 5xx keeps plain exponential backoff, and we stop hammering a host that
-asked us to.
-
-**Group queue time is excluded from a site's recorded duration.** `HttpClient.throttle_wait()`
-tallies throttle sleeping per worker thread and `runner._run_one` subtracts it. Time spent
-queued behind *peers* is not a property of the site, and the number feeds
-`state/.timings.json` and the slowest-first scheduler — counting it would let `vcollect`
-(~0.2s of real fetching) record tens of seconds and get dispatched ahead of `play-in`, the
-exact inversion that scheduler exists to prevent.
+**429 is not retried, and `Retry-After` is ignored entirely** — cron returns in 5 minutes,
+and that is the retry. **Spacing is not a cure for an active 429 outbreak**: once a block is
+live, stop probing and let the IP idle, because every diagnostic sweep degrades the next
+one. **Group queue time is excluded from a site's recorded duration**, so queueing behind
+peers can't corrupt the scheduler's estimates.
 
 Rules that keep this safe — worth knowing before touching the runner or writing a scraper:
 - **A `fetch()` runs on a worker thread.** Anything a scraper touches must be either its own
@@ -403,10 +303,13 @@ Rules that keep this safe — worth knowing before touching the runner or writin
   `state/<name>.json` needs no locking — one writer each, written atomically.
 - **Results are re-assembled in config order**, not completion order *or* dispatch order,
   so events, the status board and the tests never see the scheduling.
-- **Log lines interleave**, so each site's line now carries its own duration
+- **Log lines interleave**, so each site's line carries its own duration
   (`fetched 258, 12 tracked, 0 event(s) in 21.3s`) — the gap to the next line no longer
   means anything. That number also tells you which site is setting the run's wall time.
-- `MAX_CONCURRENT_SITES = 1` restores the fully serial run, if a bisect ever needs it.
+
+The measurements behind all of this — the serial-vs-parallel timings, the dispatch-order
+experiments, the 2026-07-28 Shopify incident and the spacing sweeps, and why 429 handling
+and duration accounting are built this way — are in **`docs/parallelism-and-throttling.md`**.
 
 ## Per-site cadence — interval + active hours
 
@@ -504,17 +407,12 @@ the whole point of writing this down is that the choice stops being invisible.
 
 - Implemented sites live in `sites/`; run `.venv/bin/python run.py --list` to see every
   registered scraper and which are enabled (avoids an enumeration that goes stale here).
-- **Discord** alerts use two per-game channels, routed in `cli.py`: every product is
-  routed by `product.game` into `DISCORD_WEBHOOK_POKEMON` / `DISCORD_WEBHOOK_ONE_PIECE`
-  (the Pokémon channel also catches anything with no clear game), regardless of product
-  type. Pokémon falls back to the legacy `DISCORD_WEBHOOK`. If a channel's webhook is
-  unset, that channel is skipped with a warning and output is console/log only.
-- The old monolith (`scrape_presales.py`) and its one-time state seeding have been
-  removed; `state/<name>.json` is now the sole source of dedup/diff state.
-- Cron: `cd <project> && .venv/bin/python run.py >/dev/null 2>>logs/cron.err` (all enabled
-  sites; app output goes to `logs/scraper.log`). Runs **every 5 minutes** (`*/5 * * * *` in
-  `crontab -l`) — intentional: pre-orders sell out in minutes, so we trade extra requests
-  for speed-to-alert. The high cadence is deliberate and stays.
+- Cron: `cd <project> && flock -n state/.cron.lock .venv/bin/python run.py >/dev/null
+  2>>logs/cron.err` (all enabled sites; app output goes to `logs/scraper.log`). The
+  `flock -n` is load-bearing: a run can outlast the 5-minute window, and without it the
+  next tick would overlap it. Runs **every 5 minutes** (`*/5 * * * *` in `crontab -l`) —
+  intentional: pre-orders sell out in minutes, so we trade extra requests for
+  speed-to-alert. The high cadence is deliberate and stays.
 - **Because we run ~288×/day, per-run request leanness is the efficiency lever, not run
   frequency.** Each scraper should make as few requests per run as possible while keeping
   full coverage. As a yardstick, a lean Shopify JSON-API site costs ~4 requests/run while
@@ -522,8 +420,9 @@ the whole point of writing this down is that the choice stops being invisible.
   host. When adding/editing a site, prefer a JSON API over HTML, request the max page
   size, dedupe any dynamically-discovered URLs, and drop redundant listings — see the
   "Request efficiency" rules the `site-recon` agent now bakes into every spec. Note this
-  is about the retailer's load, *not* the run's wall time — sites run in parallel (below),
-  so a chatty site costs the run nothing unless it becomes the slowest one.
+  is about the retailer's load, *not* the run's wall time — sites run in parallel (see
+  "Parallel runs" above), so a chatty site costs the run nothing unless it becomes the
+  slowest one.
 
 ## Repo management
 
@@ -623,37 +522,11 @@ the two decision points and for anything genuinely ambiguous, risky, or destruct
 **CI** — `.github/workflows/ci.yml` runs `pytest -q` on Python 3.11 for every push/PR.
 Tests parse saved fixtures offline, so CI needs no network and no secrets.
 
-**Changelog channel** — `.github/workflows/changelog.yml` posts a one-message summary of
-every push to `main` into a dedicated Discord **changelog** channel, so what lands in the
-repo is visible without watching git. This is separate from the scraper's product alerts:
-- Alerts (`DISCORD_WEBHOOK_POKEMON` / `DISCORD_WEBHOOK_ONE_PIECE`) live in local `.env` on the cron box
-  and are sent by the app at runtime.
-- The changelog webhook is a **GitHub Actions repo secret** named `DISCORD_CHANGELOG_WEBHOOK`,
-  sent by CI on push — never put it in `.env` or in source.
-The workflow builds a linked bullet list of the pushed commits (first line each, merge
-commits skipped) as a green Discord embed. If the secret is unset the job is a **no-op** —
-it logs and exits 0, so it can never turn a build red. **One-time setup** (only the repo
-owner can do it, since it needs a Discord webhook URL from the changelog channel):
-```bash
-# 1. In Discord: changelog channel → Edit Channel → Integrations → Webhooks → New Webhook → Copy URL
-# 2. Register it as the repo secret CI reads:
-gh secret set DISCORD_CHANGELOG_WEBHOOK --repo AlexisLeveque/card_scraping
-#    (paste the webhook URL when prompted)
-```
-After that, every push to `main` auto-posts. To disable, delete the secret
-(`gh secret delete DISCORD_CHANGELOG_WEBHOOK`) — the job harmlessly no-ops again.
-
-**Backfilling a missed post.** GitHub sometimes creates **no workflow run at all** for a
-push to `main` — the whole event is dropped, so *CI is missing for that commit too*, not
-just the changelog. It is silent by construction: there is no failed run to look at, and
-nothing in the repo can prevent it (it happened on 2026-07-19 to `38e5f48`, `fc69542` and
-`6d20f8c`, while `9120701`, merged between them the same way, ran fine). Diagnose it by
-asking for the runs attached to a commit — `gh api "repos/AlexisLeveque/card_scraping/actions/runs?head_sha=$(git rev-parse <sha>)" -q .total_count`;
-`0` means the event was dropped, and *both* workflows will be missing. To post what was
-skipped, run the workflow by hand with a commit range (left side exclusive):
-```bash
-gh workflow run changelog.yml -f range=d4c0fcc..fc69542
-```
+**Changelog channel** — `.github/workflows/changelog.yml` posts a summary of every push to
+`main` into a dedicated Discord changelog channel, driven by the `DISCORD_CHANGELOG_WEBHOOK`
+**GitHub Actions repo secret** (never in `.env` or source; unset ⇒ the job no-ops). Setup
+steps, and how to backfill when GitHub silently drops a push event (no CI run *and* no
+changelog post), are in **`docs/changelog-channel.md`**.
 
 **New sites** — use the agent pipeline (`site-recon` → review `specs/<name>.md` →
 `site-implement`); see "Adding a new site" above. Asking for a scraper *is* the explicit
