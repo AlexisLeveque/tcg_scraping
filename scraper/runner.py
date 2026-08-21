@@ -28,12 +28,13 @@ from __future__ import annotations
 
 import logging
 import random
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
-from . import alarm, fx
+from . import alarm, fx, history
 from .base import BaseScraper
 from .deals import deal_info
 from .diff import collapse_by_product, diff, is_non_drop_price_change
@@ -154,11 +155,66 @@ def _outside_active_hours(name: str, config, now: datetime | None = None) -> boo
     return not (start_hour <= now.hour < end_hour)
 
 
+#: Sites whose history write has already failed once in this process. The first
+#: failure logs a full traceback; later ones log a one-line warning. See
+#: :func:`_record_history`.
+_HISTORY_FAILED: set[str] = set()
+_HISTORY_FAILED_LOCK = threading.Lock()
+
+
+def _record_history(site, kept, saved, config, rates, state_dir) -> None:
+    """Append this site's price/availability changes to state/history.db.
+
+    Runs on the worker thread that just scraped the site, on its own short-lived
+    connection: WAL plus a busy timeout handles 8 concurrent short writers, and
+    keeping it here avoids handing the results back to the calling thread, which
+    would mean changing signatures a dozen tests already build.
+
+    Off unless ``config.HISTORY_ENABLED`` is set — read with ``getattr`` so the
+    ``SimpleNamespace`` configs the engine tests pass default to *off* and record
+    nothing. ``state_dir`` comes from the ``StateStore`` the run is already using,
+    so the database can never drift to a different directory than the state files.
+
+    Entirely best-effort: history is a side-channel nothing reads yet, so any
+    failure is logged and swallowed rather than failing a working scrape.
+
+    **The traceback is logged once per site per process, not once per run.** A
+    database that is broken rather than merely busy fails every site of every
+    run: 54 sites × 288 runs × a ~600-byte traceback is ~9 MB a day into a log
+    that keeps 6 MB total, so the naive version would shred the log of record —
+    including whatever was actually wrong — in a few hours. The first failure
+    still gets the full traceback; the rest get one line.
+    """
+    if not getattr(config, "HISTORY_ENABLED", False):
+        return
+    if state_dir is None:
+        return
+    try:
+        with history.connect(history.db_path(state_dir)) as conn:
+            products, observations = history.record_run(
+                conn, site, kept, saved, datetime.now(timezone.utc),
+                rates or {"EUR": 1.0},
+            )
+        logger.debug(
+            "[%s] history: %d product(s), %d new observation(s)",
+            site, products, observations,
+        )
+    except Exception as exc:
+        with _HISTORY_FAILED_LOCK:
+            first = site not in _HISTORY_FAILED
+            _HISTORY_FAILED.add(site)
+        if first:
+            logger.exception("[%s] price history recording failed", site)
+        else:
+            logger.warning("[%s] price history still unavailable: %s", site, exc)
+
+
 def _run_one(
     scraper: BaseScraper,
     store: StateStore,
     config,
     dry_run: bool,
+    rates: dict[str, float] | None = None,
 ) -> tuple[list[Event], SiteReport]:
     started = time.monotonic()
     waited_before = scraper.http.throttle_wait() if scraper.http else 0.0
@@ -299,7 +355,13 @@ def _run_one(
                 k: {**v, "availability": Availability.OUT_OF_STOCK.value}
                 for k, v in carried.items()
             }
-        store.save(scraper.name, {**carried, **snapshots})
+        saved = {**carried, **snapshots}
+        store.save(scraper.name, saved)
+        # Price history: `saved` (not `kept`) is what gets recorded, so the
+        # forced-OUT_OF_STOCK entries above are part of the record too.
+        _record_history(
+            scraper.name, kept, saved, config, rates, store.state_dir
+        )
 
     return events, SiteReport(
         site=scraper.name,
@@ -315,6 +377,7 @@ def _safe_run_one(
     store: StateStore,
     config,
     dry_run: bool,
+    rates: dict[str, float] | None = None,
 ) -> tuple[list[Event], SiteReport]:
     """:func:`_run_one`, with the per-site failure isolation applied.
 
@@ -326,7 +389,7 @@ def _safe_run_one(
     """
     started = time.monotonic()
     try:
-        return _run_one(scraper, store, config, dry_run)
+        return _run_one(scraper, store, config, dry_run, rates)
     except Exception as exc:  # isolate per-site failures
         logger.exception(
             "[%s] scrape failed after %.1fs", scraper.name, time.monotonic() - started
@@ -383,6 +446,7 @@ def _scrape_all(
     config,
     dry_run: bool,
     max_workers: int,
+    rates: dict[str, float] | None = None,
 ) -> list[tuple[list[Event], SiteReport]]:
     """Scrape every site, returning results **in the order given**.
 
@@ -395,7 +459,7 @@ def _scrape_all(
     keeps the exact call sequence it had before threads existed.
     """
     if max_workers <= 1 or len(scrapers) <= 1:
-        return [_safe_run_one(s, store, config, dry_run) for s in scrapers]
+        return [_safe_run_one(s, store, config, dry_run, rates) for s in scrapers]
 
     order = _dispatch_order(scrapers, store.load_timings())
     logger.info(
@@ -407,7 +471,7 @@ def _scrape_all(
         max_workers=max_workers, thread_name_prefix="site"
     ) as pool:
         futures = {
-            i: pool.submit(_safe_run_one, scrapers[i], store, config, dry_run)
+            i: pool.submit(_safe_run_one, scrapers[i], store, config, dry_run, rates)
             for i in order
         }
         for i, future in futures.items():
@@ -494,8 +558,9 @@ def run(
     # throttle bookkeeping above and for the same reason: fx.get_rates may write
     # the cache, and shared mutable state stays on the calling thread. It is
     # normally a no-op (a cache younger than FX_TTL_HOURS costs no request at
-    # all). Phase 1 will pass `rates` down to the price-history recorder so an
-    # observation can be stored in EUR; nothing consumes it yet.
+    # all). `rates` is threaded down to the price-history recorder, which stores
+    # each observation's EUR value **at write time** — a historical record, never
+    # recomputed later from newer rates.
     #
     # The path is derived from config.STATE_DIR at call time, not read from a
     # module-level constant: STATE_DIR is what a test (or a second checkout)
@@ -519,7 +584,7 @@ def run(
 
     max_workers = max(1, int(getattr(config, "MAX_CONCURRENT_SITES", 1) or 1))
     for events, report in _scrape_all(
-        scrapers, store, config, dry_run, max_workers
+        scrapers, store, config, dry_run, max_workers, rates
     ):
         all_events.extend(events)
         reports.append(report)
