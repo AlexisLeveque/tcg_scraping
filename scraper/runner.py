@@ -34,7 +34,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
-from . import alarm, fx, history
+from . import alarm, classify, fx, history
 from .base import BaseScraper
 from .deals import deal_info
 from .diff import collapse_by_product, diff, is_non_drop_price_change
@@ -161,6 +161,43 @@ def _outside_active_hours(name: str, config, now: datetime | None = None) -> boo
 _HISTORY_FAILED: set[str] = set()
 _HISTORY_FAILED_LOCK = threading.Lock()
 
+#: The set registry, loaded at most once per process and shared read-only by
+#: every worker thread. See :func:`_sets_index`.
+_SETS_INDEX: dict[str, object] = {}
+_SETS_INDEX_LOCK = threading.Lock()
+
+
+def _sets_index(config):
+    """The :class:`scraper.classify.SetIndex` for this process, or ``None``.
+
+    Loaded **once**, not once per site and certainly not once per product:
+    ``load_registry`` reads a JSON file and compiles ~150 regexes, and the fleet
+    calls the recorder 55 times a run, 288 times a day. Keeping the load here
+    rather than inside :mod:`scraper.classify` is what lets that module stay pure
+    (no ``config`` import, no file I/O in ``classify``).
+
+    A worker thread can be the first to ask for it, so the load is behind a lock
+    and the *result* is then read-only for the rest of the process — the one
+    shape of shared mutable state the parallel run allows (compare
+    ``_HISTORY_FAILED`` above).
+
+    A missing or malformed registry is not fatal: it is logged once and the
+    products are recorded unclassified, to be filled in by
+    ``python -m scraper.history --reclassify``.
+    """
+    path = getattr(config, "SETS_REGISTRY_PATH", None)
+    if path is None:
+        return None
+    key = str(path)
+    with _SETS_INDEX_LOCK:
+        if key not in _SETS_INDEX:
+            try:
+                _SETS_INDEX[key] = classify.load_registry(path)
+            except Exception:
+                logger.exception("Set registry %s unusable; not classifying", path)
+                _SETS_INDEX[key] = None
+        return _SETS_INDEX[key]
+
 
 def _record_history(site, kept, saved, config, rates, state_dir) -> None:
     """Append this site's price/availability changes to state/history.db.
@@ -193,7 +230,7 @@ def _record_history(site, kept, saved, config, rates, state_dir) -> None:
         with history.connect(history.db_path(state_dir)) as conn:
             products, observations = history.record_run(
                 conn, site, kept, saved, datetime.now(timezone.utc),
-                rates or {"EUR": 1.0},
+                rates or {"EUR": 1.0}, _sets_index(config),
             )
         logger.debug(
             "[%s] history: %d product(s), %d new observation(s)",

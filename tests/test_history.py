@@ -66,7 +66,7 @@ def _products(db_path) -> list[sqlite3.Row]:
 # --- schema ---------------------------------------------------------------
 
 
-def test_connect_creates_the_schema_at_version_one(tmp_path):
+def test_connect_creates_the_schema_at_the_current_version(tmp_path):
     path = tmp_path / "nested" / "history.db"
     with history.connect(path) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -76,14 +76,16 @@ def test_connect_creates_the_schema_at_version_one(tmp_path):
                 "SELECT name FROM sqlite_master WHERE type = 'table'"
             )
         }
-    assert version == history.SCHEMA_VERSION == 1
+    assert version == history.SCHEMA_VERSION == 2
     assert {"products", "observations"} <= tables
     assert path.exists()  # the parent directory was created for us
 
 
 def test_connect_is_idempotent_on_an_existing_database(tmp_path):
-    """Re-opening a current database re-runs no migration and loses no data —
-    the property Phases 2 and 3 will add versions 2 and 3 on top of."""
+    """Re-opening a current database re-runs no migration and loses no data.
+
+    Load-bearing since v2: its ALTERs are not individually replayable, so a
+    re-open that re-ran the ladder would raise rather than merely waste work."""
     path = tmp_path / "history.db"
     with history.connect(path) as conn:
         history.record_run(conn, "stub", [_product()], _saved(_product()), T0, RATES)
@@ -91,7 +93,7 @@ def test_connect_is_idempotent_on_an_existing_database(tmp_path):
     with history.connect(path) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
         rows = conn.execute("SELECT COUNT(*) FROM observations").fetchone()[0]
-    assert (version, rows) == (1, 1)
+    assert (version, rows) == (history.SCHEMA_VERSION, 1)
 
 
 def test_connection_context_manager_closes(tmp_path):
@@ -100,6 +102,67 @@ def test_connection_context_manager_closes(tmp_path):
         pass
     with pytest.raises(sqlite3.ProgrammingError):
         conn.execute("SELECT 1")
+
+
+class _FlakyWalConnection:
+    """Fails the journal-mode switch ``failures`` times, then succeeds."""
+
+    def __init__(self, failures: int) -> None:
+        self.failures = failures
+        self.calls = 0
+
+    def execute(self, sql: str):
+        self.calls += 1
+        if self.calls <= self.failures:
+            raise sqlite3.OperationalError("database is locked")
+        return None
+
+
+def test_the_wal_pragma_is_retried_because_busy_timeout_cannot_cover_it(monkeypatch):
+    """SQLite does not run the busy handler for a journal-mode change, so on a
+    fresh file the losers of the 8-way open race get an un-retried "database is
+    locked" from this one statement — measured at ~6% of opens, and unchanged by
+    ordering busy_timeout in front of it. The retry is what actually covers it."""
+    monkeypatch.setattr(history, "_WAL_RETRY_DELAY", 0)
+    conn = _FlakyWalConnection(history._WAL_RETRIES - 1)
+    history._set_wal(conn)
+    assert conn.calls == history._WAL_RETRIES
+
+
+def test_the_wal_pragma_gives_up_rather_than_spinning(monkeypatch):
+    """Bounded on purpose: past a handful of attempts the problem is not
+    contention, and a caller that never returns is worse than one that raises."""
+    monkeypatch.setattr(history, "_WAL_RETRY_DELAY", 0)
+    conn = _FlakyWalConnection(history._WAL_RETRIES + 1)
+    with pytest.raises(sqlite3.OperationalError):
+        history._set_wal(conn)
+    assert conn.calls == history._WAL_RETRIES
+
+
+def test_a_failed_open_leaks_no_connection(tmp_path, monkeypatch):
+    """Every pragma and the migration run inside the try that closes the
+    connection. A leak here is invisible until the fleet has run for a while:
+    ~40 sites x 288 runs a day, one dangling file handle each."""
+    opened: list[sqlite3.Connection] = []
+    real_connect = sqlite3.connect
+
+    def spy(*args, **kwargs):
+        conn = real_connect(*args, **kwargs)
+        opened.append(conn)
+        return conn
+
+    def boom(_conn):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(history.sqlite3, "connect", spy)
+    monkeypatch.setattr(history, "_set_wal", boom)
+    with pytest.raises(sqlite3.OperationalError):
+        history.connect(tmp_path / "history.db")
+
+    assert opened
+    for conn in opened:
+        with pytest.raises(sqlite3.ProgrammingError):
+            conn.execute("SELECT 1")
 
 
 def test_concurrent_first_open_is_safe(tmp_path):

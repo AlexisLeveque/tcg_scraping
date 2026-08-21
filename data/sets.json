@@ -1,0 +1,1350 @@
+{
+  "version": 1,
+  "sets": [
+    {
+      "game": "one_piece",
+      "code": "EB01",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "memorial collection"
+        ]
+      },
+      "year": 2024
+    },
+    {
+      "game": "one_piece",
+      "code": "EB02",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "anime 25th collection"
+        ]
+      },
+      "year": 2025
+    },
+    {
+      "game": "one_piece",
+      "code": "EB03",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "heroines edition"
+        ],
+        "fr": [
+          "heroines edition"
+        ]
+      },
+      "year": 2025
+    },
+    {
+      "game": "one_piece",
+      "code": "EB04",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "egghead crisis"
+        ]
+      },
+      "year": 2026
+    },
+    {
+      "game": "one_piece",
+      "code": "EB05",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "heroines vol 2"
+        ]
+      },
+      "year": 2026
+    },
+    {
+      "game": "one_piece",
+      "code": "EB06",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": 2026
+    },
+    {
+      "game": "one_piece",
+      "code": "OP01",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "romance dawn"
+        ]
+      },
+      "year": 2022
+    },
+    {
+      "game": "one_piece",
+      "code": "OP02",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "paramount war"
+        ]
+      },
+      "year": 2022
+    },
+    {
+      "game": "one_piece",
+      "code": "OP03",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "pillars of strength"
+        ],
+        "jp": [
+          "mighty enemies"
+        ]
+      },
+      "year": 2023
+    },
+    {
+      "game": "one_piece",
+      "code": "OP04",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "kingdoms of intrigue"
+        ],
+        "jp": [
+          "kingdom of conspiracy"
+        ]
+      },
+      "year": 2023
+    },
+    {
+      "game": "one_piece",
+      "code": "OP05",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "awakening of the new era"
+        ],
+        "jp": [
+          "protagonist of the new generation"
+        ]
+      },
+      "year": 2023
+    },
+    {
+      "game": "one_piece",
+      "code": "OP06",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "wings of the captain"
+        ],
+        "jp": [
+          "twin champions"
+        ]
+      },
+      "year": 2023
+    },
+    {
+      "game": "one_piece",
+      "code": "OP07",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "500 years in the future"
+        ]
+      },
+      "year": 2024
+    },
+    {
+      "game": "one_piece",
+      "code": "OP08",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "two legends"
+        ]
+      },
+      "year": 2024
+    },
+    {
+      "game": "one_piece",
+      "code": "OP09",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "emperors in the new world",
+          "emperor in the new world",
+          "the four emperors"
+        ],
+        "fr": [
+          "les nouveaux empereurs"
+        ]
+      },
+      "year": 2024
+    },
+    {
+      "game": "one_piece",
+      "code": "OP10",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "royal blood"
+        ],
+        "fr": [
+          "sang royal"
+        ]
+      },
+      "year": 2024
+    },
+    {
+      "game": "one_piece",
+      "code": "OP11",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "a fist of divine speed"
+        ],
+        "fr": [
+          "des poings vifs comme l'eclair",
+          "les poings vifs comme l'eclair"
+        ]
+      },
+      "year": 2025
+    },
+    {
+      "game": "one_piece",
+      "code": "OP12",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "legacy of the master",
+          "teacher and student bond"
+        ],
+        "fr": [
+          "l'heritage du maitre"
+        ]
+      },
+      "year": 2025
+    },
+    {
+      "game": "one_piece",
+      "code": "OP13",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "carrying on his will"
+        ],
+        "fr": [
+          "successeurs"
+        ]
+      },
+      "year": 2025
+    },
+    {
+      "game": "one_piece",
+      "code": "OP14",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "the azure sea's seven"
+        ],
+        "fr": [
+          "les sept de la mer d'azur"
+        ]
+      },
+      "year": 2025
+    },
+    {
+      "game": "one_piece",
+      "code": "OP15",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "adventure on kami's island"
+        ],
+        "fr": [
+          "aventure sur l'ile de dieu"
+        ]
+      },
+      "year": 2025
+    },
+    {
+      "game": "one_piece",
+      "code": "OP16",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "the time of battle",
+          "the moment of decisive battle"
+        ],
+        "fr": [
+          "l'heure de la bataille decisive"
+        ]
+      },
+      "year": 2026
+    },
+    {
+      "game": "one_piece",
+      "code": "OP17",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "the world's strongest warriors"
+        ],
+        "fr": [
+          "les guerriers les plus puissants au monde"
+        ]
+      },
+      "year": 2026
+    },
+    {
+      "game": "one_piece",
+      "code": "OP18",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": 2026
+    },
+    {
+      "game": "one_piece",
+      "code": "PRB01",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "the best"
+        ]
+      },
+      "year": 2025
+    },
+    {
+      "game": "one_piece",
+      "code": "PRB02",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "the best vol. 2"
+        ]
+      },
+      "year": 2026
+    },
+    {
+      "game": "one_piece",
+      "code": "ST01",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST02",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST03",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST04",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST05",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST06",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST07",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST08",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST09",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST10",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST11",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST12",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST13",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST14",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST15",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST16",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST17",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST18",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST19",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST20",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST21",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST22",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST23",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST24",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST25",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST26",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST27",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST28",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST29",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST30",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST31",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST32",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST33",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST34",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST35",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "one_piece",
+      "code": "ST36",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "pokemon",
+      "code": "EB01",
+      "code_aliases": [
+        "SWSH01"
+      ],
+      "regional_codes": {},
+      "names": {},
+      "year": 2020
+    },
+    {
+      "game": "pokemon",
+      "code": "EB02",
+      "code_aliases": [
+        "SWSH02"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "rebel clash"
+        ],
+        "fr": [
+          "clash des rebelles"
+        ]
+      },
+      "year": 2020
+    },
+    {
+      "game": "pokemon",
+      "code": "EB03",
+      "code_aliases": [
+        "SWSH03"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "darkness ablaze"
+        ],
+        "fr": [
+          "tenebres embrasees"
+        ]
+      },
+      "year": 2020
+    },
+    {
+      "game": "pokemon",
+      "code": "EB03.5",
+      "code_aliases": [
+        "SWSH03.5"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "champion's path"
+        ],
+        "fr": [
+          "la voie du maitre"
+        ]
+      },
+      "year": 2020
+    },
+    {
+      "game": "pokemon",
+      "code": "EB04",
+      "code_aliases": [
+        "SWSH04"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "vivid voltage"
+        ],
+        "fr": [
+          "voltage eclatant"
+        ]
+      },
+      "year": 2020
+    },
+    {
+      "game": "pokemon",
+      "code": "EB04.5",
+      "code_aliases": [
+        "SWSH04.5"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "shining fates"
+        ],
+        "fr": [
+          "destinees radieuses"
+        ]
+      },
+      "year": 2021
+    },
+    {
+      "game": "pokemon",
+      "code": "EB05",
+      "code_aliases": [
+        "SWSH05"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "battle styles"
+        ],
+        "fr": [
+          "styles de combat"
+        ]
+      },
+      "year": 2021
+    },
+    {
+      "game": "pokemon",
+      "code": "EB06",
+      "code_aliases": [
+        "SWSH06"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "chilling reign"
+        ],
+        "fr": [
+          "regne de glace"
+        ]
+      },
+      "year": 2021
+    },
+    {
+      "game": "pokemon",
+      "code": "EB07",
+      "code_aliases": [
+        "SWSH07"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "evolving skies"
+        ],
+        "fr": [
+          "evolution celeste"
+        ]
+      },
+      "year": 2021
+    },
+    {
+      "game": "pokemon",
+      "code": "EB07.5",
+      "code_aliases": [
+        "SWSH07.5"
+      ],
+      "regional_codes": {},
+      "names": {},
+      "year": 2021
+    },
+    {
+      "game": "pokemon",
+      "code": "EB08",
+      "code_aliases": [
+        "SWSH08"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "fusion strike"
+        ],
+        "fr": [
+          "poing de fusion"
+        ]
+      },
+      "year": 2021
+    },
+    {
+      "game": "pokemon",
+      "code": "EB09",
+      "code_aliases": [
+        "SWSH09"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "brilliant stars"
+        ],
+        "fr": [
+          "stars etincelantes"
+        ]
+      },
+      "year": 2022
+    },
+    {
+      "game": "pokemon",
+      "code": "EB10",
+      "code_aliases": [
+        "SWSH10"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "astral radiance"
+        ],
+        "fr": [
+          "astres radieux"
+        ]
+      },
+      "year": 2022
+    },
+    {
+      "game": "pokemon",
+      "code": "EB10.5",
+      "code_aliases": [
+        "SWSH10.5"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "pokemon go"
+        ],
+        "fr": [
+          "pokemon go"
+        ]
+      },
+      "year": 2022
+    },
+    {
+      "game": "pokemon",
+      "code": "EB11",
+      "code_aliases": [
+        "SWSH11"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "lost origin"
+        ],
+        "fr": [
+          "origine perdue",
+          "origines perdues"
+        ]
+      },
+      "year": 2022
+    },
+    {
+      "game": "pokemon",
+      "code": "EB12",
+      "code_aliases": [
+        "SWSH12"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "silver tempest"
+        ],
+        "fr": [
+          "tempete argentee"
+        ]
+      },
+      "year": 2022
+    },
+    {
+      "game": "pokemon",
+      "code": "EB12.5",
+      "code_aliases": [
+        "SWSH12.5"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "crown zenith"
+        ],
+        "fr": [
+          "zenith supreme"
+        ]
+      },
+      "year": 2023
+    },
+    {
+      "game": "pokemon",
+      "code": "EV01",
+      "code_aliases": [
+        "SV01"
+      ],
+      "regional_codes": {},
+      "names": {},
+      "year": 2023
+    },
+    {
+      "game": "pokemon",
+      "code": "EV02",
+      "code_aliases": [
+        "SV02"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "paldea evolved"
+        ],
+        "fr": [
+          "evolutions a paldea",
+          "evolution a paldea"
+        ]
+      },
+      "year": 2023
+    },
+    {
+      "game": "pokemon",
+      "code": "EV03",
+      "code_aliases": [
+        "SV03"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "obsidian flames"
+        ],
+        "fr": [
+          "flammes obsidiennes"
+        ]
+      },
+      "year": 2023
+    },
+    {
+      "game": "pokemon",
+      "code": "EV03.5",
+      "code_aliases": [
+        "SV03.5"
+      ],
+      "regional_codes": {},
+      "names": {},
+      "year": 2023
+    },
+    {
+      "game": "pokemon",
+      "code": "EV04",
+      "code_aliases": [
+        "SV04"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "paradox rift"
+        ],
+        "fr": [
+          "faille paradoxe"
+        ]
+      },
+      "year": 2023
+    },
+    {
+      "game": "pokemon",
+      "code": "EV04.5",
+      "code_aliases": [
+        "SV04.5"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "paldean fates"
+        ],
+        "fr": [
+          "destinees de paldea"
+        ]
+      },
+      "year": 2024
+    },
+    {
+      "game": "pokemon",
+      "code": "EV05",
+      "code_aliases": [
+        "SV05"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "temporal forces"
+        ],
+        "fr": [
+          "forces temporelles"
+        ]
+      },
+      "year": 2024
+    },
+    {
+      "game": "pokemon",
+      "code": "EV06",
+      "code_aliases": [
+        "SV06"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "twilight masquerade"
+        ],
+        "fr": [
+          "mascarade crepusculaire"
+        ]
+      },
+      "year": 2024
+    },
+    {
+      "game": "pokemon",
+      "code": "EV06.5",
+      "code_aliases": [
+        "SV06.5"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "shrouded fable"
+        ],
+        "fr": [
+          "fable nebuleuse"
+        ]
+      },
+      "year": 2024
+    },
+    {
+      "game": "pokemon",
+      "code": "EV07",
+      "code_aliases": [
+        "SV07"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "stellar crown"
+        ],
+        "fr": [
+          "couronne stellaire"
+        ]
+      },
+      "year": 2024
+    },
+    {
+      "game": "pokemon",
+      "code": "EV08",
+      "code_aliases": [
+        "SV08"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "surging sparks"
+        ],
+        "fr": [
+          "etincelles deferlantes"
+        ]
+      },
+      "year": 2024
+    },
+    {
+      "game": "pokemon",
+      "code": "EV08.5",
+      "code_aliases": [
+        "SV08.5"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "prismatic evolutions"
+        ],
+        "fr": [
+          "evolutions prismatiques",
+          "evolution prismatique"
+        ]
+      },
+      "year": 2025
+    },
+    {
+      "game": "pokemon",
+      "code": "EV09",
+      "code_aliases": [
+        "SV09"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "journey together"
+        ],
+        "fr": [
+          "aventures ensemble",
+          "aventure ensemble"
+        ]
+      },
+      "year": 2025
+    },
+    {
+      "game": "pokemon",
+      "code": "EV10",
+      "code_aliases": [
+        "SV10"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "destined rivals"
+        ],
+        "fr": [
+          "rivalites destinees"
+        ]
+      },
+      "year": 2025
+    },
+    {
+      "game": "pokemon",
+      "code": "EV10.5B",
+      "code_aliases": [],
+      "regional_codes": {
+        "jp": [
+          "SV11B"
+        ],
+        "kr": [
+          "S11B"
+        ]
+      },
+      "names": {
+        "en": [
+          "black bolt"
+        ],
+        "fr": [
+          "foudre noire"
+        ]
+      },
+      "year": 2025
+    },
+    {
+      "game": "pokemon",
+      "code": "EV10.5W",
+      "code_aliases": [],
+      "regional_codes": {
+        "jp": [
+          "SV11W"
+        ],
+        "kr": [
+          "S11W"
+        ]
+      },
+      "names": {
+        "en": [
+          "white flare"
+        ],
+        "fr": [
+          "flamme blanche"
+        ]
+      },
+      "year": 2025
+    },
+    {
+      "game": "pokemon",
+      "code": "M01",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": 2025
+    },
+    {
+      "game": "pokemon",
+      "code": "M02",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "jp": [
+          "inferno x"
+        ]
+      },
+      "year": 2025
+    },
+    {
+      "game": "pokemon",
+      "code": "M03",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "jp": [
+          "munikis zero"
+        ]
+      },
+      "year": 2026
+    },
+    {
+      "game": "pokemon",
+      "code": "M04",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "jp": [
+          "ninja spinner"
+        ]
+      },
+      "year": 2026
+    },
+    {
+      "game": "pokemon",
+      "code": "M05",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "jp": [
+          "abyss eye"
+        ]
+      },
+      "year": 2026
+    },
+    {
+      "game": "pokemon",
+      "code": "M06",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "jp": [
+          "storm emeralda"
+        ]
+      },
+      "year": 2026
+    },
+    {
+      "game": "pokemon",
+      "code": "ME01",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "fr": [
+          "mega evolution de base",
+          "mega-heroisme"
+        ]
+      },
+      "year": 2025
+    },
+    {
+      "game": "pokemon",
+      "code": "ME02",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "fr": [
+          "flammes fantasmagoriques"
+        ]
+      },
+      "year": 2025
+    },
+    {
+      "game": "pokemon",
+      "code": "ME02.5",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "fr": [
+          "heros transcendants"
+        ]
+      },
+      "year": 2026
+    },
+    {
+      "game": "pokemon",
+      "code": "ME03",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "fr": [
+          "equilibre parfait"
+        ]
+      },
+      "year": 2026
+    },
+    {
+      "game": "pokemon",
+      "code": "ME04",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "fr": [
+          "chaos ascendant"
+        ]
+      },
+      "year": 2026
+    },
+    {
+      "game": "pokemon",
+      "code": "ME05",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "black night"
+        ],
+        "fr": [
+          "nuit noire"
+        ]
+      },
+      "year": 2026
+    },
+    {
+      "game": "pokemon",
+      "code": "ME05.5",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "30th celebration"
+        ],
+        "fr": [
+          "30e anniversaire"
+        ]
+      },
+      "year": 2026
+    }
+  ]
+}
