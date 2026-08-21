@@ -73,6 +73,20 @@ Two layers — keep them separate.
     **EUR per one unit** (the inverse of what the API returns; inverted once, on ingest),
     so `to_eur` is always a multiply. Note this is *website* math: the Discord alert
     thresholds keep their documented per-currency behaviour and do no conversion.
+  - `history.py` — **price history**: the record `state/<site>.json` throws away. One
+    SQLite file (`state/history.db`, schema versioned by `PRAGMA user_version`), appended
+    by each worker thread right after it saves that site's state, gated by
+    `config.HISTORY_ENABLED`. **Change-only writes** — a row lands only when the parsed
+    `(amount, currency, availability)` differs from the product's last one, so ~288
+    runs/day over ~11k tracked products cost a few hundred rows instead of 3.2M. The
+    comparison deliberately excludes `price_eur` (the daily ECB rate drifts, and keying on
+    it would fake a change for every foreign-currency product every day) and the raw
+    string (a catalogue-wide reformat is not a price move); `price_eur` itself is computed
+    **at write time** and never recomputed from newer rates. It walks the `{**carried,
+    **snapshots}` mapping the runner persists, so it inherits `absence_means_unavailable`'s
+    forced-OUT_OF_STOCK for free. Write-only for now — nothing reads it, and a failure is
+    logged and never fails a scrape. `python -m scraper.history --backfill` seeds it
+    (idempotently) from the existing state files.
   - `diff.py` / `events.py` — change detection → events.
   - `notify/` — `ConsoleNotifier`, `DiscordNotifier` (+ `Notifier` ABC). Add a channel = one class.
   - `runner.py` — orchestrates fetch → filter → diff → notify → save. **Per-site

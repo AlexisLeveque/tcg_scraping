@@ -358,6 +358,19 @@ FX_TTL_HOURS = 12
 # accurate. EUR per unit.
 FX_FALLBACK_RATES: dict[str, float] = {"CHF": 1.06, "USD": 0.86}
 
+# --- price history ---------------------------------------------------------
+# Every price/availability *change* is appended to a small SQLite database
+# (state/history.db) at the end of each site's run, so the fleet accrues the
+# history that state/<site>.json throws away. Write-only for now: nothing reads
+# it, and a failure there is logged and never fails a scrape.
+#
+# Only the on/off switch lives here. The filename is a constant in
+# scraper/history.py (DB_FILENAME) and the path is derived from STATE_DIR at
+# call time — the same rule as .fx.json / .attempts.json, so a test that
+# redirects STATE_DIR moves the database with it instead of writing into the
+# real state dir behind its back.
+HISTORY_ENABLED = True
+
 # --- watchlist -------------------------------------------------------------
 # Specific one-off items to hunt for by name, ADDITIVE to the type-based
 # DEAL_ALERT_RULES above. Edit watchlist.json (one JSON object per line:
