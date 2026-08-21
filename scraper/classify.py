@@ -59,7 +59,7 @@ from .filters import normalize
 #: with an older version are re-derived on the next ``record_run`` (and by
 #: ``python -m scraper.history --reclassify``), which is the only way a rule fix
 #: reaches the 11k rows already in the database.
-CLASSIFIER_VERSION = 2
+CLASSIFIER_VERSION = 3
 
 # Confidence in the *set* attribution, which is the field the later phases join
 # on and the only one that can be wrong in a way that merges two products.
@@ -72,18 +72,26 @@ class ProductType(str, Enum):
     """What kind of product a title names, in **precedence order**.
 
     Declaration order *is* the resolution order: a title matching several types
-    resolves to the first one declared. The order is "most specific container
-    first", because the specific names nest inside the general ones — an ETB's
+    resolves to the first one declared. The order is "outermost container
+    first", because a container's title also names what is inside it — an ETB's
     French name is "Coffret Dresseur d'Élite" (so ETB must beat COFFRET), a
     display is a "Boîte de 36 Boosters" (DISPLAY beats BOOSTER_BOX beats
     BOOSTER), and a case is a box of displays.
+
+    **CASE therefore outranks DISPLAY and ETB**, which is the whole point of it:
+    every case title in the catalogue names its contents ("Case de 12 Displays",
+    "Case (12 Displays)", "Carton 10 Coffret Dresseur d'Élite"), so with CASE
+    ranked below them all 79 of them read as one display or one ETB. Phase 3's
+    price-dispersion audit is what found it: a €3,161 carton of twelve OP-13
+    displays sat in the group of single OP-13 displays that start at €60,
+    giving that group a 53× spread. Nothing else in the order changed.
     """
 
     UPC = "upc"
+    CASE = "case"
     ETB = "etb"
     DISPLAY = "display"
     HALF_DISPLAY = "half_display"
-    CASE = "case"
     BOOSTER_BOX = "booster_box"
     DUOPACK = "duopack"
     TRIPACK = "tripack"
@@ -283,9 +291,10 @@ _TYPE_KEYWORDS: dict[ProductType, tuple[str, ...]] = {
     ProductType.ETB: ("etb", "elite trainer", "dresseur"),
     ProductType.DISPLAY: ("display", "presentoir"),
     ProductType.HALF_DISPLAY: ("demi display", "half display"),
-    # NOT bare "case": 171 real titles contain it as a portfolio pocket count
-    # ("Portfolio 9 Cases") or as an accessory ("Deck Case"), and none of those
-    # is a case of displays.
+    # NOT bare "case": 172 real titles contain it as a portfolio pocket count
+    # ("Portfolio 9 Cases") or as an accessory ("Deck Case", "Card Case"), and
+    # none of those is a case of displays. What a real case title always does
+    # instead is name its contents, which is :data:`_CASE_RE`'s job.
     ProductType.CASE: ("carton", "case de", "case of"),
     ProductType.BOOSTER_BOX: ("booster box",),
     ProductType.DUOPACK: (
@@ -313,12 +322,58 @@ _TYPE_KEYWORDS: dict[ProductType, tuple[str, ...]] = {
 # something else.
 _BOOSTER_BOX_RE = re.compile(r"\bboites?\s*(?:de\s*)?(?:x\s*)?(?:\d+\s*)?boosters?\b")
 
+# What a case can contain. Note "boite" is here but "pokeball" is not: the
+# keyword "case de" already covers "Case de 6 Pokéball", while "9 Cases -
+# Pokeball" is a binder.
+_CASE_CONTENTS = (
+    r"displays?|presentoirs?|boosters?|coffrets?|blisters?|tri\W?packs?|"
+    r"bi\W?packs?|duo\W?packs?|bundles?|tins?|etb|dresseurs?|boites?|decks?|upc"
+)
+
+# "Case (12 Displays)", "Carton de 6 Display", "Case scellée de Tripack",
+# "Case x24 boosters blisters", "Case ETB" — the shapes real titles use, and the
+# reason bare "case" cannot simply be added as a keyword: 172 titles carry the
+# token and 82 of them are binders, deck boxes and card cases.
+#
+# So the token only counts when it is followed by *what the case contains*, with
+# either (a) nothing but connectives and counts in between, or (b) any prose at
+# all provided an explicit count sits immediately before the contents, or (c)
+# the contents named *before* the token, which is how English titles write it
+# ("Elite Trainer Box Case"). Measured on the 11,239-title catalogue, the CASE
+# rules type 90 of those 172 titles and every one of them is a real case; loosening it to "any few words in between" instead drags
+# in "Clear Card Case - Devil Fruits" (via its "Deck Box" category) and "Dice
+# and dice case" (via "Boites de rangement").
+_CASE_RE = re.compile(
+    r"\b(?:cases?|cartons?)\b(?:"
+    r"(?:\W+(?:de|des|du|d|le|la|les|of|scellees?|scelles?|sealed|x?\d+|x))*"
+    r"|"
+    r"(?:(?!\b(?:pour|for)\b).){0,48}?\W\d+\s*(?:x\s*)?"
+    r")\W+(?:%s)\b" % _CASE_CONTENTS
+)
+
+# English word order puts the container *before* the token: "Booster Display
+# Case", "Elite Trainer Box Case", "Elite Trainer Case". Forward-only, the
+# €1,229.99 ME05 display case sat in the €214.99 display group (5.7x) and the
+# €749.99 ETB case in the €74.99 ETB group (10.0x). Matches 4 titles on the
+# 11,239-title catalogue and mistypes none: the container noun has to be
+# immediately before "case", which "Portfolio 9 cases" and "Binder 12 cases"
+# never are.
+_CASE_BACKWARD_RE = re.compile(
+    r"\b(?:displays?|presentoirs?|etb|elite trainer(?: box)?|coffrets?|"
+    r"booster box|dresseurs?)\W+cases?\b"
+)
+
 # Accessory words that :data:`scraper.deal_alert._ACCESSORY_KEYWORDS` does not
 # carry, because the curated deal channels never had to name them. Additive on
 # purpose: deal_alert is on the live Discord path and is not touched from here.
 _ACCESSORY_EXTRA: tuple[str, ...] = (
     "deck box", "deck case", "separateur", "probinder", "puzzle", "peluche",
     "boite vide", "boite de rangement", "porte-cartes", "plumier",
+    # Storage that names its own capacity: "Clear Case pour 6 Displays", "Case
+    # rigide pour 36 boosters", "Card Case + 2 boosters offerts". Branch (b) of
+    # _CASE_RE reads the count as a sealed case's contents, which then
+    # auto-groups a 20 € sleeve into the same row as a 600 € carton.
+    "card case", "clear case", "case de rangement", "cases de rangement",
 )
 
 
@@ -371,6 +426,9 @@ def _type_matches(text_norm: str, kind: ProductType) -> list[int]:
     ]
     if kind is ProductType.BOOSTER_BOX:
         positions += [m.start() for m in _BOOSTER_BOX_RE.finditer(text_norm)]
+    if kind is ProductType.CASE:
+        positions += [m.start() for m in _CASE_RE.finditer(text_norm)]
+        positions += [m.start() for m in _CASE_BACKWARD_RE.finditer(text_norm)]
     return positions
 
 

@@ -89,7 +89,9 @@ Two layers — keep them separate.
     (idempotently) from the existing state files. Since schema v2 each product row also
     carries its **classification** (see below) plus three `*_override` columns a human
     curates; `history.effective(row)` is the single place overrides are applied and the
-    only place the "French unless the title says otherwise" default lives.
+    only place the "French unless the title says otherwise" default lives. Since v3 it
+    also carries a `canonical_id` — which *product* this listing is one shop's copy of
+    (see "Canonical products" below).
   - `classify.py` — **what a product *is*, derived from its title**: set code, product
     type, language, rough pack count, `is_lot`, confidence. Pure (no `config`, no I/O);
     the registry is `data/sets.json`, loaded once by the runner and passed in. See
@@ -206,7 +208,7 @@ the miscalc stays visible.
 `scraper/classify.py` turns a **product title** into the four facts needed to recognise
 the same display at two different shops: `set_code`, `product_type`, `language` and a
 rough `pack_count`, plus `is_lot` and a `confidence`. The runner attaches them to each
-`products` row in `state/history.db` (schema v2). This is **description, never
+`products` row in `state/history.db`. This is **description, never
 selection** — it does not decide what is tracked, and must never grow into a second
 `filters.is_target`.
 
@@ -246,7 +248,21 @@ Four rules, each of them a real failure the live catalogue produces:
   ("Coffret Poster Foudre Noire & Flamme Blanche", a two-set duopack — 50 in the corpus)
   is attributed to neither: picking a half would merge a joint product into a real set's
   price board.
-- **Types match whole tokens, in enum precedence order**, reusing `deal_alert`'s
+- **Types match whole tokens, in enum precedence order** — *outermost container first*,
+  so `CASE` outranks `DISPLAY` and `ETB`. It did not until Phase 3's dispersion audit, and
+  the cost was 90 titles: a case names what it contains ("Case de 12 Displays", "Case (12
+  Displays)", "Carton 10 Coffret Dresseur d'Élite"), so each one graded as a single unit of
+  its own contents and a €3,161 carton sat in the group of €60 displays. Bare `case` still
+  is **not** a keyword — of the 172 titles carrying the token, 82 are binders, deck boxes
+  and card cases — so `_CASE_RE` requires the token to be followed by *what the case
+  contains*, with only connectives and counts in between (or any prose at all if an
+  explicit count sits immediately before, and no `pour`/`for` inside that gap — otherwise a
+  *storage* case reads its own capacity as contents and a 20 € sleeve joins a 600 € carton's
+  group). Loosening it further to "a few words, then a container noun" invents cases out of
+  a "Deck Box" category. English word order puts the container *before* the token
+  ("Booster Display Case", "Elite Trainer Box Case"), which a forward-only rule cannot see
+  at all, so `_CASE_BACKWARD_RE` matches that shape too — 4 titles live, and it is what
+  keeps a 1 229,99 € case out of the 214,99 € display group. Types otherwise reuse `deal_alert`'s
   accessory-position and half-display guards rather than re-deriving them (`deal_alert.py`
   is on the live Discord path and is not modified from here). `category` is a **fallback,
   never a vote** — it is consulted only when the title names no type at all, because a
@@ -283,6 +299,67 @@ low**. Known gaps, all of them NULL rather than wrong: the SL / XY / SM / JP-S f
 not seeded, and a JP set that reuses an international number is mis-mapped (`SV7 Stella
 Miracle` reads as EV07 "Couronne Stellaire") — the one systematic *error* in the set index,
 and the reason to keep the confidence column honest.
+
+## Canonical products (the same thing, at 55 shops)
+
+A `products` row is one **listing** — that display, at ultrajeux, at 219,90 €. A
+`canonical_products` row (schema v3) is the **product** itself, so "what does this display
+cost across all 55 shops?" is one join. The identity key is exactly
+**`(game, set_code, product_type, language)`**, `UNIQUE` in the table, and deliberately
+carries **no pack count**: `half_display` / `case` / `booster_box` are already distinct
+types, and the count is the least reliable field the classifier derives, so adding it only
+splits one product in two the moment a shop omits the number.
+
+**Auto-grouping is timid, and that is the design.** A listing joins a group only when all
+four fields are confidently known: a real `set_code`, a type outside
+`_UNGROUPABLE_TYPES` (`single`, `accessory`, `other`, `coffret` — see the residue notes
+below for why the last one is there), `is_lot = 0`, and a language that was **observed**
+rather than assumed (`effective`'s low-confidence "French by default" is refused here —
+that is what the confidence rung is *for*). Everything else stays a singleton for the
+Phase 5 review queue. The asymmetry justifies it: a missing group costs a human one click,
+a wrong group silently corrupts every price comparison that touches it and nobody ever
+finds out. On the live catalogue that is 3,505 of 11,239 rows grouped into 754 canonical
+products, 513 of which span more than one shop; of the 7,734 singletons, 5,413 simply have
+no set code. Grouping keys off `history.effective(row)`, never the raw derived columns, so a
+human's `*_override` moves the product instead of being ignored.
+
+**Merging is data, not schema.** `history.merge(conn, keep, drop)` repoints the dropped
+group's members, **locks** them (`canonical_locked`), and *tombstones* the dropped row via
+`merged_into` rather than deleting it. Every read goes through `resolve_canonical`, which
+follows the chain, so a stale id and a listing that arrives tomorrow carrying the dropped
+key both land on the keeper. **Observations never move** — they hang off the immutable
+`(site, site_product_id)` — so a merge rewrites no history and is undone by clearing
+`merged_into` and the locks. `.venv/bin/python -m scraper.history --remap` regroups
+everything (idempotent), and is what to run after `--reclassify` or a batch of overrides;
+it never overrules a locked row.
+
+The audit that keeps this honest is **price dispersion**: for every multi-shop group,
+max/min of the latest `price_eur`. A group of genuinely identical products has a modest
+spread, so the tail is where the bad merges are. Live: median 1.8×, p90 5.4×, and 20 of
+509 groups above 10×. What is left in that tail is worth knowing before trusting a number
+off this table — none of it is the grouping key being wrong:
+
+- **`coffret` is not auto-grouped** — it is in `_UNGROUPABLE_TYPES` alongside `single`,
+  `accessory` and `other`, and for a sharper reason than they are. Those three are the
+  classifier saying "unclassified"; `coffret` is classified and still not a SKU. It is
+  French for "box", so one set's whole gift-box shelf lands on it: `ME02.5 coffret [FR]`
+  pooled 43 listings across 15 shops that were at least five different products (a 13,90 €
+  mini-tin Pokébox, four ~30 € character coffrets, a 32,90 € sticker collection, a 49,90 €
+  Pin's Deluxe, a 94,90 € Premium Poster Collection, a 126 € pack of three). Unlike `etb`
+  or `display`, whose spread is *price*, a coffret group's spread is **identity** — a
+  cheapest-price board would answer "ME02.5 coffret = 13,90 €" to someone looking at the
+  94,90 € item. Only 4 of 24 coffret groups were trustworthy (median spread 3.43×, 83% at
+  or above 2×), so all 318 of those rows go to the Phase 5 review queue instead: a missing
+  group costs a human one click, a wrong one corrupts every comparison silently.
+  Re-admitting `coffret` needs `COFFRET` **split into finer types** (mini-tin / pokébox /
+  premium collection) in a later phase, not a finer key.
+- **Wholesale multi-packs the classifier does not recognise** ("Pack de 12 Tripacks",
+  "Boite 24 blisters", "Lot de 5 Mini Tins"). Making `pack/boîte/lot de N <container>`
+  read as a `case` was tried and **rejected**: it cannot tell a case of twelve identical
+  tripacks from a lot of five assorted mini tins, and it would have merged those two under
+  one key.
+- **Shop-side title defects** — a pre-order deposit priced at 25 € beside the same shop's
+  349 € listing, a case titled as the unit it contains. Nothing in the title to key on.
 
 ## Curated deal channels & watchlist
 
