@@ -217,6 +217,45 @@ TYPE_CASES: list[tuple[str, str, T]] = [
     ("[SCELLE] Demi Display EB07 - Evolution Céleste [FR]", "", T.HALF_DISPLAY),
     ("Carton de 24 Boosters Blister - OP11 : Des Poings Vifs comme l'Eclair - "
      "One Piece CG -  OP-11 - FR", "", T.CASE),
+    # A case names what it contains, so its title also names a display or an
+    # ETB — CASE therefore has to outrank both. Phase 3's dispersion audit found
+    # all 79 of these graded as one unit of their own contents, which put a
+    # €3,161 carton in the group of €60 displays.
+    ("One Piece Card Game JP OP-13 Case (12 Displays)", "", T.CASE),
+    ("Case de 12 Displays Les Nouveaux Empereurs OP9 - One Piece FR", "", T.CASE),
+    ("Carton Display One Piece Card Game OP-08 Two Legends 12Pcs", "", T.CASE),
+    ("Pokémon - Case of 10 Prismatic Evolutions Elite Trainer Box - EN", "", T.CASE),
+    ("Case ETB - Nuit Noire - ME05", "", T.CASE),
+    ("Case scellée de Tripack - EV07 Couronne Stellaire", "", T.CASE),
+    ("Pokémon Case x24 boosters blisters EV10 Rivalités Destinées", "", T.CASE),
+    ("Pokémon – CASE – Chaos Ascendant – ME04 – Carton 6 Display en français", "", T.CASE),
+    # English puts the container *before* the token, and reading only forwards
+    # left all three of these typed as the unit they contain — which then
+    # auto-grouped a 1 229,99 € case into the 214,99 € display group (5,7x) and
+    # a 749,99 € one into the 74,99 € ETB group (10,0x).
+    ("Pokémon - ME05 - Pitch Black Booster Display Case - EN", "Pokemon", T.CASE),
+    ("Pokémon - ME05 - Pitch Black Elite Trainer Box Case - EN", "Pokemon", T.CASE),
+    ("Paldean Fates SV 4.5 10 Elite Trainer Case - EN", "Pokemon", T.CASE),
+    # ...but bare "case" is not a keyword and must not become one: 93 of the 172
+    # titles carrying the token are binders, deck boxes and card cases. The
+    # token only counts when what follows it is what the case *contains*.
+    ("Pokémon – Ultra Pro – Portfolio – 9 Cases – Pikachu", "", T.ACCESSORY),
+    ("Pokémon - Binder 12 cases - Aquali", "Pokémon", T.OTHER),
+    ("Valise Pokémon – Team Rocket Attache Case – Glory of Team Rocket (SV10) – "
+     "Japonais – Scellé", "Coffret", T.COFFRET),
+    # Both of these reach the type loop through their *category*, which is where
+    # a looser rule ("a few words, then a container noun") starts inventing
+    # cases out of "Deck Box" and "Boites de rangement".
+    ("ONE PIECE Clear Card Case - Devil Fruits", "Deck Box", T.ACCESSORY),
+    ("One Piece – Dice and dice case", "One Piece Boites de rangement", T.ACCESSORY),
+    # Storage that names its own capacity. The count is the case's *capacity*,
+    # not its contents, so reading it as contents put a 20 € sleeve in the same
+    # canonical product as a 600 € carton. Two independent guards: "pour"/"for"
+    # cannot sit inside the count gap, and the storage words lead.
+    ("Pokémon EV08 - Clear Case pour 6 Displays - Protection PVC", "", T.ACCESSORY),
+    ("One Piece OP-13 - Card Case + 2 boosters offerts", "", T.ACCESSORY),
+    ("Pokemon EV08 - Cases de rangement x 12 decks", "", T.ACCESSORY),
+    ("Pokemon EV08 - Trading Card Case pour 100 cartes + 2 boosters", "", T.ACCESSORY),
     ("Pokémon - Temporal Forces SV05 - Booster Box - EN", "", T.BOOSTER_BOX),
     ("Pokémon DuoPack EB11 Origine Perdue + EV02 Evolutions à Paldea", "", T.DUOPACK),
     ("Pokémon: Pack 2 boosters Janvier 2026", "", T.DUOPACK),
@@ -610,7 +649,7 @@ def test_migration_two_applies_to_a_populated_v1_database(tmp_path, monkeypatch)
         version = conn.execute("PRAGMA user_version").fetchone()[0]
         columns = {row[1] for row in conn.execute("PRAGMA table_info(products)")}
 
-    assert version == history.SCHEMA_VERSION == 2
+    assert version == history.SCHEMA_VERSION
     assert {"set_code", "product_type", "cls_language", "pack_count_est", "is_lot",
             "confidence", "classifier_version", "set_code_override",
             "product_type_override", "language_override"} <= columns

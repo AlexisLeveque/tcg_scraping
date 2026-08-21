@@ -41,6 +41,12 @@ here and never overwritten here — :func:`effective` is the single place they a
 applied, and it is also the only place the "French unless the title says
 otherwise" default lives.
 
+Since Phase 3 it also **groups**: listings that are the same product at different
+shops share a row in ``canonical_products``, keyed on
+``(game, set_code, product_type, language)``. Grouping is derived data and
+deliberately timid — see :func:`canonical_key` — while a human's
+:func:`merge` is data, recorded as a tombstone and never rewriting history.
+
 Like :mod:`scraper.fx`, this module never imports ``config``: the *filename* is
 a constant here and the path is derived from whatever state dir the caller uses
 (see :func:`db_path`), so a test pointing at ``tmp_path`` moves the database
@@ -69,7 +75,7 @@ logger = logging.getLogger(__name__)
 DB_FILENAME = "history.db"
 
 #: Schema version this code writes. Bumped by adding a migration below.
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 # The columns :mod:`scraper.classify` derives from a product's title. Written on
 # insert, refreshed when the title changes or the classifier version moves on,
@@ -167,6 +173,48 @@ _MIGRATIONS: list[tuple[int, tuple[str, ...]]] = [
             # The join Phase 3's "same product, 55 shops" board will run.
             "CREATE INDEX IF NOT EXISTS idx_products_classification "
             "ON products(game, set_code, product_type)",
+        ),
+    ),
+    (
+        3,
+        (
+            # Phase 3: canonical products — the grouping that turns 55 rows
+            # of "the same ME05 display" into one thing with 55 prices.
+            #
+            # The UNIQUE key *is* the identity: same game, same set, same
+            # type, same language. No pack count, on purpose — half_display /
+            # case / booster_box are already distinct types, and the count is
+            # the least reliable field the classifier produces.
+            #
+            # ``merged_into`` is how a human's merge is recorded: the dropped
+            # row is tombstoned rather than deleted, so the merge is
+            # reversible and every id ever written stays resolvable
+            # (:func:`resolve_canonical`).
+            """
+            CREATE TABLE IF NOT EXISTS canonical_products (
+              id INTEGER PRIMARY KEY,
+              game TEXT NOT NULL,
+              set_code TEXT NOT NULL,
+              product_type TEXT NOT NULL,
+              language TEXT NOT NULL,
+              display_name TEXT NOT NULL,
+              created_by TEXT NOT NULL,
+              merged_into INTEGER REFERENCES canonical_products(id),
+              UNIQUE (game, set_code, product_type, language)
+            )
+            """,
+            # Non-idempotent, exactly like v2's ALTERs — see the note there.
+            # A column added with a REFERENCES clause must default to NULL,
+            # which is what "not grouped yet" means anyway.
+            "ALTER TABLE products ADD COLUMN canonical_id INTEGER "
+            "REFERENCES canonical_products(id)",
+            # "a human put this product in this group": set by :func:`merge`,
+            # and the one thing --remap is not allowed to overrule.
+            "ALTER TABLE products ADD COLUMN canonical_locked INTEGER "
+            "NOT NULL DEFAULT 0",
+            # The join every Phase 4/5 board runs: members of a group.
+            "CREATE INDEX IF NOT EXISTS idx_products_canonical "
+            "ON products(canonical_id)",
         ),
     ),
 ]
@@ -511,6 +559,10 @@ def _record_one(
     product_id = _upsert_product(
         conn, site, site_product_id, snapshot, product, stamp, index
     )
+    # Grouping runs where classification runs, and reads the *resolved* values,
+    # so a corrected title or a fresh override moves the listing into the right
+    # canonical product on the very next run. Never touches a locked row.
+    map_canonical(conn, product_id)
 
     price_raw = snapshot.get("price")
     parsed = parse_price(price_raw)
@@ -531,6 +583,20 @@ def _record_one(
          fx.to_eur(amount, currency, rates), availability),
     )
     return 1
+
+
+def _field(row, name):
+    """``row[name]`` for a mapping or a :class:`sqlite3.Row`, else ``None``.
+
+    A plain tuple from a bare cursor has no column names, so every lookup
+    misses and the caller sees an unclassified row rather than an exception —
+    which is the right answer for a reader handed a row it cannot interpret.
+    """
+    try:
+        value = row[name]
+    except (IndexError, KeyError, TypeError):
+        return None
+    return value
 
 
 class Resolved(NamedTuple):
@@ -566,28 +632,359 @@ def effective(row) -> Resolved:
     whole-collection assumption, right for a store that only sells Japanese
     imports and wrong for the one title in it tagged ``[FR]``.
     """
-    def field(name):
-        try:
-            value = row[name]
-        except (IndexError, KeyError, TypeError):
-            return None
-        return value
-
-    language = field("language_override")
+    language = _field(row, "language_override")
     confidence = "high"
     if not language:
-        language = field("cls_language")
+        language = _field(row, "cls_language")
     if not language:
-        language, confidence = field("language"), "medium"
+        language, confidence = _field(row, "language"), "medium"
     if not language:
         language, confidence = "fr", "low"
 
     return Resolved(
-        set_code=field("set_code_override") or field("set_code"),
-        product_type=field("product_type_override") or field("product_type"),
+        set_code=_field(row, "set_code_override") or _field(row, "set_code"),
+        product_type=(
+            _field(row, "product_type_override") or _field(row, "product_type")
+        ),
         language=language,
         language_confidence=confidence,
     )
+
+
+
+# --- canonical products: the same thing, at 55 shops -------------------------
+
+# A canonical product is one *thing* (a French ME05 display); a ``products`` row
+# is one *listing* of it (that display, at ultrajeux, at 149,90 €). The identity
+# key is exactly the four fields below — and deliberately **not** a pack count:
+# ``half_display`` / ``case`` / ``booster_box`` are already distinct types, and
+# the count is the least reliable field the classifier produces.
+
+#: Types that never auto-group. ``single`` and ``accessory`` are not the sealed
+#: SKUs a price board compares, and ``other`` is the classifier saying "no idea"
+#: — grouping on it would pool every unrecognised title of a set into one row.
+#:
+#: ``coffret`` is here for a different reason, and it is the one worth reading.
+#: The other three are *unclassified*; ``coffret`` is classified and still not a
+#: SKU: it is French for "box" and the catalogue hangs a whole gift-box shelf off
+#: it. ``Pokémon ME02.5 coffret [FR]`` pools 43 listings across 15 shops that are
+#: at least five different products — a 13,90 € mini-tin Pokébox, four ~30 €
+#: character coffrets, a 32,90 € sticker collection, a 49,90 € Pin's Deluxe, a
+#: 94,90 € Premium Poster Collection and a 126 € pack of three. Unlike ``etb`` or
+#: ``display``, whose spread is *price*, a coffret group's spread is **identity**:
+#: a cheapest-price board would answer "ME02.5 coffret = 13,90 €" to someone
+#: looking at the 94,90 € item. Only 4 of 24 coffret groups were trustworthy
+#: (median spread 3.43x, 83% at or above 2x), so all 24 go to the Phase 5 review
+#: queue instead — the cheap direction. Re-admitting it needs COFFRET split into
+#: finer types (mini-tin / pokébox / premium collection), not a finer key.
+_UNGROUPABLE_TYPES = frozenset({
+    classify.ProductType.SINGLE.value,
+    classify.ProductType.ACCESSORY.value,
+    classify.ProductType.OTHER.value,
+    classify.ProductType.COFFRET.value,
+})
+
+#: What :func:`canonical_key` and :func:`map_canonical` read off a product row.
+#: Fetched by name into a dict so :func:`effective` — which indexes by column
+#: name — works regardless of the connection's ``row_factory``.
+_CANONICAL_COLUMNS = (
+    "game", "set_code", "set_code_override", "product_type",
+    "product_type_override", "cls_language", "language", "language_override",
+    "is_lot", "canonical_id", "canonical_locked",
+)
+
+_GAME_LABELS = {"pokemon": "Pokémon", "one_piece": "One Piece"}
+
+
+def canonical_key(row) -> tuple[str, str, str, str] | None:
+    """``(game, set_code, product_type, language)``, or ``None`` for a singleton.
+
+    **The conservatism is the design.** A product only joins a group when all
+    four fields are confidently known; everything else stays ungrouped and goes
+    to the Phase 5 review queue. The asymmetry is total: a missing group costs a
+    human one click, while a wrong group silently corrupts every price
+    comparison that touches it and nobody ever finds out. When in doubt, do not
+    group.
+
+    So five things must hold, and each of them is a real way the catalogue lies:
+
+    * a **game** — the code index is per game (``EB`` is two different sets);
+    * a **set code**, from the override or the classifier. Half the catalogue
+      has none, and a guessed code is a wrong merge;
+    * a **type** outside :data:`_UNGROUPABLE_TYPES`;
+    * ``is_lot`` clear — a bundle of two different products is nobody's
+      comparable SKU;
+    * a language that was **observed**, not assumed. :func:`effective` reports
+      its "French unless the title says otherwise" fallback as ``low``
+      confidence precisely so this check can refuse it: taking it would price an
+      untagged Japanese 30-booster display against a French 36-booster one.
+
+    Everything is read through :func:`effective`, never off the raw derived
+    columns, so a human's ``*_override`` moves the product into the right group
+    instead of being ignored.
+    """
+    resolved = effective(row)
+
+    game = str(_field(row, "game") or "").strip().lower()
+    if not game:
+        return None
+    set_code = str(resolved.set_code or "").strip().upper()
+    if not set_code:
+        return None
+    product_type = str(resolved.product_type or "").strip().lower()
+    if not product_type or product_type in _UNGROUPABLE_TYPES:
+        return None
+    if _field(row, "is_lot"):
+        return None
+    if resolved.language_confidence == "low":
+        return None
+    return (game, set_code, product_type, resolved.language.strip().lower())
+
+
+def canonical_display_name(key: tuple[str, str, str, str]) -> str:
+    """A readable label for a canonical product, derived from its key alone.
+
+    Deliberately **not** taken from a member listing's title (they are
+    shop-specific and routinely truncated) nor from ``data/sets.json`` (which is
+    edited, and a name written once at creation would then drift out of date).
+    Derived from the key it is stable for as long as the key is, and the set's
+    human name stays joinable at read time through the registry.
+    """
+    game, set_code, product_type, language = key
+    return (
+        f"{_GAME_LABELS.get(game, game)} {set_code} "
+        f"{product_type} [{language.upper()}]"
+    )
+
+
+def resolve_canonical(conn, canonical_id, limit: int = 64) -> int | None:
+    """Follow ``merged_into`` to the canonical that is actually current.
+
+    Merges chain: A folded into B, then B into C, leaves a product still
+    pointing at A resolvable to C. Every read goes through here, which is what
+    lets :func:`merge` tombstone instead of delete — and therefore what makes it
+    reversible.
+
+    Bounded and cycle-guarded. Neither can happen by construction (:func:`merge`
+    resolves both ends before writing, so a tombstone always points at a live
+    head), but a corrupt row must not spin a run forever.
+    """
+    if canonical_id is None:
+        return None
+    current = int(canonical_id)
+    seen = {current}
+    for _ in range(limit):
+        row = conn.execute(
+            "SELECT merged_into FROM canonical_products WHERE id = ?", (current,)
+        ).fetchone()
+        if row is None or row[0] is None:
+            return current
+        nxt = int(row[0])
+        if nxt in seen:
+            logger.warning("canonical merge cycle at %d; stopping there", current)
+            return current
+        seen.add(nxt)
+        current = nxt
+    logger.warning(
+        "canonical merge chain from %s too long; stopping at %d",
+        canonical_id, current,
+    )
+    return current
+
+
+def _canonical_for_key(conn, key: tuple[str, str, str, str]) -> int:
+    """The live canonical id for ``key``, creating the row if it is new.
+
+    ``ON CONFLICT DO NOTHING`` rather than a read-then-insert: eight worker
+    threads record concurrently, and two sites yielding the first two listings
+    of a set in the same second must not race into a UNIQUE violation. The
+    SELECT afterwards is what returns the id in both cases.
+
+    The result is resolved through any tombstone, so a listing that arrives
+    *after* a human merged this key away lands in the group the human chose.
+    """
+    conn.execute(
+        "INSERT INTO canonical_products "
+        "(game, set_code, product_type, language, display_name, created_by) "
+        "VALUES (?, ?, ?, ?, ?, 'auto') "
+        "ON CONFLICT (game, set_code, product_type, language) DO NOTHING",
+        (*key, canonical_display_name(key)),
+    )
+    row = conn.execute(
+        "SELECT id FROM canonical_products WHERE game = ? AND set_code = ? "
+        "AND product_type = ? AND language = ?",
+        key,
+    ).fetchone()
+    return resolve_canonical(conn, int(row[0]))
+
+
+def map_canonical(conn, product_id: int) -> int | None:
+    """Put one product in its group. Returns the canonical id, or ``None``.
+
+    Called from :func:`_record_one`, so grouping is maintained exactly where
+    classification is — a product that gains a set code (a shop fixed its title,
+    a human wrote an override) joins its group on the next run, and one that
+    loses it leaves. That costs one indexed lookup per product per run, on a
+    path already doing three.
+
+    **A locked row is never touched**: ``canonical_locked`` means a human
+    assigned this product, and no amount of re-derivation may overrule that.
+    """
+    fetched = conn.execute(
+        f"SELECT {', '.join(_CANONICAL_COLUMNS)} FROM products WHERE id = ?",
+        (product_id,),
+    ).fetchone()
+    if fetched is None:
+        return None
+    row = dict(zip(_CANONICAL_COLUMNS, fetched))
+    if row["canonical_locked"]:
+        return resolve_canonical(conn, row["canonical_id"])
+
+    key = canonical_key(row)
+    target = _canonical_for_key(conn, key) if key is not None else None
+    if target != row["canonical_id"]:
+        conn.execute(
+            "UPDATE products SET canonical_id = ? "
+            "WHERE id = ? AND canonical_locked = 0",
+            (target, product_id),
+        )
+    return target
+
+
+def _merged_into_subtree(conn, head: int) -> list[int]:
+    """``head`` plus every canonical already tombstoned into it, transitively."""
+    found = [head]
+    frontier = [head]
+    while frontier:
+        current = frontier.pop()
+        children = [
+            int(row[0])
+            for row in conn.execute(
+                "SELECT id FROM canonical_products WHERE merged_into = ?",
+                (current,),
+            ).fetchall()
+            if int(row[0]) not in found
+        ]
+        found.extend(children)
+        frontier.extend(children)
+    return found
+
+
+def merge(conn, keep: int, drop: int) -> int:
+    """Fold canonical ``drop`` into ``keep``. Returns the surviving id.
+
+    The manual half of Phase 3: the grouping is timid on purpose, so a human is
+    going to look at two groups that are one product and say so. Three things
+    happen, and the third is the interesting one.
+
+    * ``drop``'s members are repointed at ``keep`` and **locked**, so the next
+      ``--remap`` cannot quietly undo the decision.
+    * ``drop`` is **tombstoned**, not deleted: ``merged_into`` keeps its id
+      resolvable forever (:func:`resolve_canonical`), so a stale reference and a
+      listing that arrives later carrying ``drop``'s key both land on ``keep``.
+    * **Observations do not move.** They hang off ``(site, site_product_id)``,
+      which no merge can change, so a merge rewrites no history and is undone by
+      clearing ``merged_into`` and the members' locks.
+
+    Both ends are resolved through their own chains first, so merging into an
+    already-merged group means what it says and no cycle can be written.
+    """
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        # Read *inside* the write transaction, not before it: the existence
+        # checks, both chain resolutions and the subtree are what the two
+        # UPDATEs below are computed from, and a concurrent writer merging the
+        # same groups between the read and the write would leave this one
+        # repointing members at a canonical that is itself a tombstone by then.
+        # BEGIN IMMEDIATE takes the write lock up front, so the whole
+        # read-decide-write is one serialisable unit.
+        for canonical_id in (keep, drop):
+            if conn.execute(
+                "SELECT 1 FROM canonical_products WHERE id = ?", (canonical_id,)
+            ).fetchone() is None:
+                raise ValueError(f"no canonical product with id {canonical_id}")
+        keep_head = resolve_canonical(conn, keep)
+        drop_head = resolve_canonical(conn, drop)
+        if keep_head == drop_head:
+            conn.execute("ROLLBACK")
+            return keep_head
+
+        members = _merged_into_subtree(conn, drop_head)
+        placeholders = ", ".join("?" * len(members))
+        conn.execute(
+            "UPDATE products SET canonical_id = ?, canonical_locked = 1 "
+            f"WHERE canonical_id IN ({placeholders})",
+            (keep_head, *members),
+        )
+        conn.execute(
+            "UPDATE canonical_products SET merged_into = ? WHERE id = ?",
+            (keep_head, drop_head),
+        )
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise
+    conn.execute("COMMIT")
+    return keep_head
+
+
+def remap(conn, batch: int = 500) -> tuple[int, int, int]:
+    """Regroup every unlocked product. Returns ``(seen, grouped, changed)``.
+
+    The counterpart of :func:`reclassify`, and the escape hatch for the same
+    reason: a rule change, a registry edit or a batch of new overrides moves
+    which group a row belongs in, and ``record_run`` only revisits the sites it
+    scrapes. Idempotent — a second pass reports ``0`` changed.
+
+    **Locked products are counted and skipped**, never rewritten: ``--remap`` is
+    derived data catching up, and a human's merge outranks it.
+    """
+    columns = ", ".join(_CANONICAL_COLUMNS)
+    rows = conn.execute(
+        f"SELECT id, {columns} FROM products ORDER BY id"
+    ).fetchall()
+
+    seen = grouped = changed = 0
+    pending: list[tuple] = []
+    # A few hundred distinct keys across ~11k rows: resolving each one once
+    # keeps the insert-or-get off the per-product path.
+    keys: dict[tuple[str, str, str, str], int] = {}
+
+    def flush():
+        if pending:
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                conn.executemany(
+                    "UPDATE products SET canonical_id = ? "
+                    "WHERE id = ? AND canonical_locked = 0",
+                    pending,
+                )
+            except Exception:
+                conn.execute("ROLLBACK")
+                raise
+            conn.execute("COMMIT")
+            pending.clear()
+
+    for fetched in rows:
+        seen += 1
+        row = dict(zip(_CANONICAL_COLUMNS, fetched[1:]))
+        if row["canonical_locked"]:
+            grouped += row["canonical_id"] is not None
+            continue
+        key = canonical_key(row)
+        if key is None:
+            target = None
+        else:
+            if key not in keys:
+                keys[key] = _canonical_for_key(conn, key)
+            target = keys[key]
+        grouped += target is not None
+        if target != row["canonical_id"]:
+            changed += 1
+            pending.append((target, fetched[0]))
+            if len(pending) >= batch:
+                flush()
+    flush()
+    return seen, grouped, changed
 
 
 def reclassify(conn, index, batch: int = 500) -> tuple[int, int]:
@@ -722,7 +1119,7 @@ def backfill_from_state(db_path_, state_dir, rates) -> tuple[int, int, int]:
 
 
 def main(argv=None) -> int:
-    """``python -m scraper.history [--backfill|--reclassify]`` — seed or inspect."""
+    """``python -m scraper.history [--backfill|--reclassify|--remap]``."""
     import argparse
 
     import config
@@ -737,6 +1134,11 @@ def main(argv=None) -> int:
         "--reclassify",
         action="store_true",
         help="re-derive every product's set/type/language (leaves overrides alone)",
+    )
+    parser.add_argument(
+        "--remap",
+        action="store_true",
+        help="regroup every unlocked product under its canonical product",
     )
     parser.add_argument(
         "--state-dir",
@@ -770,6 +1172,34 @@ def main(argv=None) -> int:
             f"Reclassified {path} (v{classify.CLASSIFIER_VERSION}): "
             f"{seen} product(s) read, {updated} updated — {breakdown}"
         )
+        if updated and not args.remap:
+            # A changed set code or type changes which canonical product a row
+            # belongs to, and nothing here regroups. Say so rather than leaving
+            # the grouping quietly a version behind the classification.
+            print("Run --remap to regroup the rows whose classification moved.")
+        # Deliberately falls through rather than returning: ``--reclassify
+        # --remap`` is the useful sequence (re-derive, then regroup on the new
+        # classification), and returning here ran the first and silently dropped
+        # the second.
+        if not args.remap:
+            return 0
+
+    if args.remap:
+        with connect(path) as conn:
+            seen, grouped, changed = remap(conn)
+            groups = conn.execute(
+                "SELECT COUNT(*) FROM canonical_products WHERE merged_into IS NULL"
+            ).fetchone()[0]
+            spread = conn.execute(
+                "SELECT COUNT(*) FROM (SELECT canonical_id FROM products "
+                "WHERE canonical_id IS NOT NULL GROUP BY canonical_id "
+                "HAVING COUNT(DISTINCT site) > 1)"
+            ).fetchone()[0]
+        print(
+            f"Remapped {path}: {seen} product(s) read, {grouped} grouped, "
+            f"{seen - grouped} singleton(s), {changed} reassigned — "
+            f"{groups} canonical product(s), {spread} of them at >1 shop"
+        )
         return 0
 
     if args.backfill:
@@ -789,7 +1219,13 @@ def main(argv=None) -> int:
         products = conn.execute("SELECT COUNT(*) FROM products").fetchone()[0]
         observations = conn.execute("SELECT COUNT(*) FROM observations").fetchone()[0]
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-    print(f"{path}: schema v{version}, {products} product(s), {observations} observation(s)")
+        groups = conn.execute(
+            "SELECT COUNT(*) FROM canonical_products WHERE merged_into IS NULL"
+        ).fetchone()[0]
+    print(
+        f"{path}: schema v{version}, {products} product(s), "
+        f"{observations} observation(s), {groups} canonical product(s)"
+    )
     return 0
 
 
