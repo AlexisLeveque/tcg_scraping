@@ -62,7 +62,17 @@ Two layers — keep them separate.
   - `state.py` — per-site JSON dedup; `state/<name>.json` is the sole source of dedup/diff
     state. Plus two
     small run-level side-files, deliberately kept out of the per-site state: `.attempts.json`
-    (throttle clock) and `.timings.json` (scheduling hint).
+    (throttle clock) and `.timings.json` (scheduling hint). A third, `.fx.json`, sits
+    beside them but is owned by `fx.py` rather than by `state.py`.
+  - `fx.py` — exchange rates, so a CHF/USD price can be compared in **real EUR**. ECB
+    rates via `frankfurter.app` (free, no key, one request), cached in `state/.fx.json`
+    behind a 12h TTL, refreshed **once, serially, before dispatch** in `runner.run()` —
+    worker threads only ever read the result. Never raises: a fresh cache costs no
+    request, a failed fetch falls back to the stale cache at any age, and a box that has
+    never fetched falls back to `config.FX_FALLBACK_RATES`. The internal convention is
+    **EUR per one unit** (the inverse of what the API returns; inverted once, on ingest),
+    so `to_eur` is always a multiply. Note this is *website* math: the Discord alert
+    thresholds keep their documented per-currency behaviour and do no conversion.
   - `diff.py` / `events.py` — change detection → events.
   - `notify/` — `ConsoleNotifier`, `DiscordNotifier` (+ `Notifier` ABC). Add a channel = one class.
   - `runner.py` — orchestrates fetch → filter → diff → notify → save. **Per-site

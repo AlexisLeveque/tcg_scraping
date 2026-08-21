@@ -33,7 +33,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
-from . import alarm
+from . import alarm, fx
 from .base import BaseScraper
 from .deals import deal_info
 from .diff import collapse_by_product, diff, is_non_drop_price_change
@@ -489,6 +489,33 @@ def run(
             store.mark_attempt(scraper.name)
         ran.append(scraper.name)
         scrapers.append(scraper)
+
+    # Refresh the FX rates once, HERE — serially, before dispatch, next to the
+    # throttle bookkeeping above and for the same reason: fx.get_rates may write
+    # the cache, and shared mutable state stays on the calling thread. It is
+    # normally a no-op (a cache younger than FX_TTL_HOURS costs no request at
+    # all). Phase 1 will pass `rates` down to the price-history recorder so an
+    # observation can be stored in EUR; nothing consumes it yet.
+    #
+    # The path is derived from config.STATE_DIR at call time, not read from a
+    # module-level constant: STATE_DIR is what a test (or a second checkout)
+    # redirects, and an import-time path would keep writing into the real state
+    # dir behind its back. Skipped entirely on a dry run, which by contract
+    # writes no state and — being the dev loop — should not do third-party I/O.
+    state_dir = getattr(config, "STATE_DIR", None)
+    rates: dict[str, float] = {"EUR": 1.0}
+    if not dry_run and state_dir is not None:
+        try:
+            rates = fx.get_rates(
+                fx.cache_path(state_dir),
+                ttl_hours=getattr(config, "FX_TTL_HOURS", 12),
+                fallback=getattr(config, "FX_FALLBACK_RATES", None),
+            )
+            logger.debug("FX rates (EUR per unit): %s", rates)
+        except Exception:
+            # get_rates is already defensive; this is belt and braces so that no
+            # currency hiccup can ever cost us a scrape run.
+            logger.exception("FX refresh failed — continuing without rates")
 
     max_workers = max(1, int(getattr(config, "MAX_CONCURRENT_SITES", 1) or 1))
     for events, report in _scrape_all(

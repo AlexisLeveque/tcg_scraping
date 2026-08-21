@@ -1059,3 +1059,39 @@ def test_restock_at_the_same_price_is_silent_without_the_flag(tmp_path, monkeypa
     result = run(config, sites=[STUB_NAME], dry_run=False)
 
     assert result.events == []
+
+
+# --- FX refresh ------------------------------------------------------------
+# The rates are refreshed once, serially, before dispatch. Two things must hold
+# forever: it writes inside config.STATE_DIR (never the real state dir behind a
+# test's back), and a dry run does not do it at all.
+
+
+def test_fx_refresh_uses_the_configured_state_dir(tmp_path, monkeypatch):
+    _make_scraper([])
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+
+    seen: list = []
+
+    def _spy(cache_path, **kwargs):
+        seen.append(cache_path)
+        return {"EUR": 1.0}
+
+    monkeypatch.setattr("scraper.runner.fx.get_rates", _spy)
+    run(config, sites=[STUB_NAME], notifiers=[])
+
+    assert seen == [tmp_path / ".fx.json"]
+
+
+def test_dry_run_does_not_refresh_fx(tmp_path, monkeypatch):
+    """--dry-run writes no state and does no third-party I/O."""
+    _make_scraper([])
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+
+    def _boom(*args, **kwargs):  # pragma: no cover - must never run
+        raise AssertionError("a dry run must not refresh the FX rates")
+
+    monkeypatch.setattr("scraper.runner.fx.get_rates", _boom)
+    run(config, sites=[STUB_NAME], dry_run=True)
+
+    assert not (tmp_path / ".fx.json").exists()
