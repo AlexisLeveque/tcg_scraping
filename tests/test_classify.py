@@ -1,0 +1,818 @@
+"""Title classification: set, product type, language, pack count, lots.
+
+**Every product name in this file is verbatim from the live catalogue** — they
+were mined out of ``state/history.db`` (11,236 titles across 55 shops), not
+invented. That is the whole point: the failure modes this module exists to
+survive (423 spellings of a set code, an ``EB`` that means two different sets,
+card numbers that look like set codes, seven encodings of "this one is Japanese")
+are things real shops do, and a corpus of tidy made-up titles would prove nothing
+about any of them.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from datetime import datetime, timezone
+
+import pytest
+
+import config
+from scraper import classify, history
+from scraper.classify import ProductType as T
+from scraper.filters import normalize
+from scraper.models import Availability, Game, Product
+
+T0 = datetime(2026, 8, 21, 10, 0, tzinfo=timezone.utc)
+RATES = {"EUR": 1.0}
+
+
+@pytest.fixture(scope="module")
+def index():
+    """The real, git-tracked registry — the thing the fleet actually runs on."""
+    return classify.load_registry(config.SETS_REGISTRY_PATH)
+
+
+def _classify(index, name, game="pokemon", category=""):
+    return classify.classify(
+        {"name": name, "game": game, "category": category}, index
+    )
+
+
+# --- set attribution -------------------------------------------------------
+
+# (name, game, expected code, expected confidence)
+SET_CASES: list[tuple[str, str, str | None, str]] = [
+    # --- ME05, spelled five ways by five shops. All must land on one code, or
+    # the "cheapest Nuit Noire display" board splits into five boards.
+    ("Pokémon – ETB – Nuit Noire – ME05 – Coffret Dresseur d’Elite en français",
+     "pokemon", "ME05", classify.HIGH),
+    ("Pokémon - ETB Coffret Dresseur d'Élite ME5 - Nuit Noire [FR]",
+     "pokemon", "ME05", classify.HIGH),
+    ("Booster [ME05] - Méga-Évolution Nuit Noire - Pokémon - FR [ME5]",
+     "pokemon", "ME05", classify.HIGH),
+    ("Pokémon - Display de 36 Boosters ME5 - Nuit Noire [FR]",
+     "pokemon", "ME05", classify.HIGH),
+    ("Bundle Pokémon - ME05 - Nuit Noire - en français", "pokemon", "ME05", classify.HIGH),
+    # No code at all — 5,884 of 11,236 titles. The name registry is what saves
+    # them, at medium confidence.
+    ("Pokémon Coffret Dresseur d’Elite – Nuit Noire", "pokemon", "ME05", classify.MEDIUM),
+    ("Pokemon – Nuit Noire – Mega-evolution – Booster", "pokemon", "ME05", classify.MEDIUM),
+    ("Pokémon Coffret Dresseur d’Elite – Chaos Ascendant", "pokemon", "ME04", classify.MEDIUM),
+    ("Pokémon: Pack 3 boosters – Méga Evolution – Equilibre Parfait",
+     "pokemon", "ME03", classify.MEDIUM),
+    ("Pokémon – Mini Tin Héros Transcendants", "pokemon", "ME02.5", classify.MEDIUM),
+    ("Pokémon - Bundle (lot de 6 boosters) Flamme Blanche", "pokemon", "EV10.5W",
+     classify.MEDIUM),
+    ("Pokémon - Bundle (lot de 6 boosters) Evolution Prismatique",
+     "pokemon", "EV08.5", classify.MEDIUM),
+
+    # --- the EB collision. Same token, two games, two different sets; only the
+    # per-game index tells them apart.
+    ("Pokémon - Display - Boite de 36 Boosters - Tempete Argentee [EB12] - FR",
+     "pokemon", "EB12", classify.HIGH),
+    ("Booster Clash des rebelles -Pokemon Epée et Bouclier-  (EB02)",
+     "pokemon", "EB02", classify.HIGH),
+    ("One Piece – Display – EB01 – Memorial Collection",
+     "one_piece", "EB01", classify.HIGH),
+    ("One Piece - Booster Blister - EB02 Anime 25th Collection - FR",
+     "one_piece", "EB02", classify.HIGH),
+    ("Display EB03 Heroines Edition - One Piece FR", "one_piece", "EB03", classify.HIGH),
+    # A game we cannot scope by is not a coin flip: no set at all.
+    ("One Piece – Display – EB01 – Memorial Collection", "other", None, classify.LOW),
+
+    # --- One Piece codes, hyphenated and not; the crossover prefers EB.
+    ("Display OP16 - L'heure de la bataille décisive - One Piece FR",
+     "one_piece", "OP16", classify.HIGH),
+    ("One Piece CG - The Time Of Battle - EN - Display de 24 Boosters - [OP-16]",
+     "one_piece", "OP16", classify.HIGH),
+    ("One piece 16 - OP16 The Moment Of Decisive Battle (Japanese)",
+     "one_piece", "OP16", classify.HIGH),
+    ("Display OP15-EB04 - EN", "one_piece", "EB04", classify.HIGH),
+    ("Display One Piece OP14-EB04 - ENG", "one_piece", "EB04", classify.HIGH),
+    ("Display The Best PRB-02 - One Piece ENG", "one_piece", "PRB02", classify.HIGH),
+    ("One Piece Booster Box PRB01 (Japanese)", "one_piece", "PRB01", classify.HIGH),
+    # "The Best" alone is PRB01; "The Best Vol. 2" must win over it by length.
+    ("One Piece - Booster Blister PRB02 - The Best Vol.2 [FR]",
+     "one_piece", "PRB02", classify.HIGH),
+    ("Deck - One Piece - Starter Deck: Big Mom Pirates – One Piece Card Game ST07 - Anglais",
+     "one_piece", "ST07", classify.HIGH),
+    ("Deck de Démarrage One Piece Card Game - Uta - ST-16 - Français",
+     "one_piece", "ST16", classify.HIGH),
+    # A space between the letters and the digits is just another spelling.
+    ("One Piece - Booster Blister - PRB 01 - FR", "one_piece", "PRB01", classify.HIGH),
+    ("Blister plastique Pokémon Étincelles Déferlantes EV 08 FR – Illustration Aléatoire",
+     "pokemon", "EV08", classify.HIGH),
+
+    # --- alternate international numbering aliases the same set.
+    ("Display Ecarlate & Violet - Boite de Boosters - FR - [SV1][EV01] - Pokémon",
+     "pokemon", "EV01", classify.HIGH),
+    ("Pokémon - Stellar Crown SV07 - Elite Trainer Box- EN", "pokemon", "EV07", classify.HIGH),
+    ("Artset [EB10] - Boosters Astres Radieux - Pokémon Épée et Bouclier - FR [SWSH10]",
+     "pokemon", "EB10", classify.HIGH),
+    # ...but only when the alias can name *one* set. The bare "SV11" covers both
+    # halves of the Black Bolt / White Flare wave, so it is not in the registry
+    # and the title falls through to its set *name* — a deliberate downgrade from
+    # high to medium, taken because the alternative is a wrong merge.
+    ("Display Pokemon White Flare Sv11 Pokemon", "pokemon", "EV10.5W", classify.MEDIUM),
+
+    # --- Black Bolt and White Flare ship side by side under one number, and
+    # are two products: one code for both would answer "cheapest Foudre Noire
+    # ETB" with a Flamme Blanche listing. Every regional spelling has to land on
+    # the right half.
+    ("Pack ETB Foudre Noire EV10.5 + Protection Acrylique Treasure Wise - Pokémon FR",
+     "pokemon", "EV10.5B", classify.MEDIUM),
+    ("Flamme Blanche - Bundle - Pokémon - FR - [SV10.5][EV10.5]",
+     "pokemon", "EV10.5W", classify.MEDIUM),
+    ("Pokémon – Display – SV11B « Black Bolt » – JPN", "pokemon", "EV10.5B", classify.HIGH),
+    ("Pokémon – Booster – SV11W « White Flare » – JPN", "pokemon", "EV10.5W", classify.HIGH),
+    ("Booster Pokémon S11W Coréen – White Flare (Flamme Blanche) (x1)",
+     "pokemon", "EV10.5W", classify.HIGH),
+    # The bare number identifies neither half, so it identifies nothing. These
+    # really are joint-wave products (a Victini poster set, a mini-tin display)
+    # and NULL sends them to the review queue instead of into one half's board.
+    ("Pokémon JCC – Collection Illustration Victini – EV10.5 – VF",
+     "pokemon", None, classify.LOW),
+    ("Pokémon Coffret Poster EV10.5 Foudre Noire et Flamme Blanche - Français - Scellé",
+     "pokemon", None, classify.LOW),
+    ("Duopack - Pokémon - Mascarade Crépusculaire et Flammes Obsidiennes - Scellé - Français",
+     "pokemon", None, classify.LOW),
+
+    # --- half-sets keep their decimal.
+    ("Pokémon - Coffret Collection Premium Figurine EV08.5 : Évolutions Prismatiques",
+     "pokemon", "EV08.5", classify.HIGH),
+    ("Pokémon - Bundle ME2.5 - Héros Transcendants [FR]", "pokemon", "ME02.5", classify.HIGH),
+    ("Pokémon - Display de 10 Bundle / Lot de Boosters ME02.5 : Héros Transcendants",
+     "pokemon", "ME02.5", classify.HIGH),
+
+    # --- the Japanese Méga wave is its own set family, not a regional ME alias.
+    ("Pokémon – Display – M3 « Munikis Zero » – JPN", "pokemon", "M03", classify.HIGH),
+    ("Display Storm Emeralda - M6 - Japonais", "pokemon", "M06", classify.HIGH),
+    ("Display Pokemon Mega Storm Emeralda m6 Pokemon", "pokemon", "M06", classify.HIGH),
+
+    # --- singles still record which set they came from.
+    ("OP13-077 Chineses Promo", "one_piece", "OP13", classify.HIGH),
+    ("DRACAUFEU EX 223/197 – EV3 – POKEMON FR 2023", "pokemon", "EV03", classify.HIGH),
+
+    # --- nothing recognisable. NULL is the correct answer, not a guess: these
+    # are Phase 5's review queue.
+    ("Booster | Pokémon | Soleil et Lune | Légendes Brillantes (SL03.5) | 🇫🇷",
+     "pokemon", None, classify.LOW),
+    ("Display Pokémon - Raging Surf - SV3a - JPN", "pokemon", None, classify.LOW),
+    ("Pokémon - Coffret Badges Evolitions CSV9.5C [CN]", "pokemon", None, classify.LOW),
+    ("One Piece Card Game Premium Card Collection – Uta", "one_piece", None, classify.LOW),
+    ("Pokémon Portfolio 9-Poches Illustré", "pokemon", None, classify.LOW),
+    ("Pokémon: Coffre aux Trésors 2025", "pokemon", None, classify.LOW),
+]
+
+
+@pytest.mark.parametrize("name, game, code, confidence", SET_CASES)
+def test_set_attribution(index, name, game, code, confidence):
+    result = _classify(index, name, game)
+    assert (result.set_code, result.confidence) == (code, confidence)
+
+
+def test_every_me05_title_collapses_onto_one_code(index):
+    """The property Phase 3 joins on, stated directly: seven shops, seven ways of
+    writing the same set, one code."""
+    titles = [name for name, _, code, _ in SET_CASES if code == "ME05"]
+    assert len(titles) >= 7
+    assert {_classify(index, n).set_code for n in titles} == {"ME05"}
+
+
+def test_a_short_set_name_is_never_used_as_an_alias(index):
+    """EV03.5 is called "151". As a *name* that is a card number, a pack count
+    and a price all at once, so the registry's short-alias guard drops it."""
+    assert classify._alias_is_safe("151") is False
+    result = _classify(index, "Coffret 151 Eaux Florissantes + Coffret Lucario Figurine")
+    assert result.set_code is None
+
+
+def test_the_series_name_is_not_a_set_name(index):
+    """"Méga-Évolution" appears in 439 titles across every ME set, so attributing
+    it to the base set would mislabel most of the family."""
+    result = _classify(index, "Pokemon – Nuit Noire – Mega-evolution – Booster")
+    assert result.set_code == "ME05"          # the set name wins
+    result = _classify(index, "Display Méga Évolution")
+    assert result.set_code is None            # the series name attributes nothing
+
+
+# --- product type ----------------------------------------------------------
+
+TYPE_CASES: list[tuple[str, str, T]] = [
+    ("Coffret Collection Ultra-Premium Amphinobi Ex - Pokémon FR", "", T.UPC),
+    ("Coffret 15 Boosters - Collection Ultra Premium : Écarlate et Violet – Évolutions "
+     "Prismatiques [SV08.5 - EV08.5] - Pokémon - FR", "", T.UPC),
+    ("Coffret Dresseur d'Elite ETB - Flammes Fantasmagoriques - ME02 - FR", "", T.ETB),
+    # ETB must beat COFFRET, and the guard has to hold on the ~373 titles that
+    # spell the ETB out in French *without* the "ETB" token: "Coffret Dresseur
+    # d'Élite" is not a coffret, and if it grades as one it merges with mini
+    # tins and pokébox.
+    ("Pokémon Coffret Dresseur d’Elite – Nuit Noire", "", T.ETB),
+    ("Pokémon - Coffret Dresseur d'Elite - Chaos Ascendant [ME04] - FR", "", T.ETB),
+    ("Pokémon - Surging Sparks SV08 - Elite Trainer Box - EN", "", T.ETB),
+    ("Display Méga-Evolution - Flammes Fantasmagoriques - ME02 - FR", "", T.DISPLAY),
+    ("Pokémon - Display - Boite de 36 Boosters - Tempete Argentee [EB12] - FR", "", T.DISPLAY),
+    # "Demi Display" is 18 boosters, not 36 — the fraction must not read as the
+    # whole, which is the same guard the curated deal channels rely on.
+    ("[SCELLE] Demi Display EB07 - Evolution Céleste [FR]", "", T.HALF_DISPLAY),
+    ("Carton de 24 Boosters Blister - OP11 : Des Poings Vifs comme l'Eclair - "
+     "One Piece CG -  OP-11 - FR", "", T.CASE),
+    ("Pokémon - Temporal Forces SV05 - Booster Box - EN", "", T.BOOSTER_BOX),
+    ("Pokémon DuoPack EB11 Origine Perdue + EV02 Evolutions à Paldea", "", T.DUOPACK),
+    ("Pokémon: Pack 2 boosters Janvier 2026", "", T.DUOPACK),
+    ("Pokémon – Tripack – Chaos Ascendant – ME04 – en français", "", T.TRIPACK),
+    ("Pokémon – Bundle de 6 Booster – Nuit Noire", "", T.BOOSTER_BUNDLE),
+    ("Pokémon – Coffret – Superdofin ex", "", T.COFFRET),
+    ("Mini Tin - Illumis - Q2 26 - [ME04] [ME03] - Pokémon", "", T.TIN),
+    ("Booster blister Rivalités Destinées EV10", "", T.BLISTER),
+    ("Pokémon – deck combat de ligue gardevoir ex", "", T.DECK),
+    ("Pokémon Booster ME04 – Méga Evolution – Chaos Ascendant", "", T.BOOSTER),
+    # A "pack de N boosters" is not one booster. _BOOSTER_BOX_RE only knows the
+    # "boîte de N boosters" phrasing, so the count in the title has to re-grade
+    # these — otherwise a ~150 € display sits in the same group as the ~5 €
+    # single and answers "cheapest EV04 booster".
+    ("Pokémon Pack de 36 Boosters Ecarlate et Violet EV04 Faille Paradoxe "
+     "Version française", "", T.BOOSTER_BOX),
+    ("One Piece OP-14 Pack de 24 Boosters sleeve Version française", "", T.BOOSTER_BOX),
+    # ...but 6 boosters is a bundle, not a box: the next shop lists the very
+    # same product as "Bundle (lot de 6 boosters)".
+    ("Pokémon - Lot de 6 boosters ME05 : Nuit Noire", "", T.BOOSTER_BUNDLE),
+    ("Pokémon Lot 6 Boosters 151 EV3.5 Fr", "", T.BOOSTER_BUNDLE),
+    # Below 6 nothing moves — a booster sold with something else is a booster.
+    ("Pokémon: Pack 3 boosters – Méga Evolution – Equilibre Parfait", "", T.TRIPACK),
+    ("INVITATION D ERIKA  203/165 – 151 – POKEMON FR 2023", "", T.SINGLE),
+    ("Monkey D. Luffy OP013-001 L (OP13) - Leader Promo Édition Limitée", "", T.SINGLE),
+    ("Nami SP OP01-016 JAP · OP05 · BGS 10 Pristine", "", T.SINGLE),
+    # Singles are recognised *before* the type loop, not after it: a graded
+    # single names the product it was pulled from, and grading it as that
+    # product prices one card against a sealed deck.
+    ("[BGS 9.5 - Gem Mint] - Carte Gradée - Monkey.D.Luffy ST01-012 - "
+     "Super Pre-Release Starter Deck", "", T.SINGLE),
+    ("DRACAUFEU EX 012/052 – STARTER DECK – POKEMON JP 2004", "", T.SINGLE),
+    ("Pokémon Portfolio 9-Poches Illustré", "", T.ACCESSORY),
+    ("UP- Toploader Pikachu", "", T.ACCESSORY),
+    # Position decides: an accessory *named after* the sealed product it protects
+    # is the accessory. This has cost the curated channels real money before.
+    ("Protection Acrylique Display One Piece OP01 – OP02 First Print", "", T.ACCESSORY),
+    ("Pokémon - Deck Case Évolutions Prismatiques EV08.5 + 4 Séparateurs", "", T.ACCESSORY),
+    ("Pokémon - Boite Vide ETB - EV10 Ecarlate et Violet - Rivalités Destinées - Deck case",
+     "", T.ACCESSORY),
+    # ...but a display sold *with* one bundled in is still a display.
+    ("Display 36 boosters - EB05 -  Styles de Combat (+acrylique)", "", T.DISPLAY),
+    ("Pack Display Astres Radieux EB10 + Protection Acrylique Treasure Wise - Pokémon FR",
+     "", T.DISPLAY),
+    ("Leafeon", "", T.OTHER),
+    # The category is a fallback, never a vote: the title says "Mini Tin", and
+    # the shop's "Coffret Pokémon" collection must not overrule it.
+    ("Mini Tin Méga-Évolution – Héros Transcendants - Togepi & Kaiminus - Pokémon FR",
+     "Coffret Pokémon", T.TIN),
+    # It *is* consulted when the title names nothing at all.
+    ("Pokémon – Boite Métal – Légendes Tranchantes", "Pokébox & Tin Box", T.TIN),
+]
+
+
+@pytest.mark.parametrize("name, category, expected", TYPE_CASES)
+def test_product_type(index, name, category, expected):
+    assert _classify(index, name, category=category).product_type is expected
+
+
+def test_a_brand_containing_a_type_word_does_not_match_it(index):
+    """Substring matching is the repo's oldest trap: "Displayz" ⊃ "display"."""
+    assert classify.extract_product_type("mystery box displayz") is not T.DISPLAY
+
+
+# --- pack counts -----------------------------------------------------------
+
+PACK_CASES: list[tuple[str, str, int | None]] = [
+    ("Pokémon - Display de 36 Boosters ME5 - Nuit Noire [FR]", "pokemon", 36),
+    ("One Piece - Display / Boite de 24 boosters OP-10 : Sang Royal", "one_piece", 24),
+    ("Pokémon – Display M5 Abyss Eye – Boîte x30 Boosters – JP", "pokemon", 30),
+    # No number in the title: fall back to the per-game type default.
+    ("Display - Pokémon - Rivalités Destinées FR", "pokemon", 36),
+    ("Display OP16 - The Time of Battle - One Piece EN", "one_piece", 24),
+    ("[SCELLE] Demi Display EB07 - Evolution Céleste [FR]", "pokemon", 18),
+    ("Pokémon – ETB – Chaos Ascendant – ME04 – Coffret Dresseur d’Elite en français",
+     "pokemon", 9),
+    ("Pokémon – Tripack – Nuit Noire – ME05 – en français", "pokemon", 3),
+    ("Pokémon - Duopack ME2.5 - Héros Transcendants [FR]", "pokemon", 2),
+    ("Pokémon Portfolio 9-Poches Illustré", "pokemon", None),
+]
+
+
+@pytest.mark.parametrize("name, game, expected", PACK_CASES)
+def test_pack_count(index, name, game, expected):
+    assert _classify(index, name, game=game).pack_count == expected
+
+
+def test_a_set_number_in_front_of_booster_is_not_a_pack_count(index):
+    """"151 Booster Bundle" holds six boosters. 151 is the set's name, and a
+    number glued to "booster" has fired a false 🔥 great-deal flag before."""
+    result = _classify(index, "151 Booster Bundle")
+    assert result.product_type is T.BOOSTER_BUNDLE
+    assert result.pack_count == 6
+
+    # The same guard, the other way round: a genuine 36 is still 36.
+    assert _classify(index, "Display 36 boosters - EB05 -  Styles de Combat "
+                            "(+acrylique)").pack_count == 36
+
+
+def test_a_carton_multiplies_boxes_by_boosters(index):
+    result = _classify(
+        index,
+        "Carton de 6 Boîtes de 36 Boosters Pokémon - ME05/PBL : "
+        "Méga-Évolution 05 - Nuit Noire",
+    )
+    assert result.pack_count == 6 * 36
+    assert result.is_lot is True
+
+    result = _classify(
+        index,
+        "[ANG] LOT de 3 boîtes de 24 boosters OP-16 - One Piece TCG",
+        game="one_piece",
+    )
+    assert (result.pack_count, result.set_code, result.language) == (72, "OP16", "en")
+
+
+# --- lots ------------------------------------------------------------------
+
+LOT_CASES: list[tuple[str, str, bool]] = [
+    ("Lot de 3 Pokébox - Pokémon - Team Rocket FR", "pokemon", True),
+    ("Lot de 4 Decks Des Championnats du Monde 2025 - Pokémon - FR", "pokemon", True),
+    ("Pack : ETB + Display - Nuit Noire - ME05", "pokemon", True),
+    ("Pack : 2 Tripacks + 4 Blisters - Nuit Noire - ME05", "pokemon", True),
+    ("Case de 12 Displays Les Nouveaux Empereurs OP9 - One Piece FR", "one_piece", True),
+    ("Carton de 20 Boosters Blister - PRB01 \"The Best\" - One Piece CG - FR",
+     "one_piece", True),
+    ("2 x Tripack - Flammes Fantasmagoriques - ME02 - FR", "pokemon", True),
+    # Two different products named in one listing.
+    ("Display ME01 + Coffret premium Méga-Florizarre", "pokemon", True),
+    ("2 ETB ME01 + 2 bundle Foudre Noire & Flamme Blanche", "pokemon", True),
+    # ...and the near-misses that must NOT read as lots.
+    ("Coffret Dresseur d'Elite ETB - Flammes Fantasmagoriques - ME02 - FR", "pokemon", False),
+    ("Pokémon - Display - Boite de 36 Boosters - Tempete Argentee [EB12] - FR",
+     "pokemon", False),
+    ("Bundle [ME05] - Lot de 6 Boosters Nuit Noire - Pokémon - FR - Méga-Évolution [ME5]",
+     "pokemon", False),
+    ("Pokémon - Bundle (lot de 6 boosters) Flamme Blanche", "pokemon", False),
+    # Two significant type words with nothing joining them: a display *of*
+    # bundles, one SKU. Naming a container and its contents is how the catalogue
+    # writes a single product, so co-occurrence alone must not read as a lot —
+    # it flagged 116 titles and only ~40% of them were really lots.
+    ("Pokémon - Display de 10 Bundle / Lot de Boosters ME02.5 : Héros Transcendants",
+     "pokemon", False),
+    ("Pokémon - Display de 8 Decks des Championnats du Monde 2024", "pokemon", False),
+    ("Display de 12 Tripacks Pokémon EV10.5 Flamme Blanche – Version Française",
+     "pokemon", False),
+    ("Coffret Découverte | One Piece | Apprenez Ensemble Deck Set | LT-01 | 🇫🇷",
+     "one_piece", False),
+    # A joiner *elsewhere* in the title cannot manufacture one either: the "et"
+    # here belongs to the series name, and the "+" to an accessory.
+    ("Display de 10 Bundle - Écarlate et Violet : Flamme Blanche [EV10.5] - FR",
+     "pokemon", False),
+    ("Bundle Display ME05 Nuit Noire + Protection Acrylique Phoenix Shield – FR",
+     "pokemon", False),
+    # ...while a joiner *between* the two types still reads as one.
+    ("Pokémon – Pack – 1 Display + 1 ETB – Nuit Noire – ME05 – en français",
+     "pokemon", True),
+    ("Pokémon Bundle ME05 ! Contient ETB, Display, Tri-pack & Bundle boosters !",
+     "pokemon", True),
+]
+
+
+@pytest.mark.parametrize("name, game, expected", LOT_CASES)
+def test_lot_detection(index, name, game, expected):
+    assert _classify(index, name, game=game).is_lot is expected
+
+
+# --- language --------------------------------------------------------------
+
+LANGUAGE_CASES: list[tuple[str, str | None]] = [
+    # bracketed / parenthesised / dashed codes
+    ("Pokémon - Bundle ME2.5 - Héros Transcendants [FR]", "fr"),
+    ("One Piece Card Game – Display Boîte 24 boosters OP17 : The world’s strongest "
+     "warriors (EN)", "en"),
+    ("[ANG] Boîte de 24 boosters OP-18 - One Piece Card Game", "en"),
+    ("Pokémon – Booster – M2 « Inferno X » – JPN", "jp"),
+    ("ST-02 JAP Worst Generation Deck de démarrage", "jp"),
+    ("Display One Piece OP14-EB04 - ENG", "en"),
+    ("One Piece - Display OP18 - US", "en"),
+    ("PIKACHU 010/032 – CP3 – POKEMON KR 2016", "kr"),
+    # "KO", not "KR", is how play-in tags its Korean stock — 26 titles, and the
+    # shop declares no language_hint, so without this they default to French and
+    # a Korean 30-booster display prices the French 36-booster one.
+    ("Display de 20 boosters Black Bolt SV11B - Pokémon KO", "kr"),
+    ("Display de 24 boosters Paramount War - One Piece KO", "kr"),
+    ("Pokémon - Display CSV9.5C Terastal Grand Gathering [CN]", "cn"),
+    ("Display Pokémon - Evolution à Paldea - EV02 - Français", "fr"),
+    # words, including the feminine/plural forms a plain \b would miss
+    ("One Piece Card Game – Ultra Deck The Three Brothers ST-13 – Anglais", "en"),
+    ("One Piece Card Game - Deck \"Donquixote Doflamingo\" ST17 Version Française!", "fr"),
+    ("BOOSTER SCARLET EX – SV1S – JAPONAIS 2023 POKEMON", "jp"),
+    ("Pokémon – Booster Gem Pack Vol.2 chinois", "cn"),
+    ("Elite Trainer Box - EB04 Vivid Voltage - Anglais", "en"),
+    ("OP08 - Two Legends (Japanese)", "jp"),
+    ("Coffret - Mini Tin Collect 151 Hope - CSV07 - CHINOIS - Pokémon", "cn"),
+    # VF / VO
+    ("Blister Booster [EV10] - Rivalités Destinées - Pokémon Ecarlate et Violet - FR [SV10]", "fr"),
+    # flag emoji, including the Clipperton tricolour shops reach for by mistake
+    ("Booster | Pokémon | Soleil et Lune | Légendes Brillantes (SL03.5) | 🇫🇷", "fr"),
+    ("Booster | One Piece | OP-13 | Carrying on His Will | 🇬🇧", "en"),
+    ("Display | Pokémon | Fusion Arts (s8) | 🇯🇵", "jp"),
+    ("Carton de 24 Boosters Blister - OP10 \"Sang Royal\" - One Piece CG - FR 🇫🇷", "fr"),
+    # untagged: NULL, never a guess. The "French by default" convention lives in
+    # history.effective, where it stays distinguishable from a real tag.
+    ("Pokémon – deck combat de ligue gardevoir ex", None),
+    ("Display ME02 + coffret Méga-Lucario figurine", None),
+    ("One Piece Card Game Premium Card Collection – Uta", None),
+]
+
+
+@pytest.mark.parametrize("name, expected", LANGUAGE_CASES)
+def test_language(index, name, expected):
+    assert _classify(index, name).language == expected
+
+
+def test_lowercase_language_codes_are_ordinary_french_words(index):
+    """"en"/"vo" pepper French titles; only the upper-case tag is a language."""
+    assert classify.extract_language("Pokémon – Display – Chaos Ascendant – ME04 – "
+                                     "en français") == "fr"
+    assert classify.extract_language("Collection Premium- Pouvoirs en Evolution") is None
+
+
+def test_ko_is_a_language_tag_only_as_a_whole_token(index):
+    """"K.O." is a Pokémon *name* ("Collection K.O. Évoli"), and it is only the
+    dots that tell it apart from play-in's Korean tag. Matching whole tokens is
+    what keeps 3 French coffrets out of the Korean bucket."""
+    assert classify.extract_language("Booster Mega Storm Emeralda M6 - Pokémon KO") == "kr"
+    assert classify.extract_language(
+        "30e Anniversaire - Collection K.O. Évoli - Pokémon - FR") == "fr"
+    assert classify.extract_language("Collection K.O. Évoli - 30e Anniversaire") is None
+
+
+def test_the_french_preposition_de_is_not_german(index):
+    """"DE" appears 86 times in the corpus, every one of them French."""
+    assert classify.extract_language("BOOSTER BLISTER CLASH DES REBELLES – EB2 – "
+                                     "FRANCAIS 2020 POKEMON") == "fr"
+    assert classify.extract_language("[ANG] Booster de 12 cartes OP-18 - "
+                                     "One Piece Card Game") == "en"
+
+
+def test_the_category_supplies_a_language_the_title_omits(index):
+    result = _classify(index, "Display Méga Évolution", category="Pokémon Français")
+    assert result.language == "fr"
+
+
+def test_the_title_beats_the_category(index):
+    result = _classify(
+        index,
+        "Pokémon – SV7 Stella Miracle – Booster à l'unité JAP",
+        category="Pokémon Français",
+    )
+    assert result.language == "jp"
+
+
+# --- registry hygiene ------------------------------------------------------
+
+def test_a_code_belonging_to_the_other_game_is_not_borrowed(index):
+    """The code index is per game, and this is the property that buys: One Piece
+    owns OP14, so a Pokémon product must not come back holding it. Today the two
+    indexes only *overlap* on EB01-EB06, where both map to the same canonical
+    string — so the scoping is invisible until one of them grows a token the
+    other already owns, which is exactly what it is here to stop."""
+    op = normalize("One Piece OP-14 Pack de 24 Boosters sleeve Version française")
+    assert classify.extract_set(op, "one_piece", index) == ("OP14", classify.HIGH)
+    assert classify.extract_set(op, "pokemon", index) == (None, classify.LOW)
+    assert "OP14" not in index.codes["pokemon"]
+    # The crossover title resolves to the Extra Booster, and only for its game.
+    crossover = normalize("Display One Piece OP14-EB04 - ENG")
+    assert classify.extract_set(crossover, "one_piece", index) == ("EB04", classify.HIGH)
+
+
+def test_a_set_name_matches_across_missing_punctuation(index):
+    r"""``_alias_pattern`` joins its tokens with ``\W*``, not ``\W+``, because
+    ``filters.normalize`` turns "L'Héritage" into "lheritage" — the tokens end up
+    glued with nothing between them. Five real attributions ride on this, and
+    every glued match in the 11,236-title corpus is a legitimate apostrophe or
+    hyphen, never two unrelated words running together."""
+    for title in (
+        "One Piece – Boîte de 24 boosters français – L’Héritage du Maître",
+        "One Piece Card Game - L'Heritage du Maitre - OP-12 - Display FR",
+    ):
+        assert _classify(index, title, game="one_piece").set_code == "OP12"
+    assert _classify(
+        index, "One Piece The Card Game - Adventure on Kami’s Island - Japanese Booster",
+        game="one_piece",
+    ).set_code == "OP15"
+
+
+def test_a_title_naming_two_sets_is_attributed_to_neither(index):
+    """50 real titles name two sets side by side. Picking the alphabetically
+    luckier one would merge a joint product into a real set's price board, so
+    the ambiguity is answered with NULL — under-attribution is a singleton in
+    the review queue, over-attribution is a wrong price comparison."""
+    both = _classify(index, "Pokémon – Coffret Poster Foudre Noire & Flamme Blanche")
+    assert (both.set_code, both.confidence) == (None, classify.LOW)
+    # ...but a name *nested* inside the winning one is not a second set: the
+    # longest-name-first ordering already resolved it.
+    nested = _classify(
+        index, "One Piece - Carton de 20 Boosters Blister - PRB02 \"The Best Vol.2\" - FR",
+        game="one_piece",
+    )
+    assert nested.set_code == "PRB02"
+
+
+def test_the_registry_loads_and_is_game_scoped(index):
+    assert index.codes["pokemon"]["EB12"] == "EB12"
+    assert index.codes["one_piece"]["EB02"] == "EB02"
+    assert ("pokemon", "ME05") in index.entries
+    # Both games claim EB01, and they are different sets.
+    assert index.entries[("pokemon", "EB01")]["year"] == 2020
+    assert index.entries[("one_piece", "EB01")]["year"] == 2024
+
+
+def test_registry_names_are_stored_pre_normalised():
+    """``data/sets.json`` is matched against accent-stripped text, so the file
+    holds the normalised form. A stray accent would silently never match."""
+    from scraper.filters import normalize
+
+    registry = classify.load_registry(config.SETS_REGISTRY_PATH)
+    for entry in registry.entries.values():
+        for names in entry["names"].values():
+            for name in names:
+                assert name == normalize(name), entry["code"]
+
+
+def test_no_code_spelling_is_claimed_by_two_sets_of_one_game():
+    import json
+
+    with open(config.SETS_REGISTRY_PATH, encoding="utf-8") as handle:
+        payload = json.load(handle)
+    seen: dict[tuple[str, str], str] = {}
+    for entry in payload["sets"]:
+        spellings = [entry["code"], *entry["code_aliases"]]
+        for family in entry["regional_codes"].values():
+            spellings.extend(family)
+        for spelling in spellings:
+            key = (entry["game"], classify._normalise_registry_code(spelling))
+            assert key not in seen, f"{spelling} claimed by {seen.get(key)} and {entry['code']}"
+            seen[key] = entry["code"]
+
+
+# --- the database side: migration, recording, reclassify -------------------
+
+V1_NAME = "Pokémon - Display de 36 Boosters ME5 - Nuit Noire [FR]"
+
+
+def _v1_database(tmp_path, monkeypatch):
+    """A populated schema-v1 database, its schema built by ``history.connect``.
+
+    The *schema* is the shipped v1 ladder, run through the real ``connect`` with
+    the version pinned back — not a hand-rolled CREATE TABLE that could drift
+    from what the fleet's databases actually contain. The row then goes in with
+    an explicit v1-shaped INSERT, because ``record_run`` is Phase 2 code and
+    reads ``classifier_version``: in production it can never meet a v1 database
+    (``connect`` migrates first), so making it tolerate one would be dead code
+    guarding a state that does not occur.
+    """
+    path = tmp_path / "history.db"
+    monkeypatch.setattr(history, "SCHEMA_VERSION", 1)
+    monkeypatch.setattr(history, "_MIGRATIONS", history._MIGRATIONS[:1])
+    with history.connect(path) as conn:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 1
+        conn.execute(
+            "INSERT INTO products (site, site_product_id, name, url, game, "
+            "category, first_seen_at, last_seen_at) VALUES (?,?,?,?,?,?,?,?)",
+            ("stub", "42", V1_NAME, "http://stub/42", "pokemon", "", "t", "t"),
+        )
+        conn.execute(
+            "INSERT INTO observations (product_id, observed_at, price_raw, "
+            "price_amount, price_currency, price_eur, availability) "
+            "VALUES (1, 't', ?, 149.9, 'EUR', 149.9, 'in_stock')",
+            ("149,90 €",),
+        )
+    monkeypatch.undo()
+    return path
+
+
+def _rows(path):
+    conn = sqlite3.connect(str(path))
+    conn.row_factory = sqlite3.Row
+    try:
+        return conn.execute("SELECT * FROM products ORDER BY id").fetchall()
+    finally:
+        conn.close()
+
+
+def test_migration_two_applies_to_a_populated_v1_database(tmp_path, monkeypatch):
+    path = _v1_database(tmp_path, monkeypatch)
+
+    with history.connect(path) as conn:
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        columns = {row[1] for row in conn.execute("PRAGMA table_info(products)")}
+
+    assert version == history.SCHEMA_VERSION == 2
+    assert {"set_code", "product_type", "cls_language", "pack_count_est", "is_lot",
+            "confidence", "classifier_version", "set_code_override",
+            "product_type_override", "language_override"} <= columns
+    # The existing row survived, with its derived columns still empty — filling
+    # them is --reclassify's job, not the migration's.
+    rows = _rows(path)
+    assert len(rows) == 1
+    assert rows[0]["name"] == V1_NAME
+    assert rows[0]["set_code"] is None
+
+    conn = sqlite3.connect(str(path))
+    try:
+        assert conn.execute("SELECT COUNT(*) FROM observations").fetchone()[0] == 1
+    finally:
+        conn.close()
+
+
+def test_reclassify_fills_in_a_migrated_database(tmp_path, monkeypatch, index):
+    path = _v1_database(tmp_path, monkeypatch)
+
+    with history.connect(path) as conn:
+        seen, updated = history.reclassify(conn, index)
+    assert (seen, updated) == (1, 1)
+
+    row = _rows(path)[0]
+    assert row["set_code"] == "ME05"
+    assert row["product_type"] == "display"
+    assert row["cls_language"] == "fr"
+    assert row["pack_count_est"] == 36
+    assert row["is_lot"] == 0
+    assert row["confidence"] == classify.HIGH
+    assert row["classifier_version"] == classify.CLASSIFIER_VERSION
+
+
+def test_reclassify_is_idempotent(tmp_path, index):
+    path = tmp_path / "history.db"
+    products = [
+        Product(id="1", name="Display OP16 - The Time of Battle - One Piece EN",
+                url="http://stub/1", game=Game.ONE_PIECE),
+        Product(id="2", name="Pokémon – Mini Tin Héros Transcendants",
+                url="http://stub/2", game=Game.POKEMON),
+    ]
+    saved = {p.id: p.snapshot() for p in products}
+    with history.connect(path) as conn:
+        history.record_run(conn, "stub", products, saved, T0, RATES, index)
+        first = history.reclassify(conn, index)
+        second = history.reclassify(conn, index)
+    # record_run already classified on insert, so even the first pass changes
+    # nothing — and a second pass certainly must not.
+    assert first == (2, 0)
+    assert second == (2, 0)
+
+
+def test_reclassify_never_destroys_curation(tmp_path, index):
+    path = tmp_path / "history.db"
+    product = Product(id="1", name="Lumiose City Mini Tins", url="http://stub/1",
+                      game=Game.POKEMON)
+    with history.connect(path) as conn:
+        history.record_run(conn, "stub", [product], {product.id: product.snapshot()},
+                           T0, RATES, index)
+        # Phase 5 will write these; here we stand in for the human.
+        conn.execute(
+            "UPDATE products SET set_code_override = ?, product_type_override = ?, "
+            "language_override = ? WHERE id = 1",
+            ("EV11", "tin", "en"),
+        )
+        history.reclassify(conn, index)
+
+    row = _rows(path)[0]
+    assert (row["set_code_override"], row["product_type_override"],
+            row["language_override"]) == ("EV11", "tin", "en")
+    # The derived columns are still the classifier's own (wrong) answer...
+    assert row["set_code"] is None
+    # ...and the reader sees the human's.
+    resolved = history.effective(row)
+    assert (resolved.set_code, resolved.product_type, resolved.language) == \
+        ("EV11", "tin", "en")
+
+
+def test_record_run_classifies_on_insert(tmp_path, index):
+    path = tmp_path / "history.db"
+    product = Product(
+        id="1", name="Display OP15-EB04 - EN", url="http://stub/1",
+        game=Game.ONE_PIECE, availability=Availability.PREORDER,
+    )
+    with history.connect(path) as conn:
+        history.record_run(conn, "stub", [product], {product.id: product.snapshot()},
+                           T0, RATES, index)
+    row = _rows(path)[0]
+    assert (row["set_code"], row["product_type"], row["cls_language"]) == \
+        ("EB04", "display", "en")
+
+
+def test_record_run_reclassifies_when_the_title_changes(tmp_path, index):
+    path = tmp_path / "history.db"
+    before = Product(id="1", name="Display OP16 - The Time of Battle - One Piece EN",
+                     url="http://stub/1", game=Game.ONE_PIECE)
+    after = Product(id="1", name="One Piece OP17 - The World’s Strongest Warriors : Booster EN",
+                    url="http://stub/1", game=Game.ONE_PIECE)
+    with history.connect(path) as conn:
+        history.record_run(conn, "stub", [before], {"1": before.snapshot()},
+                           T0, RATES, index)
+        assert _rows(path)[0]["set_code"] == "OP16"
+        history.record_run(conn, "stub", [after], {"1": after.snapshot()},
+                           T0, RATES, index)
+    assert _rows(path)[0]["set_code"] == "OP17"
+
+
+def test_record_run_reclassifies_when_the_classifier_version_moves(
+    tmp_path, index, monkeypatch
+):
+    path = tmp_path / "history.db"
+    product = Product(id="1", name="Display OP16 - The Time of Battle - One Piece EN",
+                      url="http://stub/1", game=Game.ONE_PIECE)
+    saved = {"1": product.snapshot()}
+    with history.connect(path) as conn:
+        history.record_run(conn, "stub", [product], saved, T0, RATES, index)
+    assert _rows(path)[0]["classifier_version"] == classify.CLASSIFIER_VERSION
+
+    monkeypatch.setattr(classify, "CLASSIFIER_VERSION", classify.CLASSIFIER_VERSION + 1)
+    with history.connect(path) as conn:
+        history.record_run(conn, "stub", [product], saved, T0, RATES, index)
+    assert _rows(path)[0]["classifier_version"] == classify.CLASSIFIER_VERSION
+
+
+def test_record_run_without_a_registry_records_but_does_not_classify(tmp_path):
+    """A box whose data/sets.json is missing still records prices."""
+    path = tmp_path / "history.db"
+    product = Product(id="1", name="Display OP16 - The Time of Battle - One Piece EN",
+                      url="http://stub/1", game=Game.ONE_PIECE)
+    with history.connect(path) as conn:
+        products, observations = history.record_run(
+            conn, "stub", [product], {"1": product.snapshot()}, T0, RATES
+        )
+    assert (products, observations) == (1, 1)
+    assert _rows(path)[0]["set_code"] is None
+
+
+# --- effective(): overrides, then the title, then the hint, then French -----
+
+def _row(**fields):
+    base = {
+        "set_code": None, "product_type": None, "cls_language": None,
+        "language": None, "set_code_override": None,
+        "product_type_override": None, "language_override": None,
+    }
+    base.update(fields)
+    return base
+
+
+def test_effective_prefers_the_title_over_the_scraper_hint():
+    resolved = history.effective(_row(cls_language="jp", language="fr"))
+    assert (resolved.language, resolved.language_confidence) == ("jp", "high")
+
+
+def test_effective_falls_back_to_the_scraper_hint():
+    """Jap'On Demande lists Japanese product untagged; its language_hint is the
+    only thing that says so."""
+    resolved = history.effective(_row(language="jp"))
+    assert (resolved.language, resolved.language_confidence) == ("jp", "medium")
+
+
+def test_effective_defaults_to_french_at_low_confidence():
+    """The default is an inference about French retailers, not an observation —
+    which is exactly why it is not written into cls_language."""
+    resolved = history.effective(_row())
+    assert (resolved.language, resolved.language_confidence) == ("fr", "low")
+
+
+def test_effective_lets_an_override_win_over_everything():
+    resolved = history.effective(
+        _row(cls_language="jp", language="jp", language_override="fr",
+             set_code="EV10", set_code_override="EV10.5")
+    )
+    assert resolved.language == "fr"
+    assert resolved.language_confidence == "high"
+    assert resolved.set_code == "EV10.5"
+
+
+def test_reclassify_never_names_an_override_column(tmp_path, index):
+    """The guarantee stated as a property, not just a docstring: the UPDATE
+    ``--reclassify`` runs cannot touch curation because it never mentions it."""
+    assert set(history._DERIVED_COLUMNS).isdisjoint(history._OVERRIDE_COLUMNS)
+
+    statements: list[str] = []
+    path = tmp_path / "history.db"
+    product = Product(id="1", name="Display OP16 - The Time of Battle - One Piece EN",
+                      url="http://stub/1", game=Game.ONE_PIECE)
+    with history.connect(path) as conn:
+        history.record_run(conn, "stub", [product], {"1": product.snapshot()}, T0, RATES)
+        conn.set_trace_callback(statements.append)
+        history.reclassify(conn, index)
+        conn.set_trace_callback(None)
+
+    written = " ".join(s for s in statements if s.lstrip().upper().startswith("UPDATE"))
+    assert written
+    for column in history._OVERRIDE_COLUMNS:
+        assert column not in written
+
+
+def test_migration_two_creates_the_override_columns(tmp_path, monkeypatch):
+    path = _v1_database(tmp_path, monkeypatch)
+    with history.connect(path) as conn:
+        columns = {row[1] for row in conn.execute("PRAGMA table_info(products)")}
+    assert set(history._OVERRIDE_COLUMNS) <= columns

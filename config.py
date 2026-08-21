@@ -371,6 +371,19 @@ FX_FALLBACK_RATES: dict[str, float] = {"CHF": 1.06, "USD": 0.86}
 # real state dir behind its back.
 HISTORY_ENABLED = True
 
+# --- product classification ------------------------------------------------
+# The set registry scraper/classify.py works from: which sets exist, how each is
+# spelled ("ME05" / "ME5" / "ME 05"), and what it is called in each language
+# ("Nuit Noire" = "Black Night" = ME05). Half the catalogue's titles carry no set
+# code at all, so the name lists are what attribute those.
+#
+# Unlike watchlist.json this IS tracked in git: it is reference data about the
+# games, not live data the box owns, and a new set is added a few times a year by
+# editing it. After editing, re-derive the existing rows with
+# `.venv/bin/python -m scraper.history --reclassify` — the recorder only
+# re-classifies a product whose title changed or whose classifier version moved.
+SETS_REGISTRY_PATH = BASE_DIR / "data" / "sets.json"
+
 # --- watchlist -------------------------------------------------------------
 # Specific one-off items to hunt for by name, ADDITIVE to the type-based
 # DEAL_ALERT_RULES above. Edit watchlist.json (one JSON object per line:

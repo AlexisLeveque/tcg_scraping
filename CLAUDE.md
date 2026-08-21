@@ -86,7 +86,14 @@ Two layers — keep them separate.
     **snapshots}` mapping the runner persists, so it inherits `absence_means_unavailable`'s
     forced-OUT_OF_STOCK for free. Write-only for now — nothing reads it, and a failure is
     logged and never fails a scrape. `python -m scraper.history --backfill` seeds it
-    (idempotently) from the existing state files.
+    (idempotently) from the existing state files. Since schema v2 each product row also
+    carries its **classification** (see below) plus three `*_override` columns a human
+    curates; `history.effective(row)` is the single place overrides are applied and the
+    only place the "French unless the title says otherwise" default lives.
+  - `classify.py` — **what a product *is*, derived from its title**: set code, product
+    type, language, rough pack count, `is_lot`, confidence. Pure (no `config`, no I/O);
+    the registry is `data/sets.json`, loaded once by the runner and passed in. See
+    "Product classification" below.
   - `diff.py` / `events.py` — change detection → events.
   - `notify/` — `ConsoleNotifier`, `DiscordNotifier` (+ `Notifier` ABC). Add a channel = one class.
   - `runner.py` — orchestrates fetch → filter → diff → notify → save. **Per-site
@@ -98,8 +105,8 @@ Two layers — keep them separate.
   - The rest are the live sites; `run.py --list` shows every registered scraper.
 
 Other paths: `config.py` (settings), `run.py` (entrypoint), `.env` (secrets, gitignored),
-`state/` (runtime, gitignored), `fixtures/` (saved HTML for tests), `specs/` (recon
-output), `tests/` (pytest).
+`state/` (runtime, gitignored), `data/` (git-tracked reference data — `sets.json`),
+`fixtures/` (saved HTML for tests), `specs/` (recon output), `tests/` (pytest).
 
 ## The contract (what a site must do)
 
@@ -193,6 +200,89 @@ bad price data. `DealInfo.implausible` is set, the 🔥 great-deal flag is withh
 (`is_great_deal` stays False), **and** the product is kept out of the curated deal channels
 (`deals.is_implausible_deal`, checked in `cli.py`). The per-booster line still renders so
 the miscalc stays visible.
+
+## Product classification (which set, what type, what language)
+
+`scraper/classify.py` turns a **product title** into the four facts needed to recognise
+the same display at two different shops: `set_code`, `product_type`, `language` and a
+rough `pack_count`, plus `is_lot` and a `confidence`. The runner attaches them to each
+`products` row in `state/history.db` (schema v2). This is **description, never
+selection** — it does not decide what is tracked, and must never grow into a second
+`filters.is_target`.
+
+`data/sets.json` is the registry: per game, per set, the canonical `code`, its
+`code_aliases` (`SV10` = `EV10`, `SWSH12` = `EB12`), `regional_codes` (jp/kr/cn), the set
+**names** per language (pre-normalised with `filters.normalize`) and a release year. It
+is **tracked in git** — reference data about the games, not live box-owned data like
+`watchlist.json`. Add a set by editing it, then re-derive the existing rows with
+`.venv/bin/python -m scraper.history --reclassify` (idempotent; it never touches the
+`*_override` columns).
+
+Four rules, each of them a real failure the live catalogue produces:
+
+- **Codes are normalised, not enumerated.** 423 distinct spellings exist (`ME05` / `ME5` /
+  `ME 05`, `OP16` / `OP-16` / `OP 16`), so a token is canonicalised (zero-padded, upper)
+  before lookup. An unknown token is **never** guessed at — `set_code` stays NULL and the
+  row becomes review-queue fodder, because a wrong code is a wrong price comparison.
+- **The code index is per game.** `EB` is Pokémon's *Épée & Bouclier* **and** One Piece's
+  *Extra Booster*. Game scoping is the only thing separating them, so a product whose game
+  is neither gets no set at all. A One Piece dual code (`OP15-EB04`) resolves to the EB.
+- **`set_code` is an international-equivalent grouping key, not the code on the box.**
+  `EV10` / `SV10` / `SV9A` are one expansion at three retailers, and they collapse onto one
+  string so "the same set at 55 shops" is one group. The *region* is not lost — `language`
+  carries it, and it is part of the grouping key. That is what makes the JP `SV*` → `EV*`
+  aliases defensible (394 rows are attributed through them, French shops included, which
+  dual-print `[SV3][EV03]`); what corrupts a group is a language that was never detected,
+  not a code alias that was. The corollary: an alias that cannot name **one** set is not an
+  alias. `SV11` covers both Black Bolt (`EV10.5B`) and White Flare (`EV10.5W`), two
+  expansions sold side by side, so it is absent and those titles fall back to their set
+  *name* — a deliberate high→medium downgrade, taken because the alternative merged 205
+  rows across 14 groups and answered "cheapest Foudre Noire ETB" with a Flamme Blanche.
+- **Half the titles carry no code** (5,884 of 11,236), so set *names* are matched
+  longest-first at `medium` confidence. An alias must be ≥2 words or ≥8 characters —
+  EV03.5's real name is "151", which as a name is indistinguishable from a card number.
+  And a **series** name is never an alias: "Méga-Évolution" is in 439 titles across every
+  ME set, "Écarlate et Violet" in 474 across every EV set. A title naming **two** sets
+  ("Coffret Poster Foudre Noire & Flamme Blanche", a two-set duopack — 50 in the corpus)
+  is attributed to neither: picking a half would merge a joint product into a real set's
+  price board.
+- **Types match whole tokens, in enum precedence order**, reusing `deal_alert`'s
+  accessory-position and half-display guards rather than re-deriving them (`deal_alert.py`
+  is on the live Discord path and is not modified from here). `category` is a **fallback,
+  never a vote** — it is consulted only when the title names no type at all, because a
+  shop's "Coffret Pokémon" collection contains mini tins and pokébox alike. A count the
+  title spells out can re-grade a bare `BOOSTER` — "Pack de 36 Boosters EV04" is a box, and
+  6-11 is a bundle, not a box, because the next shop lists that same item as
+  "Bundle (lot de 6 boosters)".
+- **`is_lot` needs a joiner, not just two type words.** "Display de 10 Bundles" and
+  "Coffret Découverte 3 Decks" are single SKUs naming their own contents; co-occurrence
+  alone flagged 116 titles at ~41% precision and needlessly excluded ~60 real cross-shop
+  SKUs from grouping. A lot is two *different* types with a `+`/`&`/`et`/`avec` **between
+  them** in reading order, so a joiner belonging to a series name ("Écarlate et Violet") or
+  to an accessory ("Display + Protection Acrylique") cannot manufacture one.
+
+Language is read from the ~7 encodings shops actually use (bracketed codes, words
+including the feminine/plural forms, VF/VO, flag emoji — including the wrong 🇨🇵, which
+several shops use for French — and the collection name). Short codes are matched
+**case-sensitively**: lowercase "en"/"vo" are ordinary French words, and `DE` appears 86
+times in the corpus as the French preposition, never as German. Conversely `KO` **is** a
+tag — play-in labels its Korean stock "Pokémon KO" and declares no `language_hint`, so
+without it 26 titles default to French and a Korean 30-booster display prices the French
+36-booster one. An untagged title stores `NULL`, deliberately: the default belongs in `history.effective`, where it is still
+distinguishable from a tag a shop actually wrote.
+
+`record_run` classifies on insert, on a title change, or when `classify.CLASSIFIER_VERSION`
+is stale — bumping that constant is how a rule fix reaches rows already recorded, one site
+per run. A `game` or `category` change deliberately does **not** re-derive (shops re-shelve
+constantly and it almost never moves the answer); `--reclassify` is the fix when it does. **Migration 2 is the first non-idempotent step in the history ladder** (SQLite has
+no `ADD COLUMN IF NOT EXISTS`), which is exactly what `_migrate`'s re-read of
+`user_version` under the write lock exists for; do not make those ALTERs "tolerant".
+
+Measured on the live 11,237-row catalogue (2026-08-21): **44.9% high, 6.9% medium, 48.2%
+low**. Known gaps, all of them NULL rather than wrong: the SL / XY / SM / JP-S families are
+not seeded, and a JP set that reuses an international number is mis-mapped (`SV7 Stella
+Miracle` reads as EV07 "Couronne Stellaire") — the one systematic *error* in the set index,
+and the reason to keep the confidence column honest.
 
 ## Curated deal channels & watchlist
 

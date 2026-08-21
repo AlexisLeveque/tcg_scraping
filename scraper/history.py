@@ -28,9 +28,18 @@ Three decisions carry the design:
   what that price was worth *then*. Recomputing it later from newer rates would
   silently rewrite the past.
 
-The migrations are driven by ``PRAGMA user_version`` and are idempotent and
-ordered, because later phases will add versions 2 and 3 on top of live
-databases.
+The migrations are driven by ``PRAGMA user_version`` and are ordered, because
+later phases add versions on top of live databases. The *ladder* is idempotent —
+running it twice ends in the same place — but from version 2 on the individual
+statements are not (SQLite has no ``ADD COLUMN IF NOT EXISTS``), so the version
+check in :func:`_migrate` is load-bearing rather than belt-and-braces.
+
+Since Phase 2 this module also **classifies**: each product row carries what
+:mod:`scraper.classify` derived from its title (set, type, language, pack count),
+plus three ``*_override`` columns a human curates. Overrides are never written
+here and never overwritten here — :func:`effective` is the single place they are
+applied, and it is also the only place the "French unless the title says
+otherwise" default lives.
 
 Like :mod:`scraper.fx`, this module never imports ``config``: the *filename* is
 a constant here and the path is derived from whatever state dir the caller uses
@@ -43,10 +52,12 @@ from __future__ import annotations
 import json
 import logging
 import sqlite3
+import time
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import NamedTuple
 
-from . import fx
+from . import classify, fx
 from .deals import parse_price
 
 logger = logging.getLogger(__name__)
@@ -58,16 +69,30 @@ logger = logging.getLogger(__name__)
 DB_FILENAME = "history.db"
 
 #: Schema version this code writes. Bumped by adding a migration below.
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+
+# The columns :mod:`scraper.classify` derives from a product's title. Written on
+# insert, refreshed when the title changes or the classifier version moves on,
+# and rewritten wholesale by ``--reclassify``.
+_DERIVED_COLUMNS = (
+    "set_code", "product_type", "cls_language", "pack_count_est", "is_lot",
+    "confidence", "classifier_version",
+)
+
+# The columns a human curates in Phase 5. Nothing in this module ever writes
+# them — not ``record_run``, not ``--reclassify`` — which is what makes
+# re-deriving 11k rows a safe thing to do at any time.
+_OVERRIDE_COLUMNS = ("set_code_override", "product_type_override", "language_override")
 
 # Ordered, idempotent migrations: ``(version, statements)``. A migration runs
 # only when the database's user_version is below its number, and stamps that
 # number when it completes, so applying the list to a fresh file and to a live
 # one both end at SCHEMA_VERSION having run each step exactly once. The whole
-# ladder runs inside one write transaction (see :func:`_migrate`), and every
-# statement is additionally written IF NOT EXISTS: eight worker threads open
-# this database at once, and on a fresh box they all arrive at version 0
-# together.
+# ladder runs inside one write transaction (see :func:`_migrate`).
+#
+# Version 1's statements are additionally written IF NOT EXISTS, which made them
+# individually replayable. Version 2's ALTERs are not, and cannot be — see the
+# note on that migration.
 _MIGRATIONS: list[tuple[int, tuple[str, ...]]] = [
     (
         1,
@@ -102,6 +127,46 @@ _MIGRATIONS: list[tuple[int, tuple[str, ...]]] = [
             """,
             "CREATE INDEX IF NOT EXISTS idx_obs_product "
             "ON observations(product_id, id)",
+        ),
+    ),
+    (
+        2,
+        (
+            # Phase 2: what scraper/classify.py derives from a product's title,
+            # so the same display at two shops can be recognised as one thing.
+            #
+            # **The first non-idempotent step in this ladder.** SQLite has no
+            # ADD COLUMN IF NOT EXISTS, so re-running any of these raises
+            # "duplicate column name" rather than shrugging. That is precisely
+            # what :func:`_migrate` re-reads ``user_version`` under the write
+            # lock for: on a fresh box eight worker threads open this file
+            # within milliseconds of each other, and the seven that lose the
+            # race must see the winner's schema instead of replaying the DDL.
+            # Do not "fix" a duplicate-column error by making these tolerant —
+            # the tolerance is the version check, and
+            # tests/test_history.py::test_a_pending_migration_is_applied_once_under_concurrency
+            # is what keeps it honest.
+            "ALTER TABLE products ADD COLUMN set_code TEXT",
+            "ALTER TABLE products ADD COLUMN product_type TEXT",
+            # ``cls_language``, not ``language``: the v1 ``language`` column
+            # already holds the scraper's own hint (BaseScraper.language_hint,
+            # a whole-collection assumption). This one is what the *title*
+            # said. :func:`effective` is where the two are reconciled.
+            "ALTER TABLE products ADD COLUMN cls_language TEXT",
+            "ALTER TABLE products ADD COLUMN pack_count_est INTEGER",
+            "ALTER TABLE products ADD COLUMN is_lot INTEGER",
+            "ALTER TABLE products ADD COLUMN confidence TEXT",
+            "ALTER TABLE products ADD COLUMN classifier_version INTEGER",
+            # Human curation, landing now and written by nobody until Phase 5.
+            # The schema arrives early on purpose: a column added later would
+            # need its own migration on a database this one is already about to
+            # rewrite in bulk.
+            "ALTER TABLE products ADD COLUMN set_code_override TEXT",
+            "ALTER TABLE products ADD COLUMN product_type_override TEXT",
+            "ALTER TABLE products ADD COLUMN language_override TEXT",
+            # The join Phase 3's "same product, 55 shops" board will run.
+            "CREATE INDEX IF NOT EXISTS idx_products_classification "
+            "ON products(game, set_code, product_type)",
         ),
     ),
 ]
@@ -154,15 +219,48 @@ def connect(path) -> HistoryConnection:
     conn = sqlite3.connect(
         str(path), timeout=5.0, isolation_level=None, factory=HistoryConnection
     )
-    conn.execute("PRAGMA journal_mode=WAL")
-    conn.execute("PRAGMA busy_timeout=5000")
-    conn.execute("PRAGMA foreign_keys=ON")
     try:
+        conn.execute("PRAGMA busy_timeout=5000")
+        _set_wal(conn)
+        conn.execute("PRAGMA foreign_keys=ON")
         _migrate(conn)
     except Exception:
         conn.close()
         raise
     return conn
+
+
+#: Attempts, and the pause between them, for :func:`_set_wal`. Five × 50 ms is
+#: two orders of magnitude longer than the journal switch it is waiting on, and
+#: still an order of magnitude under the 5 s ``busy_timeout`` every other
+#: statement on this connection gets.
+_WAL_RETRIES = 5
+_WAL_RETRY_DELAY = 0.05
+
+
+def _set_wal(conn: sqlite3.Connection) -> None:
+    """Switch the file to WAL, retrying the one lock ``busy_timeout`` cannot cover.
+
+    Changing the journal mode needs a lock of its own, and **SQLite does not run
+    the busy handler for it** — so on a fresh box, where eight worker threads
+    open the file within milliseconds of each other, the losers get an
+    un-retried ``database is locked`` from this statement no matter how the
+    pragmas are ordered. Measured on a fresh file, 8 threads × 300 trials: ~6-7%
+    of opens failed here, and moving ``busy_timeout`` in front of it changed
+    nothing. Retrying by hand is what actually covers it.
+
+    Bounded on purpose: the contended window is the few milliseconds one thread
+    spends switching the journal, so a handful of short retries either wins or
+    the problem is not contention.
+    """
+    for attempt in range(_WAL_RETRIES):
+        try:
+            conn.execute("PRAGMA journal_mode=WAL")
+            return
+        except sqlite3.OperationalError:
+            if attempt == _WAL_RETRIES - 1:
+                raise
+            time.sleep(_WAL_RETRY_DELAY)
 
 
 def _schema_version(conn) -> int:
@@ -225,6 +323,22 @@ def _latest_observation(conn, product_id: int) -> tuple | None:
     ).fetchone()
 
 
+def _classification_values(name: str, game: str, category: str, index) -> tuple:
+    """The :data:`_DERIVED_COLUMNS` values for one product, in column order."""
+    result = classify.classify(
+        {"name": name, "game": game, "category": category}, index
+    )
+    return (
+        result.set_code,
+        result.product_type.value,
+        result.language,
+        result.pack_count,
+        int(result.is_lot),
+        result.confidence,
+        classify.CLASSIFIER_VERSION,
+    )
+
+
 def _upsert_product(
     conn,
     site: str,
@@ -232,8 +346,14 @@ def _upsert_product(
     snapshot: dict,
     product,
     stamp: str,
+    index=None,
 ) -> int:
     """Insert or refresh the product row; return its rowid.
+
+    ``index`` is a :class:`scraper.classify.SetIndex`, loaded once by the caller.
+    When it is ``None`` the derived columns are left exactly as they are — an
+    engine test with a ``SimpleNamespace`` config records history without a
+    registry, and ``--reclassify`` fills the gap afterwards.
 
     ``product`` is the live :class:`~scraper.models.Product` this run yielded,
     or ``None`` when the entry was merely *carried* from the previous state.
@@ -246,8 +366,8 @@ def _upsert_product(
       is no earlier value to preserve, so it takes ``stamp`` either way.
     """
     row = conn.execute(
-        "SELECT id, last_seen_at FROM products "
-        "WHERE site = ? AND site_product_id = ?",
+        "SELECT id, last_seen_at, name, game, category, classifier_version "
+        "FROM products WHERE site = ? AND site_product_id = ?",
         (site, site_product_id),
     ).fetchone()
 
@@ -259,12 +379,21 @@ def _upsert_product(
     image_url = product.image_url if product else None
 
     if row is None:
+        columns = ", ".join(_DERIVED_COLUMNS) if index is not None else ""
+        derived = (
+            _classification_values(name, game, category, index)
+            if index is not None else ()
+        )
+        placeholders = ", ".join("?" * len(derived))
         cursor = conn.execute(
             "INSERT INTO products (site, site_product_id, name, url, game, "
-            "category, language, image_url, first_seen_at, last_seen_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "category, language, image_url, first_seen_at, last_seen_at"
+            + (f", {columns}" if derived else "")
+            + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?"
+            + (f", {placeholders}" if derived else "")
+            + ")",
             (site, site_product_id, name, url, game, category, language,
-             image_url, stamp, stamp),
+             image_url, stamp, stamp, *derived),
         )
         return int(cursor.lastrowid)
 
@@ -287,10 +416,38 @@ def _upsert_product(
          stamp if product is not None else last_seen_at,
          product_id),
     )
+
+    # Re-derive only when something could have changed the answer: the title was
+    # edited, or the classifier's rules moved on. ~11k products × 288 runs a day
+    # would otherwise re-run the whole rule set 3.2M times to write back exactly
+    # what is already there — the same reasoning that makes the observations
+    # change-only.
+    #
+    # Deliberately *not* triggered by a `game` or `category` change, both of
+    # which also feed the classifier: they move when a shop re-shelves an item,
+    # which is common and almost never changes the derived answer. When one of
+    # them does matter, `python -m scraper.history --reclassify` is the fix —
+    # it re-derives every row from whatever is currently stored.
+    if index is not None:
+        effective_name = name or (row[2] or "")
+        stale = row[5] != classify.CLASSIFIER_VERSION
+        if stale or effective_name != (row[2] or ""):
+            assignments = ", ".join(f"{column} = ?" for column in _DERIVED_COLUMNS)
+            conn.execute(
+                f"UPDATE products SET {assignments} WHERE id = ?",
+                (*_classification_values(
+                    effective_name,
+                    game or (row[3] or ""),
+                    category or (row[4] or ""),
+                    index,
+                ), product_id),
+            )
     return product_id
 
 
-def record_run(conn, site: str, kept, saved: dict, now: datetime, rates) -> tuple[int, int]:
+def record_run(
+    conn, site: str, kept, saved: dict, now: datetime, rates, index=None,
+) -> tuple[int, int]:
     """Record one site's run. Returns ``(n_products, n_observations)``.
 
     ``saved`` is the exact ``{**carried, **snapshots}`` mapping the runner
@@ -327,7 +484,8 @@ def record_run(conn, site: str, kept, saved: dict, now: datetime, rates) -> tupl
             n_products += 1
             try:
                 n_observations += _record_one(
-                    conn, site, str(site_product_id), snapshot, live, stamp, rates
+                    conn, site, str(site_product_id), snapshot, live, stamp,
+                    rates, index,
                 )
             except Exception:
                 # One bad entry must not cost the site its whole run. With
@@ -345,10 +503,14 @@ def record_run(conn, site: str, kept, saved: dict, now: datetime, rates) -> tupl
     return n_products, n_observations
 
 
-def _record_one(conn, site, site_product_id, snapshot, live, stamp, rates) -> int:
+def _record_one(
+    conn, site, site_product_id, snapshot, live, stamp, rates, index=None,
+) -> int:
     """Record one entry; return the number of observations written (0 or 1)."""
     product = live.get(site_product_id)
-    product_id = _upsert_product(conn, site, site_product_id, snapshot, product, stamp)
+    product_id = _upsert_product(
+        conn, site, site_product_id, snapshot, product, stamp, index
+    )
 
     price_raw = snapshot.get("price")
     parsed = parse_price(price_raw)
@@ -369,6 +531,112 @@ def _record_one(conn, site, site_product_id, snapshot, live, stamp, rates) -> in
          fx.to_eur(amount, currency, rates), availability),
     )
     return 1
+
+
+class Resolved(NamedTuple):
+    """What a product row *actually* is, once curation and defaults are applied."""
+
+    set_code: str | None
+    product_type: str | None
+    language: str
+    language_confidence: str
+
+
+def effective(row) -> Resolved:
+    """Resolve one ``products`` row's classification for a reader.
+
+    Two rules live here and nowhere else.
+
+    **Overrides always win.** ``set_code_override`` / ``product_type_override`` /
+    ``language_override`` are a human's answer, and a human beat the classifier
+    to it. Nothing else in this module writes or clears them, so
+    ``--reclassify`` can re-derive all 11k rows without touching curation.
+
+    **The "French by default" fallback is applied here, not stored.** The fleet
+    scrapes French retailers, which tag *imports* and leave French untagged — so
+    an untagged title almost certainly means French. That inference must not be
+    written into ``cls_language``: baked into the column it becomes
+    indistinguishable from a shop that actually wrote "FR", and the review queue
+    then has nothing to review. So the ladder is
+    ``override -> title -> scraper hint -> 'fr'``, and the last rung is reported
+    as ``low`` confidence — it is a convention, not an observation.
+
+    The scraper hint (``products.language``, from ``BaseScraper.language_hint``)
+    sits below the title on purpose but above the default: it is a
+    whole-collection assumption, right for a store that only sells Japanese
+    imports and wrong for the one title in it tagged ``[FR]``.
+    """
+    def field(name):
+        try:
+            value = row[name]
+        except (IndexError, KeyError, TypeError):
+            return None
+        return value
+
+    language = field("language_override")
+    confidence = "high"
+    if not language:
+        language = field("cls_language")
+    if not language:
+        language, confidence = field("language"), "medium"
+    if not language:
+        language, confidence = "fr", "low"
+
+    return Resolved(
+        set_code=field("set_code_override") or field("set_code"),
+        product_type=field("product_type_override") or field("product_type"),
+        language=language,
+        language_confidence=confidence,
+    )
+
+
+def reclassify(conn, index, batch: int = 500) -> tuple[int, int]:
+    """Re-derive every product's classification. Returns ``(seen, updated)``.
+
+    The escape hatch for a rule change: ``record_run`` only re-derives a row
+    whose title moved or whose ``classifier_version`` is stale, so a fix to a
+    keyword table reaches the 11k rows already recorded only through here (or by
+    bumping :data:`scraper.classify.CLASSIFIER_VERSION`, which makes the next
+    run do it a site at a time).
+
+    **Idempotent, and it never destroys curation.** Only the derived columns are
+    written, and only where a value actually changed, so a second pass reports
+    ``0`` updated and the ``*_override`` columns are not so much as named in the
+    UPDATE.
+    """
+    assignments = ", ".join(f"{column} = ?" for column in _DERIVED_COLUMNS)
+    selected = ", ".join(_DERIVED_COLUMNS)
+    rows = conn.execute(
+        f"SELECT id, name, game, category, {selected} FROM products ORDER BY id"
+    ).fetchall()
+
+    seen = updated = 0
+    pending: list[tuple] = []
+
+    def flush():
+        if pending:
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                conn.executemany(
+                    f"UPDATE products SET {assignments} WHERE id = ?", pending
+                )
+            except Exception:
+                conn.execute("ROLLBACK")
+                raise
+            conn.execute("COMMIT")
+            pending.clear()
+
+    for row in rows:
+        seen += 1
+        values = _classification_values(row[1] or "", row[2] or "", row[3] or "", index)
+        if tuple(row[4:]) == values:
+            continue
+        updated += 1
+        pending.append((*values, row[0]))
+        if len(pending) >= batch:
+            flush()
+    flush()
+    return seen, updated
 
 
 def _products_with_history(conn, site: str) -> set[str]:
@@ -454,7 +722,7 @@ def backfill_from_state(db_path_, state_dir, rates) -> tuple[int, int, int]:
 
 
 def main(argv=None) -> int:
-    """``python -m scraper.history [--backfill]`` — seed or inspect the database."""
+    """``python -m scraper.history [--backfill|--reclassify]`` — seed or inspect."""
     import argparse
 
     import config
@@ -466,14 +734,43 @@ def main(argv=None) -> int:
         help="seed the database from the existing state/<site>.json snapshots",
     )
     parser.add_argument(
+        "--reclassify",
+        action="store_true",
+        help="re-derive every product's set/type/language (leaves overrides alone)",
+    )
+    parser.add_argument(
         "--state-dir",
         default=None,
         help="state directory to use (default: config.STATE_DIR)",
+    )
+    parser.add_argument(
+        "--sets",
+        default=None,
+        help="set registry to classify against (default: config.SETS_REGISTRY_PATH)",
     )
     args = parser.parse_args(argv)
 
     state_dir = Path(args.state_dir) if args.state_dir else Path(config.STATE_DIR)
     path = db_path(state_dir)
+
+    if args.reclassify:
+        registry = args.sets or getattr(config, "SETS_REGISTRY_PATH", None)
+        if registry is None:
+            print("No set registry configured (config.SETS_REGISTRY_PATH).")
+            return 2
+        index = classify.load_registry(registry)
+        with connect(path) as conn:
+            seen, updated = reclassify(conn, index)
+            histogram = conn.execute(
+                "SELECT COALESCE(confidence, 'unclassified'), COUNT(*) "
+                "FROM products GROUP BY 1 ORDER BY 2 DESC"
+            ).fetchall()
+        breakdown = ", ".join(f"{count} {label}" for label, count in histogram)
+        print(
+            f"Reclassified {path} (v{classify.CLASSIFIER_VERSION}): "
+            f"{seen} product(s) read, {updated} updated — {breakdown}"
+        )
+        return 0
 
     if args.backfill:
         rates = fx.get_rates(
