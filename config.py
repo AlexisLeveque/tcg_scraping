@@ -332,6 +332,32 @@ BASE_DIR = Path(__file__).parent
 STATE_DIR = BASE_DIR / "state"
 LOG_DIR = BASE_DIR / "logs"
 
+# --- currency / FX ---------------------------------------------------------
+# A few shops price in CHF or USD. Anything that ranks or compares prices across
+# sites has to speak one currency, and that currency is EUR, so the runner
+# refreshes a small table of exchange rates once per run (serially, before
+# dispatch — see scraper/fx.py and the "shared mutable state" rule in CLAUDE.md).
+#
+# Rates come from the ECB via frankfurter.app: free, no API key, updated once per
+# business day. That cadence is why the TTL is long — a 12h-old reference rate is
+# as good as a fresh one, and it keeps this to ~2 requests a day across ~288 runs.
+#
+# Note the *internal* convention is EUR per one unit of the currency (CHF 1.06 =>
+# 100 CHF is 106 EUR), which is the inverse of what the API returns; fx.py does
+# that inversion once, on ingest.
+# The cache file itself is state/.fx.json; its name lives in scraper/fx.py
+# (CACHE_FILENAME) and the path is derived from STATE_DIR at call time, the
+# same way .attempts.json and .timings.json work.
+FX_TTL_HOURS = 12
+
+# Last-resort constants, used ONLY when no cache has ever been written *and* the
+# fetch fails (a first run on a box with no network, say). Once any fetch has
+# succeeded, a stale cache always wins over these — real rates from last week beat
+# hardcoded ones from whenever this line was last edited. Approximate on purpose:
+# they exist so a conversion returns *a* number instead of None, not to be
+# accurate. EUR per unit.
+FX_FALLBACK_RATES: dict[str, float] = {"CHF": 1.06, "USD": 0.86}
+
 # --- watchlist -------------------------------------------------------------
 # Specific one-off items to hunt for by name, ADDITIVE to the type-based
 # DEAL_ALERT_RULES above. Edit watchlist.json (one JSON object per line:
