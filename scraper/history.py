@@ -677,11 +677,26 @@ def effective(row) -> Resolved:
 #: (median spread 3.43x, 83% at or above 2x), so all 24 go to the Phase 5 review
 #: queue instead — the cheap direction. Re-admitting it needs COFFRET split into
 #: finer types (mini-tin / pokébox / premium collection), not a finer key.
+#:
+#: ``case`` is here for exactly that reason, one shelf up. A case is a carton
+#: *of something* and the type records the carton, never the contents, so
+#: ``Pokémon ME05 case [FR]`` pooled 5 listings across 3 shops that are at least
+#: four different products: 168,00 € of 24 blisters, 264,00 € of 12 tripacks,
+#: two cartons of ETBs at 649,99 € and 799,90 €, and 1 229,99 € of displays — a
+#: 7.3x spread, the widest thing in the live tail. It was the only case group to
+#: reach a third shop; the only other multi-shop one (``One Piece PRB02 case
+#: [JP]``, 1.2x) is a carton of 20 displays priced against a carton of 12, so
+#: even the *narrow* case group is two products. As with ``coffret`` the spread
+#: is identity rather than price, and the same asymmetry decides it: those 151
+#: listings go to the Phase 5 queue rather than answering "ME05 case = 168 €" to
+#: someone looking at the carton of displays. Re-admitting it needs the contents
+#: in the key (a case *of displays* vs a case *of ETBs*), not a looser gate.
 _UNGROUPABLE_TYPES = frozenset({
     classify.ProductType.SINGLE.value,
     classify.ProductType.ACCESSORY.value,
     classify.ProductType.OTHER.value,
     classify.ProductType.COFFRET.value,
+    classify.ProductType.CASE.value,
 })
 
 #: What :func:`canonical_key` and :func:`map_canonical` read off a product row.
@@ -1155,6 +1170,25 @@ def main(argv=None) -> int:
     state_dir = Path(args.state_dir) if args.state_dir else Path(config.STATE_DIR)
     path = db_path(state_dir)
 
+    # The three steps run in pipeline order — seed, then derive, then group —
+    # and each falls through to the next, so *any* combination of the flags does
+    # everything it names. The order is not a preference: backfill_from_state
+    # goes through record_run with no set registry, so the rows it writes start
+    # unclassified and ungrouped, and --reclassify --remap is what finishes
+    # them. Returning early from any one step is what made --backfill --remap
+    # regroup an empty database and exit.
+    if args.backfill:
+        rates = fx.get_rates(
+            fx.cache_path(state_dir),
+            ttl_hours=getattr(config, "FX_TTL_HOURS", 12),
+            fallback=getattr(config, "FX_FALLBACK_RATES", None),
+        )
+        sites, products, observations = backfill_from_state(path, state_dir, rates)
+        print(
+            f"Backfilled {path}: {sites} site(s), {products} product(s), "
+            f"{observations} new observation(s)"
+        )
+
     if args.reclassify:
         registry = args.sets or getattr(config, "SETS_REGISTRY_PATH", None)
         if registry is None:
@@ -1177,12 +1211,6 @@ def main(argv=None) -> int:
             # belongs to, and nothing here regroups. Say so rather than leaving
             # the grouping quietly a version behind the classification.
             print("Run --remap to regroup the rows whose classification moved.")
-        # Deliberately falls through rather than returning: ``--reclassify
-        # --remap`` is the useful sequence (re-derive, then regroup on the new
-        # classification), and returning here ran the first and silently dropped
-        # the second.
-        if not args.remap:
-            return 0
 
     if args.remap:
         with connect(path) as conn:
@@ -1200,19 +1228,8 @@ def main(argv=None) -> int:
             f"{seen - grouped} singleton(s), {changed} reassigned — "
             f"{groups} canonical product(s), {spread} of them at >1 shop"
         )
-        return 0
 
-    if args.backfill:
-        rates = fx.get_rates(
-            fx.cache_path(state_dir),
-            ttl_hours=getattr(config, "FX_TTL_HOURS", 12),
-            fallback=getattr(config, "FX_FALLBACK_RATES", None),
-        )
-        sites, products, observations = backfill_from_state(path, state_dir, rates)
-        print(
-            f"Backfilled {path}: {sites} site(s), {products} product(s), "
-            f"{observations} new observation(s)"
-        )
+    if args.backfill or args.reclassify or args.remap:
         return 0
 
     with connect(path) as conn:

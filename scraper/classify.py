@@ -59,7 +59,7 @@ from .filters import normalize
 #: with an older version are re-derived on the next ``record_run`` (and by
 #: ``python -m scraper.history --reclassify``), which is the only way a rule fix
 #: reaches the 11k rows already in the database.
-CLASSIFIER_VERSION = 3
+CLASSIFIER_VERSION = 4
 
 # Confidence in the *set* attribution, which is the field the later phases join
 # on and the only one that can be wrong in a way that merges two products.
@@ -461,10 +461,18 @@ _LOT_RES: tuple[re.Pattern[str], ...] = (
     # one product's contents rather than naming a second product.
     re.compile(r"\blots?\s+(?!(?:de\s+)?(?:\d+\s*)?boosters?\b)"),
     re.compile(r"\bpack\s*:"),             # "Pack : ETB + Display - Nuit Noire"
-    re.compile(r"\bcase\s+(?:de|of)\b"),   # "Case de 12 Displays"
-    re.compile(r"\bcartons?\b"),
     re.compile(r"^\s*\d+\s*x\s"),          # "2 x Tripack - ..."
 )
+# Deliberately absent: "case de|of" and "carton". They are container words, not
+# lot markers — the outermost box a shop can name — and a title using one is
+# spelling out its own contents, which is the single-SKU shape the joiner rule
+# below exists to protect ("Case de 12 Displays", "Carton 10 Coffret Dresseur
+# d'Élite", "Case de 24 Boosters sous blisters"). Matching them contradicted
+# that rule from the other end: live they flagged 105 of the 151 case-typed
+# titles as lots, and hand-reading all 105 found no lot among them — every one
+# is one carton of one thing. Dropping them moved no other title (the corpus has
+# no "carton of A + B"), and a genuine lot that happens to mention a case still
+# reads as one through the rules above ("Lot de 5 Protections PVC Clear Case").
 
 # Types whose co-occurrence means two *different* products in one listing. The
 # containers are left out on purpose: a display is always "un display / boîte de

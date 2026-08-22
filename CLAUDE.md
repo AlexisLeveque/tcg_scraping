@@ -279,7 +279,13 @@ Four rules, each of them a real failure the live catalogue produces:
   alone flagged 116 titles at ~41% precision and needlessly excluded ~60 real cross-shop
   SKUs from grouping. A lot is two *different* types with a `+`/`&`/`et`/`avec` **between
   them** in reading order, so a joiner belonging to a series name ("Écarlate et Violet") or
-  to an accessory ("Display + Protection Acrylique") cannot manufacture one.
+  to an accessory ("Display + Protection Acrylique") cannot manufacture one. **A container
+  word is not a lot marker** for the same reason: `_LOT_RES` used to match a bare `case
+  de` / `carton`, which contradicted this rule from the other end and flagged 105 of the
+  151 case-typed titles — every one of them one carton of one thing ("Carton 10 Coffret
+  Dresseur d'Élite", "Case de 24 Boosters sous blisters"). Removing the two patterns moved
+  nothing else (the corpus has no "carton of A + B"), and a real lot that happens to name a
+  case still reads as one ("Lot de 5 Protections PVC Clear Case").
 
 Language is read from the ~7 encodings shops actually use (bracketed codes, words
 including the feminine/plural forms, VF/VO, flag emoji — including the wrong 🇨🇵, which
@@ -316,15 +322,18 @@ splits one product in two the moment a shop omits the number.
 
 **Auto-grouping is timid, and that is the design.** A listing joins a group only when all
 four fields are confidently known: a real `set_code`, a type outside
-`_UNGROUPABLE_TYPES` (`single`, `accessory`, `other`, `coffret` — see the residue notes
-below for why the last one is there), `is_lot = 0`, and a language that was **observed**
+`_UNGROUPABLE_TYPES` (`single`, `accessory`, `other`, `coffret`, `case` — see the residue
+notes below for why the last two are there), `is_lot = 0`, and a language that was **observed**
 rather than assumed (`effective`'s low-confidence "French by default" is refused here —
 that is what the confidence rung is *for*). Everything else stays a singleton for the
 Phase 5 review queue. The asymmetry justifies it: a missing group costs a human one click,
 a wrong group silently corrupts every price comparison that touches it and nobody ever
-finds out. On the live catalogue that is 3,505 of 11,239 rows grouped into 754 canonical
-products, 513 of which span more than one shop; of the 7,734 singletons, 5,413 simply have
-no set code. Grouping keys off `history.effective(row)`, never the raw derived columns, so a
+finds out. On the live catalogue that is 3,481 of 11,256 rows grouped into 732 populated
+canonical products, 511 of which span more than one shop; of the 7,775 singletons, 5,415
+simply have no set code. (`--remap` reports 754 rows in `canonical_products`: it never
+deletes a group whose members all left, the same way `merge` tombstones rather than
+deletes, so 22 emptied by the `case` exclusion are still on the table.)
+Grouping keys off `history.effective(row)`, never the raw derived columns, so a
 human's `*_override` moves the product instead of being ignored.
 
 **Merging is data, not schema.** `history.merge(conn, keep, drop)` repoints the dropped
@@ -339,9 +348,9 @@ it never overrules a locked row.
 
 The audit that keeps this honest is **price dispersion**: for every multi-shop group,
 max/min of the latest `price_eur`. A group of genuinely identical products has a modest
-spread, so the tail is where the bad merges are. Live: median 1.8×, p90 5.4×, and 20 of
-509 groups above 10×. What is left in that tail is worth knowing before trusting a number
-off this table — none of it is the grouping key being wrong:
+spread, so the tail is where the bad merges are. Live: median 1.8×, p90 5.2×, and 20 of
+508 priced multi-shop groups above 10×. What is left in that tail is worth knowing before
+trusting a number off this table — none of it is the grouping key being wrong:
 
 - **`coffret` is not auto-grouped** — it is in `_UNGROUPABLE_TYPES` alongside `single`,
   `accessory` and `other`, and for a sharper reason than they are. Those three are the
@@ -357,6 +366,19 @@ off this table — none of it is the grouping key being wrong:
   group costs a human one click, a wrong one corrupts every comparison silently.
   Re-admitting `coffret` needs `COFFRET` **split into finer types** (mini-tin / pokébox /
   premium collection) in a later phase, not a finer key.
+- **`case` is not auto-grouped either**, and it is the same failure one shelf up. A case is
+  a carton *of something*, and the type records the carton while the key says nothing about
+  the contents — so `ME05 case [FR]` is a shelf, not a SKU. It pooled 5 listings across 3
+  shops that are at least four different products: 168,00 € of 24 blisters, 264,00 € of 12
+  tripacks, cartons of ETBs at 649,99 € and 799,90 €, and 1 229,99 € of displays. That
+  7,3× spread is **identity**, not price, so a cheapest-price board answered "ME05 case =
+  168 €" to someone looking at the carton of displays. It was the only case group to reach
+  a third shop, and the one other multi-shop group (`One Piece PRB02 case [JP]`, 1,2×)
+  prices a carton of 20 displays against a carton of 12 — even the *narrow* case group is
+  two products, which is why the exclusion is the whole type and not a dispersion cutoff.
+  All 151 case rows go to the Phase 5 queue (28 of them were grouped before). Re-admitting
+  `case` needs the **contents in the key** — a case *of displays* is not a case *of ETBs* —
+  not a looser gate.
 - **Wholesale multi-packs the classifier does not recognise** ("Pack de 12 Tripacks",
   "Boite 24 blisters", "Lot de 5 Mini Tins"). Making `pack/boîte/lot de N <container>`
   read as a `case` was tried and **rejected**: it cannot tell a case of twelve identical

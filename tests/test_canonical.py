@@ -13,6 +13,7 @@ the top of ``tests/test_classify.py``.
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from datetime import datetime, timezone
 
@@ -164,6 +165,13 @@ SINGLETON_CASES = [
     pytest.param(
         "Coffret Pokébox ME02.5 Pokémon FR", Game.POKEMON, id="coffret pokebox",
     ),
+    # `case` is the same failure as `coffret`, one shelf up: the type says
+    # "a carton of something", never *of what*, so a carton of 24 blisters and a
+    # carton of 6 displays share a key and a 7.3x spread.
+    pytest.param(
+        "Pokémon - ME05 - Case Display Boosters Nuit Noire - FR", Game.POKEMON,
+        id="case",
+    ),
 ]
 
 
@@ -211,6 +219,50 @@ def test_a_sets_whole_gift_box_shelf_does_not_pool_into_one_coffret(tmp_path, in
         game=Game.POKEMON, price="59,90 €",
     )])
     assert _canonical_of(path, "shopA", "3") is not None
+
+
+def test_a_sets_whole_carton_shelf_does_not_pool_into_one_case(tmp_path, index):
+    """Why ``case`` is ungroupable, for the same reason ``coffret`` is.
+
+    A case is a carton *of something*, and the type never records of what — so
+    the key ``ME05 case [FR]`` is one shelf, not one SKU. These five titles are
+    the live members of canonical 404, three shops deep, and they are at least
+    four different products: 168,00 € of blisters, 264,00 € of tripacks, two
+    cartons of ETBs at 649,99 € and 799,90 €, and 1 229,99 € of displays — a
+    7.3x spread whose top and bottom are not the same thing at a different
+    price. As with ``coffret`` the spread is **identity**, so a cheapest-price
+    board would answer "ME05 case = 168 €" to someone looking at the carton of
+    displays. Only two case groups reached a second shop at all, so the whole
+    type goes to the Phase 5 queue — the direction that costs a click.
+    """
+    path = tmp_path / "history.db"
+    _record(path, index, "tcgspeed", [
+        Product(id="1", name="Case Scellée Pokémon ME05 Nuit Noire – "
+                             "24 Blisters Officiels FR",
+                url="http://t/1", game=Game.POKEMON, price="168,00 €"),
+        Product(id="2", name="Case Scellée Pokémon ME05 Nuit Noire – "
+                             "12 Tripacks Officiels Français",
+                url="http://t/2", game=Game.POKEMON, price="264,00 €"),
+    ])
+    _record(path, index, "outpost", [
+        Product(id="3", name="Pokémon - ME05 - Case Coffrets Dresseur d’Élite "
+                             "Nuit Noire - FR",
+                url="http://o/3", game=Game.POKEMON, price="649,99 €"),
+        Product(id="4", name="Pokémon - ME05 - Case Display Boosters "
+                             "Nuit Noire - FR",
+                url="http://o/4", game=Game.POKEMON, price="1229,99 €"),
+    ])
+    for site, product_id in (("tcgspeed", "1"), ("tcgspeed", "2"),
+                             ("outpost", "3"), ("outpost", "4")):
+        assert _canonical_of(path, site, product_id) is None
+
+    # The display *inside* those cartons is a real SKU and still groups, so the
+    # exclusion is the type and not the set.
+    _record(path, index, "outpost", [Product(
+        id="5", name="Pokémon - ME05 - Display 36 Boosters Nuit Noire - FR",
+        url="http://o/5", game=Game.POKEMON, price="214,99 €",
+    )])
+    assert _canonical_of(path, "outpost", "5") is not None
 
 
 def test_the_french_default_is_not_a_language_anyone_observed(tmp_path, index):
@@ -559,6 +611,37 @@ def test_reclassify_and_remap_in_one_invocation_run_both(tmp_path, index, capsys
     assert history.main(["--reclassify", "--remap", "--state-dir", str(tmp_path)]) == 0
     out = capsys.readouterr().out
     assert "Reclassified" in out and "Remapped" in out
+    assert _canonical_of(path, "shopA", "1") is not None
+
+
+def test_backfill_runs_whichever_other_flags_came_with_it(tmp_path, index, capsys):
+    """Every combination of the three flags has to run every step it names.
+
+    ``--backfill`` is the *first* step of the only sequence that seeds a box
+    from scratch: ``backfill_from_state`` goes through ``record_run`` without a
+    set registry, so the rows it writes start unclassified and ungrouped and
+    need ``--reclassify --remap`` behind them. Ordering it last meant
+    ``--backfill --remap`` regrouped an empty database, printed a cheerful
+    "0 product(s) read" and exited before backfilling anything.
+    """
+    (tmp_path / "shopA.json").write_text(json.dumps({
+        "last_run": T0.isoformat(),
+        "products": {
+            "1": Product(
+                id="1", name="Display 36 Boosters - ME05 Nuit Noire [FR]",
+                url="http://a/1", game=Game.POKEMON, price="219,90 €",
+            ).snapshot(),
+        },
+    }), encoding="utf-8")
+
+    argv = ["--backfill", "--reclassify", "--remap", "--state-dir", str(tmp_path)]
+    assert history.main(argv) == 0
+    out = capsys.readouterr().out
+    assert "Backfilled" in out and "Reclassified" in out and "Remapped" in out
+
+    path = tmp_path / "history.db"
+    row = _rows(path)[0]
+    assert (row["set_code"], row["product_type"]) == ("ME05", "display")
     assert _canonical_of(path, "shopA", "1") is not None
 
 

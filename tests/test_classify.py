@@ -362,7 +362,8 @@ def test_a_carton_multiplies_boxes_by_boosters(index):
         "Méga-Évolution 05 - Nuit Noire",
     )
     assert result.pack_count == 6 * 36
-    assert result.is_lot is True
+    # ...and the carton is one SKU, not a lot: it names its own contents.
+    assert result.is_lot is False
 
     result = _classify(
         index,
@@ -379,10 +380,28 @@ LOT_CASES: list[tuple[str, str, bool]] = [
     ("Lot de 4 Decks Des Championnats du Monde 2025 - Pokémon - FR", "pokemon", True),
     ("Pack : ETB + Display - Nuit Noire - ME05", "pokemon", True),
     ("Pack : 2 Tripacks + 4 Blisters - Nuit Noire - ME05", "pokemon", True),
-    ("Case de 12 Displays Les Nouveaux Empereurs OP9 - One Piece FR", "one_piece", True),
-    ("Carton de 20 Boosters Blister - PRB01 \"The Best\" - One Piece CG - FR",
-     "one_piece", True),
     ("2 x Tripack - Flammes Fantasmagoriques - ME02 - FR", "pokemon", True),
+    # A container word is not a lot marker, however many units it names. "Case"
+    # and "carton" are what a shop calls the outermost box, and every one of
+    # these is a single SKU spelling out what is inside it — the same "naming a
+    # container and its contents" shape as the display-of-bundles below, one
+    # shelf up. Live, the two words alone flagged 105 of the 151 case-typed
+    # titles, and not one of them was two products in a bag.
+    ("Case de 12 Displays Les Nouveaux Empereurs OP9 - One Piece FR",
+     "one_piece", False),
+    ("Carton de 20 Boosters Blister - PRB01 \"The Best\" - One Piece CG - FR",
+     "one_piece", False),
+    ("Pokémon – CASE – Chaos Ascendant – ME04 – Carton 10 Coffret Dresseur "
+     "d’Elite en français", "pokemon", False),
+    # The "+" here joins two *sets*, not two types: twelve identical bipacks,
+    # each holding an EV03 booster and an EV06 one.
+    ("Pokémon Case de 12 Bipacks EV03 + EV06 VF – Octobre 2025", "pokemon", False),
+    # ...while a real lot marker still wins beside a container word, so the
+    # relaxation is "case/carton says nothing", not "case/carton says no".
+    ("Phoenix Shield – Lot de 5 Protections PVC Clear Case pour Display Pokémon",
+     "pokemon", True),
+    ("Pokémon - Deck Case & Accessoires Coffret Dresseur d'Élite EV5 "
+     "Forces Temporelles - Lot de 2", "pokemon", True),
     # Two different products named in one listing.
     ("Display ME01 + Coffret premium Méga-Florizarre", "pokemon", True),
     ("2 ETB ME01 + 2 bundle Foudre Noire & Flamme Blanche", "pokemon", True),
@@ -756,6 +775,21 @@ def test_record_run_reclassifies_when_the_title_changes(tmp_path, index):
         history.record_run(conn, "stub", [after], {"1": after.snapshot()},
                            T0, RATES, index)
     assert _rows(path)[0]["set_code"] == "OP17"
+
+
+def test_the_classifier_version_is_pinned_to_a_literal():
+    """A rule change only reaches recorded rows if this constant moves.
+
+    ``record_run`` re-derives a row when its stored ``classifier_version`` is
+    stale, so the bump *is* the migration: without it a fixed rule sits in the
+    code while the 11k rows already in the database keep the old answer until
+    each one's title happens to change. Every other assertion here compares
+    against :data:`~scraper.classify.CLASSIFIER_VERSION` itself and so passes
+    whatever its value, which means nothing else in the suite notices a rule
+    change that forgot to bump it. Pinning the literal makes the bump a
+    deliberate edit — update this number in the same commit as the rule.
+    """
+    assert classify.CLASSIFIER_VERSION == 4
 
 
 def test_record_run_reclassifies_when_the_classifier_version_moves(
