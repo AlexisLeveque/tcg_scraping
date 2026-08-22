@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Rattacher — Prix TCG{% endblock %}
+
+{% block content %}
+<p class="fil"><a href="/admin/verifier">← File de relecture</a></p>
+
+<h1>Rattacher une annonce à un produit</h1>
+<p class="lede">
+  Pour ce que le regroupement automatique ne devinera jamais&nbsp;: un carton ou
+  un coffret (dont le type ne dit pas ce qu'il y a dedans), un titre sans code
+  d'extension que vous reconnaissez quand même. Le rattachement est
+  <strong>verrouillé</strong>&nbsp;: le prochain regroupement automatique le
+  comptera et n'y touchera pas.
+</p>
+
+<section class="encadre">
+  <p class="gros">{{ annonce.name }}</p>
+  <p>
+    <span class="tag">{{ annonce.site }}</span>
+    <span class="tag">{{ annonce.game|jeu }}</span>
+    <span class="tag">{{ annonce.set_code or 'extension ?' }}</span>
+    <span class="tag">{{ annonce.product_type|typ }}</span>
+    {% if annonce.is_lot %}<span class="tag">lot</span>{% endif %}
+    <span class="prix">{{ annonce|prix }}</span>
+  </p>
+  {% if actuel %}
+    <p>Actuellement rattachée à
+       <a href="/p/{{ actuel.id }}">{{ actuel.game|jeu }} {{ actuel.set_code }}
+       {{ actuel.product_type|typ }} [{{ actuel.language|langue }}]</a>
+       {% if annonce.canonical_locked %}(à la main){% else %}(automatiquement){% endif %}.</p>
+    <form method="post" action="/admin/produit/{{ annonce.id }}/canonique"
+          hx-post="/admin/produit/{{ annonce.id }}/canonique"
+          hx-target="#resultat" hx-swap="innerHTML">
+      <input type="hidden" name="canonical_id" value="">
+      <button type="submit">Détacher et laisser le classement automatique décider</button>
+    </form>
+  {% else %}
+    <p>Cette annonce n'appartient à aucun produit.</p>
+  {% endif %}
+</section>
+
+<table class="grille"><tbody id="resultat"></tbody></table>
+
+<h2>Choisir le produit</h2>
+<form class="filtres" hx-get="/admin/produit/{{ annonce.id }}/rattacher"
+      hx-target="#resultats" hx-swap="innerHTML"
+      hx-trigger="change, submit, keyup changed delay:300ms from:#q"
+      hx-indicator="#chargement">
+  <input type="search" id="q" name="q" value="{{ q }}"
+         placeholder="Code d'extension, type…" aria-label="Rechercher un produit">
+  <label><input type="checkbox" name="vides" value="1" {% if vides %}checked{% endif %}>
+         Afficher les groupes vides</label>
+  <noscript><button type="submit">Chercher</button></noscript>
+  <span id="chargement" class="htmx-indicator">…</span>
+</form>
+
+<div id="resultats">
+  {% include "admin/_candidats.html" %}
+</div>
+{% endblock %}

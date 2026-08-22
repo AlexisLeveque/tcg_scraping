@@ -394,7 +394,7 @@ The fleet alerts; `web/` is where the record is *read*. FastAPI + Jinja2 + HTMX 
 Routes, filters, the systemd **user** unit, vendored assets, measured timings and the
 backup cron: **`docs/web.md`**. Only what constrains a change is here.
 
-- **It cannot write, and every way it can fail is a 503.** Connections are
+- **The pages cannot write, and every way they can fail is a 503.** Connections are
   `file:…?mode=ro` (`web/db.py`), so a stray `UPDATE` raises instead of touching a
   database cron writes every five minutes. `sqlite3.connect` is lazy, so the guard must
   cover the first *statement* too — a corrupt file, and an unwritable state directory
@@ -421,6 +421,27 @@ backup cron: **`docs/web.md`**. Only what constrains a change is here.
   `observed_at`, with the clock **injected** (`create_app(config, clock=…)`) so no test
   is decided by the wall clock. The record is young — 38 of 11,244 products have more
   than one observation — so "plus bas" ≈ today's price for nearly every group.
+- **The review screens are the one exception, and they are quarantined.** `/admin`
+  (`web/admin.py`) is an `APIRouter` built with `dependencies=[Depends(admin_guard)]`
+  — a no-op guard in `web/auth.py`, the single seam Discord OAuth lands in — and it is
+  the only thing that writes. It takes its own read-write connection
+  (`web/db.py:connect_write`, which is `history.connect` plus a row factory, and which
+  refuses to *create* a missing file), one short transaction per POST. **Every mutation
+  is a function in `scraper/history.py`** — `set_overrides`, `attach_canonical`, the
+  existing `merge` — never inline SQL in a route, so the rules are unit-testable without
+  HTTP. Three screens: `/admin/verifier` (the review queue, ~7 750 rows, paginated 50 at
+  a time, with a `motif` chip per reason), `/admin/produit/{id}/rattacher` (attach a
+  listing to a group by hand — the only way a `case` or `coffret` is ever grouped, and it
+  **locks** the row so `--remap` cannot undo it), and `/admin/fusion` (fold two groups
+  into one; the survivor defaults to the side with more observations).
+  **Only the three `*_override` columns are human-writable** — a derived column is the
+  classifier's answer and stays that way, which is what keeps `--reclassify` safe over a
+  curated database. The queue's predicate is written so a human's answer *clears* it:
+  `canonical_id IS NULL` clears because the write regroups immediately, the language
+  because an override reads as `high` confidence, and `confidence = 'low'` only counts
+  while no `set_code_override` has been written — otherwise a row corrected by hand would
+  sit in the queue for ever, since nothing may rewrite that derived column. A locked row
+  is out of the queue entirely: a human has ruled on it.
 - **Every read of a canonical id follows the tombstone chain**, and **nothing may be
   invisible**: `/p/<merged-away>` 302s to the keeper, a listing left pointing at a
   tombstone still appears under it, and the 7,735 ungrouped rows get their own

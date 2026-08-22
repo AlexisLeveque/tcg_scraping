@@ -1,0 +1,45 @@
+{# The search-as-you-type list, in the three places a group gets picked: the
+   two boxes of the merge screen (``mode`` "a"/"b", which link) and the
+   attachment screen (``mode`` "rattacher", which posts).
+
+   Every candidate carries its counts — annonces, boutiques, relevés — because
+   they are what the reader chooses on: on the merge screen the side with more
+   relevés is the one that survives by default, and a group showing
+   "0 annonce" is a shell ``--remap`` left behind rather than a product. #}
+{% if not candidats %}
+  <p class="vide">Aucun produit ne correspond. Tapez un code d'extension
+     («&nbsp;ME05&nbsp;»), un type ou une langue.</p>
+{% else %}
+<ul class="candidats">
+  {% for c in candidats %}
+    <li>
+      <span class="candidat-nom">
+        {{ c.game|jeu }} {{ c.set_code }} {{ c.product_type|typ }}
+        [{{ c.language|langue }}]
+        {% set nom = set_name(c.game, c.set_code, c.language) %}
+        {% if nom %}<span class="sous">{{ nom }}</span>{% endif %}
+      </span>
+      <span class="candidat-chiffres">
+        {% if c.n_annonces %}
+          {{ c.n_annonces }} annonce{{ 's' if c.n_annonces != 1 }} ·
+          {{ c.n_sites }} boutique{{ 's' if c.n_sites != 1 }} ·
+          {{ c.n_releves }} relevé{{ 's' if c.n_releves != 1 }}
+        {% else %}
+          <span class="tag tag-faible">groupe vide</span>
+        {% endif %}
+      </span>
+      {% if mode == 'rattacher' %}
+        <form method="post" action="/admin/produit/{{ produit_id }}/canonique"
+              hx-post="/admin/produit/{{ produit_id }}/canonique"
+              hx-target="#resultat" hx-swap="innerHTML">
+          <input type="hidden" name="canonical_id" value="{{ c.id }}">
+          <button type="submit">Rattacher ici</button>
+        </form>
+      {% else %}
+        <a class="bouton" href="/admin/fusion?{{ 'a' if mode == 'a' else 'b' }}={{ c.id }}{% if autre %}&amp;{{ 'b' if mode == 'a' else 'a' }}={{ autre }}{% endif %}">Choisir</a>
+      {% endif %}
+      <a class="sous" href="/p/{{ c.id }}">voir ↗</a>
+    </li>
+  {% endfor %}
+</ul>
+{% endif %}

@@ -174,3 +174,48 @@ footer { padding: 2rem 1rem; color: var(--doux); font-size: .82rem; }
          padding: 1rem 0; font-size: .92rem; color: var(--doux); }
 
 code { font-size: .85em; color: var(--doux); }
+
+/* --- the review screens (web/admin.py) ----------------------------------- */
+/*
+ * Worked at a desk rather than on a phone — a queue row is a form with three
+ * selects in it — but the same card-per-row collapse below 640px applies, and
+ * the selects are full-width there so a correction is still possible on a
+ * phone standing in a shop.
+ */
+
+.motifs { display: flex; flex-wrap: wrap; gap: .4rem; margin: .6rem 0 1rem; }
+.chip {
+  padding: .2rem .6rem; border: 1px solid var(--trait); border-radius: 999px;
+  background: var(--carte); font-size: .82rem; color: var(--doux);
+}
+.chip b { color: var(--texte); }
+.chip-actif { border-color: var(--accent); color: var(--accent); }
+
+.tag-motif { background: var(--alerte); color: var(--carte); }
+
+.grille-relecture td { vertical-align: top; }
+.correction { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
+.correction select { max-width: 15rem; }
+.correction a { font-size: .82rem; }
+
+.flash { color: var(--ok); font-size: .82rem; white-space: nowrap; }
+.flash-non { color: var(--rupture); }
+.ligne-corrigee td { background: color-mix(in srgb, var(--ok) 8%, var(--carte)); }
+.ligne-erreur td { background: color-mix(in srgb, var(--rupture) 8%, var(--carte)); }
+
+.candidats { list-style: none; margin: .4rem 0; padding: 0; }
+.candidats li {
+  display: flex; flex-wrap: wrap; gap: .6rem; align-items: baseline;
+  padding: .5rem .6rem; border-bottom: 1px solid var(--trait);
+}
+.candidat-nom { flex: 1 1 16rem; }
+.candidat-chiffres { color: var(--doux); font-size: .82rem; }
+.bouton, .candidats button, .confirmation button {
+  padding: .3rem .7rem; border: 1px solid var(--trait); border-radius: var(--rayon);
+  background: var(--carte); color: var(--accent); font: inherit; font-size: .88rem;
+  cursor: pointer;
+}
+.confirmation button { border-color: var(--accent); font-weight: 600; }
+
+.colonnes { display: grid; gap: 1rem; grid-template-columns: 1fr 1fr; }
+@media (max-width: 800px) { .colonnes { grid-template-columns: 1fr; } }

@@ -1,0 +1,526 @@
+"""The review screens: the only part of this site that changes anything.
+
+Three jobs, and they are the three things Phase 3's deliberate timidity leaves
+undone. A listing that could not be grouped automatically gets **corrected**
+(``/admin/verifier`` → ``POST /admin/produit/{id}``) or **placed by hand**
+(``POST /admin/produit/{id}/canonique``); two groups that are really one product
+get **merged** (``/admin/fusion``). That is the whole surface.
+
+Four rules shape everything here, and each one is a decision the plan and the
+existing code already made — this module only has to not break them.
+
+**No SQL writes live in this file.** Every mutation is a call to a function in
+:mod:`scraper.history` — :func:`~scraper.history.set_overrides`,
+:func:`~scraper.history.attach_canonical`, :func:`~scraper.history.merge` — which
+is what lets ``tests/test_web_admin.py`` test the rules of curation without an
+HTTP client, and what stops a second, subtly different notion of "regroup this
+row" growing inside a route handler.
+
+**Only the three ``*_override`` columns are writable.** The derived columns are
+the classifier's answer and stay that way; the human's answer is stored beside
+them. That is the invariant ``--reclassify`` depends on, and the reason the
+review screen can show "the machine said ``EV10``, you said ``ME05``" for ever.
+
+**Writes take their own connection.** :func:`web.db.connect` is read-only by
+design and stays that way; :func:`web.db.connect_write` is a separate,
+short-lived read-write WAL connection, opened at the top of a POST and closed at
+the bottom of it. Cron is writing this same file every five minutes, so the one
+thing that must never happen is a transaction held open across a template
+render.
+
+**The guard is on the router, not on the routes.** :func:`web.auth.admin_guard`
+is declared once, in the ``APIRouter`` below, so a route added to this module is
+protected because it is *on* this router — there is no per-route decoration to
+forget. It is a no-op today (LAN only) and is the single seam Discord OAuth
+lands in.
+"""
+
+from __future__ import annotations
+
+import logging
+import math
+
+from fastapi import APIRouter, Depends, Form, Query, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
+
+from scraper import classify, history
+
+from . import db, queries
+from .auth import admin_guard
+
+logger = logging.getLogger(__name__)
+
+#: Everything a curator may put in the language box, in the order they are
+#: offered. Taken from :data:`scraper.history.LANGUAGES`, which is also what the
+#: write path validates against — a select offering a value the writer would
+#: reject is a form that 400s on a click.
+LANGUAGES = history.LANGUAGES
+
+#: The router. The guard is part of its construction rather than of the
+#: ``include_router`` call, so mounting it *without* authorisation is not
+#: something an edit to :mod:`web.app` can do by accident.
+router = APIRouter(
+    prefix="/admin",
+    dependencies=[Depends(admin_guard)],
+    default_response_class=HTMLResponse,
+)
+
+
+def _fragment(request: Request) -> bool:
+    """True when HTMX asked for a piece of the page rather than the page."""
+    return bool(request.headers.get("HX-Request"))
+
+
+def _templates(request: Request):
+    return request.app.state.templates
+
+
+def _render(request: Request, template: str, context: dict, status: int = 200):
+    return _templates(request).TemplateResponse(
+        request, template, {"request": request, **context}, status_code=status
+    )
+
+
+def _set_options(request: Request, game: str):
+    """``[(code, human name)]`` for one game, from ``data/sets.json``.
+
+    Built once per process and cached on ``app.state``: the registry is loaded
+    at startup and never changes under a running app, and the queue renders one
+    of these lists per row.
+
+    The human name is fetched through the very same helper the public pages
+    print set names with — it is bound to the registry as a template global by
+    :func:`web.app.create_app` — so a code cannot read "Nuit noire" on the
+    product page and something else in the select that assigns it.
+    """
+    cached = getattr(request.app.state, "set_options", None)
+    if cached is None:
+        registry = request.app.state.registry
+        name_of = _templates(request).env.globals["set_name"]
+        cached = {}
+        if registry is not None:
+            for entry_game, code in registry.entries:
+                cached.setdefault(entry_game, []).append(
+                    (code, name_of(entry_game, code))
+                )
+            for options in cached.values():
+                options.sort()
+        request.app.state.set_options = cached
+    return cached.get(game or "", [])
+
+
+def _erreur(request: Request, message: str, status: int = 400):
+    """Refuse a write, in the shape of whatever asked for it.
+
+    HTMX targets a table row, so it gets a ``<tr>``; a form posted by a browser
+    with JavaScript off replaced the whole document, so it gets a page. Same
+    message, same status, and in both cases nothing was written — the
+    ``history`` functions validate inside their own transaction and roll it
+    back before raising.
+    """
+    template = "admin/_erreur.html" if _fragment(request) else "admin/erreur.html"
+    return _render(request, template, {"message": message}, status=status)
+
+
+def _write(request: Request):
+    return db.connect_write(request.app.state.db_path)
+
+
+def _read(request: Request):
+    return db.connect(request.app.state.db_path)
+
+
+def _queue_filters(request: Request) -> dict:
+    """The queue's filter set, whitelisted the same way :mod:`web.app` does it."""
+    params = request.query_params
+    motif = (params.get("motif") or "").strip().lower()
+    return {
+        "motif": motif if motif in queries.REVIEW_MOTIFS else "",
+        "game": (params.get("game") or "").strip().lower(),
+        "site": (params.get("site") or "").strip().lower(),
+        "type": (params.get("type") or "").strip().lower(),
+        "q": (params.get("q") or "").strip(),
+    }
+
+
+def _queue_querystring(filters, sort, page=None) -> str:
+    from urllib.parse import urlencode
+
+    pairs = [(key, value) for key, value in filters.items() if value]
+    if sort:
+        pairs.append(("tri", sort))
+    if page and page > 1:
+        pairs.append(("page", page))
+    return urlencode(pairs)
+
+
+def _form_value(value):
+    """One field of the correction form → what :func:`set_overrides` expects.
+
+    An empty box means "no override", i.e. hand the field back to the
+    classifier, so it maps to ``None`` (clear) rather than to "leave alone".
+    The form always posts all three fields, so every save is a complete
+    statement of what the human currently believes.
+    """
+    text = (value or "").strip()
+    return text or None
+
+
+# --- the review queue --------------------------------------------------------
+
+
+@router.get("")
+@router.get("/")
+def index():
+    """``/admin`` is the queue. 302, because that is where the work is."""
+    return RedirectResponse("/admin/verifier", status_code=302)
+
+
+@router.get("/verifier")
+def verifier(request: Request, page: int = Query(1), tri: str = ""):
+    """Everything a human still has to rule on, 50 at a time.
+
+    7,752 rows on the live box — two thirds of the catalogue — so this is a
+    paginated board like the public ones and not a "few exceptions" screen. The
+    ``motif`` chips are the map of that pile: 5,415 listings simply have no set
+    code, 1,183 have a type that never auto-groups (``case`` and ``coffret``,
+    mostly), 1,052 are only assumed to be French, 102 are lots.
+
+    The ``case`` and ``coffret`` rows deserve their own note, because they are
+    not a defect to be corrected: their classification is *right* and they are
+    still not comparable SKUs (a carton of ETBs and a carton of blisters are one
+    ``case`` type and two products). Nothing a curator types in the three boxes
+    will group them — only :func:`scraper.history.attach_canonical`, from the
+    "rattacher" screen, can — so they get their own motif, their own chip and
+    their own wording rather than being mixed in with the rows that are merely
+    missing a code.
+    """
+    filters = _queue_filters(request)
+    sort = tri if tri in queries.REVIEW_SORTS else queries.DEFAULT_REVIEW_SORT
+    page = max(1, page)
+    fragment = _fragment(request)
+
+    conn = _read(request)
+    try:
+        rows, total = queries.review_queue(conn, filters, sort, page)
+        counts = queries.review_motif_counts(conn, filters)
+        # Same economy as the public list: the dropdowns live outside the
+        # swapped region, so the fragment must not pay for the three
+        # SELECT DISTINCT sweeps that fill them.
+        options = None if fragment else queries.review_options(conn)
+    finally:
+        conn.close()
+
+    pages = max(1, math.ceil(total / queries.REVIEW_PER_PAGE))
+    context = {
+        **_row_context(request),
+        "rows": rows,
+        "total": total,
+        "page": min(page, pages),
+        "pages": pages,
+        "filters": filters,
+        "counts": counts,
+        "options": options,
+        "sort": sort,
+        "sorts": queries.REVIEW_SORTS,
+        "SORT_LABELS": queries.REVIEW_SORT_LABELS,
+        "MOTIFS": queries.REVIEW_MOTIFS,
+        "qs": lambda p=None: _queue_querystring(filters, sort, p),
+        # The motif chips are filters *within* the current view, so each one
+        # keeps the shop, game and search the reader already typed. Rebuilt from
+        # the same function as the pager's links so the two cannot drift.
+        "qs_motif": lambda motif: _queue_querystring(
+            {**filters, "motif": motif}, sort
+        ),
+        "fragment": fragment,
+    }
+    return _render(
+        request, "admin/_file.html" if fragment else "admin/verifier.html", context
+    )
+
+
+@router.post("/produit/{product_id}")
+def corriger(
+    request: Request,
+    product_id: int,
+    set_code: str = Form(""),
+    type_: str = Form("", alias="type"),
+    langue: str = Form(""),
+):
+    """Write one listing's overrides, regroup it, and answer with its new state.
+
+    The reply is the edited ``<tr>``, swapped in place — which is how a row
+    leaves the queue the moment it stops belonging there. It is deliberately
+    *not* an unconditional "done": a correction can be right and insufficient
+    (a code supplied on a ``case``, a language fixed on a listing that still has
+    no set), and in that case the row comes back still queued, wearing the next
+    motif. Telling a curator "corrected" and quietly leaving the row for
+    tomorrow is the one outcome this screen cannot have.
+    """
+    conn = _write(request)
+    try:
+        try:
+            canonical_id = history.set_overrides(
+                conn,
+                product_id,
+                set_code=_form_value(set_code),
+                product_type=_form_value(type_),
+                language=_form_value(langue),
+            )
+        except ValueError as exc:
+            logger.warning("correction refusée sur %s: %s", product_id, exc)
+            return _erreur(request, str(exc))
+        row = queries.review_row(conn, product_id)
+    finally:
+        conn.close()
+    return _apres_ecriture(request, row, canonical_id)
+
+
+@router.get("/produit/{product_id}/rattacher")
+def rattacher(request: Request, product_id: int, q: str = "", vides: str = ""):
+    """Pick an existing group for a listing the derivation will never place.
+
+    Search-as-you-type over the canonical products, with the counts that say
+    which one is the real group. Confirming posts to ``…/canonique``, which
+    locks the row — see :func:`scraper.history.attach_canonical`.
+    """
+    conn = _read(request)
+    try:
+        row = queries.review_row(conn, product_id)
+        if row is None:
+            return _render(
+                request,
+                "introuvable.html",
+                {"message": "Annonce introuvable."},
+                status=404,
+            )
+        candidats = queries.search_canonicals(
+            conn, q.strip(), include_empty=vides in ("1", "true", "on")
+        )
+        actuel = (
+            queries.canonical_stats(conn, row["canonical_id"])
+            if row["canonical_id"] is not None
+            else None
+        )
+    finally:
+        conn.close()
+
+    context = {
+        "annonce": row,
+        "actuel": actuel,
+        "candidats": candidats,
+        "q": q,
+        "vides": vides in ("1", "true", "on"),
+        "mode": "rattacher",
+        "produit_id": product_id,
+        "autre": "",
+    }
+    return _render(
+        request,
+        "admin/_candidats.html" if _fragment(request) else "admin/rattacher.html",
+        context,
+    )
+
+
+@router.post("/produit/{product_id}/canonique")
+def canonique(request: Request, product_id: int, canonical_id: str = Form("")):
+    """Attach a listing to a group by hand — or release it back to the derivation.
+
+    An empty ``canonical_id`` is the undo: it clears ``canonical_locked`` and
+    re-derives, which is also how a listing that a merge locked is freed.
+    """
+    target = (canonical_id or "").strip()
+    conn = _write(request)
+    try:
+        try:
+            assigned = history.attach_canonical(
+                conn, product_id, int(target) if target else None
+            )
+        except (ValueError, OverflowError) as exc:
+            logger.warning("rattachement refusé sur %s: %s", product_id, exc)
+            return _erreur(request, str(exc))
+        row = queries.review_row(conn, product_id)
+    finally:
+        conn.close()
+    return _apres_ecriture(request, row, assigned)
+
+
+def _row_context(request: Request) -> dict:
+    """Everything ``admin/_ligne.html`` needs, wherever it is rendered from.
+
+    The queue page and the reply to a write render the *same* row template, so
+    they have to hand it the same vocabulary — including
+    :func:`scraper.history.effective`, which is how a row shows what a listing
+    currently resolves to without a template re-deriving the override ladder by
+    hand.
+    """
+    return {
+        "now": request.app.state.clock(),
+        "effectif": history.effective,
+        "types": list(classify.ProductType),
+        "langues": LANGUAGES,
+        "set_options": lambda game: _set_options(request, game),
+        "MOTIF_LABELS": queries.REVIEW_MOTIF_LABELS,
+    }
+
+
+def _apres_ecriture(request: Request, row, canonical_id):
+    """One reply for both write routes: the row's new state, or a redirect.
+
+    HTMX gets a ``<tr>`` to swap over the one that was edited. A browser with
+    JavaScript off gets a 303 back to the queue — the write already happened,
+    and a POST left in the history is how a refresh repeats it.
+    """
+    if not _fragment(request):
+        return RedirectResponse("/admin/verifier", status_code=303)
+    return _render(
+        request,
+        "admin/_corrige.html",
+        {**_row_context(request), "row": row, "canonical_id": canonical_id},
+    )
+
+
+# --- merging two groups ------------------------------------------------------
+
+
+@router.get("/fusion/candidats")
+def fusion_candidats(
+    request: Request, champ: str = "a", q: str = "", autre: str = "", vides: str = ""
+):
+    """The search-as-you-type list behind one of the merge screen's two boxes."""
+    conn = _read(request)
+    try:
+        candidats = queries.search_canonicals(
+            conn, q.strip(), include_empty=vides in ("1", "true", "on")
+        )
+    finally:
+        conn.close()
+    return _render(
+        request,
+        "admin/_candidats.html",
+        {
+            "candidats": candidats,
+            "mode": "a" if champ != "b" else "b",
+            "autre": autre,
+            "q": q,
+            "vides": vides in ("1", "true", "on"),
+            "produit_id": None,
+        },
+    )
+
+
+@router.get("/fusion")
+def fusion(
+    request: Request,
+    a: str = "",
+    b: str = "",
+    inverser: str = "",
+    fusionne: str = "",
+):
+    """Choose two groups, look at both, then fold one into the other.
+
+    **The survivor defaults to the side with more observations**, which is the
+    plan's rule and the right one: a merge repoints listings but never moves
+    observations (they hang off ``(site, site_product_id)``), so the group with
+    the longer record is the one whose id is already the answer to more
+    questions — more bookmarks, more chart URLs, more of ``/p/{id}``'s history
+    behind it. ``?inverser=1`` overrides it, and the confirmation posts the two
+    ids explicitly, so what is merged is exactly what was previewed.
+
+    **Empty groups are offered**, badged ``0 annonce``. ``--remap`` never deletes
+    a group its members have all left (2 exist on the live box), and folding one
+    of those into the real group is the only tidying anyone can do — hiding them
+    would leave shells nothing can reach. They can never win the default: zero
+    observations loses every comparison.
+    """
+    conn = _read(request)
+    try:
+        gauche = _group_or_none(conn, a)
+        droite = _group_or_none(conn, b)
+        garde = absorbe = None
+        if gauche is not None and droite is not None and gauche["id"] != droite["id"]:
+            garde, absorbe = gauche, droite
+            if garde["n_releves"] < absorbe["n_releves"]:
+                garde, absorbe = absorbe, garde
+            if inverser in ("1", "true", "on"):
+                garde, absorbe = absorbe, garde
+            membres_garde = queries.canonical_members(conn, garde["id"])
+            membres_absorbe = queries.canonical_members(conn, absorbe["id"])
+        else:
+            membres_garde = membres_absorbe = []
+        fusionnee = _group_or_none(conn, fusionne)
+    finally:
+        conn.close()
+
+    return _render(
+        request,
+        "admin/fusion.html",
+        {
+            "now": request.app.state.clock(),
+            "a": gauche,
+            "b": droite,
+            "a_id": a,
+            "b_id": b,
+            "garde": garde,
+            "absorbe": absorbe,
+            "membres_garde": membres_garde,
+            "membres_absorbe": membres_absorbe,
+            "inverser": inverser in ("1", "true", "on"),
+            "fusionnee": fusionnee,
+            "meme_groupe": (
+                gauche is not None
+                and droite is not None
+                and gauche["id"] == droite["id"]
+            ),
+        },
+    )
+
+
+@router.post("/fusion")
+def fusionner(request: Request, garde: str = Form(""), absorbe: str = Form("")):
+    """Fold one group into the other, then show the result.
+
+    Straight through to :func:`scraper.history.merge`, which does the whole
+    thing in one transaction: repoint and **lock** the absorbed listings so
+    ``--remap`` cannot undo the decision, and *tombstone* the absorbed group
+    rather than delete it, so its id — and every URL anyone saved — still
+    resolves. 303 afterwards, so a refresh does not merge twice; there would be
+    nothing left to merge, but the second attempt would be an error page over a
+    write that already succeeded.
+    """
+    try:
+        keep, drop = int(garde), int(absorbe)
+    except (TypeError, ValueError):
+        return _erreur(request, "Choisissez deux produits à fusionner.")
+
+    conn = _write(request)
+    try:
+        try:
+            survivant = history.merge(conn, keep, drop)
+        except (ValueError, OverflowError) as exc:
+            logger.warning("fusion refusée (%s → %s): %s", drop, keep, exc)
+            return _erreur(request, str(exc))
+    finally:
+        conn.close()
+    logger.info("fusion: %s absorbé par %s", drop, survivant)
+    return RedirectResponse(f"/admin/fusion?fusionne={survivant}", status_code=303)
+
+
+def _group_or_none(conn, value):
+    """A canonical group from a query-string id, tolerating every kind of junk.
+
+    A hand-typed or stale id is a normal event on this screen — the merge one
+    was picked for may have been folded away by the previous merge — so it
+    renders "pick again", never a 500. Resolved through the tombstone chain for
+    the same reason.
+    """
+    text = str(value or "").strip()
+    if not text.lstrip("-").isdigit():
+        return None
+    number = int(text)
+    if not -(2**63) <= number <= 2**63 - 1:
+        return None
+    head = queries.canonical_head(conn, number)
+    if head is None:
+        return None
+    return queries.canonical_stats(conn, head)

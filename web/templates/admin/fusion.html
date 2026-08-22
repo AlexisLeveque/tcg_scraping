@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Fusionner — Prix TCG{% endblock %}
+
+{% block content %}
+<p class="fil"><a href="/admin/verifier">← File de relecture</a></p>
+
+<h1>Fusionner deux produits</h1>
+<p class="lede">
+  Deux groupes qui sont en réalité le même produit. Le groupe absorbé n'est pas
+  supprimé mais <em>marqué comme fusionné</em>&nbsp;: son identifiant continue de
+  résoudre vers le survivant, donc aucun lien enregistré ne casse et la fusion
+  reste réversible. Les relevés, eux, ne bougent jamais&nbsp;— ils sont attachés
+  à l'annonce d'une boutique, pas au groupe.
+</p>
+
+{% if fusionnee %}
+  <p class="encadre"><span class="flash">✓ Fusion effectuée</span>
+     <a href="/p/{{ fusionnee.id }}">{{ fusionnee.game|jeu }} {{ fusionnee.set_code }}
+     {{ fusionnee.product_type|typ }} [{{ fusionnee.language|langue }}]</a>
+     réunit maintenant {{ fusionnee.n_annonces }} annonce{{ 's' if fusionnee.n_annonces != 1 }}
+     de {{ fusionnee.n_sites }} boutique{{ 's' if fusionnee.n_sites != 1 }}.</p>
+{% endif %}
+
+{% if meme_groupe %}
+  <p class="vide">Ces deux identifiants désignent déjà le même produit&nbsp;: il a
+     sans doute été fusionné entre-temps. Choisissez-en un autre.</p>
+{% endif %}
+
+<div class="colonnes">
+  <section>
+    <h2>Premier produit</h2>
+    <form hx-get="/admin/fusion/candidats" hx-target="#candidats-a" hx-swap="innerHTML"
+          hx-trigger="keyup changed delay:300ms, change, submit">
+      <input type="hidden" name="champ" value="a">
+      <input type="hidden" name="autre" value="{{ b.id if b else '' }}">
+      <input type="search" name="q" placeholder="Rechercher…" aria-label="Rechercher le premier produit">
+      <label><input type="checkbox" name="vides" value="1"> groupes vides</label>
+      <noscript><button type="submit">Chercher</button></noscript>
+    </form>
+    {% if a %}
+      <p class="encadre">{{ a.game|jeu }} {{ a.set_code }} {{ a.product_type|typ }}
+         [{{ a.language|langue }}] — {{ a.n_annonces }} annonce{{ 's' if a.n_annonces != 1 }},
+         {{ a.n_releves }} relevé{{ 's' if a.n_releves != 1 }}</p>
+    {% endif %}
+    <div id="candidats-a"></div>
+  </section>
+
+  <section>
+    <h2>Second produit</h2>
+    <form hx-get="/admin/fusion/candidats" hx-target="#candidats-b" hx-swap="innerHTML"
+          hx-trigger="keyup changed delay:300ms, change, submit">
+      <input type="hidden" name="champ" value="b">
+      <input type="hidden" name="autre" value="{{ a.id if a else '' }}">
+      <input type="search" name="q" placeholder="Rechercher…" aria-label="Rechercher le second produit">
+      <label><input type="checkbox" name="vides" value="1"> groupes vides</label>
+      <noscript><button type="submit">Chercher</button></noscript>
+    </form>
+    {% if b %}
+      <p class="encadre">{{ b.game|jeu }} {{ b.set_code }} {{ b.product_type|typ }}
+         [{{ b.language|langue }}] — {{ b.n_annonces }} annonce{{ 's' if b.n_annonces != 1 }},
+         {{ b.n_releves }} relevé{{ 's' if b.n_releves != 1 }}</p>
+    {% endif %}
+    <div id="candidats-b"></div>
+  </section>
+</div>
+
+{% if garde and absorbe %}
+<h2>Vérifier avant de fusionner</h2>
+<p class="note">
+  Le produit conservé est par défaut celui qui a le plus de relevés&nbsp;: c'est
+  son identifiant qui répond déjà au plus grand nombre de liens et de
+  graphiques. <a href="/admin/fusion?a={{ a_id }}&amp;b={{ b_id }}{% if not inverser %}&amp;inverser=1{% endif %}">Inverser</a>.
+</p>
+
+<div class="colonnes">
+  <section>
+    <h3>Conservé — {{ garde.game|jeu }} {{ garde.set_code }} {{ garde.product_type|typ }} [{{ garde.language|langue }}]</h3>
+    {% with membres = membres_garde %}{% include "admin/_membres.html" %}{% endwith %}
+  </section>
+  <section>
+    <h3>Absorbé — {{ absorbe.game|jeu }} {{ absorbe.set_code }} {{ absorbe.product_type|typ }} [{{ absorbe.language|langue }}]</h3>
+    {% with membres = membres_absorbe %}{% include "admin/_membres.html" %}{% endwith %}
+  </section>
+</div>
+
+<form method="post" action="/admin/fusion" class="confirmation">
+  <input type="hidden" name="garde" value="{{ garde.id }}">
+  <input type="hidden" name="absorbe" value="{{ absorbe.id }}">
+  <button type="submit">
+    Fusionner&nbsp;: {{ absorbe.n_annonces }} annonce{{ 's' if absorbe.n_annonces != 1 }}
+    rejoignent le produit {{ garde.id }}
+  </button>
+</form>
+{% endif %}
+{% endblock %}

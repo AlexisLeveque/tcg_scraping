@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Relecture — Prix TCG{% endblock %}
+
+{% block content %}
+<h1>File de relecture</h1>
+<p class="lede">
+  Les annonces qu'aucun groupe ne couvre, celles dont le classement est peu sûr,
+  et celles dont la langue est seulement <em>supposée</em>. La correction est
+  enregistrée <em>à côté</em> de ce que le classificateur avait deviné — elle ne
+  l'écrase jamais — et le regroupement est refait aussitôt.
+</p>
+
+{# The chips are the map of the pile: 5 415 annonces sans code d'extension,
+   1 183 d'un type qui n'est jamais regroupé, 1 052 de langue supposée, 102 lots.
+   Each keeps the other filters (see ``qs_motif``). #}
+<p class="motifs">
+  <a class="chip {% if not filters.motif %}chip-actif{% endif %}"
+     href="/admin/verifier?{{ qs_motif('') }}"
+     hx-get="/admin/verifier?{{ qs_motif('') }}"
+     hx-target="#file" hx-push-url="true">Tout</a>
+  {% for motif in MOTIFS %}
+    {% if counts.get(motif) %}
+      <a class="chip {% if filters.motif == motif %}chip-actif{% endif %}"
+         href="/admin/verifier?{{ qs_motif(motif) }}"
+         hx-get="/admin/verifier?{{ qs_motif(motif) }}"
+         hx-target="#file" hx-push-url="true">
+        {{ MOTIF_LABELS[motif] }} <b>{{ counts[motif] }}</b>
+      </a>
+    {% endif %}
+  {% endfor %}
+</p>
+
+<form class="filtres" id="filtres"
+      hx-get="/admin/verifier" hx-target="#file" hx-swap="innerHTML"
+      hx-trigger="change, submit, keyup changed delay:400ms from:#q"
+      hx-push-url="true" hx-indicator="#chargement">
+  <input type="hidden" name="motif" value="{{ filters.motif }}">
+  <input type="search" id="q" name="q" placeholder="Rechercher un titre…"
+         value="{{ filters.q }}" aria-label="Rechercher">
+  <select name="game" aria-label="Jeu">
+    <option value="">Tous les jeux</option>
+    {% for g in options.games %}
+      <option value="{{ g }}" {% if filters.game == g %}selected{% endif %}>{{ g|jeu }}</option>
+    {% endfor %}
+  </select>
+  <select name="type" aria-label="Type">
+    <option value="">Tous les types</option>
+    {% for t in options.types %}
+      <option value="{{ t }}" {% if filters.type == t %}selected{% endif %}>{{ t|typ }}</option>
+    {% endfor %}
+  </select>
+  <select name="site" aria-label="Boutique">
+    <option value="">Toutes les boutiques</option>
+    {% for s in options.sites %}
+      <option value="{{ s }}" {% if filters.site == s %}selected{% endif %}>{{ s }}</option>
+    {% endfor %}
+  </select>
+  <select name="tri" aria-label="Tri">
+    {% for key in sorts %}
+      <option value="{{ key }}" {% if sort == key %}selected{% endif %}>
+        Tri&nbsp;: {{ SORT_LABELS.get(key, key) }}
+      </option>
+    {% endfor %}
+  </select>
+  <noscript><button type="submit">Filtrer</button></noscript>
+  <a class="bascule" href="/admin/fusion">Fusionner deux produits →</a>
+  <span id="chargement" class="htmx-indicator">…</span>
+</form>
+
+<div id="file">
+  {% include "admin/_file.html" %}
+</div>
+{% endblock %}

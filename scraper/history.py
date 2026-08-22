@@ -57,6 +57,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import sqlite3
 import time
 from datetime import datetime, timezone
@@ -940,6 +941,206 @@ def merge(conn, keep: int, drop: int) -> int:
         raise
     conn.execute("COMMIT")
     return keep_head
+
+
+# --- human curation: the write side of the review queue -----------------------
+#
+# Everything below is what the Phase 5 admin screens call. It lives here, and
+# not in ``web/``, for one reason: a mutation that only exists behind an HTTP
+# route can only be tested through an HTTP route, and the rules it enforces —
+# what a valid set code is, that overrides never touch a derived column, that a
+# human's decision outranks the next ``--remap`` — are rules about the database,
+# not about the web.
+
+#: The language codes a human may write into ``language_override``.
+#:
+#: A superset of everything :mod:`scraper.classify` can emit — its ``_LANG_CODES``
+#: and ``_LANG_WORDS`` tables produce ``fr/en/jp/kr/cn`` and its flag table adds
+#: ``de/it/es`` — because an override that could not express what the classifier
+#: already derived would be a curation tool unable to *confirm* a value, and
+#: because ``language`` is a quarter of the canonical key: a free-text field
+#: there splits one product in two the first time someone types "FR " or "fra".
+#: ``tests/test_web_admin.py`` asserts the superset relation, so a language added
+#: to the classifier and not here fails CI rather than becoming unwritable.
+LANGUAGES = ("fr", "en", "jp", "kr", "cn", "de", "it", "es")
+
+#: The shape a set code may have. Not a membership test against
+#: ``data/sets.json``: a human curating a listing routinely knows a set the
+#: registry has not been taught yet, and refusing it would make the registry —
+#: which is edited by hand — a gate on curation. This only keeps the *key* clean,
+#: since whatever is written here becomes a quarter of a ``canonical_products``
+#: identity: no spaces, no punctuation beyond the ``.``/``-`` real codes use
+#: (``ME02.5``, ``OP15-EB04``), and nothing long enough to be a title someone
+#: pasted into the wrong box.
+_SET_CODE_RE = re.compile(r"^[A-Z0-9][A-Z0-9.-]{0,15}$")
+
+#: Distinguishes "leave this override alone" from "clear it". Both are real
+#: requests from the same form: a human who fixes only the language must not
+#: have their earlier set-code correction wiped by the two empty fields sitting
+#: next to it, and a human who mis-typed a code must be able to take it back.
+_UNSET = object()
+
+
+def _clean_set_code(value):
+    if value is None:
+        return None
+    text = str(value).strip().upper()
+    if not text:
+        return None
+    if not _SET_CODE_RE.match(text):
+        raise ValueError(f"code d'extension invalide : {value!r}")
+    return text
+
+
+def _clean_product_type(value):
+    if value is None:
+        return None
+    text = str(value).strip().lower()
+    if not text:
+        return None
+    if text not in {kind.value for kind in classify.ProductType}:
+        raise ValueError(f"type de produit inconnu : {value!r}")
+    return text
+
+
+def _clean_language(value):
+    if value is None:
+        return None
+    text = str(value).strip().lower()
+    if not text:
+        return None
+    if text not in LANGUAGES:
+        raise ValueError(f"langue inconnue : {value!r}")
+    return text
+
+
+_OVERRIDE_CLEANERS = {
+    "set_code_override": _clean_set_code,
+    "product_type_override": _clean_product_type,
+    "language_override": _clean_language,
+}
+
+
+def set_overrides(
+    conn,
+    product_id: int,
+    *,
+    set_code=_UNSET,
+    product_type=_UNSET,
+    language=_UNSET,
+) -> int | None:
+    """Write a human's corrections onto one listing, then regroup it.
+
+    Returns the canonical id the product ends up in, or ``None`` if it is still
+    a singleton — which is the answer the review screen renders, and the reason
+    the regrouping happens *here* rather than being left to the next
+    ``--remap``: a correction that does not take effect until someone runs a
+    command by hand is a correction a curator cannot see the result of.
+
+    Three rules, and each is a way this could quietly go wrong.
+
+    **Only the three ``*_override`` columns are written.** The derived columns
+    stay exactly as :mod:`scraper.classify` left them, which is what keeps
+    ``--reclassify`` safe to run over a curated database: it rewrites the
+    derived half and cannot touch this one. It also keeps the two answers
+    distinguishable forever — what the machine thought, and what the human said.
+
+    **An omitted field is not an empty field.** ``set_code=None`` clears the
+    override; not passing ``set_code`` leaves it alone. The admin form sends all
+    three every time, so without that distinction a curator fixing the language
+    would silently erase the set code they wrote yesterday.
+
+    **A locked product keeps its group.** ``canonical_locked`` means a human
+    already placed this listing by hand (:func:`merge`, :func:`attach_canonical`),
+    and :func:`map_canonical` refuses to move it — so an override here updates
+    what the listing *is* without undoing where a human decided it *goes*. Use
+    :func:`attach_canonical` with ``None`` to hand it back to the derivation.
+
+    The whole thing is one ``BEGIN IMMEDIATE`` transaction, like :func:`merge`:
+    the write and the regrouping it implies must not be visible apart, and cron
+    is writing this same file every five minutes.
+    """
+    values = {
+        "set_code_override": set_code,
+        "product_type_override": product_type,
+        "language_override": language,
+    }
+    assignments = {
+        column: _OVERRIDE_CLEANERS[column](value)
+        for column, value in values.items()
+        if value is not _UNSET
+    }
+
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        if conn.execute(
+            "SELECT 1 FROM products WHERE id = ?", (product_id,)
+        ).fetchone() is None:
+            raise ValueError(f"no product with id {product_id}")
+        if assignments:
+            columns = ", ".join(f"{name} = ?" for name in assignments)
+            conn.execute(
+                f"UPDATE products SET {columns} WHERE id = ?",
+                (*assignments.values(), product_id),
+            )
+        target = map_canonical(conn, product_id)
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise
+    conn.execute("COMMIT")
+    return target
+
+
+def attach_canonical(conn, product_id: int, canonical_id) -> int | None:
+    """Put one listing in a group by hand — or hand it back to the derivation.
+
+    The manual counterpart of :func:`map_canonical`, and the escape hatch for
+    everything :func:`canonical_key` refuses to guess at: a ``case`` or a
+    ``coffret`` whose type never auto-groups, a title with no code in it that a
+    human recognises anyway, an import nobody tagged. Returns the canonical id
+    the listing now belongs to.
+
+    **Attaching locks.** ``canonical_locked`` is set, so the next ``--remap``
+    counts the row and skips it instead of pulling it back out into the
+    singletons — which it otherwise would on the very next pass, since the
+    reason it was ungrouped (no code, an ungroupable type) is still true.
+
+    ``canonical_id=None`` is the undo: it clears the lock and re-derives, which
+    is also how a listing locked by a :func:`merge` is released.
+
+    The target is resolved through its tombstone chain first, so attaching to a
+    group that was merged away lands on the keeper rather than on a row nothing
+    reads.
+    """
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        if conn.execute(
+            "SELECT 1 FROM products WHERE id = ?", (product_id,)
+        ).fetchone() is None:
+            raise ValueError(f"no product with id {product_id}")
+
+        if canonical_id is None:
+            conn.execute(
+                "UPDATE products SET canonical_locked = 0 WHERE id = ?",
+                (product_id,),
+            )
+            target = map_canonical(conn, product_id)
+        else:
+            if conn.execute(
+                "SELECT 1 FROM canonical_products WHERE id = ?", (canonical_id,)
+            ).fetchone() is None:
+                raise ValueError(f"no canonical product with id {canonical_id}")
+            target = resolve_canonical(conn, canonical_id)
+            conn.execute(
+                "UPDATE products SET canonical_id = ?, canonical_locked = 1 "
+                "WHERE id = ?",
+                (target, product_id),
+            )
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise
+    conn.execute("COMMIT")
+    return target
 
 
 def remap(conn, batch: int = 500) -> tuple[int, int, int]:
