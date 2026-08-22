@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}{{ nom_produit(produit) }} — Prix TCG{% endblock %}
+
+{% block content %}
+<p class="fil"><a href="/">← Produits</a></p>
+
+{% set nom = nom_produit(produit) %}
+<h1>{{ nom }}</h1>
+{# The stored identity string, shown only when translating the type slug changed
+   it — it is the text Phase 5's merge screen matches on, so it is worth being
+   able to read, but not worth printing twice. #}
+{% if produit.display_name != nom %}<p class="note"><code>{{ produit.display_name }}</code></p>{% endif %}
+<p class="lede">
+  <span class="tag">{{ produit.game|jeu }}</span>
+  <span class="tag">{{ produit.set_code }}{% if set_nom %} — {{ set_nom }}{% endif %}</span>
+  <span class="tag">{{ produit.product_type|typ }}</span>
+  <span class="tag">{{ produit.language|langue }}</span>
+  <span class="tag">{{ n_sites }} boutique{{ 's' if n_sites != 1 }}</span>
+</p>
+
+{% if plus_bas %}
+<section class="encadre">
+  <h2>Plus bas prix observé</h2>
+  <p class="gros">{{ plus_bas.prix_eur|eur }}</p>
+  <p>
+    chez <strong>{{ plus_bas.site }}</strong>, le {{ plus_bas.observed_at|jour }}
+    {% if plus_bas.devise and plus_bas.devise != 'EUR' %}
+      (affiché {{ plus_bas|prix }})
+    {% endif %}
+    — <a href="{{ plus_bas.url }}" rel="noreferrer nofollow" target="_blank">voir l'annonce</a>
+  </p>
+</section>
+{% else %}
+<section class="encadre">
+  <h2>Plus bas prix observé</h2>
+  <p>Aucun prix exploitable enregistré pour l'instant.</p>
+</section>
+{% endif %}
+
+<h2>Prix par boutique</h2>
+{% if n_perimes %}
+<p class="note">{{ n_perimes }} annonce{{ 's' if n_perimes != 1 }} n'{{ 'ont' if n_perimes != 1 else 'a' }}
+   pas été revue{{ 's' if n_perimes != 1 }} depuis plus de 48&nbsp;h&nbsp;: le prix affiché
+   est le dernier connu, pas forcément celui d'aujourd'hui.</p>
+{% endif %}
+<table class="grille">
+  <thead>
+    <tr><th>Boutique</th><th>Prix</th><th>Dispo</th><th>Prix vu le</th><th>Annonce vue le</th><th>Liens</th></tr>
+  </thead>
+  <tbody>
+  {% for m in membres %}
+    <tr>
+      <td data-label="Boutique">{{ m.site }}</td>
+      <td data-label="Prix" class="prix">{{ m|prix }}</td>
+      <td data-label="Dispo">
+        <span class="dispo dispo-{{ m.availability or 'unknown' }}">{{ m.availability|dispo }}</span>
+      </td>
+      {# Two different dates on purpose: the observation is a change-point (the
+         price has been this since then), while last_seen_at says the shop was
+         still serving the listing at that moment. #}
+      <td data-label="Prix vu le">{{ m.observed_at|jour }}</td>
+      <td data-label="Annonce vue le">
+        {{ m.last_seen_at|jour }}
+        {% if is_stale(m.last_seen_at, now) %}<span class="perime" title="Pas revue depuis plus de 48 h">périmée</span>{% endif %}
+      </td>
+      <td data-label="Liens">
+        <a href="/produit/{{ m.id }}">détail</a> ·
+        <a href="{{ m.url }}" rel="noreferrer nofollow" target="_blank">boutique ↗</a>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2>Évolution des prix</h2>
+<p class="note">Une marche par changement de prix relevé, en euros. Les paliers sont
+   la réalité&nbsp;: un prix reste le même jusqu'au relevé suivant.</p>
+<div class="graphe"><canvas id="historique"></canvas></div>
+<p class="vide" id="graphe-vide" hidden>Pas encore assez de relevés pour tracer une courbe.</p>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/chart.umd.js"></script>
+<script>
+(function () {
+  var canvas = document.getElementById('historique');
+  var vide = document.getElementById('graphe-vide');
+  // Deterministic per-series colours: the same shop keeps the same colour every
+  // time the page is loaded, which is what makes two visits comparable.
+  function couleur(nom, i) {
+    var h = 0;
+    for (var k = 0; k < nom.length; k++) { h = (h * 31 + nom.charCodeAt(k)) % 360; }
+    return 'hsl(' + ((h + i * 47) % 360) + ' 62% 45%)';
+  }
+  fetch('/api/p/{{ produit.id }}/historique.json')
+    .then(function (r) { return r.json(); })
+    .then(function (data) {
+      var series = (data.series || []).filter(function (s) { return s.points.length; });
+      if (!series.length) { canvas.hidden = true; vide.hidden = false; return; }
+      new Chart(canvas, {
+        type: 'line',
+        data: {
+          datasets: series.map(function (s, i) {
+            return {
+              label: s.site,
+              // 'after': the price holds from the observation until the next
+              // one. Anything smoother draws a drift that never happened.
+              stepped: 'after',
+              borderColor: couleur(s.site, i),
+              backgroundColor: couleur(s.site, i),
+              borderWidth: 2,
+              pointRadius: 2,
+              data: s.points.map(function (p) {
+                return { x: Date.parse(p.x), y: p.y };
+              })
+            };
+          })
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'nearest', intersect: false },
+          scales: {
+            // A linear scale over epoch milliseconds, not Chart.js's 'time'
+            // scale: that one needs a separate date-adapter bundle, and this
+            // page must stay two vendored files. Ticks are formatted by hand.
+            x: {
+              type: 'linear',
+              ticks: {
+                maxRotation: 0,
+                callback: function (v) {
+                  return new Date(v).toLocaleDateString('fr-FR',
+                    { day: '2-digit', month: '2-digit' });
+                }
+              }
+            },
+            y: { ticks: { callback: function (v) { return v + ' €'; } } }
+          },
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 12 } },
+            tooltip: {
+              callbacks: {
+                title: function (items) {
+                  return new Date(items[0].parsed.x).toLocaleString('fr-FR');
+                },
+                label: function (item) {
+                  return item.dataset.label + ' : ' +
+                    item.parsed.y.toFixed(2).replace('.', ',') + ' €';
+                }
+              }
+            }
+          }
+        }
+      });
+    })
+    .catch(function () { canvas.hidden = true; vide.hidden = false; });
+})();
+</script>
+{% endblock %}

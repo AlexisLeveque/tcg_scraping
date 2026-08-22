@@ -1,0 +1,100 @@
+{# The only thing HTMX swaps. Rendered inline on a full page load too, from the
+   same context, so a browser with JavaScript off sees exactly the same table. #}
+{% if fragment %}
+  {# The board-toggle link sits in the filter form, outside the swapped region,
+     so a filter change would leave it pointing at the filters the page was
+     loaded with. Re-sent out-of-band, it follows them. Only in the fragment:
+     on a full page load produits.html renders the real one. #}
+  <a id="bascule" class="bascule" href="{{ lien_bascule }}" hx-swap-oob="true">
+    {% if non_classes %}← Produits groupés{% else %}Produits non classés →{% endif %}
+  </a>
+{% endif %}
+<p class="compte">
+  {{ total }} {% if non_classes %}annonce{{ 's' if total != 1 }} non classée{{ 's' if total != 1 }}
+  {% else %}produit{{ 's' if total != 1 }}{% endif %}
+  {% if pages > 1 %}— page {{ page }}/{{ pages }}{% endif %}
+</p>
+
+{% if not rows %}
+  <p class="vide">Aucun résultat. Élargissez les filtres&nbsp;: la base ne contient
+     que ce que les boutiques suivies ont réellement affiché.</p>
+{% elif non_classes %}
+<table class="grille">
+  <thead>
+    <tr><th>Annonce</th><th>Boutique</th><th>Classement</th><th>Prix</th><th>Dispo</th><th>Vue</th></tr>
+  </thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      <td data-label="Annonce">
+        <a href="/produit/{{ row.id }}">{{ row.name }}</a>
+      </td>
+      <td data-label="Boutique">{{ row.site }}</td>
+      <td data-label="Classement">
+        <span class="tag">{{ row.game|jeu }}</span>
+        {% if row.set_code_eff %}<span class="tag">{{ row.set_code_eff }}</span>{% endif %}
+        {% if row.type_eff %}<span class="tag">{{ row.type_eff|typ }}</span>{% endif %}
+        <span class="tag {% if row.langue_confiance == 'low' %}tag-faible{% endif %}"
+              {% if row.langue_confiance == 'low' %}title="Langue supposée : aucune étiquette dans le titre"{% endif %}>
+          {{ row.langue_eff|langue }}{% if row.langue_confiance == 'low' %}&nbsp;?{% endif %}
+        </span>
+        {% if row.is_lot %}<span class="tag">lot</span>{% endif %}
+      </td>
+      <td data-label="Prix" class="prix">{{ row|prix }}</td>
+      <td data-label="Dispo">
+        <span class="dispo dispo-{{ row.availability or 'unknown' }}">{{ row.availability|dispo }}</span>
+      </td>
+      <td data-label="Vue">
+        {{ row.last_seen_at|jour }}
+        {% if is_stale(row.last_seen_at, now) %}<span class="perime" title="Pas revue depuis plus de 48 h">périmée</span>{% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<table class="grille">
+  <thead>
+    <tr>
+      <th>Produit</th><th>Boutiques</th>
+      <th>Prix mini</th><th>Plus bas</th><th>Dernière vue</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      <td data-label="Produit">
+        <a href="/p/{{ row.id }}">{{ nom_produit(row) }}</a>
+        {% set nom = set_name(row.game, row.set_code, row.language) %}
+        {% if nom %}<span class="sous">{{ nom }}</span>{% endif %}
+      </td>
+      <td data-label="Boutiques">
+        {{ row.n_sites }}
+        {% if row.n_dispo %}<span class="badge-ok">{{ row.n_dispo }} achetable{{ 's' if row.n_dispo != 1 }}</span>
+        {% else %}<span class="badge-non">rien d'achetable</span>{% endif %}
+      </td>
+      <td data-label="Prix mini" class="prix">{{ row.prix_min|eur }}</td>
+      <td data-label="Plus bas" class="prix">{{ row.plus_bas|eur }}</td>
+      <td data-label="Dernière vue">
+        {{ row.last_seen_at|jour }}
+        {% if is_stale(row.last_seen_at, now) %}<span class="perime" title="Aucune boutique revue depuis plus de 48 h">périmé</span>{% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+{% if pages > 1 %}
+<nav class="pager">
+  {% if page > 1 %}
+    <a hx-get="/?{{ qs(page - 1) }}" hx-target="#liste" hx-push-url="true"
+       href="/?{{ qs(page - 1) }}">← Précédent</a>
+  {% endif %}
+  <span>page {{ page }} / {{ pages }}</span>
+  {% if page < pages %}
+    <a hx-get="/?{{ qs(page + 1) }}" hx-target="#liste" hx-push-url="true"
+       href="/?{{ qs(page + 1) }}">Suivant →</a>
+  {% endif %}
+</nav>
+{% endif %}

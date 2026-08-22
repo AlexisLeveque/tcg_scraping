@@ -1,0 +1,740 @@
+"""The FastAPI application: four pages, one JSON endpoint, no writes.
+
+``create_app(config)`` takes the configuration as an **argument** rather than
+importing ``config`` at module scope. That is the same rule
+:mod:`scraper.classify` and :mod:`scraper.deals` follow, and it is what lets
+``tests/test_web.py`` point a whole application at a three-row ``tmp_path``
+database with a ``SimpleNamespace`` — no network, no secrets, no live state
+directory. It is also the seam Phase 6's fly.io deployment needs, where the
+database path comes from an environment variable rather than from ``STATE_DIR``.
+
+There is **no authentication**, on purpose: the app is LAN/VPN-only today, and
+the plan puts the auth seam in Phase 5's ``web/auth.py`` next to the first
+route that can actually change something. Everything here is a read.
+
+The **clock is injected** for the same reason the configuration is
+(``create_app(config, clock=...)``): "is this listing stale?" is a comparison
+against *now*, and a page that reads the wall clock while its test fixture is
+dated to a fixed day is a test that goes red on its own once enough real time
+passes. One clock per request, read once and threaded into the templates.
+"""
+
+from __future__ import annotations
+
+import html
+import logging
+import math
+import sqlite3
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from fastapi import FastAPI, Query, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+
+from scraper import classify, history
+
+from . import db, queries
+
+logger = logging.getLogger(__name__)
+
+PACKAGE_DIR = Path(__file__).parent
+
+#: A listing the fleet has not actually been served in this long is flagged.
+#: 48 hours and not 6: the fleet runs every 5 minutes, but a site under a
+#: cadence band (``philibert`` is weekday-daytime only) legitimately goes
+#: quiet all weekend, and badging that as stale would cry wolf every Saturday.
+STALE_AFTER = timedelta(hours=48)
+
+GAME_LABELS = {"pokemon": "Pokémon", "one_piece": "One Piece", "other": "Autre"}
+
+TYPE_LABELS = {
+    "upc": "UPC",
+    "case": "carton",
+    "etb": "coffret dresseur d'élite",
+    "display": "display",
+    "half_display": "demi-display",
+    "booster_box": "boîte de boosters",
+    "duopack": "duopack",
+    "tripack": "tripack",
+    "booster_bundle": "bundle",
+    "coffret": "coffret",
+    "tin": "tin",
+    "blister": "blister",
+    "deck": "deck",
+    "booster": "booster",
+    "single": "carte à l'unité",
+    "accessory": "accessoire",
+    "other": "autre",
+}
+
+LANGUAGE_LABELS = {
+    "fr": "français", "en": "anglais", "jp": "japonais",
+    "kr": "coréen", "cn": "chinois",
+}
+
+#: SQLite stores integers on 64 bits, FastAPI's ``int`` converter is
+#: arbitrary-precision, and binding a wider value raises ``OverflowError``
+#: rather than simply matching nothing. Ids outside the range are not "not
+#: found by accident" — they cannot name a row at all.
+SQLITE_INT_MAX = 2**63 - 1
+SQLITE_INT_MIN = -(2**63)
+
+#: Everything under here is a machine endpoint and answers in JSON, error
+#: bodies included. ``docs/web.md`` documents
+#: ``GET /api/p/{id}/historique.json`` as a public route, so a consumer calling
+#: ``.json()`` on it must never be handed the site's 404 page instead: the
+#: route itself already answers ``{"erreur": "introuvable"}`` for an id it
+#: cannot find, and an app-wide handler that rendered HTML for the *same*
+#: mistake spelled differently (``/api/p/abc/…``) made the endpoint's content
+#: type depend on which kind of wrong the id was.
+API_PREFIX = "/api/"
+
+#: Filters that mean something on one board and nothing on the other. The two
+#: vocabularies are disjoint by construction — ``coffret``/``single``/
+#: ``accessory``/``other`` are the very types that keep a listing *out* of
+#: ``canonical_products`` (see :data:`scraper.history._UNGROUPABLE_TYPES`) — so
+#: carrying them across the toggle would land the reader on an empty board.
+#: ``game``, ``site``, ``dispo``, the price band and the search text are asked
+#: of both populations in the same words, so they travel.
+BOARD_SPECIFIC_FILTERS = ("set", "type", "langue")
+
+
+def _wants_json(request: Request) -> bool:
+    """True for the machine endpoints, which must answer JSON even when wrong."""
+    return request.url.path.startswith(API_PREFIX)
+
+
+def _is_storable_id(value) -> bool:
+    """True when ``value`` can be bound to a SQLite INTEGER column at all."""
+    return SQLITE_INT_MIN <= value <= SQLITE_INT_MAX
+
+
+# --- formatting helpers (also the Jinja filters) -----------------------------
+
+
+def format_eur(value) -> str:
+    """``52.9`` → ``"52,90 €"``. French decimal comma, narrow no-break space."""
+    if value is None:
+        return "—"
+    return f"{value:,.2f}".replace(",", " ").replace(".", ",") + " €"
+
+
+def format_price(row) -> str:
+    """The price of one observation, original currency first.
+
+    ``price_eur`` is what everything is *ranked* on, but the number a shop asks
+    you for is ``price_amount price_currency``, so that is what leads. A
+    non-EUR price gets the conversion appended ("49.90 CHF ≈ 52,90 €") — the
+    approximation sign is honest, the rate is the ECB reference rate of the day
+    the observation was recorded, not today's.
+
+    A row with an unparseable price still has its ``price_raw``, and showing
+    that beats showing "—": the shop did display *something*.
+    """
+    amount = _get(row, "prix")
+    currency = (_get(row, "devise") or "").upper()
+    eur = _get(row, "prix_eur")
+    if amount is None:
+        return _get(row, "price_raw") or "—"
+    if currency in ("EUR", ""):
+        return format_eur(amount)
+    base = f"{amount:,.2f}".replace(",", " ") + f" {currency}"
+    if eur is None:
+        return base
+    return f"{base} ≈ {format_eur(eur)}"
+
+
+def _get(row, key, default=None):
+    try:
+        value = row[key]
+    except (IndexError, KeyError, TypeError):
+        return default
+    return default if value is None else value
+
+
+def parse_dt(value):
+    """Parse one of our ISO-8601 timestamps, tolerating anything else.
+
+    Every timestamp the recorder writes is aware UTC, but the backfill read
+    naive local ``last_run`` values out of the state files, and a page must not
+    500 because one row from 2026-07 is shaped differently.
+    """
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed
+
+
+def format_date(value) -> str:
+    parsed = parse_dt(value)
+    return parsed.strftime("%d/%m/%Y %H:%M") if parsed else "—"
+
+
+def format_day(value) -> str:
+    parsed = parse_dt(value)
+    return parsed.strftime("%d/%m/%Y") if parsed else "—"
+
+
+def is_stale(value, now) -> bool:
+    """True when the fleet has not been served this listing in 48h.
+
+    Keyed on ``last_seen_at`` and never on ``observed_at``: observations are
+    change-points, so a price that has not moved in a week is a *stable* price,
+    not a missing one. Conflating the two would badge the whole catalogue.
+
+    ``now`` is **required**, including from the templates, which is the whole
+    point: with a default it silently falls back to the wall clock, and then a
+    fixture stamped "today" starts growing a "périmée" badge two days after the
+    test was written. A missing argument is a ``TypeError`` at render time
+    instead — loud, and caught by the first test that renders the page.
+    """
+    parsed = parse_dt(value)
+    if parsed is None:
+        return False
+    return now - parsed > STALE_AFTER
+
+
+def availability_label(value) -> str:
+    return queries.AVAILABILITY_LABELS.get(value or "", "inconnu")
+
+
+def game_label(value) -> str:
+    return GAME_LABELS.get(value or "", value or "—")
+
+
+def type_label(value) -> str:
+    return TYPE_LABELS.get(value or "", value or "—")
+
+
+def language_label(value) -> str:
+    return LANGUAGE_LABELS.get(value or "", (value or "—").upper())
+
+
+def product_label(row) -> str:
+    """A canonical group's name, in French.
+
+    ``canonical_products.display_name`` is built by
+    :func:`scraper.history.canonical_display_name` out of the identity key, so
+    it reads "Pokémon ME05 booster_box [FR]" — the enum slug, not a word anyone
+    says. It is the right thing to *store* (stable, derived from the key alone,
+    and what Phase 5's merge screen will match on), so it is left alone and
+    translated here instead.
+
+    The search box still matches ``display_name``: a search is a search for a
+    set code far more often than for the French word for a type, and one of the
+    two has to be the indexed text.
+    """
+    return (
+        f"{game_label(_get(row, 'game'))} {_get(row, 'set_code') or ''} "
+        f"{type_label(_get(row, 'product_type'))} "
+        f"[{(_get(row, 'language') or '').upper()}]"
+    )
+
+
+# --- request parsing ---------------------------------------------------------
+
+
+def _float_or_none(value):
+    if value is None or value == "":
+        return None
+    try:
+        return float(str(value).replace(",", "."))
+    except ValueError:
+        return None
+
+
+def _slug(value) -> str:
+    """A stored slug as the database holds it: trimmed, lower-case."""
+    return (value or "").strip().lower()
+
+
+def _read_filters(request: Request) -> dict:
+    """Pull the filter set out of the query string, dropping empties.
+
+    Everything is validated against a whitelist or coerced to a float; nothing
+    from here is ever interpolated into SQL (see :mod:`web.queries`).
+    """
+    params = request.query_params
+    dispo = params.get("dispo") or ""
+    # Every one of these is compared against a stored enum-ish slug, all of them
+    # lower-case except the set code, which is stored upper-case. Normalising
+    # only ``set`` meant ``?type=DISPLAY`` matched nothing while ``?set=me05``
+    # worked — a difference no one typing a URL by hand can be expected to know.
+    return {
+        "game": _slug(params.get("game")),
+        "set": (params.get("set") or "").strip().upper(),
+        "type": _slug(params.get("type")),
+        "langue": _slug(params.get("langue")),
+        "site": _slug(params.get("site")),
+        "dispo": dispo if dispo in queries.DISPO_FILTERS else "",
+        "q": (params.get("q") or "").strip(),
+        "prix_min": _float_or_none(params.get("prix_min")),
+        "prix_max": _float_or_none(params.get("prix_max")),
+    }
+
+
+def _querystring(filters, sort, *, non_classes, page=None) -> str:
+    """Rebuild the query string, so pager links keep the current view."""
+    from urllib.parse import urlencode
+
+    pairs = [(k, v) for k, v in filters.items() if v not in (None, "")]
+    if sort:
+        pairs.append(("tri", sort))
+    if non_classes:
+        pairs.append(("non_classes", "1"))
+    if page and page > 1:
+        pairs.append(("page", page))
+    return urlencode(pairs)
+
+
+def _board_toggle_url(filters, *, non_classes: bool) -> str:
+    """The link to the other board, carrying the filters that mean the same there.
+
+    Reuses :func:`_querystring` rather than growing a second builder — the two
+    would drift, and the pager's links and this one describe the same view.
+    """
+    kept = {
+        key: value
+        for key, value in filters.items()
+        if key not in BOARD_SPECIFIC_FILTERS
+    }
+    query = _querystring(kept, "", non_classes=non_classes)
+    return f"/?{query}" if query else "/"
+
+
+# --- the app -----------------------------------------------------------------
+
+
+def create_app(config, *, clock=None) -> FastAPI:
+    """Build the application against ``config``.
+
+    ``config`` needs exactly two attributes, both optional-ish:
+    ``HISTORY_DB_PATH`` (or a ``STATE_DIR`` to derive it from, which is how the
+    real ``config.py`` is shaped — the filename is a constant in
+    :mod:`scraper.history`, never a second setting) and ``SETS_REGISTRY_PATH``
+    for the human set names.
+
+    ``clock`` returns the aware UTC "now" every staleness comparison is made
+    against. It exists so a test can date its fixture to a fixed day and get the
+    same page forever.
+    """
+    database = _database_path(config)
+    registry = _load_registry(config)
+    clock = clock or (lambda: datetime.now(timezone.utc))
+
+    app = FastAPI(title="Prix TCG", docs_url=None, redoc_url=None)
+    app.state.db_path = database
+    app.state.registry = registry
+
+    app.mount(
+        "/static", StaticFiles(directory=PACKAGE_DIR / "static"), name="static"
+    )
+    templates = Jinja2Templates(directory=str(PACKAGE_DIR / "templates"))
+    templates.env.filters.update(
+        eur=format_eur,
+        prix=format_price,
+        date=format_date,
+        jour=format_day,
+        dispo=availability_label,
+        jeu=game_label,
+        typ=type_label,
+        langue=language_label,
+    )
+    templates.env.globals.update(
+        # Called as ``is_stale(row.last_seen_at, now)`` — ``now`` comes from the
+        # request context, never from the clock, so one page renders against one
+        # instant and a test can choose which.
+        is_stale=is_stale,
+        set_name=lambda game, code, langue="fr": _set_name(registry, game, code, langue),
+        nom_produit=product_label,
+        DISPO_LABELS=queries.AVAILABILITY_LABELS,
+    )
+    app.state.templates = templates
+
+    @app.exception_handler(RequestValidationError)
+    async def _bad_request(request: Request, exc: RequestValidationError):
+        """A malformed path or query renders the site's own page, not raw JSON.
+
+        ``/produit/abc`` and ``?page=zzz`` are the same kind of mistake as an id
+        that does not exist, and this is an HTML site read on a phone: FastAPI's
+        default 422 body is a JSON dump of the validation error, which is neither
+        French nor navigable. 404, because from the reader's side there is
+        nothing at that address.
+
+        **Except under** :data:`API_PREFIX`, where the reader is a program.
+        ``/api/p/0/historique.json`` already answers ``{"erreur":
+        "introuvable"}``; ``/api/p/abc/historique.json`` is the same mistake and
+        was answering ``text/html``, so whether ``.json()`` parsed depended on
+        which kind of wrong the id was.
+        """
+        logger.debug("requête invalide: %s", exc)
+        if _wants_json(request):
+            return JSONResponse({"erreur": "introuvable"}, status_code=404)
+        return _not_found(request, app, "Adresse ou paramètre invalide.")
+
+    @app.exception_handler(db.DatabaseUnavailable)
+    async def _db_missing(request: Request, exc: db.DatabaseUnavailable):
+        logger.error("history database unavailable: %s", exc)
+        return _unavailable(request, str(exc))
+
+    @app.exception_handler(sqlite3.Error)
+    async def _db_broke_mid_query(request: Request, exc: sqlite3.Error):
+        """The other half of "every way it can fail is a 503".
+
+        :func:`web.db.connect` guards the *open*, first statement included, and
+        that covers a missing file, a file that is not a database, and a state
+        directory the wal-index cannot be written to. It cannot cover a
+        ``sqlite3.Error`` raised later, by a query inside a route: corruption
+        living in a page deeper than ``sqlite_schema`` (the header and the
+        schema read fine, the table scan does not), or a ``SQLITE_BUSY`` that
+        outlives :data:`web.db.BUSY_TIMEOUT_MS` while a checkpoint holds the
+        file. Both used to escape to Starlette as a bare 500 with a traceback.
+
+        Registered app-wide rather than wrapped around every route body: a route
+        added later inherits it, whereas a per-route ``try`` is one more thing
+        to remember. Nothing here retries — the reader's refresh is the retry,
+        and a database this app cannot read is not a thing it can fix.
+        """
+        logger.error("history database failed mid-query: %s", exc, exc_info=True)
+        return _unavailable(request, f"base de données illisible : {exc}")
+
+    def _open():
+        return db.connect(app.state.db_path)
+
+    @app.get("/", response_class=HTMLResponse)
+    def produits(
+        request: Request,
+        page: int = Query(1),
+        tri: str = "",
+        non_classes: str = "",
+    ):
+        """The list. Groups by default; the raw singletons behind a toggle."""
+        filters = _read_filters(request)
+        show_singletons = non_classes in ("1", "true", "on")
+        # HTMX asks for the table alone. Decided once, up front, because it
+        # governs more than which template renders: the dropdowns are part of
+        # the page around the table and the fragment throws them away.
+        fragment = bool(request.headers.get("HX-Request"))
+        # Clamped here *and* in the query, from the same arithmetic: a page
+        # number past the end must show the last page's rows, not an empty table
+        # under a header claiming 754 products. ``page=0`` and ``page=-1`` are
+        # the same question asked from the other side.
+        page = max(1, page)
+        conn = _open()
+        try:
+            if show_singletons:
+                sort = tri if tri in queries.LISTING_SORTS else queries.DEFAULT_LISTING_SORT
+                rows, total = queries.list_singletons(conn, filters, sort, page)
+                rows = [_decorate_listing(row) for row in rows]
+            else:
+                sort = (
+                    tri if tri in queries.CANONICAL_SORTS
+                    else queries.DEFAULT_CANONICAL_SORT
+                )
+                rows, total = queries.list_canonicals(conn, filters, sort, page)
+            # Only the full page has a form to fill. ``filter_options`` runs
+            # five ``SELECT DISTINCT`` sweeps — 28.7 ms of a 63 ms request on
+            # the live database — and ``_liste.html`` never reads the result,
+            # so the fragment paid for it and dropped it. The search box fires
+            # on ``keyup changed delay:400ms``, which means once per pause in
+            # typing.
+            options = None if fragment else queries.filter_options(
+                conn, singletons=show_singletons
+            )
+        finally:
+            conn.close()
+
+        pages = max(1, math.ceil(total / queries.PER_PAGE))
+        context = {
+            "request": request,
+            "now": clock(),
+            "rows": rows,
+            "total": total,
+            "page": min(page, pages),
+            "pages": pages,
+            "filters": filters,
+            "options": options,
+            "sort": sort,
+            "non_classes": show_singletons,
+            "sorts": (
+                queries.LISTING_SORTS if show_singletons else queries.CANONICAL_SORTS
+            ),
+            # "Prix mini actuel" is the cheapest orderable shop of a *group*; on
+            # the singleton board the column is one listing's own price, so the
+            # label is the board's, not the app's.
+            "SORT_LABELS": (
+                queries.LISTING_SORT_LABELS if show_singletons
+                else queries.CANONICAL_SORT_LABELS
+            ),
+            "qs": lambda p=None: _querystring(
+                filters, sort, non_classes=show_singletons, page=p
+            ),
+            # The other board, still answering the question the reader asked.
+            # A bare ``href="/"`` threw the filters away, so "produits non
+            # classés" from ``?site=ultrajeux&dispo=disponible&q=nuit`` landed
+            # on all 7,747 ungrouped rows. Only the board-specific keys are
+            # dropped (:data:`BOARD_SPECIFIC_FILTERS`), and the sort with them:
+            # ``plus_bas`` does not exist on the singleton board and ``prix``
+            # means a different column there.
+            "lien_bascule": _board_toggle_url(filters, non_classes=not show_singletons),
+            "fragment": fragment,
+        }
+        # A normal navigation (or a bookmark, or a browser with JS off) gets the
+        # whole page from the same handler and the same context, so the two can
+        # never disagree.
+        template = "_liste.html" if fragment else "produits.html"
+        return app.state.templates.TemplateResponse(request, template, context)
+
+    @app.get("/p/{canonical_id}", response_class=HTMLResponse)
+    def produit(request: Request, canonical_id: int):
+        """One canonical product: who sells it, for how much, and how that moved."""
+        if not _is_storable_id(canonical_id):
+            return _not_found(request, app, "Produit introuvable.")
+        conn = _open()
+        try:
+            head = queries.canonical_head(conn, canonical_id)
+            if head is None:
+                return _not_found(request, app, "Produit introuvable.")
+            if head != canonical_id:
+                # A merged-away id resolves to its keeper and we *redirect*
+                # rather than render, so the URL in the address bar is the one
+                # that will still be right tomorrow. 302, not 301: a merge is
+                # reversible by design (clear merged_into and the locks), and a
+                # browser that cached a 301 forever would outlive the undo.
+                return RedirectResponse(f"/p/{head}", status_code=302)
+            group = queries.canonical(conn, head)
+            members = queries.canonical_members(conn, head)
+            lowest = queries.canonical_lowest_ever(conn, head)
+        finally:
+            conn.close()
+
+        now = clock()
+        return app.state.templates.TemplateResponse(
+            request,
+            "produit.html",
+            {
+                "request": request,
+                "now": now,
+                "produit": group,
+                "membres": members,
+                "plus_bas": lowest,
+                "n_sites": len({row["site"] for row in members}),
+                "n_perimes": sum(
+                    1 for row in members if is_stale(row["last_seen_at"], now)
+                ),
+                "set_nom": _set_name(
+                    registry, group["game"], group["set_code"], group["language"]
+                ),
+            },
+        )
+
+    @app.get("/api/p/{canonical_id}/historique.json")
+    def historique(canonical_id: int):
+        """The chart payload: one step-line series per listing.
+
+        A step line, not a smooth one, because the underlying rows are
+        **change-points**: the price was 209,90 € from the moment it was
+        recorded until the moment the next row says otherwise. Joining two
+        change-points with a slope draws a price drift that never happened.
+
+        Each series ends with a synthetic point at the listing's
+        ``last_seen_at``, carrying the last known price — that is what extends
+        the step to "still true when we last looked". It is deliberately not
+        wall-clock ``now``: a listing that vanished from its shop three days ago
+        should stop three days ago, not be drawn as if it were still on sale.
+        """
+        if not _is_storable_id(canonical_id):
+            return JSONResponse({"erreur": "introuvable"}, status_code=404)
+        conn = _open()
+        try:
+            head = queries.canonical_head(conn, canonical_id)
+            if head is None:
+                return JSONResponse({"erreur": "introuvable"}, status_code=404)
+            group = queries.canonical(conn, head)
+            rows = queries.canonical_history(conn, head)
+        finally:
+            conn.close()
+
+        series: dict[int, dict] = {}
+        for row in rows:
+            entry = series.setdefault(
+                row["product_id"],
+                {
+                    "produit_id": row["product_id"],
+                    "site": row["site"],
+                    "derniere_vue": row["last_seen_at"],
+                    "points": [],
+                },
+            )
+            entry["points"].append(
+                {
+                    "x": row["observed_at"],
+                    "y": round(row["prix_eur"], 2),
+                    "devise": row["devise"],
+                    "montant": row["prix"],
+                    "dispo": row["availability"],
+                }
+            )
+        for entry in series.values():
+            last = entry["points"][-1]
+            seen = parse_dt(entry["derniere_vue"])
+            observed = parse_dt(last["x"])
+            if seen and observed and seen > observed:
+                entry["points"].append({**last, "x": entry["derniere_vue"], "actuel": True})
+
+        return JSONResponse(
+            {
+                "id": head,
+                "nom": group["display_name"] if group else "",
+                "devise": "EUR",
+                "series": sorted(series.values(), key=lambda e: e["site"]),
+            }
+        )
+
+    @app.get("/produit/{product_id}", response_class=HTMLResponse)
+    def annonce(request: Request, product_id: int):
+        """One raw listing — the page that has no prerequisites.
+
+        Reachable for every row in ``products``, grouped or not, classified or
+        not. That is the point: two thirds of the catalogue is ungrouped today,
+        and a site where those rows have no URL is a site that hides most of
+        what the fleet knows.
+        """
+        if not _is_storable_id(product_id):
+            return _not_found(request, app, "Annonce introuvable.")
+        conn = _open()
+        try:
+            row = queries.listing(conn, product_id)
+            if row is None:
+                return _not_found(request, app, "Annonce introuvable.")
+            observations = queries.listing_history(conn, product_id)
+            head = queries.canonical_head(conn, row["canonical_id"])
+        finally:
+            conn.close()
+
+        return app.state.templates.TemplateResponse(
+            request,
+            "annonce.html",
+            {
+                "request": request,
+                "now": clock(),
+                "annonce": _decorate_listing(row),
+                "observations": list(reversed(observations)),
+                "canonical_id": head,
+            },
+        )
+
+    return app
+
+
+def _unavailable(request: Request, message: str):
+    """The 503 page — or its JSON equivalent under :data:`API_PREFIX`.
+
+    One body for both ways the database can be unreadable (it would not open,
+    or a query on it blew up mid-request), so a reader cannot tell the two
+    apart and does not need to.
+    """
+    if _wants_json(request):
+        return JSONResponse(
+            {"erreur": "base de données indisponible", "detail": message},
+            status_code=503,
+        )
+    return HTMLResponse(
+        "<h1>Base de données indisponible</h1>"
+        f"<p>{html.escape(message)}</p>"
+        "<p>Le site est en lecture seule&nbsp;: il ne peut pas la créer.</p>",
+        status_code=503,
+    )
+
+
+def _not_found(request: Request, app, message: str) -> HTMLResponse:
+    return app.state.templates.TemplateResponse(
+        request, "introuvable.html", {"request": request, "message": message},
+        status_code=404,
+    )
+
+
+def _decorate_listing(row) -> dict:
+    """A ``products`` row plus its resolved classification, as a dict.
+
+    Resolution goes through :func:`scraper.history.effective` — the one place
+    overrides are applied and the "French unless the title says otherwise"
+    default lives. Reading ``products.set_code`` and showing it as the truth
+    would display the classifier's guess over a human's correction, which is the
+    exact failure Phase 5 exists to prevent.
+    """
+    data = dict(row)
+    resolved = history.effective(row)
+    data["set_code_eff"] = resolved.set_code
+    data["type_eff"] = resolved.product_type
+    data["langue_eff"] = resolved.language
+    data["langue_confiance"] = resolved.language_confidence
+    return data
+
+
+def _database_path(config) -> Path:
+    """Where the history database is, following the project's own convention.
+
+    ``config.py`` deliberately does not hold a ``HISTORY_DB_PATH``: the filename
+    is a constant in :mod:`scraper.history` and the path is derived from
+    ``STATE_DIR`` at call time, so a test that redirects ``STATE_DIR`` moves the
+    database with it. An explicit ``HISTORY_DB_PATH`` is still honoured — that is
+    what a fly.io volume will set.
+    """
+    explicit = getattr(config, "HISTORY_DB_PATH", None)
+    if explicit:
+        return Path(explicit)
+    state_dir = getattr(config, "STATE_DIR", None)
+    if state_dir:
+        return history.db_path(state_dir)
+    raise RuntimeError("config needs HISTORY_DB_PATH or STATE_DIR")
+
+
+def _load_registry(config):
+    """The set registry, for human set names. Absent is fine, not fatal.
+
+    A missing or broken ``data/sets.json`` costs the site the pretty name next
+    to "ME05" and nothing else — the codes, the prices and the grouping are all
+    in the database already. Refusing to start over it would be a worse trade.
+    """
+    path = getattr(config, "SETS_REGISTRY_PATH", None)
+    if not path or not Path(path).exists():
+        return None
+    try:
+        return classify.load_registry(path)
+    except Exception:
+        logger.exception("registre des sets illisible: %s", path)
+        return None
+
+
+def _set_name(registry, game, set_code, language="fr") -> str | None:
+    """The human name of a set ("ME05" → "Nuit noire"), if the registry knows it.
+
+    Read out of ``SetIndex.entries`` — the half of the index built for exactly
+    this and never consulted by the matcher. The names there are stored
+    **pre-normalised** (lowercased, accents stripped) because that is the form
+    :func:`scraper.classify.extract_set` matches against, so what comes back is
+    "l'heure de la bataille decisive" and not "L'Heure de la Bataille Décisive".
+    Capitalised here rather than fixed in the registry: adding a second,
+    display-only copy of every name is Phase 6's registry-editor problem, and a
+    de-accented subtitle beside a correct code costs nothing today.
+    """
+    if registry is None or not set_code:
+        return None
+    entry = registry.entries.get((str(game or ""), str(set_code)))
+    if not entry:
+        return None
+    names = entry.get("names") or {}
+    for key in (language, "fr", "en"):
+        found = names.get(key)
+        if found:
+            return found[0][:1].upper() + found[0][1:]
+    return None

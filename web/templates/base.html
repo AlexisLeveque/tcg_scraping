@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Prix TCG{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="icon" href="data:,">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">Prix TCG</a>
+    <nav>
+      <a href="/">Produits</a>
+      <a href="/?non_classes=1">Non classés</a>
+    </nav>
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+  <footer>
+    <p>Historique de prix des boutiques suivies. Lecture seule&nbsp;;
+       les prix sont comparés en euros au taux BCE du jour de l'observation.</p>
+  </footer>
+  <script src="/static/htmx.min.js" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

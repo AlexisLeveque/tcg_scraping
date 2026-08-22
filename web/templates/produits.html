@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}{% if non_classes %}Produits non classés{% else %}Produits{% endif %} — Prix TCG{% endblock %}
+
+{% block content %}
+<h1>{% if non_classes %}Produits non classés{% else %}Produits{% endif %}</h1>
+<p class="lede">
+  {% if non_classes %}
+    Annonces qu'aucun groupe ne couvre encore&nbsp;: le code d'extension, le type
+    ou la langue manque, ou c'est un lot. Elles sont listées ici pour que rien ne
+    soit invisible en attendant la relecture manuelle.
+  {% else %}
+    Un produit&nbsp;= un jeu, une extension, un type et une langue. Les prix de
+    toutes les boutiques qui le vendent sont regroupés dessus.
+  {% endif %}
+</p>
+
+<form class="filtres" id="filtres"
+      hx-get="/" hx-target="#liste" hx-swap="innerHTML"
+      hx-trigger="change, submit, keyup changed delay:400ms from:#q"
+      hx-push-url="true" hx-indicator="#chargement">
+  {% if non_classes %}<input type="hidden" name="non_classes" value="1">{% endif %}
+  <input type="search" id="q" name="q" placeholder="Rechercher…"
+         value="{{ filters.q }}" aria-label="Rechercher">
+  <select name="game" aria-label="Jeu">
+    <option value="">Tous les jeux</option>
+    {% for g in options.games %}
+      <option value="{{ g }}" {% if filters.game == g %}selected{% endif %}>{{ g|jeu }}</option>
+    {% endfor %}
+  </select>
+  <select name="set" aria-label="Extension">
+    <option value="">Toutes les extensions</option>
+    {% for s in options.sets %}
+      <option value="{{ s }}" {% if filters.set == s %}selected{% endif %}>{{ s }}</option>
+    {% endfor %}
+  </select>
+  <select name="type" aria-label="Type">
+    <option value="">Tous les types</option>
+    {% for t in options.types %}
+      <option value="{{ t }}" {% if filters.type == t %}selected{% endif %}>{{ t|typ }}</option>
+    {% endfor %}
+  </select>
+  <select name="langue" aria-label="Langue">
+    <option value="">Toutes les langues</option>
+    {% for l in options.languages %}
+      <option value="{{ l }}" {% if filters.langue == l %}selected{% endif %}>{{ l|langue }}</option>
+    {% endfor %}
+  </select>
+  <select name="site" aria-label="Boutique">
+    <option value="">Toutes les boutiques</option>
+    {% for s in options.sites %}
+      <option value="{{ s }}" {% if filters.site == s %}selected{% endif %}>{{ s }}</option>
+    {% endfor %}
+  </select>
+  <select name="dispo" aria-label="Disponibilité">
+    <option value="">Toutes dispos</option>
+    <option value="disponible" {% if filters.dispo == 'disponible' %}selected{% endif %}>Achetable</option>
+    <option value="preorder" {% if filters.dispo == 'preorder' %}selected{% endif %}>Précommande</option>
+    <option value="in_stock" {% if filters.dispo == 'in_stock' %}selected{% endif %}>En stock</option>
+    <option value="out_of_stock" {% if filters.dispo == 'out_of_stock' %}selected{% endif %}>Rupture</option>
+    <option value="coming_soon" {% if filters.dispo == 'coming_soon' %}selected{% endif %}>Bientôt disponible</option>
+    {# "inconnu" is an availability the scraper could not parse — 17 observations
+       on the live box — and is exactly the bucket worth being able to list. #}
+    <option value="unknown" {% if filters.dispo == 'unknown' %}selected{% endif %}>Inconnu</option>
+  </select>
+  <input type="number" step="0.01" min="0" name="prix_min" placeholder="€ min"
+         value="{{ filters.prix_min if filters.prix_min is not none else '' }}"
+         aria-label="Prix minimum en euros">
+  <input type="number" step="0.01" min="0" name="prix_max" placeholder="€ max"
+         value="{{ filters.prix_max if filters.prix_max is not none else '' }}"
+         aria-label="Prix maximum en euros">
+  <select name="tri" aria-label="Tri">
+    {% for key in sorts %}
+      <option value="{{ key }}" {% if sort == key %}selected{% endif %}>
+        Tri&nbsp;: {{ SORT_LABELS.get(key, key) }}
+      </option>
+    {% endfor %}
+  </select>
+  <noscript><button type="submit">Filtrer</button></noscript>
+  {# The href is rebuilt from the current filters (see ``_board_toggle_url``),
+     so switching boards keeps the question the reader was asking. It lives
+     outside #liste, which HTMX swaps, so _liste.html re-sends it out-of-band
+     after every filter change — otherwise the link would still carry the
+     filters this page happened to be loaded with. #}
+  <a id="bascule" class="bascule" href="{{ lien_bascule }}">
+    {% if non_classes %}← Produits groupés{% else %}Produits non classés →{% endif %}
+  </a>
+  <span id="chargement" class="htmx-indicator">…</span>
+</form>
+
+<div id="liste">
+  {% include "_liste.html" %}
+</div>
+{% endblock %}

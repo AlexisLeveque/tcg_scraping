@@ -1,0 +1,176 @@
+/* Mobile-first, no framework, no build step.
+ *
+ * The site is read from a phone, on a LAN, while standing in front of a
+ * decision ("is 209 € a good price for this display?"). Two consequences run
+ * through the whole sheet: the table collapses into one card per row below
+ * 640px (a 6-column price table is unreadable at 380px and horizontal scroll
+ * loses the row you were reading), and the chart lives in a fixed-height box so
+ * the page does not reflow when Chart.js measures itself.
+ */
+
+:root {
+  --fond: #fbfbfd;
+  --carte: #ffffff;
+  --texte: #1c1d22;
+  --doux: #61636e;
+  --trait: #e2e3ea;
+  --accent: #2d5bd7;
+  --ok: #157a4a;
+  --alerte: #a4471a;
+  --rupture: #8a1d2c;
+  --rayon: 10px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fond: #14151a;
+    --carte: #1c1e25;
+    --texte: #eceef4;
+    --doux: #9a9db0;
+    --trait: #2c2f39;
+    --accent: #7ea2ff;
+    --ok: #4cc38a;
+    --alerte: #e2a25f;
+    --rupture: #f08a9b;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--fond);
+  color: var(--texte);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+main { padding: 1rem; max-width: 1200px; margin: 0 auto; }
+
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+h1 { font-size: 1.4rem; margin: 0 0 .4rem; }
+h2 { font-size: 1.1rem; margin: 1.6rem 0 .6rem; }
+
+.topbar {
+  display: flex; flex-wrap: wrap; gap: 1rem; align-items: baseline;
+  padding: .8rem 1rem; background: var(--carte);
+  border-bottom: 1px solid var(--trait);
+  position: sticky; top: 0; z-index: 5;
+}
+.brand { font-weight: 700; letter-spacing: -.01em; color: var(--texte); }
+.topbar nav { display: flex; gap: 1rem; font-size: .92rem; }
+
+footer { padding: 2rem 1rem; color: var(--doux); font-size: .82rem; }
+
+.lede { color: var(--doux); margin: .2rem 0 1rem; }
+.note { color: var(--doux); font-size: .88rem; margin: .2rem 0 .8rem; }
+.fil { font-size: .9rem; margin: 0 0 .8rem; }
+.compte { color: var(--doux); font-size: .88rem; margin: .6rem 0; }
+.vide { padding: 1.2rem; background: var(--carte); border: 1px dashed var(--trait);
+        border-radius: var(--rayon); color: var(--doux); }
+.sous { display: block; color: var(--doux); font-size: .82rem; }
+
+/* --- filters ------------------------------------------------------------- */
+
+.filtres {
+  display: grid; gap: .5rem;
+  grid-template-columns: 1fr 1fr;
+  padding: .8rem; background: var(--carte);
+  border: 1px solid var(--trait); border-radius: var(--rayon);
+}
+.filtres input, .filtres select, .filtres button {
+  width: 100%; padding: .5rem; font: inherit; font-size: .9rem;
+  border: 1px solid var(--trait); border-radius: 8px;
+  background: var(--fond); color: var(--texte);
+}
+.filtres #q { grid-column: 1 / -1; }
+.filtres .bascule { grid-column: 1 / -1; font-size: .9rem; padding-top: .2rem; }
+.htmx-indicator { opacity: 0; transition: opacity .2s; }
+.htmx-request .htmx-indicator, .htmx-request.htmx-indicator { opacity: 1; }
+
+/* --- tables -------------------------------------------------------------- */
+
+.grille {
+  width: 100%; border-collapse: collapse; margin-top: .6rem;
+  background: var(--carte); border-radius: var(--rayon); overflow: hidden;
+}
+.grille th, .grille td {
+  padding: .55rem .6rem; text-align: left; border-bottom: 1px solid var(--trait);
+  font-size: .92rem; vertical-align: top;
+}
+.grille th { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em;
+             color: var(--doux); font-weight: 600; }
+.grille tbody tr:last-child td { border-bottom: 0; }
+.prix { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }
+
+/* Below 640px every row becomes its own card and each cell carries its column
+   name from data-label, so nothing depends on a header row that is no longer
+   visible. */
+@media (max-width: 640px) {
+  .grille, .grille tbody, .grille tr, .grille td { display: block; width: 100%; }
+  .grille thead { display: none; }
+  .grille { background: transparent; }
+  .grille tr {
+    background: var(--carte); border: 1px solid var(--trait);
+    border-radius: var(--rayon); margin-bottom: .6rem; padding: .3rem .1rem;
+  }
+  .grille td { border-bottom: 0; display: flex; gap: .8rem; justify-content: space-between; }
+  .grille td::before {
+    content: attr(data-label); color: var(--doux); font-size: .78rem;
+    text-transform: uppercase; letter-spacing: .04em; flex: 0 0 auto; padding-top: .15rem;
+  }
+  .grille td:empty, .grille td[data-label=""]::before { display: none; }
+}
+
+@media (min-width: 700px) {
+  .filtres { grid-template-columns: repeat(5, 1fr); align-items: center; }
+  .filtres #q { grid-column: span 2; }
+  .filtres .bascule { grid-column: auto; text-align: right; }
+}
+
+/* --- badges -------------------------------------------------------------- */
+
+.tag {
+  display: inline-block; padding: .12rem .45rem; margin-right: .25rem;
+  border: 1px solid var(--trait); border-radius: 999px;
+  font-size: .76rem; color: var(--doux); background: var(--fond);
+  white-space: nowrap;
+}
+.tag-faible { border-style: dashed; }
+
+.dispo { font-size: .82rem; font-weight: 600; white-space: nowrap; }
+.dispo-in_stock { color: var(--ok); }
+.dispo-preorder { color: var(--accent); }
+.dispo-out_of_stock { color: var(--rupture); }
+.dispo-coming_soon { color: var(--alerte); }
+.dispo-unknown { color: var(--doux); }
+
+.badge-ok { color: var(--ok); font-size: .78rem; white-space: nowrap; }
+.badge-non { color: var(--doux); font-size: .78rem; white-space: nowrap; }
+.perime {
+  display: inline-block; margin-left: .35rem; padding: .05rem .4rem;
+  border-radius: 999px; background: var(--alerte); color: var(--carte);
+  font-size: .7rem; text-transform: uppercase; letter-spacing: .04em;
+}
+
+/* --- boxes & chart ------------------------------------------------------- */
+
+.encadre {
+  padding: .9rem 1rem; background: var(--carte);
+  border: 1px solid var(--trait); border-radius: var(--rayon); margin: 1rem 0;
+}
+.encadre h2 { margin-top: 0; }
+.gros { font-size: 1.7rem; font-weight: 700; margin: .2rem 0;
+        font-variant-numeric: tabular-nums; }
+
+/* Fixed height: Chart.js with maintainAspectRatio:false fills its parent, and
+   a parent that sizes itself from the canvas grows without bound. */
+.graphe { position: relative; height: 320px; padding: .6rem;
+          background: var(--carte); border: 1px solid var(--trait);
+          border-radius: var(--rayon); }
+
+.pager { display: flex; gap: 1rem; align-items: center; justify-content: center;
+         padding: 1rem 0; font-size: .92rem; color: var(--doux); }
+
+code { font-size: .85em; color: var(--doux); }
