@@ -45,6 +45,8 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
+from scraper import history
+
 #: How long a query waits for a lock before giving up. Same value the recorder
 #: uses (:func:`scraper.history.connect`); the only lock a reader can meet in
 #: WAL mode is a checkpoint, which is milliseconds.
@@ -117,4 +119,45 @@ def connect(path) -> sqlite3.Connection:
         if conn is not None:
             conn.close()
         raise DatabaseUnavailable(f"base de données illisible : {exc}") from exc
+    return conn
+
+
+def connect_write(path):
+    """Open ``path`` **read-write**, for the admin screens' one short write.
+
+    Deliberately a second, differently-named function rather than a flag on
+    :func:`connect`: the read path must stay impossible to write through, and a
+    ``connect(path, write=True)`` is one defaulted argument away from turning
+    every page's connection into a writable one.
+
+    This is :func:`scraper.history.connect` — the same opener the fleet uses,
+    with the same WAL/busy-timeout/foreign-key pragmas and the same migration
+    ladder — and that is the point: the writer and the recorder must not have
+    two ideas of what this file is. It returns a
+    :class:`scraper.history.HistoryConnection`, whose ``with`` block closes the
+    connection as well as committing, and which is in **autocommit** mode: the
+    transaction is opened by the ``history`` function being called
+    (``BEGIN IMMEDIATE``), so one POST is one short transaction taken at the
+    moment of the write, never a lock held open across a template render.
+
+    The existence check is not redundant with :func:`connect`'s. ``history.connect``
+    *creates* the file, which is right for a scrape starting on a fresh box and
+    exactly wrong here: a mistyped path would otherwise leave the admin happily
+    writing overrides into a brand-new empty database beside the real one, and
+    the read pages — which refuse to create anything — would go on rendering the
+    real one. Same 503 as every other way the database is unavailable.
+    """
+    resolved = Path(path).resolve()
+    if not resolved.exists():
+        raise DatabaseUnavailable(f"base de données introuvable : {resolved}")
+    try:
+        conn = history.connect(resolved)
+    except sqlite3.Error as exc:
+        raise DatabaseUnavailable(f"base de données illisible : {exc}") from exc
+    # The same row factory the read connection uses. A write route reads the
+    # edited row back to re-render it, and a bare tuple has no column names —
+    # every ``row["id"]`` in a template silently became empty text rather than
+    # raising, which is how a confirmation banner ends up saying "annonce  —
+    # rattachée au produit 51" with the name and the id missing.
+    conn.row_factory = sqlite3.Row
     return conn

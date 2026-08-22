@@ -1,4 +1,4 @@
-"""The FastAPI application: four pages, one JSON endpoint, no writes.
+"""The FastAPI application: four public pages, one JSON endpoint, and the admin router.
 
 ``create_app(config)`` takes the configuration as an **argument** rather than
 importing ``config`` at module scope. That is the same rule
@@ -8,9 +8,12 @@ database with a ``SimpleNamespace`` — no network, no secrets, no live state
 directory. It is also the seam Phase 6's fly.io deployment needs, where the
 database path comes from an environment variable rather than from ``STATE_DIR``.
 
-There is **no authentication**, on purpose: the app is LAN/VPN-only today, and
-the plan puts the auth seam in Phase 5's ``web/auth.py`` next to the first
-route that can actually change something. Everything here is a read.
+Everything defined *here* is still a read. The writes arrived in Phase 5 and
+live in :mod:`web.admin`, mounted below — a router with its own read-write
+connection (:func:`web.db.connect_write`) and its own authorisation dependency
+(:func:`web.auth.admin_guard`, a no-op while the app is LAN/VPN-only). The
+split is deliberate: the pages a phone loads cannot write to the database
+cron is using, whatever a later edit to a template helper does.
 
 The **clock is injected** for the same reason the configuration is
 (``create_app(config, clock=...)``): "is this listing stale?" is a comparison
@@ -36,7 +39,7 @@ from fastapi.templating import Jinja2Templates
 
 from scraper import classify, history
 
-from . import db, queries
+from . import admin, db, queries
 
 logger = logging.getLogger(__name__)
 
@@ -333,6 +336,10 @@ def create_app(config, *, clock=None) -> FastAPI:
     app = FastAPI(title="Prix TCG", docs_url=None, redoc_url=None)
     app.state.db_path = database
     app.state.registry = registry
+    # The admin router reads the clock off ``app.state`` rather than closing over
+    # it, because it is a module-level router and not a closure — same instant,
+    # same injection, one place it comes from.
+    app.state.clock = clock
 
     app.mount(
         "/static", StaticFiles(directory=PACKAGE_DIR / "static"), name="static"
@@ -358,6 +365,12 @@ def create_app(config, *, clock=None) -> FastAPI:
         DISPO_LABELS=queries.AVAILABILITY_LABELS,
     )
     app.state.templates = templates
+
+    # Phase 5's review screens. They are the only routes here that write, and
+    # they carry their own authorisation: :data:`web.admin.router` is built with
+    # ``dependencies=[Depends(admin_guard)]``, so mounting it cannot
+    # accidentally mount it unguarded. Everything above stays read-only.
+    app.include_router(admin.router)
 
     @app.exception_handler(RequestValidationError)
     async def _bad_request(request: Request, exc: RequestValidationError):

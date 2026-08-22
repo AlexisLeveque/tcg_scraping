@@ -1,0 +1,26 @@
+{# The reply to a write, swapped over the row that was edited.
+
+   Two outcomes, and the distinction is the point. If the listing has left the
+   queue it is replaced by a one-line confirmation naming where it went; if it
+   has not — a code supplied on a ``case``, a language fixed on a listing that
+   still has no set — the row comes back, wearing whatever motif is now the
+   first thing missing. Saying "corrigé" over a row that is still queued is the
+   one thing this screen must not do. #}
+{% if row is none %}
+<tr><td colspan="4" class="vide">Annonce introuvable.</td></tr>
+{% elif row.en_file %}
+  {% set flash = "Enregistré" %}
+  {% include "admin/_ligne.html" %}
+{% else %}
+<tr id="ligne-{{ row.id }}" class="ligne-corrigee">
+  <td colspan="4">
+    <span class="flash">✓ Enregistré</span>
+    <a href="/produit/{{ row.id }}">{{ row.name }}</a> —
+    {% if canonical_id %}
+      rattachée au produit <a href="/p/{{ canonical_id }}">{{ canonical_id }}</a>{% if row.canonical_locked %}, à la main (le regroupement automatique ne la reprendra pas){% endif %}.
+    {% else %}
+      plus rien à relire sur cette annonce&nbsp;; elle reste sans groupe.
+    {% endif %}
+  </td>
+</tr>
+{% endif %}

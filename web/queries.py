@@ -738,3 +738,339 @@ def listing_history(conn, product_id: int):
         "FROM observations WHERE product_id = ? ORDER BY observed_at ASC, id ASC",
         (product_id,),
     ).fetchall()
+
+
+# --- the review queue (Phase 5) ----------------------------------------------
+#
+# Everything below is read-only, like the rest of this module; the *writes* the
+# review screens perform live in :mod:`scraper.history`, so they can be tested
+# without an HTTP client.
+
+#: The product types that never auto-group, as a SQL tuple. Derived from
+#: :data:`scraper.history._UNGROUPABLE_TYPES` rather than restated, for the same
+#: reason :data:`ORDERABLE` is derived from :data:`scraper.models.ORDERABLE`: the
+#: day ``case`` was added to that set, 111 listings moved into this queue, and a
+#: second hand-written copy of the list here would have gone on claiming they
+#: were groupable.
+SQL_UNGROUPABLE = _sql_literals(sorted(history._UNGROUPABLE_TYPES))
+
+#: What a queued listing needs from a human, named by the **first** thing that
+#: is missing — in the order :func:`scraper.history.canonical_key` checks them,
+#: so the motif is literally the test that refused the row. Fixing it is not
+#: always enough (a listing can fail two of these), which is why the row stays
+#: in the queue until it actually leaves the population.
+REVIEW_MOTIFS = (
+    "sans_code", "sans_type", "ingroupable", "lot",
+    "langue_supposee", "confiance_faible", "a_verifier",
+)
+
+REVIEW_MOTIF_LABELS = {
+    "sans_code": "extension inconnue",
+    "sans_type": "type inconnu",
+    "ingroupable": "type jamais regroupé",
+    "lot": "lot de produits différents",
+    "langue_supposee": "langue supposée",
+    "confiance_faible": "classement peu sûr",
+    "a_verifier": "à vérifier",
+}
+
+#: The motif, in SQL. Reads through the :func:`scraper.history.effective`
+#: mirrors, so a human's override changes the answer here exactly as it does in
+#: the grouping code — a row whose ``set_code_override`` is filled in must never
+#: still be labelled "extension inconnue".
+SQL_REVIEW_MOTIF = f"""
+CASE
+  WHEN {SQL_SET_CODE} IS NULL THEN 'sans_code'
+  WHEN {SQL_PRODUCT_TYPE} IS NULL THEN 'sans_type'
+  WHEN {SQL_PRODUCT_TYPE} IN {SQL_UNGROUPABLE} THEN 'ingroupable'
+  WHEN p.is_lot = 1 THEN 'lot'
+  WHEN {SQL_LANGUAGE_CONFIDENCE} = 'low' THEN 'langue_supposee'
+  WHEN p.confidence = 'low' THEN 'confiance_faible'
+  ELSE 'a_verifier'
+END
+"""
+
+#: Who is in the queue. Three ways in, and one way out that is not obvious.
+#:
+#: The three ways in are the plan's: the listing belongs to no group, or the
+#: classifier was not confident, or its language is the "French unless the title
+#: says otherwise" convention rather than something a shop actually wrote. On
+#: the live database the last two add **nothing** to the first — 7,752 rows
+#: either way — and that is not a coincidence: a low confidence means no set was
+#: matched and an assumed language is refused by :func:`scraper.history.canonical_key`,
+#: so both already imply "not grouped". They are kept because the implication
+#: only runs one way *at a point in time*: ``--reclassify`` without ``--remap``
+#: leaves rows grouped on a classification that has since gone soft, and a
+#: hand-attached listing is grouped no matter what the classifier thinks of it.
+#:
+#: The way out is the interesting half. Two of the three conditions are written
+#: so that a human's answer clears them — ``canonical_id`` because the write path
+#: regroups immediately, and the language because
+#: :data:`SQL_LANGUAGE_CONFIDENCE` already reports an override as ``high``. The
+#: confidence column would **not** clear on its own: it is derived, overrides
+#: deliberately never touch a derived column, and a curator who supplies the set
+#: code the classifier missed would watch the row they just fixed stay in the
+#: queue for ever. So that condition is qualified by "and nobody has written a
+#: set code here", which is the same statement of intent expressed the only way
+#: it can be without corrupting the derived half.
+#:
+#: ``canonical_locked = 0`` is the fourth, unconditional filter, and it is what
+#: makes :func:`scraper.history.attach_canonical` mean something: a listing a
+#: human placed by hand has been ruled on. Without it the ``case`` and
+#: ``coffret`` rows — the ones that *only* a human can group — would come back
+#: to the queue the moment they were dealt with, since the reason they were
+#: ungroupable is still true and always will be.
+SQL_REVIEW_QUEUE = f"""
+p.canonical_locked = 0 AND (
+  p.canonical_id IS NULL
+  OR (p.confidence = 'low' AND NULLIF(p.set_code_override, '') IS NULL)
+  OR {SQL_LANGUAGE_CONFIDENCE} = 'low'
+)
+"""
+
+REVIEW_SORTS = {
+    # The default, and not ``vue`` like the public boards. The queue is worked
+    # in batches — the same display at eleven shops is eleven rows needing the
+    # same code — and sorting by title is what puts those eleven next to each
+    # other. Chronological order scatters them across 78 pages.
+    "nom": "p.name COLLATE NOCASE ASC",
+    "boutique": "p.site ASC, p.name COLLATE NOCASE ASC",
+    "vue": "p.last_seen_at DESC",
+}
+DEFAULT_REVIEW_SORT = "nom"
+
+REVIEW_SORT_LABELS = {
+    "nom": "Titre",
+    "boutique": "Boutique",
+    "vue": "Dernière vue",
+}
+
+#: Half the public boards' page size: every row here carries three ``<select>``
+#: elements and a form, so 100 of them is 300 controls in one document.
+REVIEW_PER_PAGE = 50
+
+
+def _review_filters(filters) -> tuple[list[str], list]:
+    """The queue's own WHERE clauses. Same whitelisting rules as everywhere else."""
+    where, params = [SQL_REVIEW_QUEUE], []
+    if filters.get("motif") in REVIEW_MOTIFS:
+        where.append(f"{SQL_REVIEW_MOTIF} = ?")
+        params.append(filters["motif"])
+    if filters.get("game"):
+        where.append("p.game = ?")
+        params.append(filters["game"])
+    if filters.get("site"):
+        where.append("p.site = ?")
+        params.append(filters["site"])
+    if filters.get("type"):
+        where.append(f"{SQL_PRODUCT_TYPE} = ?")
+        params.append(filters["type"])
+    if filters.get("q"):
+        where.append("p.name LIKE ? ESCAPE '\\'")
+        params.append(f"%{_like_escape(filters['q'])}%")
+    return where, params
+
+
+def review_queue(conn, filters=None, sort=None, page=1, per_page=REVIEW_PER_PAGE):
+    """One page of listings a human still has to rule on, plus the total.
+
+    7,752 rows on the live box, so this paginates like every other board and for
+    the same reason. The columns are wider than the public list's because the
+    page renders a *form*: both halves of every curated field come back (the
+    derived value and the override) so the row can show what the machine thought
+    next to what the human said.
+    """
+    filters = filters or {}
+    where, params = _review_filters(filters)
+
+    body = f"""
+WITH {_LATEST_CTE}
+SELECT p.id, p.site, p.name, p.url, p.game, p.category, p.image_url,
+       p.first_seen_at, p.last_seen_at, p.confidence, p.is_lot, p.pack_count_est,
+       p.set_code, p.set_code_override, p.product_type, p.product_type_override,
+       p.cls_language, p.language, p.language_override,
+       p.canonical_id, p.canonical_locked,
+       {SQL_REVIEW_MOTIF} AS motif,
+       o.observed_at, o.price_raw, o.price_amount AS prix,
+       o.price_currency AS devise, o.price_eur AS prix_eur, o.availability
+FROM products p
+LEFT JOIN latest l ON l.product_id = p.id
+LEFT JOIN observations o ON o.id = l.obs_id
+WHERE {' AND '.join(where)}
+"""
+    order = REVIEW_SORTS.get(sort or "", REVIEW_SORTS[DEFAULT_REVIEW_SORT])
+    count_sql = f"SELECT COUNT(*) FROM ({body})"
+    page, total = _clamp_page(conn, count_sql, params, page, per_page)
+    rows = conn.execute(
+        f"{body} ORDER BY {order}, p.id ASC LIMIT ? OFFSET ?",
+        [*params, per_page, (page - 1) * per_page],
+    ).fetchall()
+    if total is None:
+        total = _total(conn, count_sql, params, rows, per_page)
+    return rows, total
+
+
+def review_motif_counts(conn, filters=None) -> dict:
+    """How much work of each kind is left, under the current filters.
+
+    Deliberately computed with the ``motif`` filter itself removed: these are the
+    chips you click *to* choose a motif, so each one has to say how many rows it
+    would show, not how many are showing.
+    """
+    filters = dict(filters or {})
+    filters.pop("motif", None)
+    where, params = _review_filters(filters)
+    rows = conn.execute(
+        f"SELECT {SQL_REVIEW_MOTIF} AS motif, COUNT(*) FROM products p "
+        f"WHERE {' AND '.join(where)} GROUP BY motif",
+        params,
+    ).fetchall()
+    return {row[0]: row[1] for row in rows}
+
+
+def review_options(conn) -> dict:
+    """The queue's dropdowns, scoped to the queue's own population.
+
+    Same rule as :func:`filter_options`: an option that comes back empty is a
+    worse dead end here than anywhere else, because the reader is working
+    through a list and needs to trust that a filter narrows rather than hides.
+    """
+    def distinct(expression):
+        return [
+            row[0]
+            for row in conn.execute(
+                f"SELECT DISTINCT v FROM (SELECT {expression} AS v FROM products p "
+                f"WHERE {SQL_REVIEW_QUEUE}) WHERE v IS NOT NULL AND v != '' ORDER BY v"
+            )
+        ]
+
+    return {
+        "games": distinct("p.game"),
+        "types": distinct(SQL_PRODUCT_TYPE),
+        "sites": distinct("p.site"),
+    }
+
+
+def review_row(conn, product_id: int):
+    """One queue row by id, in the queue's own shape — or ``None``.
+
+    What a POST re-renders after writing. It answers for *any* product, queued
+    or not: a row that has just been corrected is by construction no longer in
+    the queue, and the reply has to be able to say so.
+
+    That last part is what ``en_file`` is for. The reply after a write has to
+    decide between "still to do" and "done", and the only honest way to decide
+    it is to ask the *same* predicate the queue is built from — evaluated as a
+    column here rather than re-stated in Python, because a second copy of
+    :data:`SQL_REVIEW_QUEUE` that disagreed by one clause would tell a curator a
+    row was finished while the list went on showing it.
+    """
+    return conn.execute(
+        f"""
+WITH {_LATEST_CTE}
+SELECT p.id, p.site, p.name, p.url, p.game, p.category, p.image_url,
+       p.first_seen_at, p.last_seen_at, p.confidence, p.is_lot, p.pack_count_est,
+       p.set_code, p.set_code_override, p.product_type, p.product_type_override,
+       p.cls_language, p.language, p.language_override,
+       p.canonical_id, p.canonical_locked,
+       ({SQL_REVIEW_QUEUE}) AS en_file,
+       {SQL_REVIEW_MOTIF} AS motif,
+       o.observed_at, o.price_raw, o.price_amount AS prix,
+       o.price_currency AS devise, o.price_eur AS prix_eur, o.availability
+FROM products p
+LEFT JOIN latest l ON l.product_id = p.id
+LEFT JOIN observations o ON o.id = l.obs_id
+WHERE p.id = ?
+""",
+        (product_id,),
+    ).fetchone()
+
+
+# --- picking a canonical product (merge, and manual attachment) --------------
+
+#: Per-group totals, resolved through tombstones so a merged-away group's
+#: listings are counted on the keeper. Written once and used by both the search
+#: list and the merge preview, because "which side has more observations" is the
+#: question the merge screen answers with and it must be the same number the
+#: search list showed.
+_GROUP_STATS_CTE = f"""
+{_CANON_CTE},
+stats AS (
+  SELECT {_RESOLVED_CANONICAL} AS cid,
+         COUNT(*) AS n_annonces,
+         COUNT(DISTINCT p.site) AS n_sites
+  FROM products p
+  LEFT JOIN canon ON canon.id = p.canonical_id
+  WHERE p.canonical_id IS NOT NULL
+  GROUP BY cid
+),
+releves AS (
+  SELECT {_RESOLVED_CANONICAL} AS cid, COUNT(o.id) AS n_releves
+  FROM products p
+  JOIN observations o ON o.product_id = p.id
+  LEFT JOIN canon ON canon.id = p.canonical_id
+  WHERE p.canonical_id IS NOT NULL
+  GROUP BY cid
+)
+"""
+
+_GROUP_COLUMNS = """
+SELECT cp.id, cp.display_name, cp.game, cp.set_code, cp.product_type, cp.language,
+       cp.created_by, COALESCE(stats.n_annonces, 0) AS n_annonces,
+       COALESCE(stats.n_sites, 0) AS n_sites,
+       COALESCE(releves.n_releves, 0) AS n_releves
+FROM canonical_products cp
+LEFT JOIN stats ON stats.cid = cp.id
+LEFT JOIN releves ON releves.cid = cp.id
+"""
+
+#: How many candidates a search-as-you-type list shows. Small on purpose: the
+#: list is scanned by eye between keystrokes, and a search that needs more than
+#: this many rows to contain the answer needs a better search term.
+SEARCH_LIMIT = 20
+
+
+def search_canonicals(conn, q="", *, limit=SEARCH_LIMIT, include_empty=False):
+    """Canonical products whose name matches ``q``, busiest first.
+
+    Matched on ``display_name``, which is derived from the identity key
+    ("Pokémon ME05 display [FR]") and therefore contains exactly the four things
+    that decide whether two groups are the same product. That is the right text
+    for *this* search, even though the public board searches member titles: here
+    the reader is choosing between groups, not looking for a shop's wording.
+
+    **Empty groups are listed, and badged.** ``--remap`` never deletes a group
+    whose members have all left, so shells exist (2 on the live box today) — and
+    they are precisely what a housekeeping merge is for, so hiding them would
+    remove the only way to tidy them up from the only screen that can. They can
+    never be *chosen* as the survivor by default, because the default keeps the
+    side with more observations and an empty group has none. ``include_empty``
+    is off by default all the same: when the reader is looking for the group to
+    put something *into*, a shell is never the answer.
+    """
+    where, params = ["cp.merged_into IS NULL"], []
+    if q:
+        where.append("cp.display_name LIKE ? ESCAPE '\\'")
+        params.append(f"%{_like_escape(q)}%")
+    if not include_empty:
+        where.append("COALESCE(stats.n_annonces, 0) > 0")
+    return conn.execute(
+        f"WITH RECURSIVE {_GROUP_STATS_CTE}{_GROUP_COLUMNS}"
+        f"WHERE {' AND '.join(where)} "
+        "ORDER BY n_annonces DESC, cp.display_name COLLATE NOCASE ASC LIMIT ?",
+        [*params, limit],
+    ).fetchall()
+
+
+def canonical_stats(conn, canonical_id):
+    """One group with its member/shop/observation counts, or ``None``.
+
+    The merge screen's whole basis: ``n_releves`` is what decides which side
+    survives by default, and it counts the *family* — a group that has already
+    absorbed another keeps the observations it inherited, which is what makes
+    repeated merges converge on one row instead of ping-ponging.
+    """
+    return conn.execute(
+        f"WITH RECURSIVE {_GROUP_STATS_CTE}{_GROUP_COLUMNS}WHERE cp.id = ?",
+        (canonical_id,),
+    ).fetchone()

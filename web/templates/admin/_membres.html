@@ -1,0 +1,20 @@
+{# One group's listings, as the merge screen shows them. The titles are the
+   evidence: two groups that are really one product read as the same thing at
+   different shops, and two that are not are obvious here and nowhere else. #}
+{% if not membres %}
+  <p class="vide">Aucune annonce dans ce groupe.</p>
+{% else %}
+<table class="grille">
+  <thead><tr><th>Annonce</th><th>Boutique</th><th>Prix</th></tr></thead>
+  <tbody>
+  {% for m in membres %}
+    <tr>
+      <td data-label="Annonce"><a href="/produit/{{ m.id }}">{{ m.name }}</a>
+        {% if m.canonical_locked %}<span class="tag tag-faible">rattachée à la main</span>{% endif %}</td>
+      <td data-label="Boutique">{{ m.site }}</td>
+      <td data-label="Prix" class="prix">{{ m|prix }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}

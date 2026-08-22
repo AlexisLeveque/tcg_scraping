@@ -1,0 +1,68 @@
+{# One queue row: what the machine derived, and the three boxes a human answers
+   in. The selects hold the *override* columns, never the derived ones — an
+   empty box means "no correction", which is why saving three empty boxes is a
+   real instruction (it clears the corrections) and not a no-op. #}
+{% set eff = effectif(row) %}
+{% set codes = set_options(row.game)|map(attribute=0)|list %}
+<tr id="ligne-{{ row.id }}">
+  <td data-label="Annonce">
+    <a href="/produit/{{ row.id }}">{{ row.name }}</a>
+    <span class="sous">{{ row.site }} ·
+      <a href="{{ row.url }}" rel="noreferrer nofollow" target="_blank">chez la boutique ↗</a>
+    </span>
+  </td>
+  <td data-label="Motif">
+    <span class="tag tag-motif">{{ MOTIF_LABELS.get(row.motif, row.motif) }}</span>
+    <span class="sous">
+      Lu par la machine&nbsp;: {{ row.game|jeu }} ·
+      {{ row.set_code or 'extension ?' }} ·
+      {{ row.product_type|typ }} ·
+      {{ row.cls_language|langue if row.cls_language else 'langue ?' }}
+      {%- if row.is_lot %} · lot{% endif %}
+      {%- if row.pack_count_est %} · {{ row.pack_count_est }} boosters{% endif %}
+    </span>
+  </td>
+  <td data-label="Correction">
+    <form class="correction" method="post" action="/admin/produit/{{ row.id }}"
+          hx-post="/admin/produit/{{ row.id }}"
+          hx-target="#ligne-{{ row.id }}" hx-swap="outerHTML">
+      <select name="set_code" aria-label="Extension corrigée">
+        <option value="">— extension —</option>
+        {% for code, nom in set_options(row.game) %}
+          <option value="{{ code }}" {% if row.set_code_override == code %}selected{% endif %}>{{ code }}{% if nom %} · {{ nom }}{% endif %}</option>
+        {% endfor %}
+        {# A code a curator wrote that data/sets.json does not know yet must not
+           disappear from its own select the next time the row is rendered. #}
+        {% if row.set_code_override and row.set_code_override not in codes %}
+          <option value="{{ row.set_code_override }}" selected>{{ row.set_code_override }}</option>
+        {% endif %}
+      </select>
+      <select name="type" aria-label="Type corrigé">
+        <option value="">— type —</option>
+        {% for t in types %}
+          <option value="{{ t.value }}" {% if row.product_type_override == t.value %}selected{% endif %}>{{ t.value|typ }}</option>
+        {% endfor %}
+      </select>
+      <select name="langue" aria-label="Langue corrigée">
+        <option value="">— langue{% if eff.language_confidence == 'low' %} (supposée {{ eff.language|langue }}){% endif %} —</option>
+        {% for l in langues %}
+          <option value="{{ l }}" {% if row.language_override == l %}selected{% endif %}>{{ l|langue }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit">Enregistrer</button>
+      <a href="/admin/produit/{{ row.id }}/rattacher">Rattacher…</a>
+      {# Set by admin/_corrige.html when this row is the *reply* to a write that
+         was not enough to retire it: the correction landed, the work has not
+         finished. Undefined — and so silent — on the queue itself. #}
+      {% if flash %}<span class="flash">✓ {{ flash }}</span>{% endif %}
+    </form>
+  </td>
+  <td data-label="Prix" class="prix">
+    {{ row|prix }}
+    <span class="sous">
+      <span class="dispo dispo-{{ row.availability or 'unknown' }}">{{ row.availability|dispo }}</span>
+      · vue le {{ row.last_seen_at|jour }}
+      {%- if is_stale(row.last_seen_at, now) %} <span class="perime">périmée</span>{% endif %}
+    </span>
+  </td>
+</tr>

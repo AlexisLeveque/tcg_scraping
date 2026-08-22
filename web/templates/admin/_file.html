@@ -1,0 +1,36 @@
+{# The swapped region. Rendered inline on a full page load too, from the same
+   context, so a browser with JavaScript off sees exactly the same table. #}
+<p class="compte">
+  {{ total }} annonce{{ 's' if total != 1 }} à relire
+  {% if pages > 1 %}— page {{ page }}/{{ pages }}{% endif %}
+</p>
+
+{% if not rows %}
+  <p class="vide">Rien à relire ici. Élargissez les filtres&nbsp;— ou la file est
+     vide, ce qui veut dire que chaque annonce suivie a été jugée.</p>
+{% else %}
+<table class="grille grille-relecture">
+  <thead>
+    <tr><th>Annonce</th><th>Motif</th><th>Correction</th><th>Prix</th></tr>
+  </thead>
+  <tbody>
+  {% for row in rows %}
+    {% include "admin/_ligne.html" %}
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+{% if pages > 1 %}
+<nav class="pager">
+  {% if page > 1 %}
+    <a hx-get="/admin/verifier?{{ qs(page - 1) }}" hx-target="#file" hx-push-url="true"
+       href="/admin/verifier?{{ qs(page - 1) }}">← Précédent</a>
+  {% endif %}
+  <span>page {{ page }} / {{ pages }}</span>
+  {% if page < pages %}
+    <a hx-get="/admin/verifier?{{ qs(page + 1) }}" hx-target="#file" hx-push-url="true"
+       href="/admin/verifier?{{ qs(page + 1) }}">Suivant →</a>
+  {% endif %}
+</nav>
+{% endif %}
