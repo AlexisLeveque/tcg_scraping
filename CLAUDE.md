@@ -102,6 +102,10 @@ Two layers — keep them separate.
     exceptions are caught**, so one broken site never kills the run. Sites are scraped
     **in parallel** (`config.MAX_CONCURRENT_SITES` threads) — see "Parallel runs" below.
   - `cli.py` — argparse entrypoint (see Commands).
+- **`web/` — the read-only price-insight website.** Not part of a scrape: a cron run
+  imports none of it, and it imports `scraper.history` / `scraper.classify` only to
+  reuse `effective`, `resolve_canonical` and the set registry. See "The website"
+  below.
 - **`sites/ — one file per site. This is what gets added over time.**
   - `ultrajeux.py` — the reference scraper. Copy its structure for new sites.
   - The rest are the live sites; `run.py --list` shows every registered scraper.
@@ -361,6 +365,47 @@ off this table — none of it is the grouping key being wrong:
 - **Shop-side title defects** — a pre-order deposit priced at 25 € beside the same shop's
   349 € listing, a case titled as the unit it contains. Nothing in the title to key on.
 
+## The website (`web/`) — reading the history back
+
+The fleet alerts; `web/` is where the record is *read*. FastAPI + Jinja2 + HTMX over
+`state/history.db`, on the box at **:8321** (`python -m web`), for a phone on the LAN.
+Routes, filters, the systemd **user** unit, vendored assets, measured timings and the
+backup cron: **`docs/web.md`**. Only what constrains a change is here.
+
+- **It cannot write, and every way it can fail is a 503.** Connections are
+  `file:…?mode=ro` (`web/db.py`), so a stray `UPDATE` raises instead of touching a
+  database cron writes every five minutes. `sqlite3.connect` is lazy, so the guard must
+  cover the first *statement* too — a corrupt file, and an unwritable state directory
+  (a read-only WAL connection still writes the `-shm` wal-index), both fail there.
+  That guard only covers the **open**; a `sqlite3.Error` raised *later* by a query in a
+  route (corruption in a page deeper than `sqlite_schema`, a `SQLITE_BUSY` outliving the
+  5 s `busy_timeout` during a checkpoint) is caught by an app-wide `sqlite3.Error`
+  handler in `web/app.py`. Both halves are needed; either alone leaves a bare 500. Under
+  `/api/`, both render the JSON error body instead of the page — a documented endpoint
+  whose content type depended on *which* kind of wrong the request was is a `.json()`
+  parse error at the other end.
+- **The two price columns are different questions over the same members.** Both rank on
+  `price_eur`, never `price_amount`. **"Prix mini"** = minimum over members whose
+  *latest* observation is orderable (what you can pay today); **"plus bas"** = lowest
+  ever recorded, whatever its availability then. A `site`/`dispo` filter narrows both,
+  or one row's two columns describe two different shops. Live, `/p/51` (ME05 display
+  FR, 28 listings/27 shops) reads **199,00 €** — gamesavenue, in stock — where a naive
+  `MIN` over the current rows answers 195,90 €: shop-tcg, *bientôt disponible*, a price
+  nobody can pay. "Orderable" is **one** vocabulary with four consumers
+  (`queries.ORDERABLE`, derived from `models.ORDERABLE`); widening a single copy is
+  exactly how 199 € becomes 195,90 €.
+- **Change-only recording shapes every "current" figure**, so staleness keys on
+  `products.last_seen_at` (> 48h — `philibert` runs weekdays 08–18h) and never on
+  `observed_at`, with the clock **injected** (`create_app(config, clock=…)`) so no test
+  is decided by the wall clock. The record is young — 38 of 11,244 products have more
+  than one observation — so "plus bas" ≈ today's price for nearly every group.
+- **Every read of a canonical id follows the tombstone chain**, and **nothing may be
+  invisible**: `/p/<merged-away>` 302s to the keeper, a listing left pointing at a
+  tombstone still appears under it, and the 7,735 ungrouped rows get their own
+  **"non classés"** board — with dropdowns from *its own* population, since
+  `coffret`/`single`/`accessory`/`other` are the types that keep a row out of
+  `canonical_products`.
+
 ## Curated deal channels & watchlist
 
 Two extra Discord channels (`DISCORD_WEBHOOK_POKEMON_DEALS` /
@@ -390,6 +435,7 @@ Always use the project venv — **never install system-wide** (user preference).
 .venv/bin/python run.py                              # all enabled sites (notify + save)
 .venv/bin/python run.py --site ultrajeux --dry-run   # dev loop; NO state, NO Discord
 .venv/bin/python -m pytest -q                        # tests
+.venv/bin/python -m web                              # the price website on :8321
 ```
 
 `run.py --help` lists the rest (`--list`, `--no-notify`).

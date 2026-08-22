@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}{{ annonce.name }} — Prix TCG{% endblock %}
+
+{% block content %}
+<p class="fil">
+  <a href="/">← Produits</a>
+  {% if canonical_id %} · <a href="/p/{{ canonical_id }}">Voir le produit regroupé</a>{% endif %}
+</p>
+
+<h1>{{ annonce.name }}</h1>
+<p class="lede">
+  <span class="tag">{{ annonce.site }}</span>
+  <span class="tag">{{ annonce.game|jeu }}</span>
+  {% if annonce.set_code_eff %}<span class="tag">{{ annonce.set_code_eff }}</span>{% endif %}
+  {% if annonce.type_eff %}<span class="tag">{{ annonce.type_eff|typ }}</span>{% endif %}
+  <span class="tag {% if annonce.langue_confiance == 'low' %}tag-faible{% endif %}">
+    {{ annonce.langue_eff|langue }}{% if annonce.langue_confiance == 'low' %}&nbsp;(supposé){% endif %}
+  </span>
+  {% if annonce.is_lot %}<span class="tag">lot</span>{% endif %}
+  {% if not canonical_id %}<span class="tag tag-faible">non regroupée</span>{% endif %}
+</p>
+
+<section class="encadre">
+  <p class="gros">{{ annonce|prix }}</p>
+  <p>
+    <span class="dispo dispo-{{ annonce.availability or 'unknown' }}">{{ annonce.availability|dispo }}</span>
+    {% if annonce.observed_at %}— relevé le {{ annonce.observed_at|date }}{% endif %}
+  </p>
+  <p>
+    Vue pour la première fois le {{ annonce.first_seen_at|jour }},
+    la dernière fois le {{ annonce.last_seen_at|date }}
+    {% if is_stale(annonce.last_seen_at, now) %}<span class="perime">périmée</span>{% endif %}
+  </p>
+  <p><a href="{{ annonce.url }}" rel="noreferrer nofollow" target="_blank">Ouvrir chez {{ annonce.site }} ↗</a></p>
+</section>
+
+<h2>Historique</h2>
+{% if not observations %}
+  <p class="vide">Aucun relevé enregistré.</p>
+{% else %}
+<p class="note">Un relevé n'est écrit que lorsque le prix ou la disponibilité
+   <em>change</em>&nbsp;: entre deux lignes, rien n'a bougé.</p>
+<table class="grille">
+  <thead><tr><th>Date</th><th>Prix</th><th>Dispo</th><th>Affiché</th></tr></thead>
+  <tbody>
+  {% for o in observations %}
+    <tr>
+      <td data-label="Date">{{ o.observed_at|date }}</td>
+      <td data-label="Prix" class="prix">{{ o|prix }}</td>
+      <td data-label="Dispo">
+        <span class="dispo dispo-{{ o.availability or 'unknown' }}">{{ o.availability|dispo }}</span>
+      </td>
+      <td data-label="Affiché"><code>{{ o.price_raw or '—' }}</code></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

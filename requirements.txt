@@ -8,3 +8,14 @@ pytest>=8.0
 # sites fail hard rather than degrade. Headless browsing (requirements-headless.txt)
 # stays optional: only play-in needs it, and it pulls a whole Chromium.
 curl_cffi>=0.7
+
+# --- the price-insight website (web/) --------------------------------------
+# Read-only FastAPI app over state/history.db, served on the box at :8321.
+# It is not part of the scraper: a cron run imports none of this. It lives in
+# requirements.txt rather than an optional file because CI runs tests/test_web.py,
+# and httpx is what starlette's TestClient needs to do so offline.
+# No Node, no build step — htmx and Chart.js are vendored in web/static/.
+fastapi>=0.115
+uvicorn>=0.30
+jinja2>=3.1
+httpx>=0.27
