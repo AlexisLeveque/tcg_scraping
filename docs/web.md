@@ -18,9 +18,11 @@ is Phase 5's `web/auth.py`, next to the first route that can change anything.
 |---|---|
 | `GET /` | "What is tracked, and what does it cost?" — one row per canonical product, filterable and sortable, 100/page. |
 | `GET /?non_classes=1` | The same board for listings that belong to no group yet — **two thirds of the catalogue** (7,735 of 11,244 rows on 2026-08-22). Without this toggle most of what the fleet knows would be invisible until Phase 5's review queue exists. Its dropdowns are built from *its own* population, not from `canonical_products`: `coffret`, `single`, `accessory` and `other` are the very types that keep a listing ungrouped, so the groups' vocabulary would leave 4,381 of those 7,735 rows (57%) unreachable by any click. |
-| `GET /p/{id}` | One canonical product: every shop's current price, the lowest ever recorded, and a step-line price chart. |
-| `GET /api/p/{id}/historique.json` | That chart's payload. |
+| `GET /p/{id}` | One canonical product: every shop's current price, the lowest ever recorded, **each shop's own record low**, a step-line price chart, and a sparkline of the cheapest orderable price across all shops. |
+| `GET /api/p/{id}/historique.json` | That chart's payload, plus the `minimum` series the sparkline draws. |
 | `GET /produit/{id}` | One raw listing, with its full observation history. Works for anything in `products`, grouped or not. |
+| `GET /boutiques` | The shop scorecard: for every product at least two shops currently price, how each shop's price sits against the middle of the market. Sortable. |
+| `GET|POST /admin/sets` | The set-registry editor — add a set, a code alias or a name to `data/sets.json`, and re-derive the catalogue. Behind `admin_guard` like the rest of `/admin`. |
 
 Filters: game, set, type, langue, boutique, dispo, price band, free text.
 Sorts: nom, prix mini actuel, plus bas historique, dernière vue.
@@ -97,6 +99,25 @@ Phase 4 — only becomes meaningful as change-points accumulate over the coming
 weeks. Nothing in the code needs to change for that; it just has not happened
 yet.
 
+**"Plus bas par boutique" is the question a reader acts on.** The group-wide
+record low answers "has *anyone* ever sold this cheaper"; the per-shop table
+answers "has **this** shop?", beside what that shop is asking today. One shop's
+195 € over its own 180 € of three weeks ago is a reason to wait; the same 195 €
+over another shop's long-gone 180 € is not. Per **shop** and not per listing — a
+shop that lists the same display twice has one record — and over every
+observation whatever the availability then, like the group-wide figure.
+
+**The cross-shop minimum is a replay, not a fourth query.** `/p/{id}`'s sparkline
+is built in Python from the same rows the chart already fetches
+(`insights.cross_site_minimum`): walk the observations in time order, hold each
+listing's last known state, and emit a point whenever the cheapest *orderable*
+price across all of them changes. `null` where no member was buyable, so the line
+breaks rather than drawing a price across the hole. A listing is **not** dropped
+when it goes quiet — same rule as the members table, which shows a stale price
+and badges it. Note the line starts at the group's first observation, so on a
+freshly-backfilled group the opening plunge is the fleet *discovering* the other
+shops, not a price falling; the page says so.
+
 **Observations are change-points, not samples.** `scraper/history.py` writes a row
 only when the price or availability actually moves, so "the current price" is the
 latest observation and may be days old. That is not a gap. The badge that says a
@@ -104,6 +125,56 @@ listing may be out of date keys on **`products.last_seen_at`** (> 48h), which is
 refreshed every run the shop actually served the listing. The 48h threshold, not
 something shorter: `philibert` runs weekdays 08–18h only and would otherwise be
 badged stale every weekend.
+
+## The shop scorecard (`GET /boutiques`)
+
+One row per shop, over the products that can be compared at all. Everything is
+computed **in SQL, per request** (`web/queries.py::scorecard_rows`), from one
+`comparable` CTE that defines the population once:
+
+* the listing belongs to a **canonical group** (tombstone chain followed, so a
+  merge creates a comparison rather than destroying one);
+* its latest observation is **orderable** and carries a `price_eur > 0`;
+* the fleet has been served it within **48 h** — the same
+  `insights.COMPARABLE_WINDOW` that is `app.STALE_AFTER`, so a listing badged
+  "périmée" on `/p/{id}` is exactly one that no longer scores its shop here;
+* a shop counts **once per product**, at its cheapest listing;
+* and the product has **at least two such shops**, or there is no median to
+  deviate from and nobody to be cheaper than.
+
+The three columns: the **median of that shop's per-product deviations from the
+product's median price** (a median of deviations, not a deviation of medians — a
+shop that only stocks cheap sets must not read as cheap); the **share of those
+products where it is the cheapest** (ties count for every shop holding them); and
+the **coverage**, i.e. the sample. Plus a per-game split, computed *within* each
+game rather than sliced out of the overall number.
+
+**The real N is small, and the page says so.** On the live database (2026-08-22,
+11,256 listings / 754 canonical rows): **178 comparable products**, 737
+shop-product comparisons, **44 shops**. That is 178 of 732 populated groups — the
+rest are single-shop, out of stock, unpriced or stale. The page prints all three
+figures above the table, because a median deviation is a statement about
+*that* slice and a table without them reads as a statement about the fleet.
+
+**Small samples are separated, not ranked.** A shop needs
+`insights.MIN_SAMPLE = 10` comparable products to enter the ranked table.
+Everything below it is rendered underneath, alphabetically, and no sort can
+interleave the two lists — they are two lists. The live tail is what the rule is
+for: `lemaitredejeux` is "the cheapest shop" on **1 of 1** products and
+`vcollect` on 3 of 4, i.e. 100% and 75%, against `destocktcg`'s 45% over 40.
+Sorting those together puts the two shops nobody should shop at on top. Ten was
+chosen against the live distribution: it keeps the 20 shops carrying 649 of the
+737 comparisons (88%) and sets aside 24 carrying 88.
+
+A threshold rather than a Wilson bound or a shrunk estimator, deliberately: this
+page is read on a phone, and "pas assez de données" is a sentence a reader can
+act on where a re-ordered confidence interval is not. The count is printed beside
+every share ("9 sur 13"), so the sample is never only in one column.
+
+What the numbers still cannot see: a **bad grouping** corrupts one product and
+therefore one cell in several shops' medians. The median protects against
+isolated cases, not against a systematic error, which is why the page links to
+`/admin/fusion`.
 
 ## Merged products and the tombstone chain
 
@@ -129,8 +200,17 @@ On the cron box (Intel i5-4590, SSD), against a copy of the live database on
 | `GET /?game=pokemon&type=display&langue=fr` | ~32 ms |
 | `GET /?q=nuit` (11 groups, matched on member titles) | ~36 ms |
 | `GET /?non_classes=1` (7,735 rows, page 1 of 78) | ~66 ms |
-| `GET /p/51` (28 listings across 27 shops) | ~13 ms |
+| `GET /p/51` (28 listings across 27 shops) | ~14 ms |
 | `GET /api/p/51/historique.json` (28 series, 55 points) | ~3 ms |
+| `GET /boutiques` (178 comparable groups, 44 shops) | ~66 ms |
+| `GET /admin/sets` (108 sets) | ~13 ms |
+
+`/boutiques` is three aggregates over the same CTE — 23 ms per shop, 23 ms per
+shop-and-game, 14 ms for the scope — plus the render. Nothing is materialised: a
+nightly rollup would be a second copy of the comparability rules that goes stale
+the moment someone merges two groups, and 66 ms does not buy that. `/p/51`'s two
+Phase 6 additions cost about a millisecond between them (`canonical_lowest_by_site`
+0.4 ms; `cross_site_minimum` 0.1 ms over rows the page already had).
 
 Two of those moved when the search and the dropdowns were fixed, and both are
 paid for: `?q=` now also scans `products.name` (21 → 36 ms, and it returns
@@ -147,6 +227,56 @@ a schema migration; the cost is the two temp B-tree GROUP BYs, not the lookups. 
 narrow filter is already ~2× cheaper because the count query is skipped whenever the
 first page comes back short. Revisit when `observations` passes a few hundred
 thousand rows.
+
+## The set-registry editor (`/admin/sets`)
+
+The highest-leverage screen on the site, and the reason is arithmetic: **5,415 of
+11,256 live listings carry no set code**, so they are ungrouped, uncomparable and
+absent from every price board. Phase 5's review queue fixes those one row at a
+time; one registry entry fixes them by the hundred. The screen adds a set, a code
+alias, or a name, and lists what is already there.
+
+Everything that touches the file is in `web/sets_editor.py` — no `json.dump` in a
+route handler, the same rule the database writes follow.
+
+**The file stays committable.** `data/sets.json` is git-tracked reference data,
+edited here and committed by hand. So the serialiser is canonical and stable —
+fixed key order, sets ordered by `(game, code)`, `indent=2`,
+`ensure_ascii=False`, one trailing newline — and dumping the committed file
+reproduces it **byte for byte** (asserted by
+`tests/test_insights.py::test_the_serialiser_round_trips_the_committed_file`).
+Adding one set is a 12-line, one-hunk diff with nothing removed; measured on a
+copy of the real file. What is *not* sorted: the alias lists inside an entry keep
+their order, because sorting them would rewrite entries nobody touched.
+
+**The write is atomic** — temp file in the same directory, `fsync`, `os.replace`.
+The fleet re-reads this file at the start of every 5-minute run, and a
+half-written JSON there is a crashed run across all 55 sites. A failed write
+leaves the old file *and* no debris.
+
+**Validation is the classifier's own.** A code must survive
+`classify._normalise_registry_code` unchanged (so `ME6` is refused, naming `ME06`
+as the spelling that works — otherwise the index is keyed under something the
+file does not say), and a name must pass `classify._alias_is_safe`, which is what
+refuses `151`: `load_registry` silently drops an alias that short, so a form
+accepting it would write a line that never fires. A code alias another set
+already claims — including through its `regional_codes` — is refused, because an
+alias naming two sets merges them (the `SV11` failure, mechanised as far as a
+file can see it).
+
+**"Reclassifier maintenant" runs in the background.** `history.reclassify` +
+`history.remap` over the live catalogue take **1.7 s** (measured: 1.66 + 0.06),
+which is not a thing to hold a browser on, and it grows with the catalogue. So it
+runs on a daemon thread with its **own** read-write connection and reports back
+on the page; a second click while one is in flight is refused, not queued (the
+job is idempotent, so a queue of them has nothing to do). It does not collide
+with cron either, and that is not new code: both functions already commit in
+batches of 500 rows, each its own short `BEGIN IMMEDIATE`, so a scrape landing
+mid-job waits milliseconds for one batch and never for the job.
+
+A registry edit reaches rows already recorded **only** through that button (or
+`python -m scraper.history --reclassify`, or bumping `CLASSIFIER_VERSION`):
+`record_run` re-derives a listing only when its title moved. The page says so.
 
 ## Vendored assets
 
@@ -253,6 +383,19 @@ comparison against *now*; with the templates reading the wall clock, the
 assertions here passed for two days and then began failing on a date rather than
 on a change.
 
+`tests/test_insights.py` does the same for Phase 6, and its fixture is built
+around the *statistic* rather than around the pages. Each shop in it is a way a
+scorecard lies: one above the median on every product and one below it (a sign
+error or a mean would show), one pricing in CHF at an *amount* that is the
+smallest number in its group and a `price_eur` that is not, one that is the
+cheapest number in the whole database and sold out, one that is cheap and has not
+been served in five days, one seen 24 h ago (so narrowing the window is visible),
+one that is the cheapest shop on the single product it appears on — the whole
+reason `MIN_SAMPLE` exists — and three carrying enough products to be *ranked*,
+ordered differently by every sort so no two sorts can be confused. Plus a member
+with no observation at all, a canonical group with no members at all, a merge, and
+a listing left pointing at the tombstone.
+
 The suite is checked by mutation: **41** independent mutations of `web/` were
 applied and re-run (the vocabulary of "orderable", the `effective()` ladder
 reaching the rendered page, each filter individually deleted, the parameter
@@ -269,12 +412,121 @@ equivalent mutants, measured as such:
   *guaranteed* to be, which is why both tie-breaks stay and the test states the
   contract (tied rows come out in id order, and paging over them loses nothing).
 
-## Later phases
+Phase 6 was swept the same way: **62** mutations of `web/insights.py`,
+`web/sets_editor.py`, the scorecard SQL in `web/queries.py`, and the routes in
+`web/admin.py` / `web/app.py` — the orderable filter and the 48 h window each
+deleted, the group median taking one middle row instead of two, the deviation's
+sign, the tie rule on "le moins cher", ranking on `price_amount` instead of
+`price_eur`, the tombstone chain, `MIN_SAMPLE` lowered and the two tables merged,
+the minimum's time ordering and its availability rule, every registry validator,
+the serialiser's indent / `ensure_ascii` / trailing newline / key order / sort,
+the atomic replace and its temp directory, the background thread and its
+single-flight guard, and the registry reload after a write. **All 62 are caught.**
 
-Phase 5 adds `web/admin.py` (review queue, overrides, merge) behind
-`web/auth.py::admin_guard` and needs a **read-write** connection of its own — not
-this one. Phase 6 adds `/boutiques` and the sets-registry editor, and is where the
-fly.io notes go (volume for the database, `HISTORY_DB_PATH` from the environment,
-swapping `admin_guard` for Discord OAuth). `create_app(config)` already reads
-`HISTORY_DB_PATH` when it is set and falls back to `STATE_DIR` otherwise, which is
-the seam both of those need.
+Four of them only became catchable after the fixture was fixed, and each says
+something: with no shop above `MIN_SAMPLE` the ranked table was *empty*, so every
+assertion about sorting was vacuously true; with no listing pointing at a
+tombstone the chain was never exercised; the committed registry is pure ASCII and
+its alias lists are already sorted, so the round-trip test alone could not see
+`ensure_ascii` or a sorted rewrite; and `set_options` is only ever filled by a
+review queue that has rows in it.
+
+## Deploying it off the box (fly.io)
+
+The app is on the LAN today and that is the right place for it. What follows is
+what moving it costs, because two of the three pieces are already seams and the
+third is not — and it is worth knowing which is which before anyone starts.
+
+**The database needs a volume, and it is not the same database.** `history.db` is
+a SQLite file that cron writes on the box every five minutes; a fly.io machine
+cannot write to it and must not pretend to. Two honest arrangements:
+
+* **Read-only mirror.** The box pushes a `.backup` copy to the volume on a cron
+  (the same `sqlite3 .backup` invocation as *Backing up the database* above, plus
+  a `flyctl ssh sftp` or a small sync). The site is then genuinely read-only and
+  is as fresh as the last push. `/admin` must be **disabled** in this shape —
+  overrides written into a mirror are overwritten by the next push, silently.
+* **Move the fleet too.** The scrapers and the site share one machine and one
+  volume. Then `/admin` works and nothing is a mirror, but the fleet's IP
+  reputation moves with it — and `philibert`, `gentlemen_du_jeu` and the 22
+  Shopify stores have all been blocked by an IP before (see
+  `docs/parallelism-and-throttling.md`). A datacentre IP is a worse starting
+  position than a domestic one.
+
+Either way, one volume, mounted where the database lives:
+
+```toml
+# fly.toml
+app = "prix-tcg"
+primary_region = "cdg"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  HISTORY_DB_PATH = "/data/history.db"
+  SETS_REGISTRY_PATH = "/app/data/sets.json"
+
+[mounts]
+  source = "prixtcg_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8321
+  force_https = true
+  auto_stop_machines = true
+  auto_start_machines = true
+  min_machines_running = 0
+```
+
+```bash
+flyctl volumes create prixtcg_data --size 1 --region cdg
+```
+
+**`HISTORY_DB_PATH` is already the seam.** `create_app` reads it and falls back to
+`STATE_DIR` only when it is unset (`web/app.py::_database_path`), so nothing in
+the code changes — but `config.py` does not read the environment today, so the
+one line to add is on the config side:
+
+```python
+HISTORY_DB_PATH = os.getenv("HISTORY_DB_PATH") or None   # None ⇒ STATE_DIR
+```
+
+Two things the volume must respect, both already load-bearing on the box: the
+**directory** has to be writable even for the read-only connection (a read-only
+WAL connection still maps the `-shm` wal-index — this is the same trap as
+`ProtectSystem=strict` above), and `auto_stop_machines` is safe only because
+nothing here holds state in the process. The one exception is the reclassification
+job: it lives in memory and dies with the machine, which is correct — it is a
+progress note, not a record — but a machine that suspends mid-job leaves the
+database consistent (batched transactions) and the page saying "en cours" for
+ever. Re-clicking is the fix.
+
+**`admin_guard` is the only thing to write.** It is a no-op returning
+`Admin(name="local", source="lan")`, declared once on the router
+(`dependencies=[Depends(admin_guard)]`), and `tests/test_web_admin.py` overrides
+it with one that refuses and asserts every admin route then answers 401 — that
+test is what makes it a seam and not a comment promising one. On a public host it
+becomes a real check, and the shape does not change:
+
+```python
+def admin_guard(request: Request) -> Admin:
+    handle = request.session.get("discord")          # or a signed cookie
+    if handle not in config.ADMIN_DISCORD_IDS:
+        raise HTTPException(status_code=401, detail="non authentifié")
+    return Admin(name=handle, source="discord")
+```
+
+The OAuth callback route itself goes in `web/auth.py` beside it, and the client
+secret in `.env` / `flyctl secrets set` — never in source, like every other secret
+here. **Until that exists, a fly.io deployment must not include `/admin`**: the
+public pages cannot write (`file:…?mode=ro`), the admin router can, and "the
+network is the authentication" stops being true the moment the network is the
+internet.
+
+**The sets editor writes into the image, not the volume.** `data/sets.json` is
+git-tracked and lives in `/app`, which is read-only-ish and replaced on every
+deploy — so an edit made on fly.io is lost at the next release and never reaches
+git. Either put the registry on the volume too (and lose the git history that
+makes it reviewable), or keep `/admin/sets` on the box. The second is the honest
+one: the whole workflow is "edit, then commit the diff by hand".

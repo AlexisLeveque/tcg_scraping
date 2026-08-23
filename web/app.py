@@ -28,7 +28,7 @@ import html
 import logging
 import math
 import sqlite3
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import FastAPI, Query, Request
@@ -39,7 +39,7 @@ from fastapi.templating import Jinja2Templates
 
 from scraper import classify, history
 
-from . import admin, db, queries
+from . import admin, db, insights, queries
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +49,13 @@ PACKAGE_DIR = Path(__file__).parent
 #: 48 hours and not 6: the fleet runs every 5 minutes, but a site under a
 #: cadence band (``philibert`` is weekday-daytime only) legitimately goes
 #: quiet all weekend, and badging that as stale would cry wolf every Saturday.
-STALE_AFTER = timedelta(hours=48)
+#:
+#: **The same constant the shop scorecard compares over**
+#: (:data:`web.insights.COMPARABLE_WINDOW`), not a second 48 that happens to
+#: match: a listing badged "périmée" here is exactly one whose price no longer
+#: scores its shop on ``/boutiques``. Two numbers would let a shop be ranked on
+#: a price this page is already warning the reader not to trust.
+STALE_AFTER = insights.COMPARABLE_WINDOW
 
 GAME_LABELS = {"pokemon": "Pokémon", "one_piece": "One Piece", "other": "Autre"}
 
@@ -336,6 +342,14 @@ def create_app(config, *, clock=None) -> FastAPI:
     app = FastAPI(title="Prix TCG", docs_url=None, redoc_url=None)
     app.state.db_path = database
     app.state.registry = registry
+    # The *path*, beside the compiled index. Phase 6's registry editor writes
+    # this file and then rebuilds ``app.state.registry`` from it, so the path has
+    # to survive the load — and it is kept even when the load failed, which is
+    # the case the editor most needs to be reachable in.
+    app.state.sets_path = getattr(config, "SETS_REGISTRY_PATH", None)
+    # Filled lazily by ``admin._set_options`` and dropped whenever the registry
+    # is reloaded; declared here so both sides agree it exists.
+    app.state.set_options = None
     # The admin router reads the clock off ``app.state`` rather than closing over
     # it, because it is a module-level router and not a closure — same instant,
     # same injection, one place it comes from.
@@ -360,7 +374,13 @@ def create_app(config, *, clock=None) -> FastAPI:
         # request context, never from the clock, so one page renders against one
         # instant and a test can choose which.
         is_stale=is_stale,
-        set_name=lambda game, code, langue="fr": _set_name(registry, game, code, langue),
+        # ``app.state.registry`` and not the local ``registry``: the sets editor
+        # (``/admin/sets``) rebuilds it in place after a write, and a lambda that
+        # closed over the load-time object would go on printing the set names the
+        # app started with until someone restarted the process.
+        set_name=lambda game, code, langue="fr": _set_name(
+            app.state.registry, game, code, langue
+        ),
         nom_produit=product_label,
         DISPO_LABELS=queries.AVAILABILITY_LABELS,
     )
@@ -506,6 +526,44 @@ def create_app(config, *, clock=None) -> FastAPI:
         template = "_liste.html" if fragment else "produits.html"
         return app.state.templates.TemplateResponse(request, template, context)
 
+    @app.get("/boutiques", response_class=HTMLResponse)
+    def boutiques(request: Request, tri: str = ""):
+        """Which shops are cheap — over the products that can be compared at all.
+
+        The whole page is three SQL aggregates (:func:`web.insights.scorecard`)
+        and no materialised table: the scan is ~60 ms on the live database, and
+        a nightly rollup would be a second copy of the comparability rules that
+        goes stale the moment someone merges two groups on ``/admin/fusion``.
+
+        The sort is applied to the **ranked** shops only. Shops below
+        :data:`web.insights.MIN_SAMPLE` comparable products are rendered under
+        them, alphabetically, and never enter the ordering — a shop that is the
+        cheapest on the one product it can be compared on is not the cheapest
+        shop in France, and sorting the two populations together is the single
+        way this page could lie without any of its numbers being wrong.
+        """
+        sort = tri if tri in insights.SCORECARD_SORTS else insights.DEFAULT_SCORECARD_SORT
+        now = clock()
+        conn = _open()
+        try:
+            card = insights.scorecard(conn, now=now, sort=sort)
+        finally:
+            conn.close()
+
+        return app.state.templates.TemplateResponse(
+            request,
+            "boutiques.html",
+            {
+                "request": request,
+                "now": now,
+                "carte": card,
+                "sort": sort,
+                "sorts": insights.SCORECARD_SORTS,
+                "SORT_LABELS": insights.SCORECARD_SORT_LABELS,
+                "GAMES": insights.GAMES,
+            },
+        )
+
     @app.get("/p/{canonical_id}", response_class=HTMLResponse)
     def produit(request: Request, canonical_id: int):
         """One canonical product: who sells it, for how much, and how that moved."""
@@ -526,6 +584,11 @@ def create_app(config, *, clock=None) -> FastAPI:
             group = queries.canonical(conn, head)
             members = queries.canonical_members(conn, head)
             lowest = queries.canonical_lowest_ever(conn, head)
+            # Each shop's own record low. The group-wide figure above answers
+            # "has anyone ever sold this cheaper"; this answers the question a
+            # reader acts on — "has *this* shop?" — and the two disagree for
+            # every shop but one.
+            lows = queries.canonical_lowest_by_site(conn, head)
         finally:
             conn.close()
 
@@ -543,8 +606,17 @@ def create_app(config, *, clock=None) -> FastAPI:
                 "n_perimes": sum(
                     1 for row in members if is_stale(row["last_seen_at"], now)
                 ),
+                "bas_par_site": lows,
+                # Read off the member rows already fetched rather than from a
+                # fourth query, and per *shop* like ``lows`` is, so the two
+                # columns of that table are about the same thing.
+                "actuel_par_site": insights.current_by_site(members),
+                # ``app.state.registry`` for the same reason the ``set_name``
+                # template global reads it: the sets editor rebuilds it in place,
+                # and a name added a second ago must be on this page now.
                 "set_nom": _set_name(
-                    registry, group["game"], group["set_code"], group["language"]
+                    app.state.registry, group["game"], group["set_code"],
+                    group["language"],
                 ),
             },
         )
@@ -609,6 +681,11 @@ def create_app(config, *, clock=None) -> FastAPI:
                 "nom": group["display_name"] if group else "",
                 "devise": "EUR",
                 "series": sorted(series.values(), key=lambda e: e["site"]),
+                # The one line the per-shop lines do not contain: the cheapest
+                # *orderable* price anyone was asking, replayed over the same
+                # change-points. ``null`` where no member was buyable, so the
+                # sparkline breaks instead of drawing a price across the hole.
+                "minimum": insights.cross_site_minimum(rows),
             }
         )
 
