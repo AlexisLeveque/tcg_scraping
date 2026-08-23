@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block title %}Boutiques — Prix TCG{% endblock %}
+
+{% macro ecart(value) -%}
+  {%- if value is none -%}—
+  {%- else -%}{{ '%+.1f'|format(value) }} %
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro classe(value) -%}
+  {%- if value is none %}{% elif value < -1 %}moins-cher{% elif value > 1 %}plus-cher{% endif -%}
+{%- endmacro %}
+
+{% block content %}
+<h1>Boutiques</h1>
+<p class="lede">
+  Pour chaque produit qu'au moins <strong>deux</strong> boutiques proposent
+  aujourd'hui, l'écart entre le prix de chacune et le prix médian du produit.
+  Tout est comparé en euros&nbsp;: une boutique suisse ou américaine est jugée
+  sur son prix converti, pas sur son étiquette.
+</p>
+
+{# The sample is the first thing on the page, not a footnote: every number
+   below is only as good as it, and 178 groups out of 754 is a statement about
+   a slice of the catalogue rather than about the fleet. #}
+<section class="encadre">
+  <h2>Sur quoi porte ce classement</h2>
+  <p>
+    <strong>{{ carte.n_groupes }}</strong> produits comparables sur les
+    {{ carte.n_groupes_total }} produits canoniques suivis&nbsp;:
+    ceux qu'au moins deux boutiques affichent <em>achetables</em> (en stock ou en
+    précommande), avec un prix exploitable, et revus par le robot depuis moins de
+    {{ carte.fenetre_heures }}&nbsp;h. Cela fait
+    <strong>{{ carte.n_cellules }}</strong> comparaisons prix-à-prix réparties sur
+    <strong>{{ carte.n_boutiques }}</strong> boutiques.
+  </p>
+  <p class="note">
+    Le reste du catalogue n'est pas comparable&nbsp;: la plupart des annonces
+    n'ont pas encore de code d'extension et restent donc hors groupe
+    (<a href="/admin/verifier">file de relecture</a>), et un produit qu'une seule
+    boutique vend n'a pas de médiane dont s'écarter.
+  </p>
+</section>
+
+<form class="filtres" method="get" action="/boutiques">
+  <select name="tri" aria-label="Tri" onchange="this.form.submit()">
+    {% for key in sorts %}
+      <option value="{{ key }}" {% if sort == key %}selected{% endif %}>
+        Tri&nbsp;: {{ SORT_LABELS.get(key, key) }}
+      </option>
+    {% endfor %}
+  </select>
+  <noscript><button type="submit">Trier</button></noscript>
+</form>
+
+<h2>Boutiques classées</h2>
+<p class="note">
+  Une boutique n'est classée qu'à partir de
+  <strong>{{ carte.min_echantillon }}</strong> produits comparables. En dessous,
+  la médiane dit plus sur <em>quels</em> produits deux boutiques ont en commun
+  que sur leurs prix&nbsp;: elles sont listées plus bas, sans classement.
+</p>
+
+{% if carte.lignes %}
+<table class="grille grille-boutiques">
+  <thead>
+    <tr>
+      <th>Boutique</th>
+      <th>Écart médian</th>
+      <th>Le moins cher</th>
+      <th>Produits comparés</th>
+      <th>Par jeu</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for ligne in carte.lignes %}
+    <tr>
+      <td data-label="Boutique"><strong>{{ ligne.site }}</strong></td>
+      <td data-label="Écart médian" class="prix {{ classe(ligne.ecart_median) }}">
+        {{ ecart(ligne.ecart_median) }}
+      </td>
+      {# The count beside the share, always: "9 sur 13" and "69 %" are the same
+         fact, and only one of the two can be misread as a law of nature. #}
+      <td data-label="Le moins cher">
+        {{ '%.0f'|format(ligne.part_moins_cher * 100) }} %
+        <span class="sous">{{ ligne.n_moins_cher }} sur {{ ligne.n_produits }}</span>
+      </td>
+      <td data-label="Produits comparés">{{ ligne.n_produits }}</td>
+      <td data-label="Par jeu">
+        {% for jeu in ligne.par_jeu %}
+          <span class="tag" title="{{ jeu.n_produits }} produit{{ 's' if jeu.n_produits != 1 }} comparé{{ 's' if jeu.n_produits != 1 }}">
+            {{ jeu.game|jeu }} {{ ecart(jeu.ecart_median) }}
+            <span class="sous-inline">({{ jeu.n_produits }})</span>
+          </span>
+        {% else %}—
+        {% endfor %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="vide">Aucune boutique n'atteint {{ carte.min_echantillon }} produits
+   comparables pour l'instant.</p>
+{% endif %}
+
+<h2>Échantillon insuffisant</h2>
+{% if carte.insuffisantes %}
+<p class="note">
+  Moins de {{ carte.min_echantillon }} produits comparables&nbsp;: les chiffres
+  sont affichés parce que les cacher fausserait le tableau du dessus, mais ils ne
+  sont pas classés et ne doivent pas être lus comme un classement.
+</p>
+<table class="grille grille-boutiques">
+  <thead>
+    <tr>
+      <th>Boutique</th>
+      <th>Écart médian</th>
+      <th>Le moins cher</th>
+      <th>Produits comparés</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for ligne in carte.insuffisantes %}
+    <tr class="ligne-faible">
+      <td data-label="Boutique">{{ ligne.site }}</td>
+      <td data-label="Écart médian" class="prix">{{ ecart(ligne.ecart_median) }}</td>
+      <td data-label="Le moins cher">
+        {{ ligne.n_moins_cher }} sur {{ ligne.n_produits }}
+      </td>
+      <td data-label="Produits comparés">{{ ligne.n_produits }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="vide">Toutes les boutiques comparables atteignent le seuil.</p>
+{% endif %}
+
+<h2>Comment lire ces chiffres</h2>
+<ul class="notes">
+  <li><strong>Écart médian</strong>&nbsp;: la médiane des écarts au prix médian
+      du produit, produit par produit. <em>−5&nbsp;%</em> veut dire «&nbsp;sur les
+      produits où on peut la comparer, cette boutique est typiquement 5&nbsp;%
+      sous le milieu du marché&nbsp;». C'est une médiane d'écarts et non un écart
+      de médianes&nbsp;: une boutique qui ne vend que des petits sets ne passe pas
+      pour bon marché à cause de son catalogue.</li>
+  <li><strong>Le moins cher</strong>&nbsp;: la part des produits comparés où cette
+      boutique affiche le prix le plus bas de toutes. Mesuré sur l'état
+      d'aujourd'hui, produit par produit — pas sur la durée&nbsp;: l'historique de
+      prix est encore trop jeune pour dire «&nbsp;% du temps&nbsp;» sans inventer
+      de la précision. En cas d'égalité, les deux boutiques comptent&nbsp;: on
+      peut acheter chez l'une comme chez l'autre.</li>
+  <li><strong>Produits comparés</strong>&nbsp;: le nombre de produits canoniques
+      où cette boutique est présente <em>et</em> comparable. C'est l'échantillon,
+      et c'est la colonne à regarder avant les autres.</li>
+  <li>Une boutique n'est comptée qu'une fois par produit, à son prix le plus bas,
+      même si elle en a plusieurs annonces.</li>
+  <li>Un mauvais regroupement fausse un produit et donc une ligne&nbsp;: la médiane
+      protège des cas isolés, pas d'une erreur systématique. Les groupes douteux
+      se corrigent depuis la <a href="/admin/fusion">fusion</a>.</li>
+</ul>
+{% endblock %}

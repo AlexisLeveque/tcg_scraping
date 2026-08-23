@@ -72,6 +72,51 @@
   </tbody>
 </table>
 
+<h2>Plus bas par boutique</h2>
+<p class="note">Le record de chaque boutique, tous relevés confondus — la question
+   qui décide vraiment&nbsp;: <em>cette</em> boutique a-t-elle déjà vendu moins cher
+   qu'elle ne demande aujourd'hui&nbsp;? Une boutique compte pour une ligne même si
+   elle a plusieurs annonces.</p>
+{% if bas_par_site %}
+<table class="grille">
+  <thead>
+    <tr><th>Boutique</th><th>Plus bas ici</th><th>Le</th><th>Prix actuel</th><th>Annonce</th></tr>
+  </thead>
+  <tbody>
+  {% for b in bas_par_site %}
+    {% set actuel = actuel_par_site.get(b.site) %}
+    <tr>
+      <td data-label="Boutique">{{ b.site }}</td>
+      <td data-label="Plus bas ici" class="prix">{{ b.prix_eur|eur }}</td>
+      <td data-label="Le">{{ b.observed_at|jour }}</td>
+      {# "Prix actuel" is the shop's cheapest *orderable* listing, so a shop
+         whose only listing is sold out reads "—" here beside a real record low:
+         that is the honest pair, and the row that says "wait". #}
+      <td data-label="Prix actuel" class="prix">
+        {% if actuel is none %}—
+        {% elif actuel > b.prix_eur %}
+          {{ actuel|eur }} <span class="sous">+{{ '%.0f'|format((actuel - b.prix_eur) / b.prix_eur * 100) }} % / record</span>
+        {% else %}
+          {{ actuel|eur }} <span class="sous badge-ok">au plus bas</span>
+        {% endif %}
+      </td>
+      <td data-label="Annonce"><a href="/produit/{{ b.product_id }}">détail</a></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="vide">Aucun relevé de prix exploitable pour l'instant.</p>
+{% endif %}
+
+<h2>Le moins cher, toutes boutiques</h2>
+<p class="note">Le prix le plus bas <em>achetable</em> chez n'importe quelle boutique,
+   rejoué relevé par relevé. La courbe démarre au premier relevé du groupe&nbsp;:
+   la chute initiale, c'est la découverte des autres boutiques, pas une baisse de
+   prix. Une coupure = aucun exemplaire achetable ce jour-là.</p>
+<div class="graphe graphe-mini"><canvas id="minimum"></canvas></div>
+<p class="vide" id="minimum-vide" hidden>Pas encore assez de relevés achetables pour tracer le minimum.</p>
+
 <h2>Évolution des prix</h2>
 <p class="note">Une marche par changement de prix relevé, en euros. Les paliers sont
    la réalité&nbsp;: un prix reste le même jusqu'au relevé suivant.</p>
@@ -92,9 +137,69 @@
     for (var k = 0; k < nom.length; k++) { h = (h * 31 + nom.charCodeAt(k)) % 360; }
     return 'hsl(' + ((h + i * 47) % 360) + ' 62% 45%)';
   }
+  // The cross-shop minimum: one line, from the same payload, on its own small
+  // canvas. It is deliberately not a ninth dataset on the chart above — the
+  // question "what did this cost at best" is answered by the shape of one line,
+  // and it is invisible inside eight others.
+  function minimum(points) {
+    var mini = document.getElementById('minimum');
+    var miniVide = document.getElementById('minimum-vide');
+    if (points.length < 2) { mini.hidden = true; miniVide.hidden = false; return; }
+    new Chart(mini, {
+      type: 'line',
+      data: {
+        datasets: [{
+          label: 'Le moins cher',
+          stepped: 'after',
+          borderColor: '#157a4a',
+          backgroundColor: 'rgba(21, 122, 74, .12)',
+          borderWidth: 2,
+          pointRadius: 0,
+          fill: true,
+          // A null y is a hole, not a zero: nothing was buyable at that moment.
+          spanGaps: false,
+          data: points.map(function (p) { return { x: Date.parse(p.x), y: p.y }; })
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'nearest', intersect: false },
+        scales: {
+          x: {
+            type: 'linear',
+            ticks: {
+              maxRotation: 0,
+              callback: function (v) {
+                return new Date(v).toLocaleDateString('fr-FR',
+                  { day: '2-digit', month: '2-digit' });
+              }
+            }
+          },
+          y: { ticks: { callback: function (v) { return v + ' €'; } } }
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              title: function (items) {
+                return new Date(items[0].parsed.x).toLocaleString('fr-FR');
+              },
+              label: function (item) {
+                return 'Le moins cher : ' +
+                  item.parsed.y.toFixed(2).replace('.', ',') + ' €';
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+
   fetch('/api/p/{{ produit.id }}/historique.json')
     .then(function (r) { return r.json(); })
     .then(function (data) {
+      minimum(data.minimum || []);
       var series = (data.series || []).filter(function (s) { return s.points.length; });
       if (!series.length) { canvas.hidden = true; vide.hidden = false; return; }
       new Chart(canvas, {
@@ -153,7 +258,11 @@
         }
       });
     })
-    .catch(function () { canvas.hidden = true; vide.hidden = false; });
+    .catch(function () {
+      canvas.hidden = true; vide.hidden = false;
+      document.getElementById('minimum').hidden = true;
+      document.getElementById('minimum-vide').hidden = false;
+    });
 })();
 </script>
 {% endblock %}

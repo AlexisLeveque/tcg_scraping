@@ -33,6 +33,14 @@ is declared once, in the ``APIRouter`` below, so a route added to this module is
 protected because it is *on* this router — there is no per-route decoration to
 forget. It is a no-op today (LAN only) and is the single seam Discord OAuth
 lands in.
+
+Phase 6 adds a fourth job on the same terms: **editing the set registry**
+(``/admin/sets``). Its writes go to a *file* rather than to the database, and
+they follow the same rule — no ``json.dump`` in a route handler, everything
+through :mod:`web.sets_editor`, which owns the validation, the canonical
+serialiser and the atomic replace. It is mounted here, and not on a router of
+its own, for exactly the reason the guard is on the router: a second router is a
+second place authorisation can be forgotten.
 """
 
 from __future__ import annotations
@@ -40,12 +48,14 @@ from __future__ import annotations
 import logging
 import math
 
+from urllib.parse import quote
+
 from fastapi import APIRouter, Depends, Form, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from scraper import classify, history
 
-from . import db, queries
+from . import db, queries, sets_editor
 from .auth import admin_guard
 
 logger = logging.getLogger(__name__)
@@ -524,3 +534,172 @@ def _group_or_none(conn, value):
     if head is None:
         return None
     return queries.canonical_stats(conn, head)
+
+
+# --- the set registry (Phase 6) ----------------------------------------------
+#
+# The write side of ``data/sets.json``. Everything that touches the file is in
+# :mod:`web.sets_editor`; what is here is the form, the reload, and the button
+# that re-derives the catalogue afterwards.
+
+#: The one in-flight reclassification, shared by the whole process. A module
+#: global rather than app state because it guards a *machine* resource — one
+#: database, one CPU — and two applications in one process would be two of them.
+reclassement = sets_editor.Reclassification()
+
+
+def _registry_path(request: Request):
+    """Where ``data/sets.json`` is, or ``None`` when the app was built without it.
+
+    ``create_app`` treats a missing registry as survivable (the pages lose the
+    human set name and nothing else), so this screen has to say "not configured"
+    rather than 500 — and ``tests/test_web.py`` builds an app with a path that
+    does not exist, which is exactly that case.
+    """
+    return getattr(request.app.state, "sets_path", None)
+
+
+def _reload_registry(request: Request) -> None:
+    """Re-read the registry into the running app, after the file changed.
+
+    Without this the edit is invisible until a restart: ``create_app`` loads the
+    registry once, and both the set-name filter and the correction form's
+    ``<select>`` read that one object. ``set_options`` is a cache derived from
+    it and is dropped with it.
+    """
+    path = _registry_path(request)
+    try:
+        request.app.state.registry = classify.load_registry(path)
+    except Exception:
+        logger.exception("registre des sets illisible après édition: %s", path)
+        request.app.state.registry = None
+    request.app.state.set_options = None
+
+
+def _sets_context(request: Request, path, *, message="", erreur="") -> dict:
+    payload = sets_editor.load(path)
+    entries = sorted(
+        payload.get("sets", []),
+        key=lambda entry: (str(entry.get("game")), str(entry.get("code"))),
+    )
+    conn = _read(request)
+    try:
+        manquants = queries.review_motif_counts(conn, None).get("sans_code", 0)
+    finally:
+        conn.close()
+    return {
+        "sets": entries,
+        "n_sets": len(entries),
+        "chemin": str(path),
+        "games": sets_editor.GAMES,
+        "langues": sets_editor.LANGUAGES,
+        "message": message,
+        "erreur": erreur,
+        "manquants": manquants,
+        "reclassement": reclassement,
+    }
+
+
+@router.get("/sets")
+def sets(request: Request, message: str = "", erreur: str = ""):
+    """The registry, and the three forms that add to it.
+
+    Read straight off the file rather than out of ``app.state.registry``: the
+    compiled index drops everything an editor needs to show — the aliases it
+    could not use, the year, the names it refused — and a screen that renders the
+    *index* would quietly hide the entries that are not working.
+    """
+    path = _registry_path(request)
+    if path is None:
+        return _erreur(request, "Aucun registre d'extensions configuré.", status=404)
+    try:
+        context = _sets_context(request, path, message=message, erreur=erreur)
+    except (OSError, ValueError) as exc:
+        # A registry that is absent or unparseable is "there is nothing here to
+        # edit", not "the server broke": 404, naming the path, so a mistyped
+        # ``SETS_REGISTRY_PATH`` is diagnosable from the page itself.
+        logger.warning("registre illisible: %s", exc)
+        return _erreur(request, f"Registre indisponible : {exc}", status=404)
+    return _render(request, "admin/sets.html", context)
+
+
+@router.post("/sets")
+def enregistrer_set(
+    request: Request,
+    action: str = Form(""),
+    game: str = Form(""),
+    code: str = Form(""),
+    year: str = Form(""),
+    name: str = Form(""),
+    language: str = Form("fr"),
+    alias: str = Form(""),
+    aliases: str = Form(""),
+):
+    """Apply one edit, then reload the registry into the running app.
+
+    303 afterwards rather than a rendered page: this is a plain form post (no
+    HTMX), and a POST left in the history is how a refresh adds the same alias
+    twice — which the validator would then refuse, showing an error over a write
+    that had actually succeeded.
+    """
+    path = _registry_path(request)
+    if path is None:
+        return _erreur(request, "Aucun registre d'extensions configuré.", status=404)
+    fields = {
+        "set": {"game": game, "code": code, "year": year, "name": name,
+                "language": language, "aliases": aliases},
+        "code": {"game": game, "code": code, "alias": alias},
+        "nom": {"game": game, "code": code, "language": language, "name": name},
+    }.get(action)
+    if fields is None:
+        return _erreur(request, f"Action inconnue : {action!r}")
+    try:
+        entry = sets_editor.apply(path, action, fields)
+    except sets_editor.RegistryError as exc:
+        # Back to the form with the sentence, not an error page: a refused edit
+        # is the normal outcome of typing a code, and the next thing the curator
+        # does is type a better one. 303 for the same reason the success path
+        # takes one — a POST left in the history repeats on refresh.
+        logger.warning("édition du registre refusée (%s): %s", action, exc)
+        return RedirectResponse(
+            f"/admin/sets?erreur={quote(str(exc))}", status_code=303
+        )
+    except OSError as exc:
+        logger.exception("écriture du registre impossible")
+        return _erreur(request, f"Écriture impossible : {exc}", status=500)
+
+    _reload_registry(request)
+    note = (
+        f"{entry['code']} enregistré. Le fichier {path} est modifié : "
+        "pensez à le committer. Les annonces déjà en base ne bougeront qu'après "
+        "un reclassement."
+    )
+    return RedirectResponse(f"/admin/sets?message={quote(note)}", status_code=303)
+
+
+@router.post("/sets/reclassifier")
+def reclassifier(request: Request):
+    """Re-derive every listing's classification, in the background.
+
+    **Not in the request.** It is 1.7 s on the live catalogue and grows with it,
+    and the reader would be staring at a blank tab for all of it. The job runs on
+    its own thread with its own read-write connection and reports back on this
+    page; a second click while one is in flight is refused rather than queued,
+    because the job is idempotent and a queue of them has nothing to do.
+
+    **Not a long transaction either.** ``history.reclassify`` and
+    ``history.remap`` commit in batches of 500, each its own short
+    ``BEGIN IMMEDIATE``, so a scrape landing in the middle of it waits
+    milliseconds for one batch — never for the job.
+    """
+    path = _registry_path(request)
+    if path is None:
+        return _erreur(request, "Aucun registre d'extensions configuré.", status=404)
+    db_path = request.app.state.db_path
+    started = reclassement.start(lambda: db.connect_write(db_path), path)
+    note = (
+        "Reclassement lancé — cette page se rafraîchit pour en donner le résultat."
+        if started
+        else "Un reclassement est déjà en cours."
+    )
+    return RedirectResponse(f"/admin/sets?message={quote(note)}", status_code=303)

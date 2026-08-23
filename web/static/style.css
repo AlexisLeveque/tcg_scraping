@@ -219,3 +219,37 @@ code { font-size: .85em; color: var(--doux); }
 
 .colonnes { display: grid; gap: 1rem; grid-template-columns: 1fr 1fr; }
 @media (max-width: 800px) { .colonnes { grid-template-columns: 1fr; } }
+
+/* --- the scorecard and the registry editor (Phase 6) --------------------- */
+
+/* A deviation is only readable as a colour if the neutral band is visible as
+   neutral: ±1 % of the median is noise (a shop that rounds 209,90 to 209), not
+   a position, so it is left uncoloured. */
+.moins-cher { color: var(--ok); }
+.plus-cher { color: var(--alerte); }
+
+.grille-boutiques .sous { font-weight: 400; }
+.sous-inline { color: var(--doux); font-size: .82rem; }
+.ligne-faible td { color: var(--doux); }
+
+.notes { color: var(--doux); font-size: .88rem; padding-left: 1.1rem; }
+.notes li { margin-bottom: .4rem; }
+
+/* Half height: the cross-shop minimum is one line and a summary, not a chart to
+   read values off — the eight-shop chart above it is that. */
+.graphe-mini { height: 180px; }
+
+.bandeau {
+  padding: .6rem .9rem; border-radius: var(--rayon); margin: .8rem 0;
+  border: 1px solid var(--trait); background: var(--carte); font-size: .92rem;
+}
+.bandeau-ok { border-color: var(--ok); color: var(--ok); }
+.bandeau-non { border-color: var(--rupture); color: var(--rupture); }
+
+.formulaire { display: grid; gap: .6rem; }
+.formulaire label { display: grid; gap: .2rem; font-size: .88rem; color: var(--doux); }
+.formulaire input, .formulaire select {
+  padding: .5rem; font: inherit; font-size: .92rem; color: var(--texte);
+  border: 1px solid var(--trait); border-radius: 8px; background: var(--fond);
+}
+.formulaire .bouton { justify-self: start; }

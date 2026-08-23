@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}Extensions — Prix TCG{% endblock %}
+
+{% block content %}
+<h1>Registre des extensions</h1>
+<p class="lede">
+  Le fichier que le classificateur lit pour reconnaître une extension dans un
+  titre de boutique. <strong>{{ n_sets }}</strong> extensions y sont décrites.
+  C'est le levier le plus court du projet&nbsp;:
+  <strong>{{ manquants }}</strong> annonces n'ont aujourd'hui aucun code
+  d'extension et restent donc hors groupe, hors comparaison de prix et hors
+  <a href="/boutiques">classement des boutiques</a> — pour beaucoup d'entre elles
+  il ne manque qu'une ligne ici.
+</p>
+
+{% if message %}<p class="bandeau bandeau-ok">{{ message }}</p>{% endif %}
+{% if erreur %}<p class="bandeau bandeau-non">{{ erreur }}</p>{% endif %}
+
+<section class="encadre">
+  <h2>Après une modification</h2>
+  <p>
+    Le fichier <code>{{ chemin }}</code> est suivi par git&nbsp;: il est modifié
+    sur le disque tout de suite, mais c'est <strong>vous</strong> qui le
+    committez. Les annonces déjà en base gardent leur classement jusqu'à un
+    reclassement — le robot ne reclasse une annonce que si son titre a bougé.
+  </p>
+  <form method="post" action="/admin/sets/reclassifier">
+    <button class="bouton" type="submit" {% if reclassement.en_cours %}disabled{% endif %}>
+      Reclassifier maintenant
+    </button>
+    {% if reclassement.en_cours %}
+      <span class="flash">Reclassement en cours… rechargez la page dans quelques secondes.</span>
+    {% elif reclassement.message %}
+      <span class="{% if reclassement.etat == 'échec' %}flash flash-non{% else %}flash{% endif %}">
+        {{ reclassement.message }}
+      </span>
+    {% endif %}
+  </form>
+  <p class="note">
+    Le travail tourne en tâche de fond (≈&nbsp;2&nbsp;s sur le catalogue actuel)
+    et écrit par lots courts, pour ne bloquer ni cette page ni le robot qui écrit
+    la même base toutes les 5&nbsp;minutes. Un deuxième clic pendant qu'il tourne
+    est refusé, pas mis en file.
+  </p>
+</section>
+
+<div class="colonnes">
+  <section class="encadre">
+    <h2>Ajouter une extension</h2>
+    <form method="post" action="/admin/sets" class="formulaire">
+      <input type="hidden" name="action" value="set">
+      <label>Jeu
+        <select name="game" required>
+          {% for g in games %}<option value="{{ g }}">{{ g|jeu }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Code
+        <input name="code" placeholder="ME06" required>
+        <span class="sous">Tel qu'il sera indexé&nbsp;: majuscules, deux chiffres
+          (<code>ME06</code>, pas <code>ME6</code>).</span>
+      </label>
+      <label>Année
+        <input name="year" type="number" min="1996" max="2100" placeholder="2026" required>
+      </label>
+      <label>Nom (facultatif mais décisif)
+        <input name="name" placeholder="ciel écarlate">
+        <span class="sous">La moitié des titres n'écrit aucun code&nbsp;: seuls
+          ceux-là sont rattrapés par le nom. Deux mots ou huit caractères minimum.</span>
+      </label>
+      <label>Langue du nom
+        <select name="language">
+          {% for l in langues %}<option value="{{ l }}" {% if l == 'fr' %}selected{% endif %}>{{ l|langue }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Alias de code (facultatif)
+        <input name="aliases" placeholder="SV12, SV12A">
+        <span class="sous">Séparés par des virgules. Un alias qui désigne deux
+          extensions les fusionnerait&nbsp;: il est refusé s'il est déjà pris.</span>
+      </label>
+      <button class="bouton" type="submit">Ajouter</button>
+    </form>
+  </section>
+
+  <section class="encadre">
+    <h2>Ajouter un alias à une extension existante</h2>
+    <form method="post" action="/admin/sets" class="formulaire">
+      <input type="hidden" name="action" value="code">
+      <label>Jeu
+        <select name="game" required>
+          {% for g in games %}<option value="{{ g }}">{{ g|jeu }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Code de l'extension
+        <input name="code" placeholder="EV10" required>
+      </label>
+      <label>Alias de code
+        <input name="alias" placeholder="SV10" required>
+      </label>
+      <button class="bouton" type="submit">Ajouter l'alias</button>
+    </form>
+
+    <h2>Ajouter un nom</h2>
+    <form method="post" action="/admin/sets" class="formulaire">
+      <input type="hidden" name="action" value="nom">
+      <label>Jeu
+        <select name="game" required>
+          {% for g in games %}<option value="{{ g }}">{{ g|jeu }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Code de l'extension
+        <input name="code" placeholder="ME05" required>
+      </label>
+      <label>Langue
+        <select name="language">
+          {% for l in langues %}<option value="{{ l }}" {% if l == 'fr' %}selected{% endif %}>{{ l|langue }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Nom
+        <input name="name" placeholder="nuit noire" required>
+      </label>
+      <button class="bouton" type="submit">Ajouter le nom</button>
+    </form>
+  </section>
+</div>
+
+<h2>Extensions connues</h2>
+<table class="grille">
+  <thead>
+    <tr><th>Jeu</th><th>Code</th><th>Alias de code</th><th>Noms</th><th>Année</th></tr>
+  </thead>
+  <tbody>
+  {% for e in sets %}
+    <tr>
+      <td data-label="Jeu">{{ e.game|jeu }}</td>
+      <td data-label="Code"><strong>{{ e.code }}</strong></td>
+      <td data-label="Alias de code">
+        {% set codes = (e.code_aliases or []) + (e.regional_codes or {}).values()|list|sum(start=[]) %}
+        {% if codes %}{{ codes|join(', ') }}{% else %}—{% endif %}
+      </td>
+      <td data-label="Noms">
+        {% for langue, noms in (e.names or {}).items() %}
+          <span class="tag">{{ langue|langue }}&nbsp;: {{ noms|join(' / ') }}</span>
+        {% else %}—
+        {% endfor %}
+      </td>
+      <td data-label="Année">{{ e.year }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

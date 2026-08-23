@@ -1074,3 +1074,203 @@ def canonical_stats(conn, canonical_id):
         f"WITH RECURSIVE {_GROUP_STATS_CTE}{_GROUP_COLUMNS}WHERE cp.id = ?",
         (canonical_id,),
     ).fetchone()
+
+
+# --- per-site records on one product (Phase 6) -------------------------------
+
+
+def canonical_lowest_by_site(conn, head: int):
+    """Each shop's own record low on this group, cheapest shop first.
+
+    The group-wide "plus bas" answers "has anyone ever sold this cheaper?"; this
+    answers the question a reader actually acts on — *"has **this** shop ever
+    sold it cheaper than it is asking today?"* One shop's 195 € beside its own
+    180 € of three weeks ago is a reason to wait; the same 195 € beside another
+    shop's long-gone 180 € is not.
+
+    Per **shop**, not per listing, because a shop that lists the same display
+    twice (a pre-order page and a restock page, which several do) has one record
+    low, not two. The window picks the whole row of the minimum rather than a
+    bare ``MIN`` so the date and the listing behind it come with it — a number
+    with no date is not a record, it is a rumour.
+
+    Over *every* observation whatever the availability was at the time, exactly
+    like :func:`canonical_lowest_ever`: the price a shop displayed the day
+    before it sold out is a real data point about that shop.
+    """
+    return conn.execute(
+        f"""
+WITH RECURSIVE {_FAMILY_CTE},
+bas AS (
+  SELECT p.site AS site, p.id AS product_id, p.name AS name, p.url AS url,
+         o.price_eur AS prix_eur, o.price_amount AS prix,
+         o.price_currency AS devise, o.price_raw AS price_raw,
+         o.observed_at AS observed_at, o.availability AS availability,
+         ROW_NUMBER() OVER (
+           PARTITION BY p.site ORDER BY o.price_eur ASC, o.observed_at ASC, o.id ASC
+         ) AS rang
+  FROM products p
+  JOIN family ON family.id = p.canonical_id
+  JOIN observations o ON o.product_id = p.id
+  WHERE o.price_eur IS NOT NULL
+)
+SELECT site, product_id, name, url, prix_eur, prix, devise, price_raw,
+       observed_at, availability
+FROM bas WHERE rang = 1
+ORDER BY prix_eur ASC, site ASC
+""",
+        {"head": head},
+    ).fetchall()
+
+
+# --- the shop scorecard (Phase 6) --------------------------------------------
+#
+# One statistic, computed per request over ~11k listings and ~750 groups. No
+# materialised table: the whole scan is milliseconds on the live database (see
+# ``docs/web.md``), and a nightly rollup would be a second copy of these rules
+# that goes stale the moment someone merges two groups.
+
+#: A shop's cheapest *orderable, recently-served, priced* listing on one
+#: canonical product — the atom everything below is computed from, and the one
+#: place the population is defined.
+#:
+#: Four conditions, and each one is a way the comparison would otherwise lie:
+#:
+#: * ``price_eur IS NOT NULL`` and ``> 0`` — a listing whose price the scraper
+#:   could not parse is not a data point, and a zero would make the deviation
+#:   against the group median a division by zero rather than an outlier;
+#: * ``availability IN`` the orderable set — a sold-out listing keeps its last
+#:   price in the record, and letting it into a "who is cheapest" statistic
+#:   scores a shop on a price nobody can pay;
+#: * ``last_seen_at >= :cutoff`` — the same 48h window the "périmée" badge uses
+#:   (:data:`web.insights.COMPARABLE_WINDOW`). A listing the fleet has not been
+#:   served in two days may not be a current price at all, and a shop that went
+#:   quiet in June must not go on winning today's comparisons with June's prices;
+#: * ``MIN(price_eur)`` per ``(group, shop)`` — a shop with two listings on one
+#:   product is one shop with one price, its cheapest.
+#:
+#: The join to ``latest`` is inner here where :func:`_canonical_body` needs the
+#: opposite, and the difference is the point: a member with no observation at
+#: all is a real state the recorder produces, and it is a *shop* worth counting
+#: on the product page but not a *price* that can be compared. What matters is
+#: that it must not remove its group — ``n_sites`` below counts *cells*, so a
+#: group of three members one of which was never observed is still compared
+#: across its two priced shops.
+_SCORECARD_CELLS = f"""
+{_CANON_CTE}, {_LATEST_CTE},
+cell AS (
+  SELECT {_RESOLVED_CANONICAL} AS gid, p.site AS site, MIN(o.price_eur) AS prix
+  FROM products p
+  LEFT JOIN canon ON canon.id = p.canonical_id
+  JOIN latest l ON l.product_id = p.id
+  JOIN observations o ON o.id = l.obs_id
+  WHERE p.canonical_id IS NOT NULL
+    AND o.price_eur IS NOT NULL
+    AND o.price_eur > 0
+    AND o.availability IN {SQL_ORDERABLE}
+    AND p.last_seen_at >= :cutoff
+  GROUP BY gid, p.site
+),
+comparable AS (
+  SELECT gid, site, prix,
+         COUNT(*) OVER (PARTITION BY gid) AS n_sites,
+         MIN(prix) OVER (PARTITION BY gid) AS mini,
+         ROW_NUMBER() OVER (PARTITION BY gid ORDER BY prix, site) AS rang
+  FROM cell
+)
+"""
+
+#: A group is only *comparable* when at least two shops answer for it. One shop
+#: alone has no median to deviate from and nobody to be cheaper than.
+MIN_SHOPS_PER_GROUP = 2
+
+#: The grains the scorecard is aggregated at. Whitelisted **and** inlined: these
+#: are column lists, not values, so they cannot be bound — and nothing outside
+#: this dict ever reaches the string.
+SCORECARD_GRAINS = {"site": "site", "site_game": "site, game"}
+
+
+def _scorecard_sql(grain: str) -> str:
+    """The aggregate, at one of :data:`SCORECARD_GRAINS`.
+
+    The median is taken twice, the same way both times, because SQLite has no
+    ``median()``: number the rows of a partition by the value, then average the
+    middle one (odd ``n``: ``(n+1)/2 == (n+2)/2``, one row) or the middle two
+    (even ``n``: integer division picks ``n/2`` and ``n/2+1``). ``AVG`` over a
+    ``CASE`` that yields ``NULL`` elsewhere is what turns that into a single
+    aggregate pass — ``AVG`` ignores NULLs.
+
+    The deviation is against the **median** and not the mean for the reason the
+    dispersion audit in ``CLAUDE.md`` gives: a group's tail is where the bad
+    merges are, and one 1 229 € case mis-grouped with 214 € displays drags a
+    mean far enough to score every honest shop in that group as "cheap".
+
+    Ties on the minimum count for **every** shop holding them, so two shops at
+    the same price are both "le moins cher" — the reader can buy at either. The
+    comparison is exact rather than epsilon'd on purpose: ``mini`` is one of the
+    ``prix`` values themselves (``MIN() OVER``), not a computed number, so the
+    row it came from always matches it bit for bit.
+    """
+    cols = SCORECARD_GRAINS[grain]
+    return f"""
+WITH RECURSIVE {_SCORECARD_CELLS},
+med AS (
+  SELECT gid, AVG(prix) AS mediane
+  FROM comparable
+  WHERE n_sites >= {MIN_SHOPS_PER_GROUP}
+    AND rang IN ((n_sites + 1) / 2, (n_sites + 2) / 2)
+  GROUP BY gid
+),
+ecart AS (
+  SELECT c.site AS site, cp.game AS game,
+         (c.prix - m.mediane) / m.mediane * 100.0 AS ecart,
+         CASE WHEN c.prix <= c.mini THEN 1 ELSE 0 END AS moins_cher
+  FROM comparable c
+  JOIN med m ON m.gid = c.gid
+  JOIN canonical_products cp ON cp.id = c.gid
+  WHERE c.n_sites >= {MIN_SHOPS_PER_GROUP}
+),
+classe AS (
+  SELECT {cols}, ecart, moins_cher,
+         ROW_NUMBER() OVER (PARTITION BY {cols} ORDER BY ecart) AS rang,
+         COUNT(*) OVER (PARTITION BY {cols}) AS n
+  FROM ecart
+)
+SELECT {cols}, MAX(n) AS n_produits,
+       AVG(CASE WHEN rang IN ((n + 1) / 2, (n + 2) / 2) THEN ecart END) AS ecart_median,
+       SUM(moins_cher) AS n_moins_cher
+FROM classe
+GROUP BY {cols}
+"""
+
+
+def scorecard_rows(conn, cutoff: str, *, grain: str = "site"):
+    """The scorecard's aggregate rows at one grain. ``cutoff`` is an ISO instant.
+
+    Every timestamp the recorder writes is aware UTC in the same ``+00:00`` form
+    (verified over all 11,256 live rows), so the window is a string comparison
+    in SQL rather than 11k ``datetime.fromisoformat`` calls in Python. The
+    backfill's naive values are all from July and fall outside any 48h window
+    whichever way they are read.
+    """
+    return conn.execute(_scorecard_sql(grain), {"cutoff": cutoff}).fetchall()
+
+
+def scorecard_scope(conn, cutoff: str):
+    """How much the scorecard is actually computed over: groups, cells, shops.
+
+    Rendered on the page rather than left to the docs, because the honest
+    reading of a shop's median deviation depends entirely on it: 178 comparable
+    groups out of 754 canonical products is a real statistic about a *slice* of
+    the catalogue, and a table that did not say so would read as a statement
+    about all of it.
+    """
+    return conn.execute(
+        f"""
+WITH RECURSIVE {_SCORECARD_CELLS}
+SELECT COUNT(DISTINCT gid) AS n_groupes, COUNT(*) AS n_cellules,
+       COUNT(DISTINCT site) AS n_boutiques
+FROM comparable WHERE n_sites >= {MIN_SHOPS_PER_GROUP}
+""",
+        {"cutoff": cutoff},
+    ).fetchone()

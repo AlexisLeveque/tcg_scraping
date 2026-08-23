@@ -442,6 +442,32 @@ backup cron: **`docs/web.md`**. Only what constrains a change is here.
   while no `set_code_override` has been written — otherwise a row corrected by hand would
   sit in the queue for ever, since nothing may rewrite that derived column. A locked row
   is out of the queue entirely: a human has ruled on it.
+- **`/boutiques` is the one page that makes a claim about the world**, so it is written
+  to be honest about its sample. Per shop: the median of its per-product deviations from
+  the product's median price (in `price_eur`, so a CHF shop is judged on its euros), the
+  share of products where it is cheapest, the coverage, and a per-game split. The
+  population is defined once, in SQL, in `queries._SCORECARD_CELLS`: grouped, orderable,
+  priced, served within 48h (`insights.COMPARABLE_WINDOW` **is** `app.STALE_AFTER` — one
+  constant, so a listing badged "périmée" is exactly one that no longer scores its shop),
+  one cell per (product, shop) at that shop's cheapest, and ≥2 shops per product. Live
+  that is **178 comparable products of 732 populated groups, 737 comparisons, 44 shops** —
+  a slice, and the page prints all three numbers above the table. **A shop under
+  `insights.MIN_SAMPLE` (10) products is shown but never ranked**, in a second table no
+  sort can interleave: `lemaitredejeux` is "cheapest" on 1 of 1 and `vcollect` on 3 of 4,
+  and sorting those beside `destocktcg`'s 45% over 40 puts the two shops nobody should
+  shop at on top. Computed per request (~66 ms); nothing is materialised, because a rollup
+  is a second copy of these rules that goes stale the next time someone merges two groups.
+- **`/admin/sets` edits `data/sets.json` from the browser** — the shortest lever there is,
+  since 5,415 listings have no set code and most are one registry entry from being
+  comparable. All file work is in `web/sets_editor.py` (no `json.dump` in a route, the same
+  rule the database writes follow): validation is the *classifier's own* (`_normalise_registry_code`
+  must round-trip the code, `_alias_is_safe` refuses "151", an alias another set already
+  claims — regional codes included — is refused), the write is temp-file + `fsync` +
+  `os.replace` (the fleet re-reads this file every 5 min), and the serialiser reproduces
+  the committed file **byte for byte** so one added set is a 12-line, one-hunk diff the
+  owner commits by hand. "Reclassifier maintenant" runs `reclassify` + `remap` (1.7 s over
+  11k rows) on a **background thread** with its own read-write connection, single-flight;
+  it does not fight cron because both already commit in batches of 500.
 - **Every read of a canonical id follows the tombstone chain**, and **nothing may be
   invisible**: `/p/<merged-away>` 302s to the keeper, a listing left pointing at a
   tombstone still appears under it, and the 7,735 ungrouped rows get their own
