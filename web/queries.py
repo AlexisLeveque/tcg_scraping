@@ -115,6 +115,9 @@ SQL_LANGUAGE = (
     "COALESCE(NULLIF(p.language_override, ''), NULLIF(p.cls_language, ''), "
     "NULLIF(p.language, ''), 'fr')"
 )
+SQL_PRODUCT_KEY = (
+    "COALESCE(NULLIF(p.product_key_override, ''), NULLIF(p.product_key, ''))"
+)
 SQL_LANGUAGE_CONFIDENCE = """
 CASE
   WHEN NULLIF(p.language_override, '') IS NOT NULL THEN 'high'
@@ -435,6 +438,7 @@ bas AS (
   GROUP BY m.cid
 )
 SELECT cp.id, cp.display_name, cp.game, cp.set_code, cp.product_type, cp.language,
+       cp.product_key,
        agg.n_sites, agg.prix_min, agg.last_seen_at, agg.n_dispo,
        bas.plus_bas
 FROM canonical_products cp
@@ -630,8 +634,8 @@ def canonical_head(conn, canonical_id) -> int | None:
 def canonical(conn, head: int):
     """The canonical row itself, or ``None``."""
     return conn.execute(
-        "SELECT id, game, set_code, product_type, language, display_name, "
-        "created_by, merged_into FROM canonical_products WHERE id = ?",
+        "SELECT id, game, set_code, product_type, language, product_key, "
+        "display_name, created_by, merged_into FROM canonical_products WHERE id = ?",
         (head,),
     ).fetchone()
 
@@ -754,6 +758,12 @@ def listing_history(conn, product_id: int):
 #: were groupable.
 SQL_UNGROUPABLE = _sql_literals(sorted(history._UNGROUPABLE_TYPES))
 
+#: The same, for the listings identified by :mod:`scraper.products` instead of
+#: by a set code — a shorter list, because the registry has already named the
+#: SKU and only a *different physical object* is refused. Derived from
+#: :data:`scraper.history._LINE_UNGROUPABLE_TYPES` for the same reason.
+SQL_LINE_UNGROUPABLE = _sql_literals(sorted(history._LINE_UNGROUPABLE_TYPES))
+
 #: What a queued listing needs from a human, named by the **first** thing that
 #: is missing — in the order :func:`scraper.history.canonical_key` checks them,
 #: so the motif is literally the test that refused the row. Fixing it is not
@@ -778,8 +788,21 @@ REVIEW_MOTIF_LABELS = {
 #: mirrors, so a human's override changes the answer here exactly as it does in
 #: the grouping code — a row whose ``set_code_override`` is filled in must never
 #: still be labelled "extension inconnue".
+#:
+#: The ``product_key`` branches come first for the same reason
+#: :func:`scraper.history.canonical_key` checks it first: a line-identified row
+#: has no set code and no stable type *by construction*, so "extension inconnue"
+#: would be the wrong thing to ask a human about — the only thing that can keep
+#: such a row out of a group is its language, its lot flag, or a type that names
+#: a different object.
 SQL_REVIEW_MOTIF = f"""
 CASE
+  WHEN {SQL_PRODUCT_KEY} IS NOT NULL AND p.is_lot = 1 THEN 'lot'
+  WHEN {SQL_PRODUCT_KEY} IS NOT NULL
+       AND {SQL_PRODUCT_TYPE} IN {SQL_LINE_UNGROUPABLE} THEN 'ingroupable'
+  WHEN {SQL_PRODUCT_KEY} IS NOT NULL
+       AND {SQL_LANGUAGE_CONFIDENCE} = 'low' THEN 'langue_supposee'
+  WHEN {SQL_PRODUCT_KEY} IS NOT NULL THEN 'a_verifier'
   WHEN {SQL_SET_CODE} IS NULL THEN 'sans_code'
   WHEN {SQL_PRODUCT_TYPE} IS NULL THEN 'sans_type'
   WHEN {SQL_PRODUCT_TYPE} IN {SQL_UNGROUPABLE} THEN 'ingroupable'
@@ -823,7 +846,8 @@ END
 SQL_REVIEW_QUEUE = f"""
 p.canonical_locked = 0 AND (
   p.canonical_id IS NULL
-  OR (p.confidence = 'low' AND NULLIF(p.set_code_override, '') IS NULL)
+  OR (p.confidence = 'low' AND NULLIF(p.set_code_override, '') IS NULL
+      AND {SQL_PRODUCT_KEY} IS NULL)
   OR {SQL_LANGUAGE_CONFIDENCE} = 'low'
 )
 """

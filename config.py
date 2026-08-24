@@ -384,6 +384,15 @@ HISTORY_ENABLED = True
 # re-classifies a product whose title changed or whose classifier version moved.
 SETS_REGISTRY_PATH = BASE_DIR / "data" / "sets.json"
 
+# The second registry: standalone product *lines* that belong to no expansion —
+# One Piece's Illustration Box and Premium Card Collection, Pokémon's Collection
+# Illustration Premiers Partenaires. sets.json cannot hold these (there is no
+# set), and their identity is the volume rather than the code, so they get their
+# own file and their own matcher (scraper/products.py). Tracked in git for the
+# same reason sets.json is, and re-derived the same way after an edit
+# (`--reclassify --remap`).
+PRODUCTS_REGISTRY_PATH = BASE_DIR / "data" / "products.json"
+
 # --- watchlist -------------------------------------------------------------
 # Specific one-off items to hunt for by name, ADDITIVE to the type-based
 # DEAL_ALERT_RULES above. Edit watchlist.json (one JSON object per line:

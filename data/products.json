@@ -1,0 +1,153 @@
+{
+  "version": 1,
+  "lines": [
+    {
+      "game": "one_piece",
+      "id": "OP-ILLUSTRATION-BOX",
+      "display_name": "Illustration Box",
+      "aliases": [
+        "illustration box",
+        "coffret illustration"
+      ],
+      "codes": [
+        "IB"
+      ],
+      "ordinal": "required",
+      "bare_ordinal": true,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "one_piece",
+      "id": "OP-PREMIUM-CARD-COLLECTION",
+      "display_name": "Premium Card Collection",
+      "aliases": [
+        "premium card collection"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "required",
+      "variants": [
+        {
+          "id": "best-selection",
+          "display_name": "Best Selection",
+          "aliases": [
+            "best selection"
+          ],
+          "ordinal": "required"
+        },
+        {
+          "id": "live-action-edition",
+          "display_name": "Live Action Edition",
+          "aliases": [
+            "live action edition",
+            "netflix live action set",
+            "edition live action",
+            "live action"
+          ],
+          "ordinal": "optional"
+        },
+        {
+          "id": "film-red-edition",
+          "display_name": "Film Red Edition",
+          "aliases": [
+            "film red edition",
+            "red edition"
+          ],
+          "ordinal": "none"
+        },
+        {
+          "id": "25th-edition",
+          "display_name": "25th Edition",
+          "aliases": [
+            "25th anniversary edition",
+            "25th anniversary",
+            "25th edition"
+          ],
+          "ordinal": "none"
+        },
+        {
+          "id": "bandai-fest-23-24",
+          "display_name": "Bandai Card Games Fest 23-24 Edition",
+          "aliases": [
+            "fest 23 24"
+          ],
+          "ordinal": "none"
+        },
+        {
+          "id": "6-assort",
+          "display_name": "6 Assort",
+          "aliases": [
+            "6 assort"
+          ],
+          "ordinal": "required"
+        },
+        {
+          "id": "leader-collection",
+          "display_name": "Leader Collection",
+          "aliases": [
+            "leader collection"
+          ],
+          "ordinal": "optional"
+        },
+        {
+          "id": "one-piece-day-24",
+          "display_name": "One Piece Day 2024",
+          "aliases": [
+            "one piece day 2024",
+            "one piece day 24"
+          ],
+          "ordinal": "none"
+        },
+        {
+          "id": "one-piece-day-25",
+          "display_name": "One Piece Day 2025",
+          "aliases": [
+            "one piece day 25th anniversary",
+            "one piece day 2025",
+            "one piece day 25"
+          ],
+          "ordinal": "none"
+        },
+        {
+          "id": "kumamoto-special",
+          "display_name": "Kumamoto Special",
+          "aliases": [
+            "kumamoto special",
+            "special kumamoto"
+          ],
+          "ordinal": "none"
+        },
+        {
+          "id": "uta-set",
+          "display_name": "Uta Set",
+          "aliases": [
+            "premium card collection uta",
+            "uta set"
+          ],
+          "ordinal": "none"
+        }
+      ]
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-FIRST-PARTNER-ILLUSTRATION",
+      "display_name": "Collection Illustration Premiers Partenaires",
+      "aliases": [
+        "collection illustration premiers partenaires",
+        "premiers partenaires collection illustration",
+        "first partner illustration collection",
+        "collection illustration first partner",
+        "30 ans collection premiers partenaires",
+        "illustration premiers partenaires",
+        "premiers partenaires illustration"
+      ],
+      "codes": [],
+      "ordinal": "required",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    }
+  ]
+}

@@ -12,8 +12,15 @@
 {% if produit.display_name != nom %}<p class="note"><code>{{ produit.display_name }}</code></p>{% endif %}
 <p class="lede">
   <span class="tag">{{ produit.game|jeu }}</span>
+  {# A line-identified group (scraper/products.py) has no set and no type: its
+     identity is the registry line + volume, which the heading above already
+     prints. Rendering the two empty cells anyway gave a row of blank tags. #}
+  {% if produit.set_code %}
   <span class="tag">{{ produit.set_code }}{% if set_nom %} — {{ set_nom }}{% endif %}</span>
+  {% endif %}
+  {% if produit.product_type %}
   <span class="tag">{{ produit.product_type|typ }}</span>
+  {% endif %}
   <span class="tag">{{ produit.language|langue }}</span>
   <span class="tag">{{ n_sites }} boutique{{ 's' if n_sites != 1 }}</span>
 </p>

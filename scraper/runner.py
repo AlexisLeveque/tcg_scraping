@@ -35,6 +35,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
 from . import alarm, classify, fx, history
+from . import products as product_lines
 from .base import BaseScraper
 from .deals import deal_info
 from .diff import collapse_by_product, diff, is_non_drop_price_change
@@ -166,6 +167,10 @@ _HISTORY_FAILED_LOCK = threading.Lock()
 _SETS_INDEX: dict[str, object] = {}
 _SETS_INDEX_LOCK = threading.Lock()
 
+#: The product-line registry, on the same terms. See :func:`_lines_index`.
+_LINES_INDEX: dict[str, object] = {}
+_LINES_INDEX_LOCK = threading.Lock()
+
 
 def _sets_index(config):
     """The :class:`scraper.classify.SetIndex` for this process, or ``None``.
@@ -199,6 +204,36 @@ def _sets_index(config):
         return _SETS_INDEX[key]
 
 
+def _lines_index(config):
+    """The :class:`scraper.products.LineIndex` for this process, or ``None``.
+
+    Loaded once, behind a lock, read-only afterwards — the same shape and the
+    same reasoning as :func:`_sets_index`, one file over.
+
+    A missing or malformed ``data/products.json`` is not fatal here either: it
+    is logged once and the products are recorded with no ``product_key``, which
+    drops the ~230 line-identified listings back into the singletons until
+    ``python -m scraper.history --reclassify --remap`` puts them back. Visible
+    in the log, and cheaper than failing 55 scrapes over a registry a human is
+    editing by hand.
+    """
+    path = getattr(config, "PRODUCTS_REGISTRY_PATH", None)
+    if path is None:
+        return None
+    key = str(path)
+    with _LINES_INDEX_LOCK:
+        if key not in _LINES_INDEX:
+            try:
+                _LINES_INDEX[key] = product_lines.load_registry(path)
+            except Exception:
+                logger.exception(
+                    "Product-line registry %s unusable; not deriving product keys",
+                    path,
+                )
+                _LINES_INDEX[key] = None
+        return _LINES_INDEX[key]
+
+
 def _record_history(site, kept, saved, config, rates, state_dir) -> None:
     """Append this site's price/availability changes to state/history.db.
 
@@ -228,13 +263,13 @@ def _record_history(site, kept, saved, config, rates, state_dir) -> None:
         return
     try:
         with history.connect(history.db_path(state_dir)) as conn:
-            products, observations = history.record_run(
+            n_products, observations = history.record_run(
                 conn, site, kept, saved, datetime.now(timezone.utc),
-                rates or {"EUR": 1.0}, _sets_index(config),
+                rates or {"EUR": 1.0}, _sets_index(config), _lines_index(config),
             )
         logger.debug(
             "[%s] history: %d product(s), %d new observation(s)",
-            site, products, observations,
+            site, n_products, observations,
         )
     except Exception as exc:
         with _HISTORY_FAILED_LOCK:

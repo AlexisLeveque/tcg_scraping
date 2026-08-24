@@ -696,7 +696,10 @@ def reclassifier(request: Request):
     if path is None:
         return _erreur(request, "Aucun registre d'extensions configuré.", status=404)
     db_path = request.app.state.db_path
-    started = reclassement.start(lambda: db.connect_write(db_path), path)
+    started = reclassement.start(
+        lambda: db.connect_write(db_path), path,
+        getattr(request.app.state, "products_path", None),
+    )
     note = (
         "Reclassement lancé — cette page se rafraîchit pour en donner le résultat."
         if started

@@ -52,7 +52,7 @@ import threading
 import time
 from pathlib import Path
 
-from scraper import classify, history, models
+from scraper import classify, history, models, products
 
 logger = logging.getLogger(__name__)
 
@@ -500,11 +500,18 @@ class Reclassification:
         thread.join(timeout)
         return not thread.is_alive()
 
-    def start(self, open_conn, registry_path) -> bool:
+    def start(self, open_conn, registry_path, products_path=None) -> bool:
         """Kick off a run. ``False`` when one is already in flight.
 
         ``open_conn`` is a *callable*, not a connection: the connection has to be
         created on the thread that uses it.
+
+        ``products_path`` is ``data/products.json``. It is **not** optional in
+        practice: :func:`scraper.history.reclassify` derives ``product_key`` from
+        it, and running without one rewrites every one of them to NULL — which
+        silently un-groups the line products this button was pressed to help. It
+        defaults to ``None`` only so an app built without the setting (the older
+        test fixtures) still reclassifies the set half.
         """
         with self._lock:
             if self.en_cours:
@@ -514,20 +521,21 @@ class Reclassification:
             self.demarre = time.time()
             self.duree = None
             self._thread = threading.Thread(
-                target=self._run, args=(open_conn, registry_path),
+                target=self._run, args=(open_conn, registry_path, products_path),
                 name="reclassify", daemon=True,
             )
             self._thread.start()
             return True
 
-    def _run(self, open_conn, registry_path):
+    def _run(self, open_conn, registry_path, products_path=None):
         started = time.time()
         try:
             index = classify.load_registry(registry_path)
+            lines = products.load_registry(products_path) if products_path else None
             conn = open_conn()
             try:
-                seen, updated = history.reclassify(conn, index)
-                _, grouped, changed = history.remap(conn)
+                seen, updated = history.reclassify(conn, index, lines=lines)
+                _, grouped, changed = history.remap(conn, lines=lines)
             finally:
                 conn.close()
         except Exception as exc:  # noqa: BLE001 - reported, never raised at a thread

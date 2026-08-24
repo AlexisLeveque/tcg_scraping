@@ -240,7 +240,20 @@ def product_label(row) -> str:
     The search box still matches ``display_name``: a search is a search for a
     set code far more often than for the French word for a type, and one of the
     two has to be the indexed text.
+
+    A **line-identified** group is the exception, and is returned as stored.
+    Those rows have no set and no type to translate — the identity is the
+    product registry's own words ("Illustration Box vol. 7"), already written
+    into ``display_name`` by
+    :func:`scraper.history.canonical_display_name`. Running them through the set
+    format would print "One Piece  — [EN]" with two empty cells where the name
+    should be.
     """
+    if _get(row, "product_key"):
+        return _get(row, "display_name") or (
+            f"{game_label(_get(row, 'game'))} {_get(row, 'product_key')} "
+            f"[{(_get(row, 'language') or '').upper()}]"
+        )
     return (
         f"{game_label(_get(row, 'game'))} {_get(row, 'set_code') or ''} "
         f"{type_label(_get(row, 'product_type'))} "
@@ -347,6 +360,11 @@ def create_app(config, *, clock=None) -> FastAPI:
     # to survive the load — and it is kept even when the load failed, which is
     # the case the editor most needs to be reachable in.
     app.state.sets_path = getattr(config, "SETS_REGISTRY_PATH", None)
+    # The product-line registry, path only: nothing on the read side needs its
+    # compiled index (a line group carries its own name), but the background
+    # reclassification does — running it without one would blank every
+    # ``product_key`` and un-group the line products in place.
+    app.state.products_path = getattr(config, "PRODUCTS_REGISTRY_PATH", None)
     # Filled lazily by ``admin._set_options`` and dropped whenever the registry
     # is reloaded; declared here so both sides agree it exists.
     app.state.set_options = None

@@ -789,7 +789,7 @@ def test_the_classifier_version_is_pinned_to_a_literal():
     change that forgot to bump it. Pinning the literal makes the bump a
     deliberate edit — update this number in the same commit as the rule.
     """
-    assert classify.CLASSIFIER_VERSION == 4
+    assert classify.CLASSIFIER_VERSION == 5
 
 
 def test_record_run_reclassifies_when_the_classifier_version_moves(

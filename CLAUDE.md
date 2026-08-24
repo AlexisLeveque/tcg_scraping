@@ -91,11 +91,18 @@ Two layers — keep them separate.
     curates; `history.effective(row)` is the single place overrides are applied and the
     only place the "French unless the title says otherwise" default lives. Since v3 it
     also carries a `canonical_id` — which *product* this listing is one shop's copy of
-    (see "Canonical products" below).
+    (see "Canonical products" below) — and since v4 a `product_key` (plus its override),
+    the second identity route for the products that belong to no expansion.
   - `classify.py` — **what a product *is*, derived from its title**: set code, product
     type, language, rough pack count, `is_lot`, confidence. Pure (no `config`, no I/O);
     the registry is `data/sets.json`, loaded once by the runner and passed in. See
     "Product classification" below.
+  - `products.py` — **which standalone product *line* a title names**, for the family
+    `classify.py` structurally cannot reach: promos and named collections that belong to
+    no expansion. Same discipline (pure, no `config`, registry passed in — it reuses
+    `classify`'s own `_alias_pattern` / `_alias_is_safe` / `_game_key` rather than
+    re-deriving them); the registry is `data/products.json`. Produces a `product_key`
+    like `OP-ILLUSTRATION-BOX#07`. See "Product lines" below.
   - `diff.py` / `events.py` — change detection → events.
   - `notify/` — `ConsoleNotifier`, `DiscordNotifier` (+ `Notifier` ABC). Add a channel = one class.
   - `runner.py` — orchestrates fetch → filter → diff → notify → save. **Per-site
@@ -105,14 +112,16 @@ Two layers — keep them separate.
 - **`web/` — the read-only price-insight website.** Not part of a scrape: a cron run
   imports none of it, and it imports `scraper.history` / `scraper.classify` only to
   reuse `effective`, `resolve_canonical` and the set registry. See "The website"
-  below.
+  below.  A line-identified group has no set and no type, so `/` and `/p/{id}` print the
+  stored `display_name` and drop the two empty tags rather than rendering blanks.
 - **`sites/ — one file per site. This is what gets added over time.**
   - `ultrajeux.py` — the reference scraper. Copy its structure for new sites.
   - The rest are the live sites; `run.py --list` shows every registered scraper.
 
 Other paths: `config.py` (settings), `run.py` (entrypoint), `.env` (secrets, gitignored),
-`state/` (runtime, gitignored), `data/` (git-tracked reference data — `sets.json`),
-`fixtures/` (saved HTML for tests), `specs/` (recon output), `tests/` (pytest).
+`state/` (runtime, gitignored), `data/` (git-tracked reference data — `sets.json`,
+`products.json`), `fixtures/` (saved HTML for tests), `specs/` (recon output),
+`tests/` (pytest).
 
 ## The contract (what a site must do)
 
@@ -310,6 +319,53 @@ not seeded, and a JP set that reuses an international number is mis-mapped (`SV7
 Miracle` reads as EV07 "Couronne Stellaire") — the one systematic *error* in the set index,
 and the reason to keep the confidence column honest.
 
+## Product lines (the things that belong to no expansion)
+
+`scraper/products.py` + `data/products.json` are the **second registry**, for a family
+`classify.py` structurally cannot reach: promos and named collections that ship on their
+own. Three stacked failures, all verified live — One Piece's **Illustration Box** (74
+listings, 20+ shops), its **Premium Card Collection** (105 listings, 25 shops), Pokémon's
+**Collection Illustration Premiers Partenaires** (58 listings, 24 shops), none of them
+grouped before:
+
+1. **There is no set to point at.** `set_code` is correctly NULL, so the row is a
+   singleton for ever.
+2. **The ordinal *is* the identity.** Vol.1 and Vol.6 are different products at very
+   different prices, and `(game, set_code, product_type, language)` has no slot for it.
+3. **The type is not stable across shops.** The same Illustration Box Vol.7 is `coffret`
+   at poke_geek, `other` at gamesavenue and `booster` at play-in — so a key containing
+   `product_type` cannot survive one of these products even if the first two were fixed.
+
+The module turns a title into a **`product_key`** — `OP-ILLUSTRATION-BOX#07`,
+`OP-PREMIUM-CARD-COLLECTION#live-action-edition#02` — and the rules are `classify.py`'s,
+one for one, because the ways the catalogue lies are the same ways:
+
+- **Game-scoped, longest alias first, `_alias_is_safe` as the floor** — reused from
+  `classify`, not re-derived. `"coffret illustration"` is One Piece's box *and* Pokémon's
+  Amphinobi tin; only the game separates them. `"uta"` is three characters and is refused
+  **at registry load**, loudly, rather than firing from unrelated titles.
+- **A required part that is missing means no identity.** The `SV11` precedent: outpost's
+  "Premium Card Collection - Best Selection - EN" genuinely does not say which volume, and
+  guessing merges a 30 € Vol.1 into a 90 € Vol.6.
+- **Two lines, two variants or two ordinals in one title ⇒ nothing.** The two-set-duopack
+  precedent, resolved on span *disjointness* so a nested alias ("live action" inside "live
+  action edition") is the longest-first winner rather than a conflict. destocktcg's "Lot
+  Illustration Box Vol.5 & Vol.6" and displayz's "TRIO Coffrets ... série 1 + série 2 +
+  série 3" both yield nothing.
+- **There is deliberately no default variant.** "Premium Card Collection VOL5" is almost
+  certainly Best Selection Vol.5 — and "Premium Card Collection Base Shop Limited Vol.01"
+  spells its volume the same way and is a different product. Four listings stay singletons
+  instead of one of them landing in the wrong group.
+- **A bare number after the line name (`Illustration Box 03`) is opt-in per line**
+  (`"bare_ordinal": true`), because it is the loosest rule in the file: safe for a line
+  whose name is followed by its volume, a trap for one whose name is followed by its
+  contents.
+
+Versioning is folded into **`classify.CLASSIFIER_VERSION`** — same title, same trigger,
+same row, same stamp — so a rule change in `products.py` bumps *that* constant. Two
+counters over one trigger can only drift into a half-stale row. Edit the registry, then
+`.venv/bin/python -m scraper.history --reclassify --remap`.
+
 ## Canonical products (the same thing, at 55 shops)
 
 A `products` row is one **listing** — that display, at ultrajeux, at 219,90 €. A
@@ -335,6 +391,43 @@ deletes a group whose members all left, the same way `merge` tombstones rather t
 deletes, so 22 emptied by the `case` exclusion are still on the table.)
 Grouping keys off `history.effective(row)`, never the raw derived columns, so a
 human's `*_override` moves the product instead of being ignored.
+
+**The second identity route (schema v4): `product_key`.** When `scraper/products.py`
+recognised the title, the registry has named the SKU outright — which volume of which
+line — and that **outranks** anything the set index found. `set_code` and `product_type`
+go NULL in the canonical row and the key becomes `(game, NULL, NULL, language,
+product_key)`, so the unstable `coffret`/`other`/`booster` typing stops mattering. Both
+routes share one table behind a **`COALESCE` expression UNIQUE index** — a plain
+five-column constraint would not work, because NULL is distinct from NULL in a SQLite
+index and the same line would be re-inserted on every run.
+
+Precedence matters and is the point: destocktcg tags its "Premiers Partenaires -
+Collection Illustration - Série 1" coffret `[ME01] [ME02]`, which are the expansions of
+the *boosters inside it*; keyed on that code the coffret joins the ME01 display's price
+board. The rest of the gate is unchanged — `is_lot = 1` still refuses, the language must
+still have been **observed**, a `canonical_locked` row is still never overruled, and
+grouping still reads `effective()`. What differs is the type list: `_LINE_UNGROUPABLE_TYPES`
+refuses only the types that name a **different physical object** (`tripack`, `display`,
+`etb`, `blister`, `case`, `single`, `accessory`, …) and lets `coffret` / `other` /
+`booster` / `deck` through, because those four are what the *same* listing is typed as at
+different shops. fantasysphere's "Tri-Pack - 3 Boosters - Collection Illustration Premiers
+Partenaires - Série 1" is 12 € against the coffret's 35 € and is what that list exists for.
+
+Measured on the live catalogue (2026-08-23): **+166 listings grouped** (3,481 → 3,647)
+into **41 new canonical products, 33 of them at more than one shop**, and **no
+previously-grouped row changed group**. Dispersion over the new groups: median **1.80×**,
+p90 **3.18×**, max **4.51×**, none above 10× — the tail is price spread on sold-out
+collectables (konobacards at 180 € for a 25th Edition three other shops list at 40-59 €),
+not identity. Two known soft spots: `#live-action-edition#02` pools the Baroque Works and
+Straw Hat Crew editions (1.03× — invisible in price, genuinely two SKUs), and
+`#one-piece-day-25` carries a poke_geek listing whose title leads with a promo card.
+
+**Migration 4 rebuilds `canonical_products`** to widen that key, which means dropping a
+table `products` has a foreign key into — so `history.connect` now enables
+`PRAGMA foreign_keys` **after** the migration ladder rather than before it (the pragma is
+a no-op inside the transaction the ladder runs in). Verified on a copy of the live
+database: row counts, tombstones, `canonical_locked` and every `*_override` preserved,
+`foreign_key_check` and `integrity_check` clean.
 
 **Merging is data, not schema.** `history.merge(conn, keep, drop)` repoints the dropped
 group's members, **locks** them (`canonical_locked`), and *tombstones* the dropped row via
@@ -434,7 +527,8 @@ backup cron: **`docs/web.md`**. Only what constrains a change is here.
   listing to a group by hand — the only way a `case` or `coffret` is ever grouped, and it
   **locks** the row so `--remap` cannot undo it), and `/admin/fusion` (fold two groups
   into one; the survivor defaults to the side with more observations).
-  **Only the three `*_override` columns are human-writable** — a derived column is the
+  **Only the four `*_override` columns are human-writable** (`set_code`, `product_type`,
+  `language`, and since v4 `product_key`) — a derived column is the
   classifier's answer and stays that way, which is what keeps `--reclassify` safe over a
   curated database. The queue's predicate is written so a human's answer *clears* it:
   `canonical_id IS NULL` clears because the write regroups immediately, the language
