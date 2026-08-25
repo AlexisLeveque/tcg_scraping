@@ -87,7 +87,7 @@ logger = logging.getLogger(__name__)
 DB_FILENAME = "history.db"
 
 #: Schema version this code writes. Bumped by adding a migration below.
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 # The columns derived from a product's title. Written on insert, refreshed when
 # the title changes or the classifier version moves on, and rewritten wholesale
@@ -304,6 +304,35 @@ _MIGRATIONS: list[tuple[int, tuple[str, ...]]] = [
             "COALESCE(product_type, ''), language, COALESCE(product_key, ''))",
             "CREATE INDEX IF NOT EXISTS idx_products_product_key "
             "ON products(product_key)",
+        ),
+    ),
+    (
+        5,
+        (
+            # Phase 3c: the discovery board's memory.
+            #
+            # :mod:`web.discovery` mines the ungrouped catalogue for wording
+            # that recurs across shops and proposes it as a product line. Most
+            # of what it finds is right; some of it is a character name, an
+            # accessory brand, or a set code that belongs in the *other*
+            # registry. Seeding a candidate removes it from the board on its
+            # own — its listings stop being ungrouped — but **refusing** one has
+            # no effect at all, so without this table "ultra pro" sits at the
+            # top of page one for ever and the board stops being worth opening.
+            #
+            # Keyed on the phrase rather than on any row id, because a candidate
+            # is recomputed from scratch on every request and has no row to
+            # point at. That also means a dismissal survives the listings that
+            # produced it: the day a new shop lists the same accessory under the
+            # same wording, it stays dismissed.
+            """
+            CREATE TABLE IF NOT EXISTS dismissed_lines (
+              game TEXT NOT NULL,
+              alias TEXT NOT NULL,
+              dismissed_at TEXT NOT NULL,
+              PRIMARY KEY (game, alias)
+            )
+            """,
         ),
     ),
 ]
@@ -1392,6 +1421,68 @@ def attach_canonical(conn, product_id: int, canonical_id, lines=None) -> int | N
         raise
     conn.execute("COMMIT")
     return target
+
+
+# --- the discovery board's memory --------------------------------------------
+
+
+def dismiss_line(conn, game: str, alias: str, now) -> None:
+    """Record that a human has ruled a discovery candidate out. Idempotent.
+
+    The counterpart of seeding: a candidate that *is* a product line leaves the
+    board by being added to ``data/products.json`` (its listings stop being
+    ungrouped), but one that is a character name or an accessory brand has no
+    other way out, and would otherwise head the board for ever.
+
+    ``ON CONFLICT DO NOTHING`` keeps the first ruling's timestamp: dismissing
+    twice is the same statement made twice, not a new decision.
+    """
+    game = str(game or "").strip().lower()
+    alias = str(alias or "").strip()
+    if not game or not alias:
+        raise ValueError("dismiss_line needs a game and an alias")
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        conn.execute(
+            "INSERT INTO dismissed_lines (game, alias, dismissed_at) "
+            "VALUES (?, ?, ?) ON CONFLICT (game, alias) DO NOTHING",
+            (game, alias, _utc(now)),
+        )
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise
+    conn.execute("COMMIT")
+
+
+def restore_line(conn, game: str, alias: str) -> bool:
+    """Undo one dismissal. ``True`` when a row was actually removed.
+
+    Every refusal on this board is a judgement call made from three example
+    titles, so it has to be reversible — the same reason :func:`merge`
+    tombstones instead of deleting.
+    """
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        cursor = conn.execute(
+            "DELETE FROM dismissed_lines WHERE game = ? AND alias = ?",
+            (str(game or "").strip().lower(), str(alias or "").strip()),
+        )
+        removed = cursor.rowcount
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise
+    conn.execute("COMMIT")
+    return bool(removed)
+
+
+def dismissed_lines(conn) -> list[tuple[str, str]]:
+    """Every ``(game, alias)`` a human has ruled out, oldest first."""
+    return [
+        (str(row[0]), str(row[1]))
+        for row in conn.execute(
+            "SELECT game, alias FROM dismissed_lines ORDER BY dismissed_at, alias"
+        )
+    ]
 
 
 def remap(conn, lines=None, batch: int = 500) -> tuple[int, int, int]:

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Candidats ignorés — Prix TCG{% endblock %}
+
+{% block content %}
+<p class="fil"><a href="/admin/lignes">← Lignes à découvrir</a></p>
+<h1>Candidats ignorés</h1>
+<p class="lede">
+  Les formulations écartées à la main. Chaque refus est un jugement porté sur
+  trois titres d'exemple, donc aucun n'est définitif&nbsp;: c'est la même raison
+  qui fait qu'une fusion de groupes laisse une pierre tombale au lieu de
+  supprimer.
+</p>
+
+{% if not ignorees %}
+  <p class="vide">Rien d'ignoré pour l'instant.</p>
+{% else %}
+  <table class="liste">
+    <thead><tr><th>Formulation</th><th>Jeu</th><th></th></tr></thead>
+    <tbody>
+      {% for game, alias, token in ignorees %}
+        <tr>
+          <td data-label="Formulation">{{ alias }}</td>
+          <td data-label="Jeu">{{ game|jeu }}</td>
+          <td>
+            <form method="post" action="/admin/lignes/restaurer" class="inline">
+              <input type="hidden" name="token" value="{{ token }}">
+              <button type="submit" class="lien">Remettre sur la liste</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endif %}
+{% endblock %}

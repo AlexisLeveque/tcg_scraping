@@ -109,9 +109,11 @@ Two layers — keep them separate.
     exceptions are caught**, so one broken site never kills the run. Sites are scraped
     **in parallel** (`config.MAX_CONCURRENT_SITES` threads) — see "Parallel runs" below.
   - `cli.py` — argparse entrypoint (see Commands).
-- **`web/` — the read-only price-insight website.** Not part of a scrape: a cron run
-  imports none of it, and it imports `scraper.history` / `scraper.classify` only to
-  reuse `effective`, `resolve_canonical` and the set registry. See "The website"
+- **`web/` — the read-only price-insight website** (bar the quarantined `/admin`
+  screens, which are the only thing that writes). Not part of a scrape: a cron run
+  imports none of it, and it imports `scraper.history` / `scraper.classify` /
+  `scraper.products` only to reuse `effective`, `resolve_canonical` and the two
+  registries. See "The website"
   below.  A line-identified group has no set and no type, so `/` and `/p/{id}` print the
   stored `display_name` and drop the two empty tags rather than rendering blanks.
 - **`sites/ — one file per site. This is what gets added over time.**
@@ -585,6 +587,59 @@ backup cron: **`docs/web.md`**. Only what constrains a change is here.
   owner commits by hand. "Reclassifier maintenant" runs `reclassify` + `remap` (1.7 s over
   11k rows) on a **background thread** with its own read-write connection, single-flight;
   it does not fight cron because both already commit in batches of 500.
+- **`/admin/lignes` is the other half of that lever, pointed at the other registry.**
+  `/admin/sets` lets a human write down a set they already know; this one answers the
+  question that comes first — *which line should I add next?* — by mining the ~4,200
+  listings that no registry reaches (no set code, no line key, not grouped, and not a
+  `single`/`accessory`) for **wording that recurs across shops**. A phrase eighteen
+  retailers put in a title is not one shop's house style. Live: **407 candidates at ≥3
+  shops covering 2,404 of those listings**, computed per request (~180 ms) and
+  materialising nothing — `/boutiques`' reason, sharper here, since a rollup of "what the
+  registry is still missing" goes stale the moment someone edits either registry.
+  Three rules, each of them a way the naive version failed on this catalogue:
+  - **A candidate must clear the vocabulary the project already has.** The first sweep's
+    top hits were "one piece" (44 shops), "collection premium" (34) and "mini tin" (27) —
+    a game, a shelf label and a *type*. `discovery.NOISE` is built from `config.KEYWORDS`,
+    `GAME_KEYWORDS` and every `ProductType` rather than hand-listed, so it cannot drift
+    from what the rest of the fleet means by those words. A two-word phrase needs two
+    unknown words; three or more need only one, because a real line can be built entirely
+    out of packaging nouns (One Piece's **Tin Pack Set** is three of them, at 12 shops).
+  - **Every listing votes exactly once**, for the phrase in its own title yielding the
+    longest *alias* that is still cross-shop. Ranking phrases directly returned one
+    coffret five times over ("mega amphinobi", "amphinobi ex", "premium mega amphinobi"…),
+    which is a board nobody can work through. Ranking on the **trimmed** form and not the
+    raw window matters too: two equal-width windows slide over the same title and trim to
+    three words and four, so picking on raw width was a coin flip that half the time
+    dropped a word off the product's name.
+  - **The volume is stripped before windowing, and read back off the titles.** "Vol.2" and
+    "Volume 2" are different tokens, so windowing first meant two shops naming the same
+    line never met. Stripping it makes "tin pack set" a phrase all of them literally
+    share — and it belongs nowhere near an alias anyway.
+  Trimming is against a **much narrower** `EDGE_NOISE` (the game's own name, shelf and
+  language words) and never `NOISE`, because a type word is routinely part of a product's
+  name — trimming them left "Tin Pack Set" as "set". What survives is the human's call, in
+  an editable box. The bar is then re-applied to the *trimmed* alias, or the board proposes
+  its own noise back: "pokemon mini tin 2" passes as a window and trims to "mini tin".
+  A candidate carrying a **set-code-shaped token** (`sv5k`, two letters minimum so a shop's
+  "V3" is not one) is flagged and pointed at `/admin/sets` rather than hidden: those are the
+  JP families this file already records as the known gap, and seeded as a *line* they would
+  compete with the set route for the same listings.
+  **Refusing a candidate has to persist**, which is what schema v5's `dismissed_lines` is
+  for: seeding one takes it off the board on its own (its listings stop being ungrouped)
+  but a character name or an accessory brand has no other exit, and would head page one
+  for ever. Keyed on the phrase, not on a row — a candidate is recomputed every request and
+  has none — and reversible from `/admin/lignes/ignorees`, for the reason `merge`
+  tombstones instead of deleting.
+- **`web/products_editor.py` writes `data/products.json`**, on `sets_editor`'s exact terms
+  (no `json.dump` in a route, temp-file + `fsync` + `os.replace`, file mode preserved,
+  byte-identical serialisation so one added line is a one-hunk diff). Two rules are its
+  own. The payload is **recompiled through `products.load_registry` before it replaces a
+  file that works** — a broken *set* registry costs the site its pretty names, while a
+  broken *product* registry makes the runner record every product with no `product_key`
+  and un-groups the lot. And an alias already claimed by another line **or by any
+  variant** is refused: `load_registry` flattens both into one per-game table and resolves
+  a collision by span overlap rather than by ownership, so it does not raise — it quietly
+  answers with whichever matched. `"optional"` ordinals cannot be written at all.
 - **Every read of a canonical id follows the tombstone chain**, and **nothing may be
   invisible**: `/p/<merged-away>` 302s to the keeper, a listing left pointing at a
   tombstone still appears under it, and the 7,735 ungrouped rows get their own

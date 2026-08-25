@@ -23,6 +23,10 @@ is Phase 5's `web/auth.py`, next to the first route that can change anything.
 | `GET /produit/{id}` | One raw listing, with its full observation history. Works for anything in `products`, grouped or not. |
 | `GET /boutiques` | The shop scorecard: for every product at least two shops currently price, how each shop's price sits against the middle of the market. Sortable. |
 | `GET|POST /admin/sets` | The set-registry editor — add a set, a code alias or a name to `data/sets.json`, and re-derive the catalogue. Behind `admin_guard` like the rest of `/admin`. |
+| `GET /admin/lignes` | The line-discovery board: wording that recurs across shops and that no registry explains, ranked by how many shops use it. The only screen that *proposes* work. |
+| `GET /admin/lignes/{token}/annonces` | Every listing behind one candidate — the "is this really one product?" view. |
+| `POST /admin/lignes/creer` | Seed a candidate into `data/products.json` as a product line. |
+| `POST /admin/lignes/ignorer`, `GET /admin/lignes/ignorees`, `POST /admin/lignes/restaurer` | Rule a candidate out, list what has been ruled out, and put one back. |
 
 Filters: game, set, type, langue, boutique, dispo, price band, free text.
 Sorts: nom, prix mini actuel, plus bas historique, dernière vue.
@@ -204,11 +208,20 @@ On the cron box (Intel i5-4590, SSD), against a copy of the live database on
 | `GET /api/p/51/historique.json` (28 series, 55 points) | ~3 ms |
 | `GET /boutiques` (178 comparable groups, 44 shops) | ~66 ms |
 | `GET /admin/sets` (108 sets) | ~13 ms |
+| `GET /admin/lignes` (4,170 listings → 407 candidates) | ~180 ms |
 
 `/boutiques` is three aggregates over the same CTE — 23 ms per shop, 23 ms per
 shop-and-game, 14 ms for the scope — plus the render. Nothing is materialised: a
 nightly rollup would be a second copy of the comparability rules that goes stale
-the moment someone merges two groups, and 66 ms does not buy that. `/p/51`'s two
+the moment someone merges two groups, and 66 ms does not buy that.
+
+`/admin/lignes` is the slowest page on the site and is the one place that is fine:
+13 ms of SQL and ~165 ms of windowing 4,170 titles into ~67,000 phrases, on a screen
+a human opens when they sit down to curate — not one a search box fires on every
+keystroke. It is not materialised for a stronger version of `/boutiques`' reason: a
+stored answer to "what is the registry still missing?" is stale the moment anyone
+edits either registry, which is precisely what the reader of that page is about to
+do. `/p/51`'s two
 Phase 6 additions cost about a millisecond between them (`canonical_lowest_by_site`
 0.4 ms; `cross_site_minimum` 0.1 ms over rows the page already had).
 
@@ -277,6 +290,129 @@ mid-job waits milliseconds for one batch and never for the job.
 A registry edit reaches rows already recorded **only** through that button (or
 `python -m scraper.history --reclassify`, or bumping `CLASSIFIER_VERSION`):
 `record_run` re-derives a listing only when its title moved. The page says so.
+
+## The line-discovery board (`/admin/lignes`)
+
+`/admin/sets` lets a human write down a set they already know. This screen answers
+the question that comes *first* — **which line should I add next?** — and it is the
+only screen on the site that proposes work rather than displaying it.
+
+The population is the listings **no registry reaches**: `canonical_id IS NULL`, not
+locked, no set code from either half, no line key from either half, and not a
+`single` or an `accessory`. Live that is **4,170 listings**. Deliberately narrower
+than the review queue, which also holds rows that are merely missing a language.
+
+It looks for **wording that recurs across shops**. Live: **407 candidates at ≥3
+shops, covering 2,404 of those listings**. The unit is *shops*, never listings: one
+shop that lists a product four times — a pre-order page, a restock page, two
+languages, all of which the catalogue does — says nothing about whether anybody
+else calls it the same thing, and cross-shop agreement is the entire signal.
+
+The top of the live board, all of them real products with no registry entry:
+
+| shops | listings | candidate |
+|------:|---------:|-----------|
+| 20 | 21 | `collection premium mega amphinobi ex` |
+| 18 | 31 | `ex de la team rocket` |
+| 17 | 18 | `combat de ligue mega lucario` |
+| 13 | 13 | `coffret mega latias ex` |
+| 12 | 19 | `tin pack set` (volumes 1, 2) |
+| 12 | 18 | `calendrier des fetes` |
+
+### The four rules, and what each one cost to learn
+
+**A candidate must clear the vocabulary the project already has.** The first sweep
+returned "one piece" (44 shops), "collection premium" (34), "mini tin" (27) — a
+game, a shelf label, a *type*. `discovery.NOISE` is assembled from
+`config.KEYWORDS`, `config.GAME_KEYWORDS` and every `ProductType` value rather
+than written out, so it cannot answer "is *display* a type word?" differently from
+`scraper/classify.py`. Two-word phrases need two unknown words; three-or-more need
+one, because a real line can be built **entirely** out of packaging nouns — One
+Piece's "Tin Pack Set" is three of them and sells at 12 shops.
+
+**Every listing votes exactly once.** Ranking phrases directly returned one coffret
+as five candidates ("mega amphinobi", "amphinobi ex", "premium mega amphinobi",
+"collection premium mega amphinobi ex", …). So the direction is inverted: each
+listing picks the phrase from its own title that yields the longest **alias** and
+is still cross-shop. Ranking on the *trimmed* form rather than the raw window is
+not cosmetic — two equal-width windows slide over one title and trim to three
+words and four, so picking on raw width was a coin flip decided by window
+position, and half the time it dropped a real word off the product's name.
+
+**The volume is stripped before windowing and read back off the titles.** "Vol.2"
+and "Volume 2" are different tokens, so a shop writing one never shared a window
+with a shop writing the other, however plainly they named the same line. Stripping
+first makes "tin pack set" a phrase all of them literally share. The volumes are
+then collected from the member titles with `scraper.products._ORDINAL_RE` — the
+matcher's own regex, so the board and the thing it feeds cannot disagree about
+what a volume looks like — and two or more of them is the evidence that the
+ordinal belongs in the key.
+
+**Trimming uses a much narrower vocabulary than qualifying.** `EDGE_NOISE` is the
+game's own name plus shelf and language words, and *not* `NOISE`: trimming type
+words left "Tin Pack Set" as "set". Only the ends are trimmed (an interior word is
+part of the name), and what survives is the human's call, in an editable box —
+the machine genuinely cannot tell "Coffret Méga-Amphinobi" (a shop describing)
+from "Tin Pack Set" (a product named). The qualifying bar is then re-applied to
+the **trimmed** alias, which is not redundant: "pokemon mini tin 2" passes as a
+four-word window and trims to "mini tin", a type at 14 shops that names nothing.
+
+### Set codes are flagged, not hidden
+
+`sv5k wild force`, `sv4k ancient roar`, `sv5a crimson haze` — 47 candidates carry a
+set-code-shaped token. Those are real findings and real work: they are the JP
+families CLAUDE.md records as the known gap in `data/sets.json`. But seeded *here*
+they would become a line whose key competes with the set route for the same
+listings, so the card carries a warning and a link to `/admin/sets` instead.
+Two letters minimum in the token, so "Coffret Académie de Combat **V3**" — a real
+title at seven shops — is not sent to the wrong registry.
+
+### Dismissal, and why it needs a table
+
+Seeding a candidate removes it from the board on its own: its listings stop being
+ungrouped. **Refusing one has no other expression at all**, so without somewhere to
+record it, an accessory brand heads page one for ever and the board stops being
+worth opening. Schema **v5** adds `dismissed_lines(game, alias, dismissed_at)`,
+keyed on the *phrase* because a candidate is recomputed from scratch on every
+request and has no row to point at — which also means the dismissal outlives the
+listings that produced it. Reversible from `/admin/lignes/ignorees`, for the reason
+`history.merge` tombstones instead of deleting: every refusal here is a judgement
+made from three example titles.
+
+### Cost
+
+**~180 ms** per request over 4,170 listings (13 ms query, the rest windowing), and
+nothing is materialised — `/boutiques`' argument, sharper: a stored rollup of "what
+the registry is still missing" is a second copy of these rules that goes stale the
+moment anyone edits either registry, and being a live reading of the gap is this
+board's entire job.
+
+## The product-line registry editor (`web/products_editor.py`)
+
+`data/products.json`, on `sets_editor`'s exact terms — no `json.dump` in a route,
+temp file + `fsync` + `os.replace` in the registry's own directory, the file mode
+preserved so an atomic write cannot quietly make a world-readable registry private,
+and a serialiser that reproduces the committed file **byte for byte** so one added
+line is a one-hunk diff the owner reads rather than takes on trust.
+
+Two rules are its own, and both are about a failure the set registry does not have.
+
+**The payload is recompiled before it replaces a file that works.** `save` writes
+the candidate text to a temp file, runs `products.load_registry` over it, and only
+then replaces the real one. A set registry that fails to build costs the site its
+pretty names; a *product* registry that fails to build makes `runner` record every
+product with no `product_key` and un-groups the lot on the next `remap`.
+
+**An alias claimed by another line — or by any variant of one — is refused.**
+`load_registry` compiles line aliases into one per-game table and variant aliases
+into a per-line one, and resolves a phrase claimed on both sides by *span overlap*
+rather than by ownership. So the collision never raises: it quietly answers with
+whichever matched. That is the `SV11` rule one level down, mechanised as far as a
+file can see it.
+
+`"optional"` ordinals cannot be written at all — the form offers "obligatoire" and
+"aucun", which are the two honest answers (see CLAUDE.md on why the third one split
+one SKU across two groups).
 
 ## Vendored assets
 

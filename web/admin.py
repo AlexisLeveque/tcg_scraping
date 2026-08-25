@@ -55,7 +55,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 
 from scraper import classify, history, products as product_lines
 
-from . import db, queries, sets_editor
+from . import db, discovery, products_editor, queries, sets_editor
 from .auth import admin_guard
 
 logger = logging.getLogger(__name__)
@@ -752,3 +752,226 @@ def reclassifier(request: Request):
         else "Un reclassement est déjà en cours."
     )
     return RedirectResponse(f"/admin/sets?message={quote(note)}", status_code=303)
+
+
+# --- discovering the lines the registry is still missing -----------------------
+
+
+def _products_path(request: Request):
+    """Where ``data/products.json`` is, or ``None`` when it was not configured.
+
+    Same contract as :func:`_registry_path`: ``create_app`` survives without it
+    (only the *write* path loses the ability to name a new group), so this
+    screen says "not configured" rather than 500.
+    """
+    return getattr(request.app.state, "products_path", None)
+
+
+def _reload_lines(request: Request) -> None:
+    """Re-read ``data/products.json`` into the running app after an edit.
+
+    The counterpart of :func:`_reload_registry`, and needed for the same reason
+    one level down: ``app.state.lines`` is what names a canonical group at the
+    moment a curator's correction mints it, and a group's ``display_name`` is
+    written once and never rewritten. An edit invisible until the next restart
+    would brand every group created in between with its raw key.
+    """
+    path = _products_path(request)
+    try:
+        request.app.state.lines = product_lines.load_registry(path) if path else None
+    except Exception:
+        logger.exception("registre des lignes illisible après édition: %s", path)
+        request.app.state.lines = None
+
+
+@router.get("/lignes")
+def lignes(request: Request, page: int = Query(1), jeu: str = "",
+           message: str = "", erreur: str = ""):
+    """Wording that recurs across shops and that no registry explains.
+
+    The board that answers "which line should I add next?" — see
+    :mod:`web.discovery` for how a candidate is arrived at and why each listing
+    votes exactly once. Computed per request (~150 ms over the live catalogue)
+    and materialising nothing, for :mod:`web.insights`' reason: a rollup is a
+    second copy of these rules that goes stale the next time anyone edits either
+    registry, and *this* board's whole job is to be a live reading of the gap.
+    """
+    page = max(1, page)
+    conn = _read(request)
+    try:
+        found = discovery.candidates(
+            conn, dismissed=history.dismissed_lines(conn), game=jeu
+        )
+        n_ungrouped = discovery.population_size(conn)
+    finally:
+        conn.close()
+
+    pages = max(1, math.ceil(len(found) / discovery.PER_PAGE))
+    page = min(page, pages)
+    start = (page - 1) * discovery.PER_PAGE
+    shown = found[start:start + discovery.PER_PAGE]
+
+    return _render(request, "admin/lignes.html", {
+        "candidats": shown,
+        "total": len(found),
+        "couvert": sum(c.n_listings for c in found),
+        "restant": n_ungrouped,
+        "page": page,
+        "pages": pages,
+        "jeu": jeu,
+        "games": products_editor.GAMES,
+        "message": message,
+        "erreur": erreur,
+        "min_shops": discovery.MIN_SHOPS,
+        "suggest_id": products_editor.suggest_id,
+        "configure": _products_path(request) is not None,
+    })
+
+
+@router.get("/lignes/ignorees")
+def lignes_ignorees(request: Request):
+    """What has been ruled out, and the way back.
+
+    Every refusal on this board is a judgement made from three example titles,
+    so none of them is allowed to be final — the same reason
+    :func:`scraper.history.merge` tombstones instead of deleting.
+    """
+    conn = _read(request)
+    try:
+        rows = history.dismissed_lines(conn)
+    finally:
+        conn.close()
+    return _render(request, "admin/lignes_ignorees.html", {
+        # The token is built here rather than in the template: it is the same
+        # handle the board posts, and a second place that knows how to join its
+        # two halves is a second place that can get the separator wrong.
+        "ignorees": [
+            (game, alias, discovery.make_token(game, alias))
+            for game, alias in rows
+        ],
+    })
+
+
+@router.get("/lignes/{token}/annonces")
+def lignes_annonces(request: Request, token: str):
+    """Every listing behind one candidate — the "is this really one product?" view.
+
+    The board shows three examples, which is enough to recognise a product and
+    not enough to rule on one. Nothing here links to a group, because a candidate
+    *is not* one yet: these are the listings that would be attributed if the line
+    were seeded.
+    """
+    try:
+        game, alias = discovery.parse_token(token)
+    except ValueError as exc:
+        return _erreur(request, str(exc), status=404)
+    conn = _read(request)
+    try:
+        candidate = discovery.find(conn, game, alias)
+    finally:
+        conn.close()
+    if candidate is None:
+        return _render(
+            request, "introuvable.html",
+            {"message": "Ce candidat n'existe plus : les annonces ont bougé."},
+            status=404,
+        )
+    return _render(request, "admin/candidat.html", {
+        "candidat": candidate,
+        "suggest_id": products_editor.suggest_id,
+        "configure": _products_path(request) is not None,
+    })
+
+
+@router.post("/lignes/ignorer")
+def ignorer_ligne(request: Request, token: str = Form("")):
+    """Rule a candidate out, for good.
+
+    Seeding a candidate takes it off the board on its own — its listings stop
+    being ungrouped — but refusing one has no other expression, so without this
+    an accessory brand heads the board for ever and the board stops being worth
+    opening. Reversible: see ``/admin/lignes/ignorees``.
+    """
+    try:
+        game, alias = discovery.parse_token(token)
+    except ValueError as exc:
+        return _erreur(request, str(exc))
+    conn = _write(request)
+    try:
+        history.dismiss_line(conn, game, alias, request.app.state.clock())
+    finally:
+        conn.close()
+    note = quote(f"« {alias} » ignoré.")
+    return RedirectResponse(f"/admin/lignes?message={note}", status_code=303)
+
+
+@router.post("/lignes/restaurer")
+def restaurer_ligne(request: Request, token: str = Form("")):
+    """Put a dismissed candidate back on the board."""
+    try:
+        game, alias = discovery.parse_token(token)
+    except ValueError as exc:
+        return _erreur(request, str(exc))
+    conn = _write(request)
+    try:
+        history.restore_line(conn, game, alias)
+    finally:
+        conn.close()
+    return RedirectResponse("/admin/lignes/ignorees", status_code=303)
+
+
+@router.post("/lignes/creer")
+def creer_ligne(
+    request: Request,
+    game: str = Form(""),
+    line_id: str = Form(""),
+    display_name: str = Form(""),
+    alias: str = Form(""),
+    aliases: str = Form(""),
+    ordinal: str = Form("none"),
+    bare_ordinal: str = Form(""),
+    codes: str = Form(""),
+):
+    """Seed one product line into ``data/products.json``.
+
+    The write is :mod:`web.products_editor`'s, so the validation is the matcher's
+    own and the file is proved loadable before it replaces one that works.
+
+    Nothing is re-derived here. The new line reaches the catalogue on the next
+    scrape of each site (the registry is re-read every run) or immediately via
+    "Reclassifier maintenant" on ``/admin/sets``, and the message says so rather
+    than leaving a curator to wonder why the board looks unchanged.
+    """
+    path = _products_path(request)
+    if path is None:
+        return _erreur(request, "Aucun registre de lignes configuré.", status=404)
+    try:
+        entry = products_editor.apply(path, "ligne", {
+            "game": game,
+            "line_id": line_id,
+            "display_name": display_name,
+            "alias": alias,
+            "aliases": aliases,
+            "ordinal": ordinal,
+            "bare_ordinal": bare_ordinal in ("1", "true", "on"),
+            "codes": codes,
+        })
+    except products_editor.RegistryError as exc:
+        # Back to the board with the sentence, not an error page: a refused edit
+        # is the normal outcome of typing an id, and the next thing the curator
+        # does is type a better one.
+        logger.warning("création de ligne refusée: %s", exc)
+        return RedirectResponse(
+            f"/admin/lignes?erreur={quote(str(exc))}", status_code=303
+        )
+    except OSError as exc:
+        logger.exception("écriture du registre des lignes impossible")
+        return _erreur(request, f"Écriture impossible : {exc}", status=500)
+
+    _reload_lines(request)
+    note = (
+        f"{entry['id']} enregistré. Le fichier {path} est modifié : pensez à le "
+        "committer. Les annonces déjà en base ne bougeront qu'après un "
+        "reclassement."
+    )
+    return RedirectResponse(f"/admin/lignes?message={quote(note)}", status_code=303)
