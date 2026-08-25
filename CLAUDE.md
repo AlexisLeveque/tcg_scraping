@@ -356,6 +356,14 @@ one for one, because the ways the catalogue lies are the same ways:
   certainly Best Selection Vol.5 — and "Premium Card Collection Base Shop Limited Vol.01"
   spells its volume the same way and is a different product. Four listings stay singletons
   instead of one of them landing in the wrong group.
+- **An ordinal is `required` or it is not in the key — there is no `optional`.** It reads
+  like the tolerant setting and is the opposite: a volume present in the key when a shop
+  spells it out and absent when the next shop does not is *one SKU in two groups*.
+  `leader-collection` was declared that way and split three listings of one product across
+  `…#leader-collection` (shop-tcg, snooop) and `…#leader-collection#01` (japondemande), so
+  the price board answered a different number depending on which half you landed on. Either
+  the volume is identity — in which case a title omitting it has not named the product and
+  must stay a singleton — or it is not, and does not belong in the key at all.
 - **A bare number after the line name (`Illustration Box 03`) is opt-in per line**
   (`"bare_ordinal": true`), because it is the loosest rule in the file: safe for a line
   whose name is followed by its volume, a trap for one whose name is followed by its
@@ -413,14 +421,16 @@ refuses only the types that name a **different physical object** (`tripack`, `di
 different shops. fantasysphere's "Tri-Pack - 3 Boosters - Collection Illustration Premiers
 Partenaires - Série 1" is 12 € against the coffret's 35 € and is what that list exists for.
 
-Measured on the live catalogue (2026-08-23): **+166 listings grouped** (3,481 → 3,647)
-into **41 new canonical products, 33 of them at more than one shop**, and **no
-previously-grouped row changed group**. Dispersion over the new groups: median **1.80×**,
-p90 **3.18×**, max **4.51×**, none above 10× — the tail is price spread on sold-out
+Measured on the live catalogue (2026-08-25): **+161 listings grouped** (3,489 → 3,650)
+into **38 line canonical products, 31 of them at more than one shop**, and **no
+previously-grouped row changed group**. Dispersion over the new groups: median **1.72×**,
+p90 **2.83×**, max **4.51×**, none above 10× — the tail is price spread on sold-out
 collectables (konobacards at 180 € for a 25th Edition three other shops list at 40-59 €),
 not identity. Two known soft spots: `#live-action-edition#02` pools the Baroque Works and
 Straw Hat Crew editions (1.03× — invisible in price, genuinely two SKUs), and
-`#one-piece-day-25` carries a poke_geek listing whose title leads with a promo card.
+`#one-piece-day-25` carries a poke_geek listing whose title leads with a promo card. Both
+are why a line row stays in the review queue rather than being retired by being grouped —
+see below.
 
 **Migration 4 rebuilds `canonical_products`** to widen that key, which means dropping a
 table `products` has a foreign key into — so `history.connect` now enables
@@ -522,7 +532,7 @@ backup cron: **`docs/web.md`**. Only what constrains a change is here.
   refuses to *create* a missing file), one short transaction per POST. **Every mutation
   is a function in `scraper/history.py`** — `set_overrides`, `attach_canonical`, the
   existing `merge` — never inline SQL in a route, so the rules are unit-testable without
-  HTTP. Three screens: `/admin/verifier` (the review queue, ~7 750 rows, paginated 50 at
+  HTTP. Three screens: `/admin/verifier` (the review queue, ~7 780 rows, paginated 50 at
   a time, with a `motif` chip per reason), `/admin/produit/{id}/rattacher` (attach a
   listing to a group by hand — the only way a `case` or `coffret` is ever grouped, and it
   **locks** the row so `--remap` cannot undo it), and `/admin/fusion` (fold two groups
@@ -533,9 +543,22 @@ backup cron: **`docs/web.md`**. Only what constrains a change is here.
   curated database. The queue's predicate is written so a human's answer *clears* it:
   `canonical_id IS NULL` clears because the write regroups immediately, the language
   because an override reads as `high` confidence, and `confidence = 'low'` only counts
-  while no `set_code_override` has been written — otherwise a row corrected by hand would
-  sit in the queue for ever, since nothing may rewrite that derived column. A locked row
-  is out of the queue entirely: a human has ruled on it.
+  while no `set_code_override` **or `product_key_override`** has been written — otherwise a
+  row corrected by hand would sit in the queue for ever, since nothing may rewrite that
+  derived column. A locked row is out of the queue entirely: a human has ruled on it.
+  **A line-identified row is grouped and still queued** (motif `ligne_auto`, 160 rows),
+  which is the one place this screen deliberately costs work. Those rows have no set code
+  by construction, so their `confidence` is `low` and the second condition holds them; the
+  first attempt excused them on `product_key IS NOT NULL` and that retired 165 of 166 the
+  moment they were grouped — exactly backwards, since the line matcher is the newest
+  derivation here and its mistakes are the invisible kind (a promo card in a coffret's
+  price board, and no page ever says so). Confirming the key the machine chose *is* the
+  human's yes, and choosing another — or "aucune ligne" — is the only way a wrong
+  attribution is ever taken back.
+  The `motif` chips follow `canonical_key`'s **own** check order (`is_lot` → language →
+  route → set → type), because a chip that names the wrong refusal teaches a curator to
+  distrust all of them: a lot with no set code used to read "extension inconnue", so
+  supplying the code moved nothing.
 - **`/boutiques` is the one page that makes a claim about the world**, so it is written
   to be honest about its sample. Per shop: the median of its per-product deviations from
   the product's median price (in `price_eur`, so a CHF shop is judged on its euros), the
