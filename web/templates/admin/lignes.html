@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Lignes à découvrir — Prix TCG{% endblock %}
+
+{% block content %}
+<h1>Lignes de produits à découvrir</h1>
+<p class="lede">
+  Des formulations qu'un grand nombre de boutiques emploient et qu'aucun registre
+  n'explique. <strong>{{ restant }}</strong> annonces n'ont ni code d'extension ni
+  clé produit et restent hors groupe&nbsp;; on y trouve
+  <strong>{{ total }}</strong> candidat{{ 's' if total != 1 }} présent{{ 's' if total != 1 }}
+  chez au moins {{ min_shops }} boutiques, couvrant {{ couvert }} de ces annonces.
+  Une expression que dix-huit revendeurs écrivent n'est pas une coïncidence&nbsp;:
+  c'est un produit dont le registre ignore le nom.
+</p>
+
+{% if message %}<p class="bandeau bandeau-ok">{{ message }}</p>{% endif %}
+{% if erreur %}<p class="bandeau bandeau-non">{{ erreur }}</p>{% endif %}
+
+{% if not configure %}
+  <p class="bandeau bandeau-non">
+    Aucun registre de lignes n'est configuré
+    (<code>config.PRODUCTS_REGISTRY_PATH</code>)&nbsp;: les candidats sont
+    lisibles, mais rien ne peut être enregistré.
+  </p>
+{% endif %}
+
+<form method="get" action="/admin/lignes" class="filtres">
+  <label>Jeu
+    <select name="jeu" onchange="this.form.submit()">
+      <option value="">tous</option>
+      {% for g in games %}
+        <option value="{{ g }}" {% if g == jeu %}selected{% endif %}>{{ g|jeu }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <noscript><button type="submit">Filtrer</button></noscript>
+  <a href="/admin/lignes/ignorees">Candidats ignorés</a>
+</form>
+
+{% if not candidats %}
+  <p class="vide">Aucun candidat. Soit le registre a rattrapé le catalogue, soit
+     tout ce qui restait a été ignoré.</p>
+{% else %}
+  <div class="candidats-lignes">
+    {% for c in candidats %}
+      {% include "admin/_candidat_ligne.html" %}
+    {% endfor %}
+  </div>
+
+  {% if pages > 1 %}
+    <nav class="pagination">
+      {% if page > 1 %}
+        <a href="/admin/lignes?page={{ page - 1 }}{% if jeu %}&amp;jeu={{ jeu }}{% endif %}">← précédent</a>
+      {% endif %}
+      <span>page {{ page }} / {{ pages }}</span>
+      {% if page < pages %}
+        <a href="/admin/lignes?page={{ page + 1 }}{% if jeu %}&amp;jeu={{ jeu }}{% endif %}">suivant →</a>
+      {% endif %}
+    </nav>
+  {% endif %}
+{% endif %}
+
+<section class="encadre">
+  <h2>Comment lire cette page</h2>
+  <p>
+    Chaque annonce ne vote qu'une fois, pour la formulation la plus longue de son
+    propre titre qui reste présente chez au moins {{ min_shops }} boutiques. C'est
+    ce qui évite de voir le même produit cinq fois sous cinq formulations
+    emboîtées&nbsp;; c'est aussi pourquoi le compte de boutiques, et non celui
+    d'annonces, décide du classement&nbsp;: une boutique qui liste le même produit
+    quatre fois ne dit rien sur la façon dont les autres l'appellent.
+  </p>
+  <p class="note">
+    Enregistrer une ligne la fait sortir d'elle-même de cette page&nbsp;: ses
+    annonces cessent d'être sans clé. Un candidat qui n'est pas un produit — un
+    nom de personnage, une marque d'accessoire — n'a pas d'autre sortie que
+    «&nbsp;Ignorer&nbsp;», et reste réversible.
+  </p>
+</section>
+{% endblock %}

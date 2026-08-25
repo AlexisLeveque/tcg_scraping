@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}{{ candidat.alias }} — Prix TCG{% endblock %}
+
+{% block content %}
+<p class="fil"><a href="/admin/lignes">← Lignes à découvrir</a></p>
+<h1>{{ candidat.alias }}</h1>
+<p class="lede">
+  Les <strong>{{ candidat.n_listings }}</strong> annonces que cette formulation
+  rassemble, chez <strong>{{ candidat.n_shops }}</strong> boutiques. Ce n'est pas
+  encore un groupe&nbsp;: ce sont les annonces qui seraient rattachées si la ligne
+  était enregistrée. Le seul but de cette page est de répondre à «&nbsp;est-ce
+  vraiment un seul produit&nbsp;?&nbsp;».
+</p>
+
+{% with c = candidat %}
+  {% include "admin/_candidat_ligne.html" %}
+{% endwith %}
+
+<h2>Toutes les annonces</h2>
+<table class="liste">
+  <thead>
+    <tr><th>Annonce</th><th>Boutique</th><th>Vue le</th></tr>
+  </thead>
+  <tbody>
+    {% for m in candidat.examples %}
+      <tr>
+        <td data-label="Annonce">
+          <a href="/produit/{{ m.id }}">{{ m.name }}</a>
+          <span class="sous">
+            <a href="{{ m.url }}" rel="noreferrer nofollow" target="_blank">chez la boutique ↗</a>
+          </span>
+        </td>
+        <td data-label="Boutique">{{ m.site }}</td>
+        <td data-label="Vue le">{{ m.last_seen_at|jour }}</td>
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

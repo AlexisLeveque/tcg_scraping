@@ -253,3 +253,41 @@ code { font-size: .85em; color: var(--doux); }
   border: 1px solid var(--trait); border-radius: 8px; background: var(--fond);
 }
 .formulaire .bouton { justify-self: start; }
+
+/* --- the discovery board (/admin/lignes) ---------------------------------
+   One card per candidate rather than one table row: a candidate is judged on
+   its example titles, and three titles do not fit in a cell anyone can read.
+   The cards stack on a phone for the same reason every table here does. */
+.candidats-lignes { display: grid; gap: 1rem; margin: 1rem 0; }
+
+.candidat-ligne {
+  border: 1px solid var(--trait);
+  border-radius: var(--rayon);
+  padding: .85rem 1rem;
+  background: var(--carte);
+}
+.candidat-ligne header h3 { margin: 0; font-size: 1.05rem; }
+.candidat-ligne .chiffres { margin: .2rem 0 .6rem; color: var(--doux); font-size: .9rem; }
+.candidat-ligne .exemples { margin: 0 0 .6rem; padding-left: 1.1rem; }
+.candidat-ligne .exemples li { margin-bottom: .2rem; }
+.candidat-ligne .actions { margin: .4rem 0; }
+
+/* The seeding form is behind a <details> because it is seven fields and the
+   board's job is to be scannable: a reader works down the list deciding what
+   *is* a product, and only then opens the one they mean to add. */
+.candidat-ligne .seed { margin: .6rem 0; }
+.candidat-ligne .seed summary { cursor: pointer; font-weight: 600; }
+.candidat-ligne .seed .formulaire { margin-top: .6rem; }
+
+.candidat-ligne form.inline, form.inline { display: inline; }
+.lien {
+  background: none; border: none; padding: 0;
+  color: var(--doux); text-decoration: underline; cursor: pointer;
+  font: inherit; font-size: .9rem;
+}
+.lien:hover { color: var(--texte); }
+
+.formulaire label.case { display: block; }
+.formulaire label.case input { margin-right: .4rem; }
+
+.fil { margin: 0 0 .5rem; font-size: .9rem; }
