@@ -971,3 +971,55 @@ def test_the_two_routes_share_one_table_without_colliding(tmp_path, index, lines
         ).fetchone()[0] == 1
     finally:
         conn.close()
+
+
+# --- the guards the review found ---------------------------------------------
+
+
+def test_reclassify_refuses_to_run_without_an_explicit_registry(tmp_path):
+    """Omitting ``lines`` blanks every ``product_key``. It has to be said out loud.
+
+    Two callers reached this by accident — the "Reclassifier maintenant" button
+    on ``/admin/sets`` when the app was built without the setting, and
+    ``python -m scraper.history --reclassify`` on a box with no
+    ``PRODUCTS_REGISTRY_PATH`` — and neither had any way to notice: the command
+    reports success, and the un-grouping only shows up as a price board that
+    quietly lost half its shops. There is no safe default, so there is no
+    default.
+    """
+    conn = history.connect(tmp_path / "history.db")
+    index = classify.load_registry(config.SETS_REGISTRY_PATH)
+    try:
+        with pytest.raises(ValueError, match="explicit"):
+            history.reclassify(conn, index)
+        # Passing it — even as ``None`` — is a statement, and is allowed.
+        assert history.reclassify(conn, index, lines=None) == (0, 0)
+    finally:
+        conn.close()
+
+
+def test_a_canonical_row_that_cannot_be_read_back_leaves_the_row_ungrouped(tmp_path):
+    """The insert's conflict target and the read-back must agree, or we say so.
+
+    ``ON CONFLICT (…, COALESCE(set_code, ''), …)`` folds ``''`` onto NULL while
+    ``WHERE set_code IS ?`` does not, so a key carrying an empty string would
+    insert a row this SELECT cannot see. :func:`scraper.history.canonical_key`
+    never produces one, which is why this is reached only by calling the helper
+    directly — but the failure mode if it ever were is a ``TypeError`` thrown
+    from inside ``record_run``, losing a whole site's history write to a
+    subscript on ``None``. Ungrouped is the honest answer.
+    """
+    conn = history.connect(tmp_path / "history.db")
+    try:
+        # The NULL-set-code row takes the conflict slot both keys hash to…
+        history._canonical_for_key(conn, ("pokemon", None, None, "fr", "SOME-LINE"))
+        conn.execute(
+            "UPDATE canonical_products SET product_type = 'display', "
+            "product_key = NULL WHERE id = 1"
+        )
+        # …so this INSERT does nothing and its own SELECT then matches no row.
+        assert history._canonical_for_key(
+            conn, ("pokemon", "", "display", "fr", None)
+        ) is None
+    finally:
+        conn.close()

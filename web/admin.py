@@ -16,7 +16,7 @@ is what lets ``tests/test_web_admin.py`` test the rules of curation without an
 HTTP client, and what stops a second, subtly different notion of "regroup this
 row" growing inside a route handler.
 
-**Only the three ``*_override`` columns are writable.** The derived columns are
+**Only the four ``*_override`` columns are writable.** The derived columns are
 the classifier's answer and stay that way; the human's answer is stored beside
 them. That is the invariant ``--reclassify`` depends on, and the reason the
 review screen can show "the machine said ``EV10``, you said ``ME05``" for ever.
@@ -53,7 +53,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, Form, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from scraper import classify, history
+from scraper import classify, history, products as product_lines
 
 from . import db, queries, sets_editor
 from .auth import admin_guard
@@ -169,7 +169,7 @@ def _form_value(value):
 
     An empty box means "no override", i.e. hand the field back to the
     classifier, so it maps to ``None`` (clear) rather than to "leave alone".
-    The form always posts all three fields, so every save is a complete
+    The form always posts all four fields, so every save is a complete
     statement of what the human currently believes.
     """
     text = (value or "").strip()
@@ -214,6 +214,9 @@ def verifier(request: Request, page: int = Query(1), tri: str = ""):
     try:
         rows, total = queries.review_queue(conn, filters, sort, page)
         counts = queries.review_motif_counts(conn, filters)
+        # The line select is *inside* the swapped region, so unlike the filter
+        # dropdowns it is paid for on a fragment too — one scan for fifty rows.
+        lignes = queries.line_keys(conn)
         # Same economy as the public list: the dropdowns live outside the
         # swapped region, so the fragment must not pay for the three
         # SELECT DISTINCT sweeps that fill them.
@@ -223,7 +226,7 @@ def verifier(request: Request, page: int = Query(1), tri: str = ""):
 
     pages = max(1, math.ceil(total / queries.REVIEW_PER_PAGE))
     context = {
-        **_row_context(request),
+        **_row_context(request, lignes),
         "rows": rows,
         "total": total,
         "page": min(page, pages),
@@ -256,6 +259,7 @@ def corriger(
     set_code: str = Form(""),
     type_: str = Form("", alias="type"),
     langue: str = Form(""),
+    ligne: str = Form(""),
 ):
     """Write one listing's overrides, regroup it, and answer with its new state.
 
@@ -264,7 +268,14 @@ def corriger(
     *not* an unconditional "done": a correction can be right and insufficient
     (a code supplied on a ``case``, a language fixed on a listing that still has
     no set), and in that case the row comes back still queued, wearing the next
-    motif. Telling a curator "corrected" and quietly leaving the row for
+    motif.
+
+    ``ligne`` is the fourth box, and the only one whose usual answer is "yes,
+    that one": a line-identified row arrives with the matcher's own key
+    pre-selected, and saving it writes that key as an override, which is what
+    retires the row. Correcting it, or choosing "aucune ligne", is how a wrong
+    attribution is taken back — the one thing that had no expression at all
+    before this field existed. Telling a curator "corrected" and quietly leaving the row for
     tomorrow is the one outcome this screen cannot have.
     """
     conn = _write(request)
@@ -276,14 +287,17 @@ def corriger(
                 set_code=_form_value(set_code),
                 product_type=_form_value(type_),
                 language=_form_value(langue),
+                product_key=_form_value(ligne),
+                lines=request.app.state.lines,
             )
         except ValueError as exc:
             logger.warning("correction refusée sur %s: %s", product_id, exc)
             return _erreur(request, str(exc))
         row = queries.review_row(conn, product_id)
+        lignes = queries.line_keys(conn)
     finally:
         conn.close()
-    return _apres_ecriture(request, row, canonical_id)
+    return _apres_ecriture(request, row, canonical_id, lignes)
 
 
 @router.get("/produit/{product_id}/rattacher")
@@ -344,18 +358,22 @@ def canonique(request: Request, product_id: int, canonical_id: str = Form("")):
     try:
         try:
             assigned = history.attach_canonical(
-                conn, product_id, int(target) if target else None
+                conn,
+                product_id,
+                int(target) if target else None,
+                lines=request.app.state.lines,
             )
         except (ValueError, OverflowError) as exc:
             logger.warning("rattachement refusé sur %s: %s", product_id, exc)
             return _erreur(request, str(exc))
         row = queries.review_row(conn, product_id)
+        lignes = queries.line_keys(conn)
     finally:
         conn.close()
-    return _apres_ecriture(request, row, assigned)
+    return _apres_ecriture(request, row, assigned, lignes)
 
 
-def _row_context(request: Request) -> dict:
+def _row_context(request: Request, lignes=None) -> dict:
     """Everything ``admin/_ligne.html`` needs, wherever it is rendered from.
 
     The queue page and the reply to a write render the *same* row template, so
@@ -363,6 +381,12 @@ def _row_context(request: Request) -> dict:
     :func:`scraper.history.effective`, which is how a row shows what a listing
     currently resolves to without a template re-deriving the override ladder by
     hand.
+
+    ``lignes`` is :func:`web.queries.line_keys`' answer, passed in rather than
+    fetched here because this function has no connection and the caller always
+    does. It is read once per *response* and the lambda below then serves every
+    row from it — the alternative, a query behind the lambda, is fifty scans of
+    ``products`` to render one page.
     """
     return {
         "now": request.app.state.clock(),
@@ -370,11 +394,29 @@ def _row_context(request: Request) -> dict:
         "types": list(classify.ProductType),
         "langues": LANGUAGES,
         "set_options": lambda game: _set_options(request, game),
+        "line_options": lambda game: _line_options(request, lignes, game),
         "MOTIF_LABELS": queries.REVIEW_MOTIF_LABELS,
     }
 
 
-def _apres_ecriture(request: Request, row, canonical_id):
+def _line_options(request: Request, lignes, game):
+    """``[(key, human name)]`` for one game's product lines.
+
+    The name comes from the same function that wrote it into ``display_name``
+    (:func:`scraper.products.describe`), so a curator picking "Illustration Box
+    vol. 7" in the select and a reader seeing that group on ``/p/{id}`` are
+    reading one string derived one way. Falls back to the raw key when no
+    registry is loaded — ugly and true, exactly as
+    :func:`scraper.history.canonical_display_name` does.
+    """
+    lines = getattr(request.app.state, "lines", None)
+    return [
+        (key, product_lines.describe(key, lines) or key)
+        for key in (lignes or {}).get(game or "", ())
+    ]
+
+
+def _apres_ecriture(request: Request, row, canonical_id, lignes=None):
     """One reply for both write routes: the row's new state, or a redirect.
 
     HTMX gets a ``<tr>`` to swap over the one that was edited. A browser with
@@ -386,7 +428,11 @@ def _apres_ecriture(request: Request, row, canonical_id):
     return _render(
         request,
         "admin/_corrige.html",
-        {**_row_context(request), "row": row, "canonical_id": canonical_id},
+        {
+            **_row_context(request, lignes),
+            "row": row,
+            "canonical_id": canonical_id,
+        },
     )
 
 

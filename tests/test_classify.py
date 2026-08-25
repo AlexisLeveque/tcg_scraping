@@ -690,7 +690,7 @@ def test_reclassify_fills_in_a_migrated_database(tmp_path, monkeypatch, index):
     path = _v1_database(tmp_path, monkeypatch)
 
     with history.connect(path) as conn:
-        seen, updated = history.reclassify(conn, index)
+        seen, updated = history.reclassify(conn, index, lines=None)
     assert (seen, updated) == (1, 1)
 
     row = _rows(path)[0]
@@ -714,8 +714,8 @@ def test_reclassify_is_idempotent(tmp_path, index):
     saved = {p.id: p.snapshot() for p in products}
     with history.connect(path) as conn:
         history.record_run(conn, "stub", products, saved, T0, RATES, index)
-        first = history.reclassify(conn, index)
-        second = history.reclassify(conn, index)
+        first = history.reclassify(conn, index, lines=None)
+        second = history.reclassify(conn, index, lines=None)
     # record_run already classified on insert, so even the first pass changes
     # nothing — and a second pass certainly must not.
     assert first == (2, 0)
@@ -735,7 +735,7 @@ def test_reclassify_never_destroys_curation(tmp_path, index):
             "language_override = ? WHERE id = 1",
             ("EV11", "tin", "en"),
         )
-        history.reclassify(conn, index)
+        history.reclassify(conn, index, lines=None)
 
     row = _rows(path)[0]
     assert (row["set_code_override"], row["product_type_override"],
@@ -875,7 +875,7 @@ def test_reclassify_never_names_an_override_column(tmp_path, index):
     with history.connect(path) as conn:
         history.record_run(conn, "stub", [product], {"1": product.snapshot()}, T0, RATES)
         conn.set_trace_callback(statements.append)
-        history.reclassify(conn, index)
+        history.reclassify(conn, index, lines=None)
         conn.set_trace_callback(None)
 
     written = " ".join(s for s in statements if s.lstrip().upper().startswith("UPDATE"))

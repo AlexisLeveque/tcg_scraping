@@ -770,16 +770,17 @@ SQL_LINE_UNGROUPABLE = _sql_literals(sorted(history._LINE_UNGROUPABLE_TYPES))
 #: always enough (a listing can fail two of these), which is why the row stays
 #: in the queue until it actually leaves the population.
 REVIEW_MOTIFS = (
-    "sans_code", "sans_type", "ingroupable", "lot",
-    "langue_supposee", "confiance_faible", "a_verifier",
+    "lot", "langue_supposee", "ligne_auto", "sans_code", "sans_type",
+    "ingroupable", "confiance_faible", "a_verifier",
 )
 
 REVIEW_MOTIF_LABELS = {
+    "lot": "lot de produits différents",
+    "langue_supposee": "langue supposée",
+    "ligne_auto": "ligne reconnue, à confirmer",
     "sans_code": "extension inconnue",
     "sans_type": "type inconnu",
     "ingroupable": "type jamais regroupé",
-    "lot": "lot de produits différents",
-    "langue_supposee": "langue supposée",
     "confiance_faible": "classement peu sûr",
     "a_verifier": "à vérifier",
 }
@@ -789,25 +790,34 @@ REVIEW_MOTIF_LABELS = {
 #: the grouping code — a row whose ``set_code_override`` is filled in must never
 #: still be labelled "extension inconnue".
 #:
-#: The ``product_key`` branches come first for the same reason
-#: :func:`scraper.history.canonical_key` checks it first: a line-identified row
-#: has no set code and no stable type *by construction*, so "extension inconnue"
-#: would be the wrong thing to ask a human about — the only thing that can keep
-#: such a row out of a group is its language, its lot flag, or a type that names
-#: a different object.
+#: **The branch order is** :func:`scraper.history.canonical_key`'s **own order**,
+#: because the motif claims to name the first test that refused the row, and a
+#: claim that is only approximately true is worse than no claim: a lot with no
+#: set code used to read "extension inconnue", so a curator would supply the
+#: code, watch the row stay exactly where it was, and learn to distrust the chip.
+#: So ``is_lot`` and the assumed language come first here, as they do there,
+#: before either route's own tests.
+#:
+#: The ``product_key`` branches then come before the set ones for the same reason
+#: :func:`~scraper.history.canonical_key` checks the key first: a line-identified
+#: row has no set code and no stable type *by construction*, so "extension
+#: inconnue" would be the wrong thing to ask a human about.
+#:
+#: ``ligne_auto`` is the one motif that is not a refusal. It marks a row the
+#: registry matched and the grouping accepted — the machine's answer, awaiting a
+#: human's yes. It is in the queue precisely because it is the newest and least
+#: proven derivation in the system, and the way out of it is to confirm the key
+#: (or correct it) in the row's own form.
 SQL_REVIEW_MOTIF = f"""
 CASE
-  WHEN {SQL_PRODUCT_KEY} IS NOT NULL AND p.is_lot = 1 THEN 'lot'
+  WHEN p.is_lot = 1 THEN 'lot'
+  WHEN {SQL_LANGUAGE_CONFIDENCE} = 'low' THEN 'langue_supposee'
   WHEN {SQL_PRODUCT_KEY} IS NOT NULL
        AND {SQL_PRODUCT_TYPE} IN {SQL_LINE_UNGROUPABLE} THEN 'ingroupable'
-  WHEN {SQL_PRODUCT_KEY} IS NOT NULL
-       AND {SQL_LANGUAGE_CONFIDENCE} = 'low' THEN 'langue_supposee'
-  WHEN {SQL_PRODUCT_KEY} IS NOT NULL THEN 'a_verifier'
+  WHEN {SQL_PRODUCT_KEY} IS NOT NULL THEN 'ligne_auto'
   WHEN {SQL_SET_CODE} IS NULL THEN 'sans_code'
   WHEN {SQL_PRODUCT_TYPE} IS NULL THEN 'sans_type'
   WHEN {SQL_PRODUCT_TYPE} IN {SQL_UNGROUPABLE} THEN 'ingroupable'
-  WHEN p.is_lot = 1 THEN 'lot'
-  WHEN {SQL_LANGUAGE_CONFIDENCE} = 'low' THEN 'langue_supposee'
   WHEN p.confidence = 'low' THEN 'confiance_faible'
   ELSE 'a_verifier'
 END
@@ -834,8 +844,21 @@ END
 #: deliberately never touch a derived column, and a curator who supplies the set
 #: code the classifier missed would watch the row they just fixed stay in the
 #: queue for ever. So that condition is qualified by "and nobody has written a
-#: set code here", which is the same statement of intent expressed the only way
-#: it can be without corrupting the derived half.
+#: code or a line key here", which is the same statement of intent expressed the
+#: only way it can be without corrupting the derived half.
+#:
+#: **A line-identified row stays in the queue until a human says so**, and this
+#: is the one place that costs something. Those rows *are* grouped, so the first
+#: condition lets them out; their confidence is ``low`` (no set matched — by
+#: construction, these products belong to no expansion), so the second holds
+#: them. Excusing them on ``product_key IS NOT NULL`` instead — which is what
+#: this clause first said — retired 165 of the 166 line listings from the queue
+#: the moment they were grouped, and that is exactly backwards: the line matcher
+#: is the newest derivation here and its mistakes are invisible ones. A wrong
+#: attribution puts a shop's promo card in a coffret's price board and no page
+#: ever says so. So the escape is a human's ``product_key_override`` — writing
+#: the key the machine already chose *is* the confirmation — or
+#: :func:`scraper.history.attach_canonical`, which locks the row outright.
 #:
 #: ``canonical_locked = 0`` is the fourth, unconditional filter, and it is what
 #: makes :func:`scraper.history.attach_canonical` mean something: a listing a
@@ -847,7 +870,7 @@ SQL_REVIEW_QUEUE = f"""
 p.canonical_locked = 0 AND (
   p.canonical_id IS NULL
   OR (p.confidence = 'low' AND NULLIF(p.set_code_override, '') IS NULL
-      AND {SQL_PRODUCT_KEY} IS NULL)
+      AND NULLIF(p.product_key_override, '') IS NULL)
   OR {SQL_LANGUAGE_CONFIDENCE} = 'low'
 )
 """
@@ -913,6 +936,7 @@ SELECT p.id, p.site, p.name, p.url, p.game, p.category, p.image_url,
        p.first_seen_at, p.last_seen_at, p.confidence, p.is_lot, p.pack_count_est,
        p.set_code, p.set_code_override, p.product_type, p.product_type_override,
        p.cls_language, p.language, p.language_override,
+       p.product_key, p.product_key_override,
        p.canonical_id, p.canonical_locked,
        {SQL_REVIEW_MOTIF} AS motif,
        o.observed_at, o.price_raw, o.price_amount AS prix,
@@ -975,6 +999,31 @@ def review_options(conn) -> dict:
     }
 
 
+def line_keys(conn) -> dict:
+    """``{game: [product_key]}`` — every line key the catalogue carries.
+
+    What fills the "ligne" select on a queue row, and it is drawn from the
+    *database* rather than from ``data/products.json`` for the same reason
+    :func:`review_options` draws its dropdowns from the queue's own population:
+    the registry can name volumes nobody stocks, and a select offering keys that
+    match nothing is a list a curator has to read past. It is scoped by game
+    because the two catalogues share no lines and never will.
+
+    Both halves of the field are read, through :data:`SQL_PRODUCT_KEY`, so a key
+    a human wrote is offered to the next row as readily as one the matcher
+    derived — which is how the first correction of a line the registry has not
+    been taught yet spreads to its siblings by clicking rather than by typing.
+    """
+    rows = conn.execute(
+        f"SELECT DISTINCT p.game, {SQL_PRODUCT_KEY} AS v FROM products p "
+        "WHERE v IS NOT NULL AND v != '' ORDER BY p.game, v"
+    ).fetchall()
+    keys: dict[str, list[str]] = {}
+    for row in rows:
+        keys.setdefault(str(row[0] or ""), []).append(str(row[1]))
+    return keys
+
+
 def review_row(conn, product_id: int):
     """One queue row by id, in the queue's own shape — or ``None``.
 
@@ -996,6 +1045,7 @@ SELECT p.id, p.site, p.name, p.url, p.game, p.category, p.image_url,
        p.first_seen_at, p.last_seen_at, p.confidence, p.is_lot, p.pack_count_est,
        p.set_code, p.set_code_override, p.product_type, p.product_type_override,
        p.cls_language, p.language, p.language_override,
+       p.product_key, p.product_key_override,
        p.canonical_id, p.canonical_locked,
        ({SQL_REVIEW_QUEUE}) AS en_file,
        {SQL_REVIEW_MOTIF} AS motif,
@@ -1038,8 +1088,15 @@ releves AS (
 )
 """
 
+#: ``cp.product_key`` is not decoration: it is what tells
+#: :func:`web.app.product_label` which of the two identity shapes it is looking
+#: at. Without it every line group renders through the set format and forty-one
+#: candidates read "One Piece None — [Anglais]" on the two screens where a human
+#: picks one group out of many — which is to say, ten volumes of Illustration Box
+#: as ten identical rows.
 _GROUP_COLUMNS = """
 SELECT cp.id, cp.display_name, cp.game, cp.set_code, cp.product_type, cp.language,
+       cp.product_key,
        cp.created_by, COALESCE(stats.n_annonces, 0) AS n_annonces,
        COALESCE(stats.n_sites, 0) AS n_sites,
        COALESCE(releves.n_releves, 0) AS n_releves

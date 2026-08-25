@@ -46,7 +46,7 @@
             "edition live action",
             "live action"
           ],
-          "ordinal": "optional"
+          "ordinal": "required"
         },
         {
           "id": "film-red-edition",
@@ -89,7 +89,7 @@
           "aliases": [
             "leader collection"
           ],
-          "ordinal": "optional"
+          "ordinal": "required"
         },
         {
           "id": "one-piece-day-24",

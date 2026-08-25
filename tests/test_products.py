@@ -54,7 +54,15 @@ def test_a_zero_padded_and_an_unpadded_volume_are_the_same_product(index):
 
 
 def test_a_variant_and_an_ordinal_compose(index):
-    """``Live Action Edition Vol.2`` is not ``Live Action Edition``."""
+    """``Live Action Edition Vol.2`` is not ``Live Action Edition``.
+
+    And the volume-less title is not a *third* answer either: this variant
+    declares ``"ordinal": "required"``, so a listing that never states the volume
+    has not named the product and stays a singleton. Answering
+    ``…#live-action-edition`` instead would put japondemande's "Netflix Live
+    Action Set" and its "…Set Vol.02" in two groups that are one product — the
+    split that made ``"optional"`` a value this registry no longer has.
+    """
     plain = key(
         index, "One Piece Card Game - Premium Card Collection - Live Action Edition - EN"
     )
@@ -63,7 +71,7 @@ def test_a_variant_and_an_ordinal_compose(index):
         "[PRECOMMANDE] One Piece CG - Premium Card Collection - "
         "Live Action Edition Vol.2 Baroque Works [EN]",
     )
-    assert plain == "OP-PREMIUM-CARD-COLLECTION#live-action-edition"
+    assert plain is None
     assert second == "OP-PREMIUM-CARD-COLLECTION#live-action-edition#02"
 
 
@@ -115,10 +123,15 @@ def test_two_variants_named_disjointly_yield_nothing(index):
 
 
 def test_a_nested_variant_alias_is_not_a_conflict(index):
-    """"live action" sits inside "live action edition"; longest-first wins."""
+    """"live action" sits inside "live action edition"; longest-first wins.
+
+    Carries a volume because the variant requires one — the point here is that
+    two overlapping aliases are one subject and not two, which is a different
+    question from whether the title states the volume.
+    """
     assert key(
-        index, "One Piece – Premium Card Collection – Live Action Edition"
-    ) == "OP-PREMIUM-CARD-COLLECTION#live-action-edition"
+        index, "One Piece – Premium Card Collection – Live Action Edition Vol.1"
+    ) == "OP-PREMIUM-CARD-COLLECTION#live-action-edition#01"
 
 
 def test_a_line_never_matches_the_other_game(index):
@@ -233,3 +246,43 @@ def test_every_key_round_trips_through_describe(index):
         for variant_id in [None, *line.variants]:
             built = products.build_key(line.id, variant_id, 3)
             assert products.describe(built, index)
+
+
+# --- the alias that ends latest, not the one that is longest ------------------
+
+
+def test_a_longer_alias_that_ends_earlier_does_not_hide_the_volume(index):
+    """"coffret illustration" is longer than "illustration box" and ends sooner.
+
+    A bare volume number is only read immediately after the line's name, so the
+    anchor has to be where the line *stops being named* — the latest of its
+    aliases' ends — and not where the longest one happens to stop. Taking the
+    winner's own end read "05" as part of a title it had not finished parsing
+    and answered nothing at all, on a shape three shops use.
+    """
+    assert key(index, "One Piece Coffret Illustration Box 05 (EN)") == (
+        "OP-ILLUSTRATION-BOX#05"
+    )
+    # The same title without the redundant word already worked; both spellings
+    # are the same product and must land on the same key.
+    assert key(index, "One Piece Illustration Box 05 (EN)") == (
+        "OP-ILLUSTRATION-BOX#05"
+    )
+
+
+def test_the_registry_declares_no_optional_ordinal():
+    """``"optional"`` is not a value this schema has, and the file must not use it.
+
+    It reads like the tolerant setting and is the opposite: a volume that is in
+    the key when a shop spells it out and absent when the next shop does not is
+    one SKU in two groups. Guarded here as well as in the loader because the
+    registry is edited by hand.
+    """
+    assert "optional" not in products.REQUIREMENTS
+    raw = json.loads(config.PRODUCTS_REGISTRY_PATH.read_text(encoding="utf-8"))
+    declared = set()
+    for line in raw["lines"]:
+        declared.add(line.get("ordinal"))
+        for variant in line.get("variants", ()):
+            declared.add(variant.get("ordinal"))
+    assert declared <= set(products.REQUIREMENTS)

@@ -1,9 +1,11 @@
-{# One queue row: what the machine derived, and the three boxes a human answers
+{# One queue row: what the machine derived, and the four boxes a human answers
    in. The selects hold the *override* columns, never the derived ones — an
-   empty box means "no correction", which is why saving three empty boxes is a
+   empty box means "no correction", which is why saving four empty boxes is a
    real instruction (it clears the corrections) and not a no-op. #}
 {% set eff = effectif(row) %}
 {% set codes = set_options(row.game)|map(attribute=0)|list %}
+{% set lignes = line_options(row.game) %}
+{% set cles = lignes|map(attribute=0)|list %}
 <tr id="ligne-{{ row.id }}">
   <td data-label="Annonce">
     <a href="/produit/{{ row.id }}">{{ row.name }}</a>
@@ -18,6 +20,7 @@
       {{ row.set_code or 'extension ?' }} ·
       {{ row.product_type|typ }} ·
       {{ row.cls_language|langue if row.cls_language else 'langue ?' }}
+      {%- if row.product_key %} · ligne {{ row.product_key }}{% endif %}
       {%- if row.is_lot %} · lot{% endif %}
       {%- if row.pack_count_est %} · {{ row.pack_count_est }} boosters{% endif %}
     </span>
@@ -48,6 +51,22 @@
         {% for l in langues %}
           <option value="{{ l }}" {% if row.language_override == l %}selected{% endif %}>{{ l|langue }}</option>
         {% endfor %}
+      </select>
+      {# The fourth curated field. A line-identified row sits in the queue with
+         the key the matcher chose already selected, so "Enregistrer" is the
+         confirmation that retires it — and choosing another key, or
+         "aucune ligne", is how a wrong attribution is taken back. Without this
+         box a mis-matched listing was both invisible and uncorrectable. #}
+      <select name="ligne" aria-label="Ligne de produits corrigée">
+        <option value="">— aucune ligne —</option>
+        {% for cle, nom in lignes %}
+          <option value="{{ cle }}" {% if eff.product_key == cle %}selected{% endif %}>{{ nom }}</option>
+        {% endfor %}
+        {# Same guard as the extension select: a key a curator wrote for a line
+           nothing else carries yet must not vanish from its own select. #}
+        {% if row.product_key_override and row.product_key_override not in cles %}
+          <option value="{{ row.product_key_override }}" selected>{{ row.product_key_override }}</option>
+        {% endif %}
       </select>
       <button type="submit">Enregistrer</button>
       <a href="/admin/produit/{{ row.id }}/rattacher">Rattacher…</a>

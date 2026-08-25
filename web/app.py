@@ -37,7 +37,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from scraper import classify, history
+from scraper import classify, history, products as product_lines
 
 from . import admin, db, insights, queries
 
@@ -365,6 +365,12 @@ def create_app(config, *, clock=None) -> FastAPI:
     # reclassification does — running it without one would blank every
     # ``product_key`` and un-group the line products in place.
     app.state.products_path = getattr(config, "PRODUCTS_REGISTRY_PATH", None)
+    # …and the compiled index beside it, for the *write* path. A curator's
+    # correction can mint a canonical row, and the display name it is created
+    # with is written once and never rewritten — so an admin write that goes in
+    # without this registry brands a group with its raw key for ever, and
+    # ``search_canonicals`` then cannot find it by the name a human would type.
+    app.state.lines = _load_lines(config)
     # Filled lazily by ``admin._set_options`` and dropped whenever the registry
     # is reloaded; declared here so both sides agree it exists.
     app.state.set_options = None
@@ -820,6 +826,28 @@ def _load_registry(config):
         return classify.load_registry(path)
     except Exception:
         logger.exception("registre des sets illisible: %s", path)
+        return None
+
+
+def _load_lines(config):
+    """The product-line registry, compiled. Absent is fine, not fatal.
+
+    Same trade as :func:`_load_registry`, but for a different consumer: nothing
+    on the read side needs it (a line group's name is already written into
+    ``display_name``), and the one thing that does is the admin write path,
+    which passes it to :func:`scraper.history.map_canonical` so that a group
+    minted by a curator's correction is named "Illustration Box vol. 7" rather
+    than "OP-ILLUSTRATION-BOX#07". Without it the write still succeeds and the
+    grouping is still right — only the label is ugly — so a broken file must not
+    stop the site from starting.
+    """
+    path = getattr(config, "PRODUCTS_REGISTRY_PATH", None)
+    if not path or not Path(path).exists():
+        return None
+    try:
+        return product_lines.load_registry(path)
+    except Exception:
+        logger.exception("registre des lignes de produits illisible: %s", path)
         return None
 
 

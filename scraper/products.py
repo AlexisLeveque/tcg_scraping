@@ -79,11 +79,22 @@ from .classify import _alias_is_safe, _alias_pattern, _attr, _game_key
 from .filters import normalize
 
 #: How a registry entry may declare that it needs a part. ``"required"`` refuses
-#: to answer without it (rule 3), ``"optional"`` puts it in the key when the
-#: title carries it, ``"none"`` ignores it even when the title carries one — an
-#: ordinal on a variant that has no volumes is a year or a card number, not an
-#: identity.
-REQUIREMENTS = ("required", "optional", "none")
+#: to answer without it (rule 3); ``"none"`` ignores it even when the title
+#: carries one — an ordinal on a variant that has no volumes is a year or a card
+#: number, not an identity.
+#:
+#: There is deliberately no third, "take it when the title states it" setting.
+#: It reads like the tolerant choice and is the opposite: it makes one SKU into
+#: two groups the moment two shops disagree about spelling out the volume.
+#: ``leader-collection`` was declared that way and split three listings of one
+#: product across ``OP-PREMIUM-CARD-COLLECTION#leader-collection`` (shop-tcg,
+#: snooop) and ``…#leader-collection#01`` (japondemande) — a price board that
+#: answers a different number depending on which half you land on. Either the
+#: volume is part of the identity, in which case a title that omits it has not
+#: named the product and must stay a singleton, or it is not, in which case it
+#: does not belong in the key at all. Those are the only two honest answers,
+#: and they are the two values below.
+REQUIREMENTS = ("required", "none")
 
 # "Vol.7", "Vol. 7", "VOL5", "Vol.05", "Volume 6", "Série 2", "Serie 2",
 # "Series 3", "Part 2". Read off the *normalised* title, so accents are already
@@ -399,7 +410,17 @@ def identify(product_like, index: LineIndex) -> LineMatch | None:
     picked = _pick(found)
     if picked is None:
         return None
-    line, _, alias_end = picked
+    line = picked[0]
+    # The *latest* end among this line's own aliases, not the winning alias's.
+    # ``_pick`` ranks by length, and the longest alias is not always the one
+    # that finishes last: "One Piece Coffret Illustration Box 05" matches both
+    # "coffret illustration" (longer, ends before the number) and "illustration
+    # box" (shorter, ends right on it). ``bare_ordinal`` anchors immediately
+    # after ``alias_end``, so taking the winner's end read the "05" as part of a
+    # title it had not finished parsing and answered ``None``. Only this line's
+    # matches count — another line's alias ending later says nothing about where
+    # this one's volume number starts.
+    alias_end = max(end for line_id, _, _, end in found if line_id == line.id)
 
     variant = None
     candidates = [

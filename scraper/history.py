@@ -1019,7 +1019,7 @@ def resolve_canonical(conn, canonical_id, limit: int = 64) -> int | None:
     return current
 
 
-def _canonical_for_key(conn, key, lines=None) -> int:
+def _canonical_for_key(conn, key, lines=None) -> int | None:
     """The live canonical id for ``key``, creating the row if it is new.
 
     ``ON CONFLICT DO NOTHING`` rather than a read-then-insert: eight worker
@@ -1046,6 +1046,17 @@ def _canonical_for_key(conn, key, lines=None) -> int:
         "AND product_type IS ? AND language IS ? AND product_key IS ?",
         key,
     ).fetchone()
+    if row is None:
+        # Unreachable as long as :func:`canonical_key` keeps refusing empty
+        # strings, because that is the one way the INSERT's conflict target
+        # (``COALESCE(set_code, '')``) and this SELECT (``set_code IS ?``) can
+        # disagree: ``''`` collides with NULL there and matches nothing here, so
+        # the row exists and is invisible. Guarded rather than trusted because
+        # the alternative is a ``TypeError`` thrown from inside ``record_run``
+        # — one site's whole history write lost to a subscript on ``None``.
+        # Ungrouped is the honest answer and the review queue is where it lands.
+        logger.warning("no canonical row for key %r; leaving it ungrouped", key)
+        return None
     return resolve_canonical(conn, int(row[0]))
 
 
@@ -1286,7 +1297,7 @@ def set_overrides(
 
     **An omitted field is not an empty field.** ``set_code=None`` clears the
     override; not passing ``set_code`` leaves it alone. The admin form sends all
-    three every time, so without that distinction a curator fixing the language
+    four every time, so without that distinction a curator fixing the language
     would silently erase the set code they wrote yesterday.
 
     **A locked product keeps its group.** ``canonical_locked`` means a human
@@ -1443,8 +1454,23 @@ def remap(conn, lines=None, batch: int = 500) -> tuple[int, int, int]:
     return seen, grouped, changed
 
 
-def reclassify(conn, index, lines=None, batch: int = 500) -> tuple[int, int]:
+#: Distinguishes "no product-line registry, and I mean it" from "I forgot".
+#: :func:`reclassify` rewrites every derived column, ``product_key`` among them,
+#: so a caller that omits the registry does not skip that column — it blanks it,
+#: and every line-identified group silently empties on the next
+#: :func:`remap`. There is no safe default: ``None`` is a real answer (a box with
+#: no ``data/products.json``) and so is a loaded index, and guessing between them
+#: is what turned "Reclassifier maintenant" into an un-grouping button.
+_LINES_REQUIRED = object()
+
+
+def reclassify(
+    conn, index, lines=_LINES_REQUIRED, batch: int = 500
+) -> tuple[int, int]:
     """Re-derive every product's classification. Returns ``(seen, updated)``.
+
+    ``lines`` is **mandatory**, and passing ``None`` is a deliberate statement
+    that no product-line registry exists — see :data:`_LINES_REQUIRED`.
 
     The escape hatch for a rule change: ``record_run`` only re-derives a row
     whose title moved or whose ``classifier_version`` is stale, so a fix to a
@@ -1457,6 +1483,12 @@ def reclassify(conn, index, lines=None, batch: int = 500) -> tuple[int, int]:
     ``0`` updated and the ``*_override`` columns are not so much as named in the
     UPDATE.
     """
+    if lines is _LINES_REQUIRED:
+        raise ValueError(
+            "reclassify() needs an explicit `lines`: omitting it rewrites every "
+            "product_key to NULL and un-groups the line products. Pass the "
+            "loaded registry, or lines=None to say that is what you mean."
+        )
     assignments = ", ".join(f"{column} = ?" for column in _DERIVED_COLUMNS)
     selected = ", ".join(_DERIVED_COLUMNS)
     rows = conn.execute(
@@ -1654,12 +1686,24 @@ def main(argv=None) -> int:
             print("No set registry configured (config.SETS_REGISTRY_PATH).")
             return 2
         index = classify.load_registry(registry)
-        # Deliberately fatal here, where a *missing* registry is not: a
-        # configured-but-unreadable products.json would otherwise re-derive
-        # every row with no ``product_key`` and silently un-group the line
-        # products. Under cron that degradation is recoverable and logged; from
-        # a command a human typed it should stop and say so.
-        lines = _lines_registry(args.products, config)
+        # Both halves are fatal here, and for the same reason: this command
+        # rewrites every derived column of every row, so a products.json that is
+        # missing *or* unreadable does not leave ``product_key`` alone — it
+        # blanks it, and the next --remap empties every line group. Under cron
+        # that degradation is recoverable and logged; from a command a human
+        # typed it should stop and say so. Symmetrical with the set registry
+        # two lines up, which has always refused to run without one.
+        products_path = args.products or getattr(
+            config, "PRODUCTS_REGISTRY_PATH", None
+        )
+        if products_path is None:
+            print(
+                "No product-line registry configured "
+                "(config.PRODUCTS_REGISTRY_PATH). Reclassifying without one "
+                "would blank every product_key; pass --products to choose it."
+            )
+            return 2
+        lines = _lines_registry(products_path, config)
         with connect(path) as conn:
             seen, updated = reclassify(conn, index, lines)
             histogram = conn.execute(

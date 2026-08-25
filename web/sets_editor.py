@@ -506,12 +506,15 @@ class Reclassification:
         ``open_conn`` is a *callable*, not a connection: the connection has to be
         created on the thread that uses it.
 
-        ``products_path`` is ``data/products.json``. It is **not** optional in
-        practice: :func:`scraper.history.reclassify` derives ``product_key`` from
-        it, and running without one rewrites every one of them to NULL — which
-        silently un-groups the line products this button was pressed to help. It
-        defaults to ``None`` only so an app built without the setting (the older
-        test fixtures) still reclassifies the set half.
+        ``products_path`` is ``data/products.json``, and a run **refuses** to
+        start without it: :func:`scraper.history.reclassify` derives
+        ``product_key`` from that file, so running with no registry does not
+        leave the column alone — it rewrites every one of them to NULL, and the
+        ``remap`` on the next line then empties every line group. That is the
+        exact opposite of what this button is pressed to do. The refusal is
+        reported through ``etat``/``message`` like any other failure, because an
+        app configured without the setting must say so on the page rather than
+        succeed at un-grouping the catalogue.
         """
         with self._lock:
             if self.en_cours:
@@ -530,8 +533,15 @@ class Reclassification:
     def _run(self, open_conn, registry_path, products_path=None):
         started = time.time()
         try:
+            if not products_path:
+                raise ValueError(
+                    "registre des lignes de produits non configuré "
+                    "(config.PRODUCTS_REGISTRY_PATH) : reclasser sans lui "
+                    "effacerait toutes les clés produit et dégrouperait les "
+                    "produits identifiés par ligne."
+                )
             index = classify.load_registry(registry_path)
-            lines = products.load_registry(products_path) if products_path else None
+            lines = products.load_registry(products_path)
             conn = open_conn()
             try:
                 seen, updated = history.reclassify(conn, index, lines=lines)
