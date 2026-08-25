@@ -13,7 +13,10 @@ fixtures are expected to parse to ``None`` and be excluded.
 from __future__ import annotations
 
 import json
+from datetime import date, datetime
 from pathlib import Path
+
+import pytest
 
 from scraper.models import Availability
 from sites.japondemande import JaponDemande
@@ -21,6 +24,34 @@ from sites.japondemande import JaponDemande
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
 POKEMON = FIXTURES / "japondemande_pokemon.json"
 ONE_PIECE = FIXTURES / "japondemande_one_piece.json"
+
+
+#: The day the fixtures were captured. Every "future release date" in them is
+#: future *relative to this*, and to nothing else.
+CAPTURED_ON = date(2026, 7, 15)
+
+
+@pytest.fixture(autouse=True)
+def _frozen_clock(monkeypatch):
+    """Read the fixtures on the day they were captured.
+
+    ``JaponDemande._availability`` compares the shop's hand-written release date
+    against ``datetime.now()``, so the whole "is this a pre-order?" half of this
+    file has an expiry date: on 2026-08-25 the OP-17 display's 25/08/2026 became
+    today, the assertion flipped to ``IN_STOCK``, and CI went red on a scraper
+    nobody had touched in weeks. A saved fixture is a photograph — the honest
+    thing is to look at it from where it was taken, not to keep pushing its
+    dates forward every few weeks.
+
+    Autouse because a *new* clock-dependent test written here would otherwise
+    inherit the same time bomb by default.
+    """
+    class FrozenDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(CAPTURED_ON.year, CAPTURED_ON.month, CAPTURED_ON.day, 12)
+
+    monkeypatch.setattr("sites.japondemande.datetime", FrozenDatetime)
 
 
 def _load(fixture_path: Path) -> list:
