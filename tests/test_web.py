@@ -623,25 +623,38 @@ def _assert_effective_matrix(conn):
     conn.execute(
         "CREATE TABLE products (set_code TEXT, set_code_override TEXT, "
         "product_type TEXT, product_type_override TEXT, cls_language TEXT, "
-        "language TEXT, language_override TEXT)"
+        "language TEXT, language_override TEXT, product_key TEXT, "
+        "product_key_override TEXT)"
     )
     values = (None, "", "x")
+    # The language ladder has four rungs and needs the full cross-product; the
+    # key pair is an independent two-rung ladder, so it is walked alongside
+    # rather than multiplied into it — 3**9 combinations is 20k round-trips for
+    # nothing.
+    # Distinct sentinels for the key pair, not the shared "x": with the same
+    # string in both columns a COALESCE written the wrong way round returns the
+    # right answer and the mirror drifts unnoticed. "curated" must win.
     for combo in itertools.product(values, repeat=7):
-        conn.execute("DELETE FROM products")
-        conn.execute(
-            "INSERT INTO products VALUES (?, ?, ?, ?, ?, ?, ?)", combo
-        )
-        row = conn.execute("SELECT * FROM products p").fetchone()
-        got = conn.execute(
-            f"SELECT {queries.SQL_SET_CODE} AS s, {queries.SQL_PRODUCT_TYPE} AS t, "
-            f"{queries.SQL_LANGUAGE} AS l, "
-            f"({queries.SQL_LANGUAGE_CONFIDENCE}) AS c FROM products p"
-        ).fetchone()
-        want = history.effective(row)
-        assert (got["s"], got["t"], got["l"], got["c"]) == (
-            want.set_code or None, want.product_type or None,
-            want.language, want.language_confidence,
-        ), combo
+        for keys in itertools.product((None, "", "derive"), (None, "", "curated")):
+            conn.execute("DELETE FROM products")
+            conn.execute(
+                "INSERT INTO products VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (*combo, *keys),
+            )
+            row = conn.execute("SELECT * FROM products p").fetchone()
+            got = conn.execute(
+                f"SELECT {queries.SQL_SET_CODE} AS s, "
+                f"{queries.SQL_PRODUCT_TYPE} AS t, "
+                f"{queries.SQL_LANGUAGE} AS l, "
+                f"({queries.SQL_LANGUAGE_CONFIDENCE}) AS c, "
+                f"{queries.SQL_PRODUCT_KEY} AS k FROM products p"
+            ).fetchone()
+            want = history.effective(row)
+            assert (got["s"], got["t"], got["l"], got["c"], got["k"]) == (
+                want.set_code or None, want.product_type or None,
+                want.language, want.language_confidence,
+                want.product_key or None,
+            ), (combo, keys)
 
 
 # --- the detail page ---------------------------------------------------------

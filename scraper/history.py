@@ -47,6 +47,16 @@ shops share a row in ``canonical_products``, keyed on
 deliberately timid — see :func:`canonical_key` — while a human's
 :func:`merge` is data, recorded as a tombstone and never rewriting history.
 
+Since schema v4 there is a **second identity route**, for the products that have
+no expansion to point at: promos and named lines like One Piece's *Illustration
+Box* or Pokémon's *Collection Illustration Premiers Partenaires*.
+:mod:`scraper.products` reads a ``product_key`` off those titles, and when a row
+has one it *is* the identity — ``set_code`` and ``product_type`` go NULL in the
+canonical row, because for these the type is not even stable across shops (the
+same Illustration Box Vol.7 is ``coffret``, ``other`` and ``booster`` at three
+different retailers). The two routes are exclusive per row and share one table,
+whose UNIQUE index now spans all five columns.
+
 Like :mod:`scraper.fx`, this module never imports ``config``: the *filename* is
 a constant here and the path is derived from whatever state dir the caller uses
 (see :func:`db_path`), so a test pointing at ``tmp_path`` moves the database
@@ -65,6 +75,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from . import classify, fx
+from . import products as product_lines
 from .deals import parse_price
 
 logger = logging.getLogger(__name__)
@@ -76,20 +87,29 @@ logger = logging.getLogger(__name__)
 DB_FILENAME = "history.db"
 
 #: Schema version this code writes. Bumped by adding a migration below.
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
-# The columns :mod:`scraper.classify` derives from a product's title. Written on
-# insert, refreshed when the title changes or the classifier version moves on,
-# and rewritten wholesale by ``--reclassify``.
+# The columns derived from a product's title. Written on insert, refreshed when
+# the title changes or the classifier version moves on, and rewritten wholesale
+# by ``--reclassify``.
+#
+# ``product_key`` comes from :mod:`scraper.products` rather than
+# :mod:`scraper.classify`, and it is in this tuple — not one of its own — on
+# purpose: it is derived from the same title, on the same trigger, into the same
+# row, and it is stamped by the same ``classifier_version``. Two counters over
+# one trigger can only drift into a state where half a row is stale.
 _DERIVED_COLUMNS = (
     "set_code", "product_type", "cls_language", "pack_count_est", "is_lot",
-    "confidence", "classifier_version",
+    "confidence", "product_key", "classifier_version",
 )
 
 # The columns a human curates in Phase 5. Nothing in this module ever writes
 # them — not ``record_run``, not ``--reclassify`` — which is what makes
 # re-deriving 11k rows a safe thing to do at any time.
-_OVERRIDE_COLUMNS = ("set_code_override", "product_type_override", "language_override")
+_OVERRIDE_COLUMNS = (
+    "set_code_override", "product_type_override", "language_override",
+    "product_key_override",
+)
 
 # Ordered, idempotent migrations: ``(version, statements)``. A migration runs
 # only when the database's user_version is below its number, and stamps that
@@ -218,6 +238,74 @@ _MIGRATIONS: list[tuple[int, tuple[str, ...]]] = [
             "ON products(canonical_id)",
         ),
     ),
+    (
+        4,
+        (
+            # Phase 3b: the second identity route. A promo or a named line has
+            # no expansion to key on, its ordinal *is* its identity, and its
+            # type is not stable across shops — see :mod:`scraper.products`.
+            #
+            # Non-idempotent like v2 and v3; the version check in
+            # :func:`_migrate` is what makes that safe.
+            "ALTER TABLE products ADD COLUMN product_key TEXT",
+            "ALTER TABLE products ADD COLUMN product_key_override TEXT",
+            # The identity key widens to five columns, and ``set_code`` /
+            # ``product_type`` become nullable — a line-identified group has
+            # neither, and storing '' instead would make "no set" and "a set
+            # someone typed as empty" the same value.
+            #
+            # SQLite cannot widen a UNIQUE table constraint in place, so the
+            # table is rebuilt. Three details make the rebuild safe and are not
+            # optional:
+            #
+            # * the new table's self-reference names **itself**
+            #   (``canonical_products_v4``), so no statement here ever mentions
+            #   a table that does not exist; ``ALTER TABLE ... RENAME TO``
+            #   rewrites references to the renamed table, self-references
+            #   included, so the final schema reads ``REFERENCES
+            #   canonical_products(id)`` exactly as v3 did;
+            # * ``products.canonical_id`` dangles between the DROP and the
+            #   RENAME, which is why :func:`connect` enables ``foreign_keys``
+            #   *after* the migration rather than before it;
+            # * every column is copied, ``merged_into`` (the merge tombstones)
+            #   included, and ``id`` is copied explicitly so the ids products
+            #   already point at keep meaning the same group.
+            """
+            CREATE TABLE canonical_products_v4 (
+              id INTEGER PRIMARY KEY,
+              game TEXT NOT NULL,
+              set_code TEXT,
+              product_type TEXT,
+              language TEXT NOT NULL,
+              product_key TEXT,
+              display_name TEXT NOT NULL,
+              created_by TEXT NOT NULL,
+              merged_into INTEGER REFERENCES canonical_products_v4(id)
+            )
+            """,
+            """
+            INSERT INTO canonical_products_v4
+              (id, game, set_code, product_type, language, product_key,
+               display_name, created_by, merged_into)
+            SELECT id, game, set_code, product_type, language, NULL,
+                   display_name, created_by, merged_into
+            FROM canonical_products
+            """,
+            "DROP TABLE canonical_products",
+            "ALTER TABLE canonical_products_v4 RENAME TO canonical_products",
+            # NULL is distinct from NULL in a SQLite UNIQUE index, so a plain
+            # five-column constraint would let one line-identified group be
+            # inserted again on every single run. COALESCE is what makes the
+            # widened key behave like the four-column one it replaces — and the
+            # expression is repeated verbatim in :func:`_canonical_for_key`'s
+            # ON CONFLICT target, which must match this index exactly.
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_canonical_identity "
+            "ON canonical_products(game, COALESCE(set_code, ''), "
+            "COALESCE(product_type, ''), language, COALESCE(product_key, ''))",
+            "CREATE INDEX IF NOT EXISTS idx_products_product_key "
+            "ON products(product_key)",
+        ),
+    ),
 ]
 
 
@@ -253,8 +341,17 @@ def connect(path) -> HistoryConnection:
 
     Applies the pragmas the fleet needs — WAL so the 8 concurrent site writers
     don't lock each other out of a read, a 5s busy timeout so an overlap waits
-    instead of raising, foreign keys on — then runs any outstanding migration.
-    Idempotent: on an already-current database it only reads ``user_version``.
+    instead of raising — then runs any outstanding migration, and only then
+    turns foreign keys on. Idempotent: on an already-current database it only
+    reads ``user_version``.
+
+    **The pragma order is load-bearing.** Migration 4 rebuilds
+    ``canonical_products``, which means dropping a table ``products`` has a
+    foreign key into; with enforcement on that DROP raises rather than
+    proceeding, and ``PRAGMA foreign_keys`` is a no-op inside the transaction
+    the migration runs in, so it cannot be turned off from there. Enforcement is
+    off for the DDL — where every statement is written to leave the schema
+    consistent — and on for everything the rest of the process does.
 
     ``isolation_level=None`` puts the connection in autocommit mode so that
     transactions are opened **here**, explicitly, with ``BEGIN IMMEDIATE``. That
@@ -271,8 +368,8 @@ def connect(path) -> HistoryConnection:
     try:
         conn.execute("PRAGMA busy_timeout=5000")
         _set_wal(conn)
-        conn.execute("PRAGMA foreign_keys=ON")
         _migrate(conn)
+        conn.execute("PRAGMA foreign_keys=ON")
     except Exception:
         conn.close()
         raise
@@ -372,10 +469,23 @@ def _latest_observation(conn, product_id: int) -> tuple | None:
     ).fetchone()
 
 
-def _classification_values(name: str, game: str, category: str, index) -> tuple:
-    """The :data:`_DERIVED_COLUMNS` values for one product, in column order."""
+def _classification_values(
+    name: str, game: str, category: str, index, lines=None
+) -> tuple:
+    """The :data:`_DERIVED_COLUMNS` values for one product, in column order.
+
+    ``lines`` is a :class:`scraper.products.LineIndex` or ``None``. ``None``
+    derives no ``product_key``, which means a run whose products registry failed
+    to load quietly drops the line-identified rows back into the singletons
+    until it is fixed — visible in the log, recoverable with ``--reclassify``,
+    and the same shape of degradation a missing ``data/sets.json`` already has.
+    """
     result = classify.classify(
         {"name": name, "game": game, "category": category}, index
+    )
+    line = (
+        product_lines.identify({"name": name, "game": game}, lines)
+        if lines is not None else None
     )
     return (
         result.set_code,
@@ -384,6 +494,7 @@ def _classification_values(name: str, game: str, category: str, index) -> tuple:
         result.pack_count,
         int(result.is_lot),
         result.confidence,
+        line.key if line else None,
         classify.CLASSIFIER_VERSION,
     )
 
@@ -396,11 +507,13 @@ def _upsert_product(
     product,
     stamp: str,
     index=None,
+    lines=None,
 ) -> int:
     """Insert or refresh the product row; return its rowid.
 
-    ``index`` is a :class:`scraper.classify.SetIndex`, loaded once by the caller.
-    When it is ``None`` the derived columns are left exactly as they are — an
+    ``index`` is a :class:`scraper.classify.SetIndex` and ``lines`` a
+    :class:`scraper.products.LineIndex`, both loaded once by the caller. When
+    ``index`` is ``None`` the derived columns are left exactly as they are — an
     engine test with a ``SimpleNamespace`` config records history without a
     registry, and ``--reclassify`` fills the gap afterwards.
 
@@ -430,7 +543,7 @@ def _upsert_product(
     if row is None:
         columns = ", ".join(_DERIVED_COLUMNS) if index is not None else ""
         derived = (
-            _classification_values(name, game, category, index)
+            _classification_values(name, game, category, index, lines)
             if index is not None else ()
         )
         placeholders = ", ".join("?" * len(derived))
@@ -489,6 +602,7 @@ def _upsert_product(
                     game or (row[3] or ""),
                     category or (row[4] or ""),
                     index,
+                    lines,
                 ), product_id),
             )
     return product_id
@@ -496,6 +610,7 @@ def _upsert_product(
 
 def record_run(
     conn, site: str, kept, saved: dict, now: datetime, rates, index=None,
+    lines=None,
 ) -> tuple[int, int]:
     """Record one site's run. Returns ``(n_products, n_observations)``.
 
@@ -534,7 +649,7 @@ def record_run(
             try:
                 n_observations += _record_one(
                     conn, site, str(site_product_id), snapshot, live, stamp,
-                    rates, index,
+                    rates, index, lines,
                 )
             except Exception:
                 # One bad entry must not cost the site its whole run. With
@@ -554,16 +669,17 @@ def record_run(
 
 def _record_one(
     conn, site, site_product_id, snapshot, live, stamp, rates, index=None,
+    lines=None,
 ) -> int:
     """Record one entry; return the number of observations written (0 or 1)."""
     product = live.get(site_product_id)
     product_id = _upsert_product(
-        conn, site, site_product_id, snapshot, product, stamp, index
+        conn, site, site_product_id, snapshot, product, stamp, index, lines
     )
     # Grouping runs where classification runs, and reads the *resolved* values,
     # so a corrected title or a fresh override moves the listing into the right
     # canonical product on the very next run. Never touches a locked row.
-    map_canonical(conn, product_id)
+    map_canonical(conn, product_id, lines)
 
     price_raw = snapshot.get("price")
     parsed = parse_price(price_raw)
@@ -607,6 +723,10 @@ class Resolved(NamedTuple):
     product_type: str | None
     language: str
     language_confidence: str
+    #: The :mod:`scraper.products` line identity, when the title names one. When
+    #: it is set it *replaces* ``set_code``/``product_type`` as the identity —
+    #: see :func:`canonical_key`.
+    product_key: str | None = None
 
 
 def effective(row) -> Resolved:
@@ -615,9 +735,10 @@ def effective(row) -> Resolved:
     Two rules live here and nowhere else.
 
     **Overrides always win.** ``set_code_override`` / ``product_type_override`` /
-    ``language_override`` are a human's answer, and a human beat the classifier
-    to it. Nothing else in this module writes or clears them, so
-    ``--reclassify`` can re-derive all 11k rows without touching curation.
+    ``language_override`` / ``product_key_override`` are a human's answer, and a
+    human beat the classifier to it. Nothing else in this module writes or
+    clears them, so ``--reclassify`` can re-derive all 11k rows without touching
+    curation.
 
     **The "French by default" fallback is applied here, not stored.** The fleet
     scrapes French retailers, which tag *imports* and leave French untagged — so
@@ -649,6 +770,9 @@ def effective(row) -> Resolved:
         ),
         language=language,
         language_confidence=confidence,
+        product_key=(
+            _field(row, "product_key_override") or _field(row, "product_key")
+        ),
     )
 
 
@@ -700,20 +824,76 @@ _UNGROUPABLE_TYPES = frozenset({
     classify.ProductType.CASE.value,
 })
 
+#: Types that never auto-group on the **line** route, where ``product_type`` is
+#: not part of the key at all.
+#:
+#: The exclusion list is different because the question is different. On the set
+#: route the type *is* the SKU, and the refused types are the ones that are not
+#: a SKU. Here the registry has already named the SKU, so the type only has to
+#: answer one thing: "is this listing that product, or something else that
+#: mentions it?". The types below all say **something else**, and each has a
+#: live example:
+#:
+#: * ``tripack`` — fantasysphere's "Tri-Pack - 3 Boosters - Collection
+#:   Illustration Premiers Partenaires - Série 1" is three boosters *out of* the
+#:   coffret, at a third of its price. Every other packaging word is here for
+#:   the same reason: a ``display``/``etb``/``blister``/``duopack``… of a line is
+#:   a different physical object from the line's own box.
+#: * ``case`` — a carton of twelve Illustration Boxes is not an Illustration Box.
+#:   The Phase 3 decision, unchanged: the type records the carton and the key
+#:   says nothing about what is in it.
+#: * ``single`` — fantasysphere lists a PSA-graded "Franky ST01-010 - Premium
+#:   Card Collection 25th" card. Grouping it would price a single against the box.
+#: * ``accessory`` — onepiece-cards' "Premium Card Collection - Uta ENG + 1 Card
+#:   case + 70 sleeves" is the box plus two accessories.
+#:
+#: What is *not* here is the whole point of the route: ``coffret``, ``other``,
+#: ``booster`` and ``deck`` stay groupable, because those four are what the
+#: **same** listing is typed as at different shops (Illustration Box Vol.7:
+#: ``coffret`` at poke_geek, ``other`` at gamesavenue, ``booster`` at play-in;
+#: Best Selection Vol.6: ``deck`` at play-in). Excluding them here would refuse
+#: exactly the products this route exists for.
+#:
+#: The cost is visible and accepted: three real coffret listings are refused
+#: because a shop's own title or category mistyped them (gamesavenue's "Game
+#: Fest 23/24" reads as a card number, konobacards' Best Selection Vol.6 as an
+#: accessory). A refused listing is one click for a human; a tripack in the
+#: coffret's price group is a wrong answer nobody sees.
+_LINE_UNGROUPABLE_TYPES = frozenset({
+    classify.ProductType.SINGLE.value,
+    classify.ProductType.ACCESSORY.value,
+    classify.ProductType.CASE.value,
+    classify.ProductType.UPC.value,
+    classify.ProductType.ETB.value,
+    classify.ProductType.DISPLAY.value,
+    classify.ProductType.HALF_DISPLAY.value,
+    classify.ProductType.BOOSTER_BOX.value,
+    classify.ProductType.DUOPACK.value,
+    classify.ProductType.TRIPACK.value,
+    classify.ProductType.BOOSTER_BUNDLE.value,
+    classify.ProductType.TIN.value,
+    classify.ProductType.BLISTER.value,
+})
+
 #: What :func:`canonical_key` and :func:`map_canonical` read off a product row.
 #: Fetched by name into a dict so :func:`effective` — which indexes by column
 #: name — works regardless of the connection's ``row_factory``.
 _CANONICAL_COLUMNS = (
     "game", "set_code", "set_code_override", "product_type",
     "product_type_override", "cls_language", "language", "language_override",
+    "product_key", "product_key_override",
     "is_lot", "canonical_id", "canonical_locked",
 )
 
 _GAME_LABELS = {"pokemon": "Pokémon", "one_piece": "One Piece"}
 
 
-def canonical_key(row) -> tuple[str, str, str, str] | None:
-    """``(game, set_code, product_type, language)``, or ``None`` for a singleton.
+def canonical_key(row) -> tuple[str, str | None, str | None, str, str | None] | None:
+    """The row's identity, or ``None`` for a singleton.
+
+    Two shapes, and exactly one of them per row:
+    ``(game, set_code, product_type, language, None)`` — the set route — or
+    ``(game, None, None, language, product_key)`` — the line route.
 
     **The conservatism is the design.** A product only joins a group when all
     four fields are confidently known; everything else stays ungrouped and goes
@@ -735,6 +915,21 @@ def canonical_key(row) -> tuple[str, str, str, str] | None:
       confidence precisely so this check can refuse it: taking it would price an
       untagged Japanese 30-booster display against a French 36-booster one.
 
+    **The line route takes precedence, and drops the set and the type.** When
+    :mod:`scraper.products` recognised the title, the registry has named the SKU
+    outright — which volume of which line — and that statement outranks a set
+    code the title also happens to carry. destocktcg tags its "Premiers
+    Partenaires - Collection Illustration - Série 1" coffret ``[ME01] [ME02]``,
+    which are the expansions of the *boosters inside it*; keyed on the set that
+    listing would join the ME01 display's price board. The type goes with it
+    because for these products it is not stable across shops at all.
+
+    The rest of the gate is unchanged and deliberately still applies: a lot is
+    still refused, a language must still have been observed, and a type that
+    names a *different physical object* is still refused — a narrower list here
+    (:data:`_LINE_UNGROUPABLE_TYPES`) because the registry has already answered
+    the question the wider one exists to protect.
+
     Everything is read through :func:`effective`, never off the raw derived
     columns, so a human's ``*_override`` moves the product into the right group
     instead of being ignored.
@@ -744,20 +939,28 @@ def canonical_key(row) -> tuple[str, str, str, str] | None:
     game = str(_field(row, "game") or "").strip().lower()
     if not game:
         return None
-    set_code = str(resolved.set_code or "").strip().upper()
-    if not set_code:
-        return None
-    product_type = str(resolved.product_type or "").strip().lower()
-    if not product_type or product_type in _UNGROUPABLE_TYPES:
-        return None
     if _field(row, "is_lot"):
         return None
     if resolved.language_confidence == "low":
         return None
-    return (game, set_code, product_type, resolved.language.strip().lower())
+    language = resolved.language.strip().lower()
+    product_type = str(resolved.product_type or "").strip().lower()
+
+    product_key = str(resolved.product_key or "").strip()
+    if product_key:
+        if product_type in _LINE_UNGROUPABLE_TYPES:
+            return None
+        return (game, None, None, language, product_key)
+
+    set_code = str(resolved.set_code or "").strip().upper()
+    if not set_code:
+        return None
+    if not product_type or product_type in _UNGROUPABLE_TYPES:
+        return None
+    return (game, set_code, product_type, language, None)
 
 
-def canonical_display_name(key: tuple[str, str, str, str]) -> str:
+def canonical_display_name(key, lines=None) -> str:
     """A readable label for a canonical product, derived from its key alone.
 
     Deliberately **not** taken from a member listing's title (they are
@@ -765,12 +968,20 @@ def canonical_display_name(key: tuple[str, str, str, str]) -> str:
     edited, and a name written once at creation would then drift out of date).
     Derived from the key it is stable for as long as the key is, and the set's
     human name stays joinable at read time through the registry.
+
+    A line key is the one place a registry is consulted, and only to turn ids
+    into words ("OP-ILLUSTRATION-BOX#07" -> "Illustration Box vol. 7"). That is
+    a lookup, not a name that can drift: the ids are in the key. ``lines=None``
+    — every caller that has no registry to hand — falls back to printing the key
+    itself, which is ugly and true, and better than the empty cell the set-only
+    format would produce.
     """
-    game, set_code, product_type, language = key
-    return (
-        f"{_GAME_LABELS.get(game, game)} {set_code} "
-        f"{product_type} [{language.upper()}]"
-    )
+    game, set_code, product_type, language, product_key = key
+    label = _GAME_LABELS.get(game, game)
+    if product_key:
+        named = product_lines.describe(product_key, lines) or product_key
+        return f"{label} {named} [{language.upper()}]"
+    return f"{label} {set_code} {product_type} [{language.upper()}]"
 
 
 def resolve_canonical(conn, canonical_id, limit: int = 64) -> int | None:
@@ -808,7 +1019,7 @@ def resolve_canonical(conn, canonical_id, limit: int = 64) -> int | None:
     return current
 
 
-def _canonical_for_key(conn, key: tuple[str, str, str, str]) -> int:
+def _canonical_for_key(conn, key, lines=None) -> int | None:
     """The live canonical id for ``key``, creating the row if it is new.
 
     ``ON CONFLICT DO NOTHING`` rather than a read-then-insert: eight worker
@@ -821,20 +1032,35 @@ def _canonical_for_key(conn, key: tuple[str, str, str, str]) -> int:
     """
     conn.execute(
         "INSERT INTO canonical_products "
-        "(game, set_code, product_type, language, display_name, created_by) "
-        "VALUES (?, ?, ?, ?, ?, 'auto') "
-        "ON CONFLICT (game, set_code, product_type, language) DO NOTHING",
-        (*key, canonical_display_name(key)),
+        "(game, set_code, product_type, language, product_key, display_name, "
+        "created_by) VALUES (?, ?, ?, ?, ?, ?, 'auto') "
+        "ON CONFLICT (game, COALESCE(set_code, ''), COALESCE(product_type, ''), "
+        "language, COALESCE(product_key, '')) DO NOTHING",
+        (*key, canonical_display_name(key, lines)),
     )
+    # ``IS``, not ``=``: three of these five columns are NULL on one route or
+    # the other, and ``= NULL`` is never true. SQLite's ``IS`` is null-safe
+    # equality, so one statement answers both shapes of key.
     row = conn.execute(
-        "SELECT id FROM canonical_products WHERE game = ? AND set_code = ? "
-        "AND product_type = ? AND language = ?",
+        "SELECT id FROM canonical_products WHERE game IS ? AND set_code IS ? "
+        "AND product_type IS ? AND language IS ? AND product_key IS ?",
         key,
     ).fetchone()
+    if row is None:
+        # Unreachable as long as :func:`canonical_key` keeps refusing empty
+        # strings, because that is the one way the INSERT's conflict target
+        # (``COALESCE(set_code, '')``) and this SELECT (``set_code IS ?``) can
+        # disagree: ``''`` collides with NULL there and matches nothing here, so
+        # the row exists and is invisible. Guarded rather than trusted because
+        # the alternative is a ``TypeError`` thrown from inside ``record_run``
+        # — one site's whole history write lost to a subscript on ``None``.
+        # Ungrouped is the honest answer and the review queue is where it lands.
+        logger.warning("no canonical row for key %r; leaving it ungrouped", key)
+        return None
     return resolve_canonical(conn, int(row[0]))
 
 
-def map_canonical(conn, product_id: int) -> int | None:
+def map_canonical(conn, product_id: int, lines=None) -> int | None:
     """Put one product in its group. Returns the canonical id, or ``None``.
 
     Called from :func:`_record_one`, so grouping is maintained exactly where
@@ -857,7 +1083,7 @@ def map_canonical(conn, product_id: int) -> int | None:
         return resolve_canonical(conn, row["canonical_id"])
 
     key = canonical_key(row)
-    target = _canonical_for_key(conn, key) if key is not None else None
+    target = _canonical_for_key(conn, key, lines) if key is not None else None
     if target != row["canonical_id"]:
         conn.execute(
             "UPDATE products SET canonical_id = ? "
@@ -1014,10 +1240,32 @@ def _clean_language(value):
     return text
 
 
+#: The shape a ``product_key`` may have. Like :data:`_SET_CODE_RE` this is a
+#: *shape* check and not a membership test against ``data/products.json``: a
+#: curator can know a line the registry has not been taught yet, and making the
+#: registry a gate on curation is how both stop being edited. What it does
+#: enforce is that the string stays a key — the ``#`` separators, no spaces, and
+#: nothing long enough to be a pasted title — since it becomes a fifth of a
+#: ``canonical_products`` identity.
+_PRODUCT_KEY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*(#[A-Za-z0-9._-]+){0,3}$")
+
+
+def _clean_product_key(value):
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    if len(text) > 96 or not _PRODUCT_KEY_RE.match(text):
+        raise ValueError(f"clé produit invalide : {value!r}")
+    return text
+
+
 _OVERRIDE_CLEANERS = {
     "set_code_override": _clean_set_code,
     "product_type_override": _clean_product_type,
     "language_override": _clean_language,
+    "product_key_override": _clean_product_key,
 }
 
 
@@ -1028,6 +1276,8 @@ def set_overrides(
     set_code=_UNSET,
     product_type=_UNSET,
     language=_UNSET,
+    product_key=_UNSET,
+    lines=None,
 ) -> int | None:
     """Write a human's corrections onto one listing, then regroup it.
 
@@ -1039,7 +1289,7 @@ def set_overrides(
 
     Three rules, and each is a way this could quietly go wrong.
 
-    **Only the three ``*_override`` columns are written.** The derived columns
+    **Only the four ``*_override`` columns are written.** The derived columns
     stay exactly as :mod:`scraper.classify` left them, which is what keeps
     ``--reclassify`` safe to run over a curated database: it rewrites the
     derived half and cannot touch this one. It also keeps the two answers
@@ -1047,7 +1297,7 @@ def set_overrides(
 
     **An omitted field is not an empty field.** ``set_code=None`` clears the
     override; not passing ``set_code`` leaves it alone. The admin form sends all
-    three every time, so without that distinction a curator fixing the language
+    four every time, so without that distinction a curator fixing the language
     would silently erase the set code they wrote yesterday.
 
     **A locked product keeps its group.** ``canonical_locked`` means a human
@@ -1064,6 +1314,7 @@ def set_overrides(
         "set_code_override": set_code,
         "product_type_override": product_type,
         "language_override": language,
+        "product_key_override": product_key,
     }
     assignments = {
         column: _OVERRIDE_CLEANERS[column](value)
@@ -1083,7 +1334,7 @@ def set_overrides(
                 f"UPDATE products SET {columns} WHERE id = ?",
                 (*assignments.values(), product_id),
             )
-        target = map_canonical(conn, product_id)
+        target = map_canonical(conn, product_id, lines)
     except Exception:
         conn.execute("ROLLBACK")
         raise
@@ -1091,7 +1342,7 @@ def set_overrides(
     return target
 
 
-def attach_canonical(conn, product_id: int, canonical_id) -> int | None:
+def attach_canonical(conn, product_id: int, canonical_id, lines=None) -> int | None:
     """Put one listing in a group by hand — or hand it back to the derivation.
 
     The manual counterpart of :func:`map_canonical`, and the escape hatch for
@@ -1124,7 +1375,7 @@ def attach_canonical(conn, product_id: int, canonical_id) -> int | None:
                 "UPDATE products SET canonical_locked = 0 WHERE id = ?",
                 (product_id,),
             )
-            target = map_canonical(conn, product_id)
+            target = map_canonical(conn, product_id, lines)
         else:
             if conn.execute(
                 "SELECT 1 FROM canonical_products WHERE id = ?", (canonical_id,)
@@ -1143,7 +1394,7 @@ def attach_canonical(conn, product_id: int, canonical_id) -> int | None:
     return target
 
 
-def remap(conn, batch: int = 500) -> tuple[int, int, int]:
+def remap(conn, lines=None, batch: int = 500) -> tuple[int, int, int]:
     """Regroup every unlocked product. Returns ``(seen, grouped, changed)``.
 
     The counterpart of :func:`reclassify`, and the escape hatch for the same
@@ -1163,7 +1414,7 @@ def remap(conn, batch: int = 500) -> tuple[int, int, int]:
     pending: list[tuple] = []
     # A few hundred distinct keys across ~11k rows: resolving each one once
     # keeps the insert-or-get off the per-product path.
-    keys: dict[tuple[str, str, str, str], int] = {}
+    keys: dict[tuple, int] = {}
 
     def flush():
         if pending:
@@ -1191,7 +1442,7 @@ def remap(conn, batch: int = 500) -> tuple[int, int, int]:
             target = None
         else:
             if key not in keys:
-                keys[key] = _canonical_for_key(conn, key)
+                keys[key] = _canonical_for_key(conn, key, lines)
             target = keys[key]
         grouped += target is not None
         if target != row["canonical_id"]:
@@ -1203,8 +1454,23 @@ def remap(conn, batch: int = 500) -> tuple[int, int, int]:
     return seen, grouped, changed
 
 
-def reclassify(conn, index, batch: int = 500) -> tuple[int, int]:
+#: Distinguishes "no product-line registry, and I mean it" from "I forgot".
+#: :func:`reclassify` rewrites every derived column, ``product_key`` among them,
+#: so a caller that omits the registry does not skip that column — it blanks it,
+#: and every line-identified group silently empties on the next
+#: :func:`remap`. There is no safe default: ``None`` is a real answer (a box with
+#: no ``data/products.json``) and so is a loaded index, and guessing between them
+#: is what turned "Reclassifier maintenant" into an un-grouping button.
+_LINES_REQUIRED = object()
+
+
+def reclassify(
+    conn, index, lines=_LINES_REQUIRED, batch: int = 500
+) -> tuple[int, int]:
     """Re-derive every product's classification. Returns ``(seen, updated)``.
+
+    ``lines`` is **mandatory**, and passing ``None`` is a deliberate statement
+    that no product-line registry exists — see :data:`_LINES_REQUIRED`.
 
     The escape hatch for a rule change: ``record_run`` only re-derives a row
     whose title moved or whose ``classifier_version`` is stale, so a fix to a
@@ -1217,6 +1483,12 @@ def reclassify(conn, index, batch: int = 500) -> tuple[int, int]:
     ``0`` updated and the ``*_override`` columns are not so much as named in the
     UPDATE.
     """
+    if lines is _LINES_REQUIRED:
+        raise ValueError(
+            "reclassify() needs an explicit `lines`: omitting it rewrites every "
+            "product_key to NULL and un-groups the line products. Pass the "
+            "loaded registry, or lines=None to say that is what you mean."
+        )
     assignments = ", ".join(f"{column} = ?" for column in _DERIVED_COLUMNS)
     selected = ", ".join(_DERIVED_COLUMNS)
     rows = conn.execute(
@@ -1241,7 +1513,9 @@ def reclassify(conn, index, batch: int = 500) -> tuple[int, int]:
 
     for row in rows:
         seen += 1
-        values = _classification_values(row[1] or "", row[2] or "", row[3] or "", index)
+        values = _classification_values(
+            row[1] or "", row[2] or "", row[3] or "", index, lines
+        )
         if tuple(row[4:]) == values:
             continue
         updated += 1
@@ -1334,6 +1608,17 @@ def backfill_from_state(db_path_, state_dir, rates) -> tuple[int, int, int]:
     return n_sites, n_products, n_observations
 
 
+def _lines_registry(override, config):
+    """The :class:`scraper.products.LineIndex` for a CLI run, or ``None``.
+
+    ``None`` only when no path is configured at all. A path that is configured
+    and unreadable raises, because the alternative is a command that quietly
+    blanks every ``product_key`` it touches.
+    """
+    path = override or getattr(config, "PRODUCTS_REGISTRY_PATH", None)
+    return product_lines.load_registry(path) if path else None
+
+
 def main(argv=None) -> int:
     """``python -m scraper.history [--backfill|--reclassify|--remap]``."""
     import argparse
@@ -1366,6 +1651,11 @@ def main(argv=None) -> int:
         default=None,
         help="set registry to classify against (default: config.SETS_REGISTRY_PATH)",
     )
+    parser.add_argument(
+        "--products",
+        default=None,
+        help="product-line registry (default: config.PRODUCTS_REGISTRY_PATH)",
+    )
     args = parser.parse_args(argv)
 
     state_dir = Path(args.state_dir) if args.state_dir else Path(config.STATE_DIR)
@@ -1396,8 +1686,26 @@ def main(argv=None) -> int:
             print("No set registry configured (config.SETS_REGISTRY_PATH).")
             return 2
         index = classify.load_registry(registry)
+        # Both halves are fatal here, and for the same reason: this command
+        # rewrites every derived column of every row, so a products.json that is
+        # missing *or* unreadable does not leave ``product_key`` alone — it
+        # blanks it, and the next --remap empties every line group. Under cron
+        # that degradation is recoverable and logged; from a command a human
+        # typed it should stop and say so. Symmetrical with the set registry
+        # two lines up, which has always refused to run without one.
+        products_path = args.products or getattr(
+            config, "PRODUCTS_REGISTRY_PATH", None
+        )
+        if products_path is None:
+            print(
+                "No product-line registry configured "
+                "(config.PRODUCTS_REGISTRY_PATH). Reclassifying without one "
+                "would blank every product_key; pass --products to choose it."
+            )
+            return 2
+        lines = _lines_registry(products_path, config)
         with connect(path) as conn:
-            seen, updated = reclassify(conn, index)
+            seen, updated = reclassify(conn, index, lines)
             histogram = conn.execute(
                 "SELECT COALESCE(confidence, 'unclassified'), COUNT(*) "
                 "FROM products GROUP BY 1 ORDER BY 2 DESC"
@@ -1414,8 +1722,9 @@ def main(argv=None) -> int:
             print("Run --remap to regroup the rows whose classification moved.")
 
     if args.remap:
+        lines = _lines_registry(args.products, config)
         with connect(path) as conn:
-            seen, grouped, changed = remap(conn)
+            seen, grouped, changed = remap(conn, lines)
             groups = conn.execute(
                 "SELECT COUNT(*) FROM canonical_products WHERE merged_into IS NULL"
             ).fetchone()[0]

@@ -38,6 +38,7 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
+import config
 from scraper import classify, history
 from web import admin, auth, db as webdb, insights, queries, sets_editor
 from web.app import create_app
@@ -261,7 +262,11 @@ def registry(tmp_path):
 @pytest.fixture()
 def client(db, registry):
     app = create_app(
-        SimpleNamespace(HISTORY_DB_PATH=db.path, SETS_REGISTRY_PATH=registry),
+        SimpleNamespace(
+            HISTORY_DB_PATH=db.path,
+            SETS_REGISTRY_PATH=registry,
+            PRODUCTS_REGISTRY_PATH=config.PRODUCTS_REGISTRY_PATH,
+        ),
         clock=lambda: NOW,
     )
     return TestClient(app, raise_server_exceptions=False)
@@ -1313,6 +1318,45 @@ def test_the_job_re_derives_the_rows_a_registry_edit_reaches(client, db, registr
 
     after = row()
     assert after["set_code"] == "ME06"
+    assert after["canonical_id"] is not None
+
+
+def test_the_job_keeps_the_product_keys_it_did_not_derive(client, db, registry):
+    """The button reclassifies **both** registries, or it destroys half its work.
+
+    ``reclassify`` rewrites every derived column, ``product_key`` included. Run
+    without ``data/products.json`` it writes NULL into all of them and silently
+    un-groups the line products — the exact opposite of what a curator pressed
+    the button for. This is what pins the products registry to the route.
+    """
+    conn = history.connect(db.path)
+    pid = add_product(
+        conn, site="poke_geek", site_product_id="ib7", game="one_piece",
+        name="Coffret One Piece Illustration Box Vol.7 [IB-07] – Anglais",
+        url="https://p.test/ib7", set_code=None, product_type="coffret",
+        cls_language="en", confidence="low",
+    )
+    observe(conn, pid, amount=29.9)
+    conn.commit()
+    conn.close()
+
+    def row():
+        conn = conn_of(db)
+        try:
+            return conn.execute(
+                "SELECT product_key, canonical_id FROM products WHERE id = ?", (pid,)
+            ).fetchone()
+        finally:
+            conn.close()
+
+    assert row()["product_key"] is None  # inserted by hand, never classified
+
+    client.post("/admin/sets/reclassifier", follow_redirects=False)
+    assert admin.reclassement.join(30)
+    assert admin.reclassement.etat == "terminé", admin.reclassement.message
+
+    after = row()
+    assert after["product_key"] == "OP-ILLUSTRATION-BOX#07"
     assert after["canonical_id"] is not None
 
 

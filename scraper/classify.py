@@ -59,7 +59,12 @@ from .filters import normalize
 #: with an older version are re-derived on the next ``record_run`` (and by
 #: ``python -m scraper.history --reclassify``), which is the only way a rule fix
 #: reaches the 11k rows already in the database.
-CLASSIFIER_VERSION = 4
+#:
+#: It stamps :mod:`scraper.products`' ``product_key`` too, which is derived from
+#: the same title on the same trigger and written into the same row — so a rule
+#: change *there* is bumped *here*. That is one counter over one trigger rather
+#: than two that can disagree about whether a row is current.
+CLASSIFIER_VERSION = 5
 
 # Confidence in the *set* attribution, which is the field the later phases join
 # on and the only one that can be wrong in a way that merges two products.

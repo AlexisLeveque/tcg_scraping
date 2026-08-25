@@ -13,11 +13,17 @@
 <ul class="candidats">
   {% for c in candidats %}
     <li>
+      {# Through ``nom_produit`` and not hand-formatted here: a line group has no
+         set code and no type, so the set format prints two empty cells where the
+         product's name should be — forty-one candidates reading
+         "One Piece None — [Anglais]" on the two screens whose whole job is
+         telling groups apart. #}
       <span class="candidat-nom">
-        {{ c.game|jeu }} {{ c.set_code }} {{ c.product_type|typ }}
-        [{{ c.language|langue }}]
-        {% set nom = set_name(c.game, c.set_code, c.language) %}
-        {% if nom %}<span class="sous">{{ nom }}</span>{% endif %}
+        {{ nom_produit(c) }}
+        {% if not c.product_key %}
+          {% set nom = set_name(c.game, c.set_code, c.language) %}
+          {% if nom %}<span class="sous">{{ nom }}</span>{% endif %}
+        {% endif %}
       </span>
       <span class="candidat-chiffres">
         {% if c.n_annonces %}

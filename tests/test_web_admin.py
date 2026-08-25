@@ -27,7 +27,7 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from scraper import classify, history
+from scraper import classify, history, products
 from web import admin, auth, db as webdb, queries
 from web.app import create_app
 
@@ -41,7 +41,7 @@ def iso(offset_hours=0):
 # --- fixture -----------------------------------------------------------------
 
 
-def add_product(conn, **kw):
+def add_product(conn, lines=None, **kw):
     """Insert one ``products`` row and group it with the real grouping code.
 
     Routed through :func:`scraper.history.map_canonical` rather than writing
@@ -67,7 +67,7 @@ def add_product(conn, **kw):
         list(row.values()),
     )
     product_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
-    history.map_canonical(conn, product_id)
+    history.map_canonical(conn, product_id, lines)
     return product_id
 
 
@@ -289,7 +289,7 @@ def test_an_override_survives_a_reclassify(db, registry):
             conn, db.ids["sans_code"], set_code="ME05", product_type="etb",
             language="jp",
         )
-        seen, updated = history.reclassify(conn, index)
+        seen, updated = history.reclassify(conn, index, lines=None)
     assert seen and updated  # the pass really did rewrite derived columns
     row = row_of(db, db.ids["sans_code"])
     assert (row["set_code_override"], row["product_type_override"],
@@ -859,3 +859,258 @@ def test_admin_lands_on_the_queue(client):
     response = client.get("/admin", follow_redirects=False)
     assert response.status_code == 302
     assert response.headers["location"] == "/admin/verifier"
+
+
+# --- the product-line half of curation ---------------------------------------
+
+
+@pytest.fixture()
+def lignes(tmp_path):
+    """A one-line product registry, so a line group has a name to be given."""
+    path = tmp_path / "products.json"
+    path.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "lines": [
+                    {
+                        "id": "OP-ILLUSTRATION-BOX",
+                        "game": "one_piece",
+                        "display_name": "Illustration Box",
+                        "aliases": ["illustration box"],
+                        "codes": ["IB"],
+                        "ordinal": "required",
+                        "variants": [],
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    return path
+
+
+@pytest.fixture()
+def ligne_client(db, registry, lignes):
+    """The app as the box builds it: both registries configured."""
+    app = create_app(
+        SimpleNamespace(
+            HISTORY_DB_PATH=db.path,
+            SETS_REGISTRY_PATH=registry,
+            PRODUCTS_REGISTRY_PATH=lignes,
+        ),
+        clock=lambda: NOW,
+    )
+    return TestClient(app, raise_server_exceptions=False)
+
+
+def add_line_listing(db, lignes, **kw):
+    """One ungrouped One Piece listing, ready to be given a line key by hand."""
+    conn = history.connect(db.path)
+    index = products.load_registry(lignes)
+    try:
+        row = {
+            "site": "delta", "site_product_id": "ib7",
+            "name": "One Piece Illustration Box Vol.7", "game": "one_piece",
+            "url": "https://delta.test/ib7", "set_code": None,
+            "product_type": "coffret", "cls_language": "en", "confidence": "low",
+            # What ``_classification_values`` would have derived: the matcher
+            # runs at record time, and this fixture inserts rows directly.
+            "product_key": "OP-ILLUSTRATION-BOX#07",
+        }
+        row.update(kw)
+        product_id = add_product(conn, lines=index, **row)
+        conn.commit()
+        return product_id
+    finally:
+        conn.close()
+
+
+def test_a_correction_names_a_new_line_group_instead_of_branding_it_with_its_key(
+    db, lignes, ligne_client
+):
+    """The write path has to carry the registry, or the group is named for ever.
+
+    ``display_name`` is written once, by ``INSERT … ON CONFLICT DO NOTHING``, and
+    nothing ever rewrites it. So a curator who mints a line group from this
+    screen — clearing an assumed language on the only listing of that volume is
+    enough — decides its name, and without the registry that name is the raw key.
+    The group then reads "One Piece OP-ILLUSTRATION-BOX#07 [EN]" on every public
+    page, and ``search_canonicals`` matches on ``display_name``, so it cannot be
+    found by typing the words a human would type.
+    """
+    product_id = add_line_listing(db, lignes, cls_language=None, language=None)
+    assert row_of(db, product_id)["canonical_id"] is None
+
+    response = ligne_client.post(
+        f"/admin/produit/{product_id}",
+        data={"set_code": "", "type": "", "langue": "en", "ligne": ""},
+        headers={"HX-Request": "true"},
+    )
+    assert response.status_code == 200
+
+    conn = open_db(db)
+    try:
+        name = conn.execute(
+            "SELECT display_name FROM canonical_products cp "
+            "JOIN products p ON p.canonical_id = cp.id WHERE p.id = ?",
+            (product_id,),
+        ).fetchone()[0]
+    finally:
+        conn.close()
+    assert name == "One Piece Illustration Box vol. 7 [EN]"
+    assert "OP-ILLUSTRATION-BOX" not in name
+
+
+def test_releasing_a_listing_back_to_the_derivation_also_names_its_group(
+    db, lignes, ligne_client
+):
+    """The same omission, on the other write route.
+
+    ``attach_canonical(…, None)`` is the undo, and it re-derives — which mints
+    the group when nothing else has yet. The registry has to reach it too.
+    """
+    product_id = add_line_listing(db, lignes, cls_language=None, language=None)
+    ligne_client.post(
+        f"/admin/produit/{product_id}",
+        data={"set_code": "", "type": "", "langue": "en", "ligne": ""},
+        headers={"HX-Request": "true"},
+    )
+    # Lock it somewhere else, then release it: the release re-derives.
+    ligne_client.post(
+        f"/admin/produit/{product_id}/canonique",
+        data={"canonical_id": str(db.canonicals["alpha_me05"])},
+        headers={"HX-Request": "true"},
+    )
+    conn = open_db(db)
+    try:
+        conn.execute("DELETE FROM canonical_products WHERE product_key IS NOT NULL")
+        conn.commit()
+    finally:
+        conn.close()
+
+    ligne_client.post(
+        f"/admin/produit/{product_id}/canonique",
+        data={"canonical_id": ""},
+        headers={"HX-Request": "true"},
+    )
+    conn = open_db(db)
+    try:
+        name = conn.execute(
+            "SELECT display_name FROM canonical_products cp "
+            "JOIN products p ON p.canonical_id = cp.id WHERE p.id = ?",
+            (product_id,),
+        ).fetchone()[0]
+    finally:
+        conn.close()
+    assert name == "One Piece Illustration Box vol. 7 [EN]"
+
+
+def test_a_line_grouped_listing_stays_in_the_queue_until_a_human_confirms_it(
+    db, lignes, ligne_client
+):
+    """Grouped is not reviewed — least of all on the newest derivation here.
+
+    The line matcher's mistakes are the invisible kind: a promo card read as a
+    coffret joins that coffret's price board and no page ever says so. Retiring
+    these rows the moment they were grouped took 165 of 166 of them off the only
+    screen that could catch it.
+    """
+    product_id = add_line_listing(db, lignes)
+    assert row_of(db, product_id)["canonical_id"] is not None
+
+    html = ligne_client.get("/admin/verifier?motif=ligne_auto").text
+    assert f"ligne-{product_id}" in html
+    assert "ligne reconnue" in html
+
+    # Confirming the key the machine chose is what retires the row.
+    response = ligne_client.post(
+        f"/admin/produit/{product_id}",
+        data={
+            "set_code": "", "type": "", "langue": "",
+            "ligne": "OP-ILLUSTRATION-BOX#07",
+        },
+        headers={"HX-Request": "true"},
+    )
+    assert response.status_code == 200
+    assert row_of(db, product_id)["product_key_override"] == "OP-ILLUSTRATION-BOX#07"
+    assert f"ligne-{product_id}" not in ligne_client.get("/admin/verifier").text
+
+
+def test_a_curator_can_take_back_a_wrong_line_attribution(db, lignes, ligne_client):
+    """The half that had no expression at all: "no, that is not that product".
+
+    A wrong key was both invisible (the row had left the queue) and
+    uncorrectable (the form posted three fields, none of them this one).
+    """
+    product_id = add_line_listing(db, lignes)
+    assert row_of(db, product_id)["canonical_id"] is not None
+
+    ligne_client.post(
+        f"/admin/produit/{product_id}",
+        data={"set_code": "", "type": "", "langue": "", "ligne": ""},
+        headers={"HX-Request": "true"},
+    )
+    row = row_of(db, product_id)
+    assert row["product_key_override"] is None
+    # The derived column is untouched — that is the classifier's answer — but the
+    # override is now an explicit empty, and grouping reads through `effective`.
+    assert row["product_key"] == "OP-ILLUSTRATION-BOX#07"
+
+
+def test_the_queue_offers_the_line_keys_the_catalogue_actually_carries(
+    db, lignes, ligne_client
+):
+    """Drawn from the database, not the registry: an option must match something."""
+    add_line_listing(db, lignes)
+    html = ligne_client.get("/admin/verifier?motif=ligne_auto").text
+    assert 'name="ligne"' in html
+    assert "OP-ILLUSTRATION-BOX#07" in html
+    assert "Illustration Box vol. 7" in html
+    assert "aucune ligne" in html
+
+
+def test_a_line_group_is_readable_in_the_lists_a_human_picks_from(
+    db, lignes, ligne_client
+):
+    """``rattacher`` and ``fusion`` render groups from ``_GROUP_COLUMNS``.
+
+    Without ``cp.product_key`` in that SELECT every line group falls through to
+    the set format and prints "One Piece  — [Anglais]" — forty-one candidates as
+    forty-one identical rows, on the two screens whose only job is telling groups
+    apart.
+    """
+    add_line_listing(db, lignes)
+    other = add_line_listing(
+        db, lignes, site_product_id="ib8",
+        name="One Piece Illustration Box Vol.8",
+        product_key="OP-ILLUSTRATION-BOX#08",
+    )
+    html = ligne_client.get(f"/admin/produit/{other}/rattacher?q=Illustration").text
+    assert "Illustration Box vol. 7" in html
+    assert "Illustration Box vol. 8" in html
+
+
+def test_reclassifying_without_a_product_registry_refuses_instead_of_ungrouping(
+    db, registry, lignes
+):
+    """"Reclassifier maintenant" must not be an un-grouping button.
+
+    ``reclassify`` rewrites every derived column, ``product_key`` among them, so
+    a run with no registry does not leave the line groups alone — it empties
+    them, on the screen a curator pressed to *improve* the classification.
+    """
+    product_id = add_line_listing(db, lignes)
+    assert row_of(db, product_id)["canonical_id"] is not None
+
+    app = create_app(
+        SimpleNamespace(HISTORY_DB_PATH=db.path, SETS_REGISTRY_PATH=registry),
+        clock=lambda: NOW,
+    )
+    client = TestClient(app, raise_server_exceptions=False)
+    assert client.post("/admin/sets/reclassifier").status_code in (200, 303)
+    assert admin.reclassement.join()
+
+    assert admin.reclassement.etat == "échec"
+    assert row_of(db, product_id)["product_key"] == "OP-ILLUSTRATION-BOX#07"
+    assert row_of(db, product_id)["canonical_id"] is not None

@@ -52,7 +52,7 @@ import threading
 import time
 from pathlib import Path
 
-from scraper import classify, history, models
+from scraper import classify, history, models, products
 
 logger = logging.getLogger(__name__)
 
@@ -500,11 +500,21 @@ class Reclassification:
         thread.join(timeout)
         return not thread.is_alive()
 
-    def start(self, open_conn, registry_path) -> bool:
+    def start(self, open_conn, registry_path, products_path=None) -> bool:
         """Kick off a run. ``False`` when one is already in flight.
 
         ``open_conn`` is a *callable*, not a connection: the connection has to be
         created on the thread that uses it.
+
+        ``products_path`` is ``data/products.json``, and a run **refuses** to
+        start without it: :func:`scraper.history.reclassify` derives
+        ``product_key`` from that file, so running with no registry does not
+        leave the column alone — it rewrites every one of them to NULL, and the
+        ``remap`` on the next line then empties every line group. That is the
+        exact opposite of what this button is pressed to do. The refusal is
+        reported through ``etat``/``message`` like any other failure, because an
+        app configured without the setting must say so on the page rather than
+        succeed at un-grouping the catalogue.
         """
         with self._lock:
             if self.en_cours:
@@ -514,20 +524,28 @@ class Reclassification:
             self.demarre = time.time()
             self.duree = None
             self._thread = threading.Thread(
-                target=self._run, args=(open_conn, registry_path),
+                target=self._run, args=(open_conn, registry_path, products_path),
                 name="reclassify", daemon=True,
             )
             self._thread.start()
             return True
 
-    def _run(self, open_conn, registry_path):
+    def _run(self, open_conn, registry_path, products_path=None):
         started = time.time()
         try:
+            if not products_path:
+                raise ValueError(
+                    "registre des lignes de produits non configuré "
+                    "(config.PRODUCTS_REGISTRY_PATH) : reclasser sans lui "
+                    "effacerait toutes les clés produit et dégrouperait les "
+                    "produits identifiés par ligne."
+                )
             index = classify.load_registry(registry_path)
+            lines = products.load_registry(products_path)
             conn = open_conn()
             try:
-                seen, updated = history.reclassify(conn, index)
-                _, grouped, changed = history.remap(conn)
+                seen, updated = history.reclassify(conn, index, lines=lines)
+                _, grouped, changed = history.remap(conn, lines=lines)
             finally:
                 conn.close()
         except Exception as exc:  # noqa: BLE001 - reported, never raised at a thread

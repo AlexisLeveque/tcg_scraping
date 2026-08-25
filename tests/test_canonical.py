@@ -20,7 +20,7 @@ from datetime import datetime, timezone
 import pytest
 
 import config
-from scraper import classify, history
+from scraper import classify, history, products
 from scraper.models import Game, Product
 
 T0 = datetime(2026, 8, 21, 10, 0, tzinfo=timezone.utc)
@@ -695,7 +695,7 @@ def test_migration_three_applies_to_a_populated_v2_database(tmp_path, monkeypatc
             )
         }
 
-    assert version == history.SCHEMA_VERSION == 3
+    assert version == history.SCHEMA_VERSION == 4
     assert "canonical_products" in tables
     assert {"canonical_id", "canonical_locked"} <= columns
 
@@ -735,4 +735,291 @@ def test_the_identity_key_ignores_the_pack_count():
     }
     assert history.canonical_key({**base, "pack_count_est": 36}) == (
         history.canonical_key({**base, "pack_count_est": None})
-    ) == ("pokemon", "ME05", "display", "fr")
+    ) == ("pokemon", "ME05", "display", "fr", None)
+
+
+# --- the line route: products that belong to no expansion ---------------------
+#
+# The second identity route (schema v4). Everything below uses the real
+# ``data/products.json`` and titles taken verbatim from the live catalogue.
+
+
+@pytest.fixture(scope="module")
+def lines():
+    """The real, git-tracked product-line registry."""
+    return products.load_registry(config.PRODUCTS_REGISTRY_PATH)
+
+
+def _record_lines(path, index, lines, site, items):
+    saved = {p.id: p.snapshot() for p in items}
+    with history.connect(path) as conn:
+        history.record_run(conn, site, items, saved, T0, RATES, index, lines)
+
+
+def _canonical_row(path, canonical_id):
+    conn = sqlite3.connect(str(path))
+    conn.row_factory = sqlite3.Row
+    try:
+        return conn.execute(
+            "SELECT * FROM canonical_products WHERE id = ?", (canonical_id,)
+        ).fetchone()
+    finally:
+        conn.close()
+
+
+def test_one_line_product_groups_across_shops_whatever_its_type(tmp_path, index, lines):
+    """The failure this route exists for: the same box, typed three ways.
+
+    ``coffret`` at poke_geek, ``other`` at gamesavenue, ``booster`` at play-in —
+    every one of those types is either ungroupable or a different group under
+    the set key, and none of the three titles carries a set code at all.
+    """
+    path = tmp_path / "history.db"
+    _record_lines(path, index, lines, "poke_geek", [Product(
+        id="1", name="Coffret One Piece Illustration Box Vol.7 [IB-07] – Anglais",
+        url="http://a/1", game=Game.ONE_PIECE, price="29,90 €",
+    )])
+    _record_lines(path, index, lines, "gamesavenue", [Product(
+        id="2", name="One Piece Card Game ! Illustration Box [IB-07] - Version Anglaise",
+        url="http://b/2", game=Game.ONE_PIECE, price="34,90 €",
+    )])
+    _record_lines(path, index, lines, "play-in", [Product(
+        id="3", name="Illustration Box Vol.7 IB-07 - One Piece EN",
+        url="http://c/3", game=Game.ONE_PIECE, price="27,90 €",
+    )])
+
+    first = _canonical_of(path, "poke_geek", "1")
+    assert first is not None
+    assert _canonical_of(path, "gamesavenue", "2") == first
+    assert _canonical_of(path, "play-in", "3") == first
+
+    row = _canonical_row(path, first)
+    # The set and the type are NULL by construction: the registry named the SKU.
+    assert (row["set_code"], row["product_type"]) == (None, None)
+    assert row["product_key"] == "OP-ILLUSTRATION-BOX#07"
+    assert row["display_name"] == "One Piece Illustration Box vol. 7 [EN]"
+
+
+def test_two_volumes_of_a_line_are_two_products(tmp_path, index, lines):
+    """The ordinal *is* the identity — Vol.7 and Vol.8 are different boxes."""
+    path = tmp_path / "history.db"
+    _record_lines(path, index, lines, "ultrajeux", [
+        Product(id="7", name="Illustration Box [IB-07] - Rayleigh/Shakuyaku EN",
+                url="http://a/7", game=Game.ONE_PIECE, price="24,95 €"),
+        Product(id="8", name="Illustration Box [IB-08] - Kid/Killer EN",
+                url="http://a/8", game=Game.ONE_PIECE, price="24,95 €"),
+    ])
+    assert _canonical_of(path, "ultrajeux", "7") != _canonical_of(path, "ultrajeux", "8")
+
+
+def test_a_line_beats_the_set_code_the_shop_printed(tmp_path, index, lines):
+    """destocktcg tags its Série 1 coffret ``[ME01]`` — the *boosters* inside it.
+
+    Keyed on that code the coffret joins the ME01 display's price board. The
+    line route wins, and the Série 1 coffrets from two shops meet instead.
+    """
+    path = tmp_path / "history.db"
+    _record_lines(path, index, lines, "destocktcg", [Product(
+        id="1",
+        name="Coffret - Premiers Partenaires - Collection Illustration - Série 1 "
+             "- FR - Pokémon [ME01] [ME02]",
+        url="http://a/1", game=Game.POKEMON, price="39,90 €",
+    )])
+    _record_lines(path, index, lines, "play-in", [Product(
+        id="2",
+        name="Coffret Collection Illustration Premiers Partenaires Série 1 - Pokémon FR",
+        url="http://b/2", game=Game.POKEMON, price="34,90 €",
+    )])
+    # The ME01 display, which the destocktcg coffret must NOT join.
+    _record_lines(path, index, lines, "ultrajeux", [Product(
+        id="3", name="Display 36 Boosters ME01 - Pokémon FR",
+        url="http://c/3", game=Game.POKEMON, price="164,90 €",
+    )])
+
+    coffret = _canonical_of(path, "destocktcg", "1")
+    assert coffret is not None
+    assert _canonical_of(path, "play-in", "2") == coffret
+    assert _canonical_of(path, "ultrajeux", "3") not in (None, coffret)
+    assert _canonical_row(path, coffret)["product_key"] == (
+        "PKM-FIRST-PARTNER-ILLUSTRATION#01"
+    )
+
+
+def test_a_different_packaging_of_a_line_stays_out(tmp_path, index, lines):
+    """A tripack of three boosters is not the coffret, at a third of the price.
+
+    The line key carries no type, so the only thing that can keep these apart is
+    the refusal — :data:`scraper.history._LINE_UNGROUPABLE_TYPES`.
+    """
+    path = tmp_path / "history.db"
+    _record_lines(path, index, lines, "fantasysphere", [Product(
+        id="1",
+        name="Tri-Pack - 3 Boosters - Collection Illustration Premiers Partenaires "
+             "- Série 1 - Pokémon - FR",
+        url="http://a/1", game=Game.POKEMON, price="12,90 €",
+    )])
+    _record_lines(path, index, lines, "play-in", [Product(
+        id="2",
+        name="Coffret Collection Illustration Premiers Partenaires Série 1 - Pokémon FR",
+        url="http://b/2", game=Game.POKEMON, price="34,90 €",
+    )])
+    assert _canonical_of(path, "fantasysphere", "1") is None
+    assert _canonical_of(path, "play-in", "2") is not None
+
+
+def test_a_case_of_a_line_stays_out(tmp_path, index, lines):
+    """A carton of twelve Illustration Boxes is not an Illustration Box."""
+    path = tmp_path / "history.db"
+    _record_lines(path, index, lines, "stub", [Product(
+        id="1", name="Case de 12 Coffrets - Illustration Box Vol.7 - One Piece EN",
+        url="http://a/1", game=Game.ONE_PIECE, price="299,90 €",
+    )])
+    row = _rows(path)[0]
+    assert row["product_type"] == "case"
+    assert row["canonical_id"] is None
+
+
+def test_a_line_with_no_observed_language_stays_out(tmp_path, index, lines):
+    """The "French unless stated otherwise" default is refused here as elsewhere.
+
+    ultrajeux tags none of its One Piece titles, and a French default on an
+    English-only product line would price it against nothing.
+    """
+    path = tmp_path / "history.db"
+    _record_lines(path, index, lines, "ultrajeux", [Product(
+        id="1", name="Illustration Box [IB-07] - Rayleigh/Shakuyaku",
+        url="http://a/1", game=Game.ONE_PIECE, price="24,95 €",
+    )])
+    row = _rows(path)[0]
+    assert row["product_key"] == "OP-ILLUSTRATION-BOX#07"
+    assert row["canonical_id"] is None
+
+
+def test_a_lot_of_a_line_stays_out(tmp_path, index, lines):
+    path = tmp_path / "history.db"
+    _record_lines(path, index, lines, "stub", [Product(
+        id="1", name="Lot - Illustration Box Vol.7 EN + Protection Acrylique",
+        url="http://a/1", game=Game.ONE_PIECE, price="59,90 €",
+    )])
+    row = _rows(path)[0]
+    assert row["is_lot"] == 1
+    assert row["canonical_id"] is None
+
+
+def test_a_product_key_override_moves_a_listing_and_survives_reclassify(
+    tmp_path, index, lines
+):
+    """The Phase-5 escape hatch, and the rule that keeps ``--reclassify`` safe."""
+    path = tmp_path / "history.db"
+    _record_lines(path, index, lines, "snooop", [Product(
+        id="1", name="Coffret Illustration | One Piece | Vol.7 | 🇬🇧",
+        url="http://a/1", game=Game.ONE_PIECE, price="25,90 €",
+    )])
+    _record_lines(path, index, lines, "royaltcg", [Product(
+        id="2", name="One Piece Card Game Illustration Box - EN",
+        url="http://b/2", game=Game.ONE_PIECE, price="29,90 €",
+    )])
+    # royaltcg's title names no volume, so it is a singleton...
+    assert _canonical_of(path, "royaltcg", "2") is None
+    product_id = [r["id"] for r in _rows(path) if r["site"] == "royaltcg"][0]
+
+    with history.connect(path) as conn:
+        target = history.set_overrides(
+            conn, product_id, product_key="OP-ILLUSTRATION-BOX#07", lines=lines
+        )
+    assert target == _canonical_of(path, "snooop", "1")
+
+    # ...and a full re-derivation leaves the human's answer alone.
+    with history.connect(path) as conn:
+        history.reclassify(conn, index, lines)
+    with history.connect(path) as conn:
+        history.remap(conn, lines)
+    row = [r for r in _rows(path) if r["site"] == "royaltcg"][0]
+    assert row["product_key"] is None
+    assert row["product_key_override"] == "OP-ILLUSTRATION-BOX#07"
+    assert _canonical_of(path, "royaltcg", "2") == target
+
+
+def test_an_invalid_product_key_override_is_refused(tmp_path, index, lines):
+    path = tmp_path / "history.db"
+    _record_lines(path, index, lines, "stub", [Product(
+        id="1", name="Illustration Box Vol.7 EN", url="http://a/1",
+        game=Game.ONE_PIECE, price="25,90 €",
+    )])
+    with history.connect(path) as conn:
+        with pytest.raises(ValueError, match="cl\u00e9 produit"):
+            history.set_overrides(conn, 1, product_key="a title someone pasted")
+
+
+def test_the_two_routes_share_one_table_without_colliding(tmp_path, index, lines):
+    """A five-column UNIQUE over NULLable columns is a trap SQLite lets you set.
+
+    NULL is distinct from NULL in a SQLite index, so a plain constraint would
+    insert a fresh row for the same line on every single run. The migration uses
+    a COALESCE expression index instead; this is what proves it holds.
+    """
+    path = tmp_path / "history.db"
+    for run in range(3):
+        _record_lines(path, index, lines, "poke_geek", [Product(
+            id="1", name="Coffret One Piece Illustration Box Vol.7 [IB-07] – Anglais",
+            url="http://a/1", game=Game.ONE_PIECE, price=f"2{run},90 \u20ac",
+        )])
+    conn = sqlite3.connect(str(path))
+    try:
+        assert conn.execute(
+            "SELECT COUNT(*) FROM canonical_products"
+        ).fetchone()[0] == 1
+    finally:
+        conn.close()
+
+
+# --- the guards the review found ---------------------------------------------
+
+
+def test_reclassify_refuses_to_run_without_an_explicit_registry(tmp_path):
+    """Omitting ``lines`` blanks every ``product_key``. It has to be said out loud.
+
+    Two callers reached this by accident — the "Reclassifier maintenant" button
+    on ``/admin/sets`` when the app was built without the setting, and
+    ``python -m scraper.history --reclassify`` on a box with no
+    ``PRODUCTS_REGISTRY_PATH`` — and neither had any way to notice: the command
+    reports success, and the un-grouping only shows up as a price board that
+    quietly lost half its shops. There is no safe default, so there is no
+    default.
+    """
+    conn = history.connect(tmp_path / "history.db")
+    index = classify.load_registry(config.SETS_REGISTRY_PATH)
+    try:
+        with pytest.raises(ValueError, match="explicit"):
+            history.reclassify(conn, index)
+        # Passing it — even as ``None`` — is a statement, and is allowed.
+        assert history.reclassify(conn, index, lines=None) == (0, 0)
+    finally:
+        conn.close()
+
+
+def test_a_canonical_row_that_cannot_be_read_back_leaves_the_row_ungrouped(tmp_path):
+    """The insert's conflict target and the read-back must agree, or we say so.
+
+    ``ON CONFLICT (…, COALESCE(set_code, ''), …)`` folds ``''`` onto NULL while
+    ``WHERE set_code IS ?`` does not, so a key carrying an empty string would
+    insert a row this SELECT cannot see. :func:`scraper.history.canonical_key`
+    never produces one, which is why this is reached only by calling the helper
+    directly — but the failure mode if it ever were is a ``TypeError`` thrown
+    from inside ``record_run``, losing a whole site's history write to a
+    subscript on ``None``. Ungrouped is the honest answer.
+    """
+    conn = history.connect(tmp_path / "history.db")
+    try:
+        # The NULL-set-code row takes the conflict slot both keys hash to…
+        history._canonical_for_key(conn, ("pokemon", None, None, "fr", "SOME-LINE"))
+        conn.execute(
+            "UPDATE canonical_products SET product_type = 'display', "
+            "product_key = NULL WHERE id = 1"
+        )
+        # …so this INSERT does nothing and its own SELECT then matches no row.
+        assert history._canonical_for_key(
+            conn, ("pokemon", "", "display", "fr", None)
+        ) is None
+    finally:
+        conn.close()

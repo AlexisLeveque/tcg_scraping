@@ -76,7 +76,7 @@ def test_connect_creates_the_schema_at_the_current_version(tmp_path):
                 "SELECT name FROM sqlite_master WHERE type = 'table'"
             )
         }
-    assert version == history.SCHEMA_VERSION == 3
+    assert version == history.SCHEMA_VERSION == 4
     assert {"products", "observations", "canonical_products"} <= tables
     assert path.exists()  # the parent directory was created for us
 
