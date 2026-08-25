@@ -21,11 +21,12 @@
   </header>
 
   {% if c.looks_like_set %}
-    {# Not hidden, and not seedable-by-accident either. A JP set the registry has
-       never been taught is a real finding — it is the known gap CLAUDE.md
-       records — but it belongs to data/sets.json, and seeded here it would
-       become a line whose key competes with the set route for the same
-       listings. #}
+    {# Not hidden, and not seedable by accident: the form below carries a
+       confirmation checkbox for these, and POST /admin/lignes/creer refuses
+       without it. A JP set the registry has never been taught is a real
+       finding — the known gap CLAUDE.md records — but it belongs to
+       data/sets.json, and seeded here it would become a line whose key competes
+       with the set route for the same listings. #}
     <p class="bandeau bandeau-non">
       Ce candidat commence par ce qui ressemble à un code d'extension.
       Il relève probablement du <a href="/admin/sets">registre des extensions</a>,
@@ -106,6 +107,15 @@
           <span class="sous">Si les boutiques écrivent «&nbsp;TS-01&nbsp;» ou
             «&nbsp;TS01&nbsp;», ce préfixe donne la ligne et le volume d'un coup.</span>
         </label>
+        {% if c.looks_like_set %}
+          <label class="case">
+            <input type="checkbox" name="confirme_code" value="1">
+            Oui, créer quand même une ligne pour «&nbsp;{{ c.alias }}&nbsp;»
+            <span class="sous">Sans cette case, l'enregistrement est refusé&nbsp;:
+              une ligne bâtie sur un code d'extension disputerait ses annonces à
+              la route «&nbsp;extension&nbsp;».</span>
+          </label>
+        {% endif %}
         <button class="bouton" type="submit">Enregistrer la ligne</button>
       </form>
     </details>

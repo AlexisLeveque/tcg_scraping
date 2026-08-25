@@ -208,7 +208,7 @@ On the cron box (Intel i5-4590, SSD), against a copy of the live database on
 | `GET /api/p/51/historique.json` (28 series, 55 points) | ~3 ms |
 | `GET /boutiques` (178 comparable groups, 44 shops) | ~66 ms |
 | `GET /admin/sets` (108 sets) | ~13 ms |
-| `GET /admin/lignes` (4,170 listings → 407 candidates) | ~180 ms |
+| `GET /admin/lignes` (4,177 listings → 442 candidates) | ~400 ms |
 
 `/boutiques` is three aggregates over the same CTE — 23 ms per shop, 23 ms per
 shop-and-game, 14 ms for the scope — plus the render. Nothing is materialised: a
@@ -216,9 +216,9 @@ nightly rollup would be a second copy of the comparability rules that goes stale
 the moment someone merges two groups, and 66 ms does not buy that.
 
 `/admin/lignes` is the slowest page on the site and is the one place that is fine:
-13 ms of SQL and ~165 ms of windowing 4,170 titles into ~67,000 phrases, on a screen
-a human opens when they sit down to curate — not one a search box fires on every
-keystroke. It is not materialised for a stronger version of `/boutiques`' reason: a
+13 ms of SQL, ~165 ms windowing 4,177 titles into ~67,000 phrases, and the rest in
+the re-vote that hands refused buckets' listings back — on a screen a human opens
+when they sit down to curate, not one a search box fires on every keystroke. It is not materialised for a stronger version of `/boutiques`' reason: a
 stored answer to "what is the registry still missing?" is stale the moment anyone
 edits either registry, which is precisely what the reader of that page is about to
 do. `/p/51`'s two
@@ -302,8 +302,8 @@ locked, no set code from either half, no line key from either half, and not a
 `single` or an `accessory`. Live that is **4,170 listings**. Deliberately narrower
 than the review queue, which also holds rows that are merely missing a language.
 
-It looks for **wording that recurs across shops**. Live: **407 candidates at ≥3
-shops, covering 2,404 of those listings**. The unit is *shops*, never listings: one
+It looks for **wording that recurs across shops**. Live: **442 candidates at ≥3
+shops, covering 2,640 of those listings**. The unit is *shops*, never listings: one
 shop that lists a product four times — a pre-order page, a restock page, two
 languages, all of which the catalogue does — says nothing about whether anybody
 else calls it the same thing, and cross-shop agreement is the entire signal.
@@ -319,7 +319,7 @@ The top of the live board, all of them real products with no registry entry:
 | 12 | 19 | `tin pack set` (volumes 1, 2) |
 | 12 | 18 | `calendrier des fetes` |
 
-### The four rules, and what each one cost to learn
+### The five rules, and what each one cost to learn
 
 **A candidate must clear the vocabulary the project already has.** The first sweep
 returned "one piece" (44 shops), "collection premium" (34), "mini tin" (27) — a
@@ -357,6 +357,20 @@ from "Tin Pack Set" (a product named). The qualifying bar is then re-applied to
 the **trimmed** alias, which is not redundant: "pokemon mini tin 2" passes as a
 four-word window and trims to "mini tin", a type at 14 shops that names nothing.
 
+**A refused candidate hands its listings back.** A phrase five shops write can
+still collect only two *voters* — the other three had something more specific to
+say — so the leftover bucket is two shops calling two different things by a
+generic name, and is refused. Those listings were merely outbid, and usually
+match a shorter phrase too. Stopping there discarded **492 live listings**, a
+fifth of the board's own coverage, and lost eight real candidates outright
+(`combat rivalite`, 4 shops, among them). So refused aliases are struck off and
+their rows re-vote, **one alias at a time, longest first** — banning a whole
+round at once was tried and is wrong, because a short fallback can hold one voter
+in the round where it is judged, and banning it then starves it of the rows about
+to arrive. Only the banned bucket's rows re-vote, never the population: an
+assignment that already reached `MIN_SHOPS` can only gain rows, so it can never
+later be refused.
+
 ### Set codes are flagged, not hidden
 
 `sv5k wild force`, `sv4k ancient roar`, `sv5a crimson haze` — 47 candidates carry a
@@ -366,6 +380,12 @@ they would become a line whose key competes with the set route for the same
 listings, so the card carries a warning and a link to `/admin/sets` instead.
 Two letters minimum in the token, so "Coffret Académie de Combat **V3**" — a real
 title at seven shops — is not sent to the wrong registry.
+
+The warning is a *banner*, and a banner is what a curator working through a list
+skims past — so the refusal is on the **write**: `POST /admin/lignes/creer` rejects
+a set-code alias unless the form's confirmation box is ticked, and the board's
+warning and that check call one predicate (`discovery.looks_like_set_code`) so
+they cannot drift apart.
 
 ### Dismissal, and why it needs a table
 
@@ -381,7 +401,8 @@ made from three example titles.
 
 ### Cost
 
-**~180 ms** per request over 4,170 listings (13 ms query, the rest windowing), and
+**~400 ms** per request over 4,177 listings (13 ms query, the rest windowing and
+the re-vote), and
 nothing is materialised — `/boutiques`' argument, sharper: a stored rollup of "what
 the registry is still missing" is a second copy of these rules that goes stale the
 moment anyone edits either registry, and being a live reading of the gap is this

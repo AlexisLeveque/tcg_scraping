@@ -47,6 +47,7 @@ from __future__ import annotations
 
 import logging
 import math
+import sqlite3
 
 from urllib.parse import quote
 
@@ -799,10 +800,23 @@ def lignes(request: Request, page: int = Query(1), jeu: str = "",
     page = max(1, page)
     conn = _read(request)
     try:
-        found = discovery.candidates(
-            conn, dismissed=history.dismissed_lines(conn), game=jeu
-        )
-        n_ungrouped = discovery.population_size(conn)
+        try:
+            dismissed = history.dismissed_lines(conn)
+        except sqlite3.OperationalError:
+            # Schema v5 has not been applied yet. This connection is read-only
+            # by design and cannot run the migration ladder, and every earlier
+            # migration only added *columns* — so this is the first one whose
+            # absence could take a page out entirely. "Nothing has been
+            # dismissed" is true of a database that has never been able to
+            # record a dismissal, and it beats a 503 on the whole feature until
+            # the next scrape happens to migrate the file.
+            logger.warning("dismissed_lines absente: base pas encore en v5")
+            dismissed = []
+        found = discovery.candidates(conn, dismissed=dismissed, game=jeu)
+        # Filtered by the same game as the candidates: this is the denominator
+        # of "N candidates covering M of these listings", and a whole-catalogue
+        # count under a filtered numerator is simply a wrong sentence.
+        n_ungrouped = discovery.population_size(conn, jeu)
     finally:
         conn.close()
 
@@ -931,6 +945,7 @@ def creer_ligne(
     ordinal: str = Form("none"),
     bare_ordinal: str = Form(""),
     codes: str = Form(""),
+    confirme_code: str = Form(""),
 ):
     """Seed one product line into ``data/products.json``.
 
@@ -945,6 +960,22 @@ def creer_ligne(
     path = _products_path(request)
     if path is None:
         return _erreur(request, "Aucun registre de lignes configuré.", status=404)
+    # The set-code warning on the card is a *banner*, and a banner is something
+    # a curator working through a list skims past. The alias that carries a code
+    # is the one that must not be seeded casually — it would create a line whose
+    # key competes with the set route for the same listings — so the refusal is
+    # here, on the write, where skimming cannot get past it.
+    if discovery.looks_like_set_code(alias) and confirme_code not in ("1", "true", "on"):
+        note = (
+            f"« {alias} » contient ce qui ressemble à un code d'extension. "
+            "Cette ligne relève probablement du registre des extensions "
+            "(/admin/sets). Cochez la confirmation si vous voulez malgré tout "
+            "la créer ici."
+        )
+        logger.warning("création de ligne refusée (code d'extension): %s", alias)
+        return RedirectResponse(
+            f"/admin/lignes?erreur={quote(note)}", status_code=303
+        )
     try:
         entry = products_editor.apply(path, "ligne", {
             "game": game,

@@ -592,11 +592,11 @@ backup cron: **`docs/web.md`**. Only what constrains a change is here.
   question that comes first — *which line should I add next?* — by mining the ~4,200
   listings that no registry reaches (no set code, no line key, not grouped, and not a
   `single`/`accessory`) for **wording that recurs across shops**. A phrase eighteen
-  retailers put in a title is not one shop's house style. Live: **407 candidates at ≥3
-  shops covering 2,404 of those listings**, computed per request (~180 ms) and
+  retailers put in a title is not one shop's house style. Live: **442 candidates at ≥3
+  shops covering 2,640 of those listings**, computed per request (~400 ms) and
   materialising nothing — `/boutiques`' reason, sharper here, since a rollup of "what the
   registry is still missing" goes stale the moment someone edits either registry.
-  Three rules, each of them a way the naive version failed on this catalogue:
+  Four rules, each of them a way the naive version failed on this catalogue:
   - **A candidate must clear the vocabulary the project already has.** The first sweep's
     top hits were "one piece" (44 shops), "collection premium" (34) and "mini tin" (27) —
     a game, a shelf label and a *type*. `discovery.NOISE` is built from `config.KEYWORDS`,
@@ -615,6 +615,17 @@ backup cron: **`docs/web.md`**. Only what constrains a change is here.
     "Volume 2" are different tokens, so windowing first meant two shops naming the same
     line never met. Stripping it makes "tin pack set" a phrase all of them literally
     share — and it belongs nowhere near an alias anyway.
+  - **A refused candidate hands its listings back.** A phrase five shops write can still
+    collect only two *voters*, because the other three had something more specific to say;
+    the leftover is two shops calling two different things by a generic name, and is
+    refused. Its listings were merely outbid and usually match a shorter phrase too, so
+    refused aliases are struck off and their rows re-vote — **one alias at a time, longest
+    first**, because banning a whole round at once starves a short fallback of the very
+    rows about to fall into it. Stopping at the first round discarded **492 live listings**
+    (a fifth of the board's own coverage) and lost eight real candidates outright,
+    `combat rivalite` at 4 shops among them. Only the banned bucket's rows re-vote: an
+    assignment that already passed can only gain rows, which is what keeps this at ~400 ms
+    rather than 645 ms.
   Trimming is against a **much narrower** `EDGE_NOISE` (the game's own name, shelf and
   language words) and never `NOISE`, because a type word is routinely part of a product's
   name — trimming them left "Tin Pack Set" as "set". What survives is the human's call, in

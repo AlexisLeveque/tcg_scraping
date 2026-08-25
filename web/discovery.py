@@ -11,7 +11,7 @@ recurs across shops**. A phrase eighteen different retailers put in a title is
 not a coincidence and is not one shop's house style; it is a product, and the
 registry does not know its name.
 
-Three rules, and each one is a way the naive version fails on this catalogue.
+Four rules, and each one is a way the naive version fails on this catalogue.
 
 **A candidate must clear the vocabulary the project already has.** The first
 sweep's top hits were "one piece" (44 shops), "collection premium" (34) and
@@ -41,7 +41,16 @@ disagree about what a volume looks like. What a candidate proposes is the name
 without the number, plus the volumes seen — which are the evidence that the
 seeding form should mark the ordinal ``required``.
 
-Read-only, computed per request (~150 ms over 4,200 rows), and materialising
+**A refused candidate hands its listings back.** A phrase five shops write can
+still collect only two voters, because the other three had something more
+specific to say; the leftover is two shops calling two different things by a
+generic name and is refused. But its listings were merely outbid, and usually
+match a shorter phrase too — so the vote re-runs with the refused aliases struck
+off, until nothing more is refused. Stopping at the first round discarded 492
+live listings, a fifth of the board's own coverage, and could hide a real line
+outright.
+
+Read-only, computed per request (~180 ms over 4,200 rows), and materialising
 nothing — for :mod:`web.insights`' reason: a rollup is a second copy of these
 rules that goes stale the next time someone edits either registry.
 """
@@ -125,6 +134,17 @@ _ORDINAL_IN_TITLE = product_lines._ORDINAL_RE
 _SET_CODE_TOKEN = re.compile(r"^[a-z]{2,3}\d{1,3}[a-z]?$")
 
 _WORD = re.compile(r"[a-z0-9]+")
+
+
+def looks_like_set_code(alias: str) -> bool:
+    """Whether a phrase carries a set-code-shaped token. See :data:`_SET_CODE_TOKEN`.
+
+    A function rather than an expression repeated twice, because the board's
+    warning and the write path's refusal have to agree exactly: a banner that
+    said one thing while the POST allowed another is how a curator learns to
+    ignore the banner.
+    """
+    return any(_SET_CODE_TOKEN.match(word) for word in str(alias or "").split())
 
 
 def _noise() -> frozenset[str]:
@@ -345,12 +365,12 @@ WHERE p.canonical_id IS NULL
   AND p.canonical_locked = 0
   AND COALESCE(NULLIF(p.set_code_override, ''), NULLIF(p.set_code, '')) IS NULL
   AND COALESCE(NULLIF(p.product_key_override, ''), NULLIF(p.product_key, '')) IS NULL
-  AND COALESCE(NULLIF(p.product_type_override, ''), NULLIF(p.product_type, ''))
+  AND COALESCE(NULLIF(p.product_type_override, ''), NULLIF(p.product_type, ''), '')
       NOT IN ({types})
 """
 
 
-def population(conn):
+def population(conn, game: str = ""):
     """The listings no registry reaches. The thing being mined.
 
     Deliberately *not* the review queue: a queued row may be there for a
@@ -358,27 +378,44 @@ def population(conn):
     here is narrower and is the definition of "the registry has nothing to say
     about this" — no code from either half, not grouped, and not a type that
     could never be a line.
+
+    The final ``COALESCE`` takes a third argument for SQL's three-valued logic:
+    ``NULL NOT IN (…)`` is NULL, not TRUE, so a row with **no** effective
+    product type would be dropped from the population rather than kept. That is
+    reachable — ``record_run`` inserts with every derived column NULL when
+    ``classify.load_registry`` fails, which the runner catches and logs — and it
+    would blank this board for exactly the rows a broken ``data/sets.json``
+    produced, with nothing on the page saying why.
     """
     placeholders = ", ".join("?" * len(UNGROUPABLE_TYPES))
-    return conn.execute(
-        POPULATION_SQL.format(types=placeholders), sorted(UNGROUPABLE_TYPES)
-    ).fetchall()
+    sql = POPULATION_SQL.format(types=placeholders)
+    params = sorted(UNGROUPABLE_TYPES)
+    if game:
+        sql += " AND p.game = ?"
+        params = [*params, game]
+    return conn.execute(sql, params).fetchall()
 
 
-def population_size(conn) -> int:
+def population_size(conn, game: str = "") -> int:
     """How many listings are in that population. The board's headline figure.
 
     A ``COUNT`` rather than ``len(population(conn))``: the board already pays
     for one full read of those rows inside :func:`candidates`, and reading them
     a second time to count them is the whole query again for a number.
+
+    ``game`` is not optional in practice — the page prints this as the
+    denominator of "N candidates covering M of these listings", and both of
+    those are game-filtered. Without it, ``/admin/lignes?jeu=one_piece`` read
+    "36 candidates … covering 250 of 4,177 listings", where the 4,177 is
+    Pokémon and One Piece together.
     """
     placeholders = ", ".join("?" * len(UNGROUPABLE_TYPES))
     body = POPULATION_SQL.format(types=placeholders)
-    return int(
-        conn.execute(
-            f"SELECT COUNT(*) FROM ({body})", sorted(UNGROUPABLE_TYPES)
-        ).fetchone()[0]
-    )
+    params = sorted(UNGROUPABLE_TYPES)
+    if game:
+        body += " AND p.game = ?"
+        params = [*params, game]
+    return int(conn.execute(f"SELECT COUNT(*) FROM ({body})", params).fetchone()[0])
 
 
 def candidates(conn, *, min_shops: int = MIN_SHOPS, dismissed=(), game: str = "",
@@ -390,9 +427,7 @@ def candidates(conn, *, min_shops: int = MIN_SHOPS, dismissed=(), game: str = ""
     SQL because a dismissal is about a *phrase*, and the phrases do not exist
     until this function has computed them.
     """
-    rows = population(conn)
-    if game:
-        rows = [row for row in rows if row["game"] == game]
+    rows = population(conn, game)
 
     shops: dict[tuple[str, str], set] = collections.defaultdict(set)
     per_row: dict[int, list[str]] = {}
@@ -419,15 +454,53 @@ def candidates(conn, *, min_shops: int = MIN_SHOPS, dismissed=(), game: str = ""
             trimmed[phrase] = _trim(phrase)
         return trimmed[phrase]
 
-    members: dict[tuple[str, str], list] = collections.defaultdict(list)
-    for row in rows:
+    def proposable(phrase: str) -> bool:
+        """Whether this phrase's alias is one the board may offer at all."""
+        alias = alias_for(phrase)
+        # An alias that is only noise and a volume once trimmed ("serie 2" ->
+        # "") never named anything. The floor is the registry's own, so the
+        # board cannot propose a line its own editor would refuse.
+        return bool(
+            alias
+            and classify._alias_is_safe(alias)
+            and _says_something(alias.split())
+        )
+
+    # **A refused bucket hands its listings back.** A phrase can be written by
+    # five shops and still collect only two *voters*, because the other three
+    # had something more specific to vote for — so the leftover bucket is two
+    # shops calling two different things by a generic name, and is refused. The
+    # listings in it are not thereby uninteresting: they were simply outbid, and
+    # each usually has a shorter phrase it also matches. Dropping the bucket and
+    # stopping there discarded 492 of them on the live catalogue — a fifth of
+    # everything the board claims to cover — and lost eight real candidates
+    # outright, "combat rivalite" (4 shops) among them.
+    #
+    # So refused aliases are struck off and their rows re-vote, **one alias at a
+    # time, most specific first**. Banning every refusal in a round at once is
+    # wrong and was tried: a short fallback can itself be under-subscribed in the
+    # round where it holds one voter, and banning it *then* starves it of the
+    # very rows that were about to fall into it. Taking the longest alias first
+    # means a fallback is only ever refused once nothing more can join it.
+    #
+    # Only the banned bucket's rows re-vote, never the whole population — an
+    # assignment that already passed can only gain rows, so it can never later
+    # be refused. That is what keeps this at ~180 ms rather than 645 ms.
+    banned: set[tuple[str, str]] = set()
+    buckets: dict[tuple[str, str], list] = collections.defaultdict(list)
+    phrase_of: dict[tuple[str, str], str] = {}
+    pending = list(rows)
+
+    def vote(row):
         reaching = [
             phrase for phrase in per_row[row["id"]]
             if len(shops[(row["game"], phrase)]) >= min_shops
+            and proposable(phrase)
+            and (row["game"], alias_for(phrase)) not in banned
         ]
         if not reaching:
-            continue
-        pick = max(
+            return None
+        return max(
             reaching,
             key=lambda phrase: (
                 len(alias_for(phrase).split()),
@@ -435,27 +508,33 @@ def candidates(conn, *, min_shops: int = MIN_SHOPS, dismissed=(), game: str = ""
                 phrase,
             ),
         )
-        members[(row["game"], pick)].append(row)
 
-    # Fold "<line> vol 1" and "<line> vol 2" together: one line, two volumes.
-    merged: dict[tuple[str, str], dict] = {}
-    for (row_game, phrase), rows_here in members.items():
-        alias = alias_for(phrase)
-        # A phrase that is *only* noise and a volume once trimmed ("serie 2" ->
-        # "") never named anything; drop it rather than propose an empty alias.
-        # Same floor as the registry's, so the board cannot propose a line its
-        # own editor would refuse.
-        if not alias or not classify._alias_is_safe(alias):
-            continue
-        if not _says_something(alias.split()):
-            continue
-        bucket = merged.setdefault(
-            (row_game, alias),
-            {"phrase": phrase, "rows": []},
-        )
-        bucket["rows"].extend(rows_here)
-        if len(phrase) > len(bucket["phrase"]):
-            bucket["phrase"] = phrase
+    while True:
+        for row in pending:
+            pick = vote(row)
+            if pick is None:
+                continue
+            # Folding "<line> vol 1" and "<line> vol 2" together happens here,
+            # by keying on the trimmed alias: one line, two volumes.
+            key = (row["game"], alias_for(pick))
+            buckets[key].append(row)
+            if len(pick) > len(phrase_of.get(key, "")):
+                phrase_of[key] = pick
+
+        refused = [
+            key for key, rows_here in buckets.items()
+            if len({r["site"] for r in rows_here}) < min_shops
+        ]
+        if not refused:
+            break
+        victim = max(refused, key=lambda key: (len(key[1].split()), len(key[1])))
+        banned.add(victim)
+        pending = buckets.pop(victim)
+
+    merged = {
+        key: {"phrase": phrase_of[key], "rows": rows_here}
+        for key, rows_here in buckets.items()
+    }
 
     dismissed = {(str(a), str(b)) for a, b in dismissed}
     out = []
@@ -464,7 +543,7 @@ def candidates(conn, *, min_shops: int = MIN_SHOPS, dismissed=(), game: str = ""
             continue
         rows_here = bucket["rows"]
         sites = {row["site"] for row in rows_here}
-        if len(sites) < min_shops:
+        if len(sites) < min_shops:  # pragma: no cover - the loop above settled it
             continue
         # Read off the titles, not off the phrase: the phrase is a window and
         # keeps only the volumes that fitted inside it.
@@ -487,9 +566,7 @@ def candidates(conn, *, min_shops: int = MIN_SHOPS, dismissed=(), game: str = ""
                 ordinals=ordinals,
                 n_shops=len(sites),
                 n_listings=len(rows_here),
-                looks_like_set=any(
-                    _SET_CODE_TOKEN.match(word) for word in alias.split()
-                ),
+                looks_like_set=looks_like_set_code(alias),
                 examples=tuple(shown[:examples]),
             )
         )

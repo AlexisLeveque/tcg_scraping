@@ -908,3 +908,267 @@ def test_trimming_cannot_propose_a_phrase_that_would_not_have_qualified(tmp_path
         assert alias_of(discovery.candidates(connection), "mini tin") is None
     finally:
         connection.close()
+
+
+# --- what the review found ----------------------------------------------------
+
+
+def test_suggest_id_never_raises_however_long_the_alias(tmp_path):
+    """It is a Jinja global, so an exception here is a 500 on the whole board.
+
+    Not hypothetical: of 406 live candidates, "coffret pokemon collection
+    speciale dracaufeu" proposed a 54-character id, ``clean_id`` refused it, and
+    page 13 of the board — every card on it — returned 500.
+    """
+    long_alias = "coffret pokemon collection speciale dracaufeu"
+    for game in ("one_piece", "pokemon"):
+        proposed = products_editor.suggest_id(game, long_alias)
+        # Whatever comes back must be something the validator accepts, or the
+        # form arrives pre-filled with a value its own POST would refuse.
+        assert products_editor.clean_id(proposed) == proposed
+    # Degenerate input has an answer too, rather than an exception.
+    assert products_editor.suggest_id("one_piece", "") == "OP"
+    assert products_editor.suggest_id("pokemon", "!!! ??? ***") == "PKM"
+
+
+def test_the_board_renders_every_candidate_it_found(db, registry, sets_registry,
+                                                    tmp_path):
+    """One card that cannot render its own id must not take the page with it."""
+    path = tmp_path / "long.db"
+    conn = history.connect(path)
+    for site in ("alpha", "beta", "gamma"):
+        add(conn, site,
+            "Pokémon Coffret Collection Speciale Dracaufeu Edition Limitee",
+            game="pokemon", product_type="coffret")
+    conn.commit()
+    conn.close()
+    app = create_app(
+        SimpleNamespace(HISTORY_DB_PATH=path, SETS_REGISTRY_PATH=sets_registry,
+                        PRODUCTS_REGISTRY_PATH=registry),
+        clock=lambda: NOW,
+    )
+    client = TestClient(app, raise_server_exceptions=False)
+    assert client.get("/admin/lignes").status_code == 200
+
+
+def test_a_punctuation_variant_of_an_existing_alias_is_refused(registry):
+    r"""``illustration-box`` and ``illustration box`` compile to one regex.
+
+    :func:`scraper.classify._alias_pattern` splits on ``[^a-z0-9]+`` and rejoins
+    with ``\W*``, so the two are the same matcher. Comparing the normalised
+    *strings* saw two different aliases and let the second in — after which
+    every "Illustration Box Vol.7" listing re-keyed onto the new line, volume
+    dropped and twenty shops' price board gone. The comparison is on tokens.
+    """
+    products_editor.apply(registry, "ligne", {
+        "game": "one_piece", "line_id": "OP-IB", "display_name": "Illustration Box",
+        "alias": "illustration box", "ordinal": "required",
+    })
+    for variant in ("illustration-box", "illustration_box", "Illustration  Box",
+                    "illustration.box"):
+        with pytest.raises(products_editor.RegistryError, match="revendiqué"):
+            products_editor.apply(registry, "ligne", {
+                "game": "one_piece", "line_id": "OP-FAKE", "display_name": "Fake",
+                "alias": variant, "ordinal": "required",
+            })
+    # And the original line still owns its titles.
+    index = products.load_registry(registry)
+    match = products.identify(
+        {"name": "One Piece Illustration Box Vol.7 [JP]", "game": "one_piece"}, index
+    )
+    assert match.key == "OP-IB#07"
+
+
+def test_an_orphaned_listing_falls_back_to_its_next_phrase(tmp_path):
+    """A refused bucket hands its listings back rather than dropping them.
+
+    Verbatim from the live catalogue, and this candidate exists *only* because
+    of the re-vote. Every one of these four titles first votes for a longer
+    phrase built around "combat" — the catalogue is full of "Deck Combat de
+    Ligue", "Académie de Combat", "Deck de Combat" — and each of those buckets
+    collects fewer than three of *these* shops, so each is refused. Struck off,
+    the four fall back to "combat rivalite", which is the actual product.
+
+    Stopping after one round discarded 492 live listings, a fifth of the board's
+    own coverage, and lost eight real candidates outright.
+    """
+    path = tmp_path / "orphan.db"
+    conn = history.connect(path)
+    for site, name in [
+        ("poke_geek",
+         "Pokémon JCC - Deck Combat Rivalité : Pierre et Rosemary "
+         "(1 deck aléatoire) - FR"),
+        ("masterset", "Deck Combat Rivalité - Pierre"),
+        ("dracaugames",
+         "Pokémon - Lot de 2 Decks Combat Rivalité : Morpeko de Rosemary "
+         "& Terhal de Pierre"),
+        ("snooop", "Deck | Pokémon | Combat Rivalité | Pierre | 🇫🇷"),
+        # The competition: shops that put "deck de combat" in a title without
+        # ever selling this product. They are what the four vote for first.
+        ("alpha", "Pokémon - Deck de Combat Écarlate et Violet"),
+        ("beta", "Pokémon - Deck de Combat Épée et Bouclier"),
+        ("gamma", "Pokémon - Deck de Combat Soleil et Lune"),
+    ]:
+        add(conn, site, name, game="pokemon", product_type="deck")
+    conn.commit()
+    conn.close()
+    connection = sqlite3.connect(path)
+    connection.row_factory = sqlite3.Row
+    try:
+        found = discovery.candidates(connection)
+        # Every listing lands somewhere, and no candidate is under the bar.
+        assert sum(c.n_listings for c in found) == 6
+        assert all(c.n_shops >= discovery.MIN_SHOPS for c in found)
+        rivalite = [c for c in found if "rivalite" in c.alias]
+        assert len(rivalite) == 1, [c.alias for c in found]
+        assert rivalite[0].n_shops == 3
+    finally:
+        connection.close()
+
+
+def test_a_row_with_no_product_type_is_still_in_the_population(tmp_path):
+    """``NULL NOT IN (…)`` is NULL, not TRUE — the row would be dropped.
+
+    Reachable: ``record_run`` inserts with every derived column NULL when
+    ``classify.load_registry`` fails, which the runner catches and logs. The
+    board would then be blank for exactly the rows a broken ``data/sets.json``
+    produced, with nothing on the page saying why.
+    """
+    path = tmp_path / "nulltype.db"
+    conn = history.connect(path)
+    for site in ("alpha", "beta", "gamma"):
+        conn.execute(
+            "INSERT INTO products (site, site_product_id, name, url, game, "
+            "category, first_seen_at, last_seen_at, cls_language, is_lot, "
+            "confidence) VALUES (?, ?, ?, 'https://x.test', 'one_piece', '', "
+            "?, ?, 'fr', 0, 'low')",
+            (site, f"{site}-1", "One Piece Devil Fruits Collection Deluxe",
+             iso(-72), iso()),
+        )
+    conn.commit()
+    conn.close()
+    connection = sqlite3.connect(path)
+    connection.row_factory = sqlite3.Row
+    try:
+        assert len(discovery.population(connection)) == 3
+        assert discovery.population_size(connection) == 3
+        assert alias_of(discovery.candidates(connection),
+                        "devil fruits collection deluxe") is not None
+    finally:
+        connection.close()
+
+
+def test_the_headline_count_follows_the_game_filter(tmp_path, registry,
+                                                    sets_registry):
+    """The denominator and the numerator have to be the same population.
+
+    Filtered by ``jeu``, the page read "36 candidates … covering 250 of 4,177
+    listings", where the 4,177 was Pokémon and One Piece together.
+    """
+    path = tmp_path / "games.db"
+    conn = history.connect(path)
+    for site in ("alpha", "beta", "gamma"):
+        add(conn, site, "One Piece Devil Fruits Collection Deluxe")
+        add(conn, site, "Pokémon Coffret Mega Latias Ex", game="pokemon")
+    conn.commit()
+    conn.close()
+    assert discovery.population_size(sqlite3.connect(path)) == 6
+    connection = sqlite3.connect(path)
+    connection.row_factory = sqlite3.Row
+    try:
+        assert discovery.population_size(connection, "one_piece") == 3
+        assert discovery.population_size(connection, "pokemon") == 3
+    finally:
+        connection.close()
+
+    app = create_app(
+        SimpleNamespace(HISTORY_DB_PATH=path, SETS_REGISTRY_PATH=sets_registry,
+                        PRODUCTS_REGISTRY_PATH=registry),
+        clock=lambda: NOW,
+    )
+    client = TestClient(app, raise_server_exceptions=False)
+    body = client.get("/admin/lignes?jeu=one_piece").text
+    assert "<strong>3</strong> annonces" in body, body[body.index("lede"):][:400]
+
+
+def test_the_board_survives_a_database_that_predates_the_migration(
+    tmp_path, registry, sets_registry
+):
+    """Read-only connections cannot migrate, and this page must not 503 for it.
+
+    Every earlier migration added only *columns*, so a page could read a v(n-1)
+    database and simply see NULLs. This is the first one whose absence removes a
+    whole table — and the live database sits at v4 until a scrape happens to
+    open it read-write.
+    """
+    path = tmp_path / "v4.db"
+    conn = history.connect(path)
+    for site in ("alpha", "beta", "gamma"):
+        add(conn, site, "One Piece Devil Fruits Collection Deluxe")
+    conn.execute("DROP TABLE dismissed_lines")
+    conn.execute("PRAGMA user_version = 4")
+    conn.commit()
+    conn.close()
+
+    app = create_app(
+        SimpleNamespace(HISTORY_DB_PATH=path, SETS_REGISTRY_PATH=sets_registry,
+                        PRODUCTS_REGISTRY_PATH=registry),
+        clock=lambda: NOW,
+    )
+    client = TestClient(app, raise_server_exceptions=False)
+    response = client.get("/admin/lignes")
+    assert response.status_code == 200
+    assert "devil fruits collection deluxe" in response.text
+
+
+def test_seeding_a_set_code_candidate_needs_an_explicit_confirmation(
+    tmp_path, registry, sets_registry
+):
+    """A banner is something a curator working through a list skims past.
+
+    So the refusal is on the write, where skimming cannot get past it: a line
+    built on a set code would compete with the set route for the same listings.
+    """
+    path = tmp_path / "sv.db"
+    conn = history.connect(path)
+    for site in ("alpha", "beta", "gamma"):
+        add(conn, site, "Pokémon – Booster – SV5K « Wild Force » – JPN",
+            game="pokemon", product_type="booster")
+    conn.commit()
+    conn.close()
+    app = create_app(
+        SimpleNamespace(HISTORY_DB_PATH=path, SETS_REGISTRY_PATH=sets_registry,
+                        PRODUCTS_REGISTRY_PATH=registry),
+        clock=lambda: NOW,
+    )
+    client = TestClient(app, raise_server_exceptions=False)
+    connection = sqlite3.connect(path)
+    connection.row_factory = sqlite3.Row
+    candidate = next(c for c in discovery.candidates(connection) if c.looks_like_set)
+    connection.close()
+
+    fields = {
+        "game": candidate.game, "line_id": "PKM-WILD-FORCE",
+        "display_name": "Wild Force", "alias": candidate.alias,
+        "ordinal": "none",
+    }
+    refused = client.post("/admin/lignes/creer", data=fields, follow_redirects=False)
+    assert refused.status_code == 303
+    assert "erreur=" in refused.headers["location"]
+    assert "PKM-WILD-FORCE" not in registry.read_text(encoding="utf-8")
+
+    # The checkbox is the way through — a human may still overrule it.
+    allowed = client.post(
+        "/admin/lignes/creer", data={**fields, "confirme_code": "1"},
+        follow_redirects=False,
+    )
+    assert allowed.status_code == 303
+    assert "PKM-WILD-FORCE" in registry.read_text(encoding="utf-8")
+
+
+def test_the_warning_and_the_refusal_use_one_predicate():
+    """A banner saying one thing while the POST allows another teaches a curator
+    to ignore the banner."""
+    assert discovery.looks_like_set_code("booster sv5k wild force") is True
+    assert discovery.looks_like_set_code("coffret academie de combat v3") is False
+    assert discovery.looks_like_set_code("") is False

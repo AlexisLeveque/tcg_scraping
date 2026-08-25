@@ -271,6 +271,24 @@ def find(payload: dict, line_id: str):
     return None
 
 
+def _alias_tokens(alias) -> tuple[str, ...]:
+    r"""The word sequence an alias compiles to — what a *collision* really is.
+
+    Compared on tokens rather than on the normalised string because that is what
+    :func:`scraper.classify._alias_pattern` keys on: it splits on
+    ``[^a-z0-9]+`` and rejoins with ``\W*``, so ``"illustration-box"`` and
+    ``"illustration box"`` compile to the **identical** regex. A string
+    comparison sees two different aliases and lets the second one in; the
+    matcher then has two lines answering to one pattern and resolves it by span,
+    which means it silently answers with whichever it happened to try first.
+
+    Verified before this fix: adding ``illustration-box`` as a new line was
+    accepted, and every "Illustration Box Vol.7" listing in the catalogue
+    re-keyed onto it — volume dropped, twenty shops' price board gone.
+    """
+    return tuple(t for t in re.split(r"[^a-z0-9]+", normalize(str(alias))) if t)
+
+
 def alias_owner(payload: dict, game: str, alias: str):
     """What already answers to this alias in this game — line *or* variant.
 
@@ -282,16 +300,16 @@ def alias_owner(payload: dict, game: str, alias: str):
     overlap* rather than by ownership — so the collision does not raise, it just
     quietly answers with whichever matched. That is the failure this refuses.
     """
-    wanted = normalize(alias)
+    wanted = _alias_tokens(alias)
     for entry in payload.get("lines", []):
         if entry.get("game") != game:
             continue
         for existing in entry.get("aliases", ()):
-            if normalize(str(existing)) == wanted:
+            if _alias_tokens(existing) == wanted:
                 return entry, None
         for variant in entry.get("variants", ()):
             for existing in variant.get("aliases", ()):
-                if normalize(str(existing)) == wanted:
+                if _alias_tokens(existing) == wanted:
                     return entry, variant
     return None
 
@@ -334,8 +352,9 @@ def add_line(payload: dict, *, game, line_id, display_name, alias, aliases="",
     # rather than as a line colliding with itself.
     seen, cleaned = set(), []
     for item in wanted:
-        if item not in seen:
-            seen.add(item)
+        key = _alias_tokens(item)
+        if key not in seen:
+            seen.add(key)
             cleaned.append(item)
     for item in cleaned:
         _refuse_taken(payload, game, item)
@@ -424,6 +443,11 @@ def apply(path, action: str, fields: dict) -> dict:
     return entry
 
 
+#: The longest id :func:`clean_id` will accept. Repeated here because
+#: :func:`suggest_id` has to stay *under* it rather than discover it by raising.
+_ID_MAX = 48
+
+
 def suggest_id(game: str, alias: str) -> str:
     """A line id proposed from a candidate phrase — ``"tin pack set"`` →
     ``"OP-TIN-PACK-SET"``.
@@ -432,7 +456,24 @@ def suggest_id(game: str, alias: str) -> str:
     box, because the id is what every ``product_key`` carries for ever and the
     machine has no idea whether this line is going to need distinguishing from
     the next one.
+
+    **This function may not raise.** It is a Jinja global called once per card
+    while the discovery board renders, so an exception here is not a bad
+    suggestion in one box — it is a 500 on the whole page, and on the page after
+    it, for every reader, until someone edits the catalogue. That is not
+    hypothetical: of 406 live candidates, "coffret pokemon collection speciale
+    dracaufeu" proposes a 54-character id and took page 13 of the board down.
+    So words are dropped from the end until the id fits, and a phrase that
+    cannot produce one at all falls back to the bare game prefix.
     """
     prefix = "OP" if game == "one_piece" else "PKM"
     words = [w for w in re.findall(r"[a-z0-9]+", normalize(alias)) if w][:5]
-    return clean_id("-".join([prefix, *words])) if words else prefix
+    while words:
+        candidate = "-".join([prefix, *words])
+        if len(candidate) <= _ID_MAX:
+            try:
+                return clean_id(candidate)
+            except RegistryError:
+                pass
+        words.pop()
+    return prefix
