@@ -542,10 +542,28 @@ change is here.
   `observed_at`, with the clock **injected** (`create_app(config, clock=…)`) so no test
   is decided by the wall clock. The record is young — 38 of 11,244 products have more
   than one observation — so "plus bas" ≈ today's price for nearly every group.
-- **The review screens are the one exception, and they are quarantined.** `/admin`
-  (`web/admin.py`) is an `APIRouter` built with `dependencies=[Depends(admin_guard)]`
-  — a no-op guard in `web/auth.py`, the single seam Discord OAuth lands in — and it is
-  the only thing that writes. It takes its own read-write connection
+- **The whole site is behind one Discord guild-membership check.** `web/auth.py` owns
+  it end to end — the OAuth2 code flow (`identify guilds`), the signed session cookie,
+  and **one middleware that refuses every path not in `auth.OPEN_PATHS`** (login,
+  callback, logout, health). Fails *closed*, which is why it is a middleware and not a
+  per-route dependency: a path with no route at all is refused too, so a route added
+  next month is protected because it is on this app rather than because someone
+  remembered. That is the opposite shape from the middleware this file's earlier
+  version argued against — one that *adds* protection by matching `/admin` stops
+  matching when a route moves; one that *removes* it for four named paths cannot.
+  `/static` is gated with everything else, which is why `connexion.html` carries its
+  own CSS. Unconfigured (no `WEB_DISCORD_CLIENT_ID`) the app is the open LAN site it
+  always was — and `WEB_REQUIRE_AUTH=1` turns that state into a refusal to start, which
+  is the only thing standing between a forgotten fly.io secret and a public database.
+  The Discord *server* is the user list: no user table, no invite list, and a member
+  removed there loses access within `WEB_SESSION_MAX_AGE_HOURS` (membership is
+  re-checked by expiry, never polled per request). Full rationale and the setup steps:
+  `docs/web.md` → *Who gets in*.
+- **The review screens are still the only thing that writes, and they are quarantined.**
+  `/admin` (`web/admin.py`) is an `APIRouter` built with
+  `dependencies=[Depends(admin_guard)]` — now a real check that names the Discord
+  account (`Admin(name=…, source="discord")`), and the *second* one on the path, since
+  the gate already refused an anonymous caller. It takes its own read-write connection
   (`web/db.py:connect_write`, which is `history.connect` plus a row factory, and which
   refuses to *create* a missing file), one short transaction per POST. **Every mutation
   is a function in `scraper/history.py`** — `set_overrides`, `attach_canonical`, the

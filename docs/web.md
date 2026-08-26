@@ -9,8 +9,10 @@ while deciding whether 209 € is a good price for a display.
 .venv/bin/python -m web --host 127.0.0.1 --port 9000
 ```
 
-There is **no authentication**. Keep it on the LAN or behind the VPN. The auth seam
-is Phase 5's `web/auth.py`, next to the first route that can change anything.
+Access is a **Discord guild membership check** — see *Who gets in* below. Left
+unconfigured (no `WEB_DISCORD_CLIENT_ID`) the site is open, which is the LAN
+arrangement it was built as; a public deployment also sets `WEB_REQUIRE_AUTH=1`,
+which turns a missing secret into a refusal to start rather than an open site.
 
 ## What is on it
 
@@ -27,6 +29,84 @@ is Phase 5's `web/auth.py`, next to the first route that can change anything.
 | `GET /admin/lignes/{token}/annonces` | Every listing behind one candidate — the "is this really one product?" view. |
 | `POST /admin/lignes/creer` | Seed a candidate into `data/products.json` as a product line. |
 | `POST /admin/lignes/ignorer`, `GET /admin/lignes/ignorees`, `POST /admin/lignes/restaurer` | Rule a candidate out, list what has been ruled out, and put one back. |
+| `GET /connexion`, `GET /connexion/discord`, `GET\|POST /deconnexion` | The Discord login, its OAuth callback, and the logout. The only pages reachable without a session. Logging out is the **POST**; the GET only shows the button. |
+| `GET /sante` | Liveness for the platform's health check. Also open, deliberately. |
+
+## Who gets in (Discord)
+
+The audience is the people already in the owner's Discord server, so that server
+**is** the user list: there is no user table, no password, and no invite list to
+keep in step with anything. A reader completes an OAuth2 code flow with the
+`identify guilds` scopes and is let in only if `WEB_DISCORD_GUILD_ID` is among
+the guilds Discord says they belong to. Nothing is stored server-side — the
+signed session cookie carries their Discord id and their handle, and that is the
+entire record.
+
+All of it is `web/auth.py`, which is what the seam was for: the routes, the
+templates and the queries are untouched by this.
+
+| Setting (`.env`) | What it is |
+|---|---|
+| `WEB_DISCORD_CLIENT_ID` / `WEB_DISCORD_CLIENT_SECRET` | The Discord *application* (OAuth2 tab). Not the bot token the status channel uses — different credential, different app tab. |
+| `WEB_DISCORD_GUILD_ID` | The server whose members are allowed in. Defaults to the owner's; an empty value falls back to that default rather than to "any server". |
+| `WEB_SESSION_SECRET` | Signs the session cookie. `python -c "import secrets; print(secrets.token_urlsafe(32))"`. |
+| `WEB_BASE_URL` | The public origin, no trailing slash. The redirect URI is built from it, and `https://` is what marks the cookie `Secure`. **Required** when `WEB_REQUIRE_AUTH` is on. |
+| `WEB_SESSION_MAX_AGE_HOURS` | Default 168 (a week). Also the window in which a removed member loses access. |
+| `WEB_REQUIRE_AUTH` | `1` ⇒ a missing client id, secret, session key **or base URL** is a startup failure instead of an open (or insecurely-cookied) site. |
+
+One-off setup: <https://discord.com/developers/applications> → your application →
+**OAuth2** → copy the Client ID, reset the Client Secret, and register the
+redirect `<WEB_BASE_URL>/connexion/discord`. No bot, no intents, no new server
+invite: `identify guilds` reads nothing else, and the consent screen says so.
+
+Five things about this that are decisions rather than details:
+
+- **It gates everything and it fails closed.** One HTTP middleware refuses every
+  request whose path is not in `auth.OPEN_PATHS` (login, callback, logout,
+  health) — so `/`, `/api/`, `/static` and `/admin` alike, *and a path with no
+  route at all*, which is the point: a route added next month is protected
+  because it is on this app, not because someone remembered to decorate it.
+  `tests/test_web_auth.py::test_chemin_inconnu_est_aussi_garde` is that
+  invariant. This is the opposite shape from the middleware `web/auth.py`'s first
+  version argued against — one that *adds* protection by matching `/admin` stops
+  matching when a route moves; one that *removes* it for four named paths cannot.
+- **`/static` is gated too**, which is why `connexion.html` does not extend
+  `base.html` and carries its own CSS inline. A login page whose stylesheet 302s
+  to itself renders unstyled and puts a spurious redirect in every log line.
+- **The refusal has three dialects**, for the same reason the 404 and the 503 do:
+  a browser navigation gets a 303 to `/connexion?suivant=<where it was going>`,
+  an HTMX fragment gets a 401 with `HX-Redirect` (swapping a login page into a
+  table cell renders a form the reader cannot use), and `/api/` gets JSON.
+- **Membership is re-checked by expiry, not by polling.** A session lasts
+  `WEB_SESSION_MAX_AGE_HOURS` and then the reader goes through Discord again, so
+  someone removed from the server loses access within that window. Asking Discord
+  on every request would put a third-party API in the path of every page load —
+  a worse failure mode than a bounded staleness. The age is enforced in
+  `current_user` against the stored issue time, *not* left to the cookie's
+  `max-age`: the cookie is whatever the client chooses to send back.
+- **`?suivant=` is normalised in one place** (`auth.safe_next`), on the way in
+  *and* on the way out into the login form's hidden field. `//evil.example` is
+  not a relative path, and a login page that will redirect anywhere is a phishing
+  page with this site's domain on it. A refused **POST** does not carry its own
+  path as `suivant` — the admin forms work with JavaScript off, so an expired
+  session mid-correction would otherwise land the curator on a `GET` of a
+  POST-only route (a bare 405, on top of the correction already lost); the
+  referring page is used instead, and `safe_next` still has the last word.
+- **Logging out is a POST.** As a GET it was the one state change on this app a
+  cross-site request could reach — a link prefetcher, a prerender hint or
+  someone else's `<img src=".../deconnexion">` would silently log the reader out.
+  `SameSite=lax` withholds the cookie from a cross-site POST entirely, so the
+  method is the whole protection and no token is needed. The header's link is a
+  one-button form, and `GET /deconnexion` shows that button rather than pressing
+  it.
+
+Behind a proxy, set `WEB_BASE_URL`: the app itself only ever sees plain `http`
+there, so a redirect URI derived from the request would be an `http://` one
+Discord refuses. With it unset the fallback reads `X-Forwarded-Proto` /
+`X-Forwarded-Host` rather than the socket, for the same reason. `WEB_BASE_URL`
+starting with `https://` is also what marks the session cookie `Secure` — a
+plain-http box must not set that flag, or the cookie is never sent back and the
+login silently does nothing.
 
 Filters: game, set, type, langue, boutique, dispo, price band, free text.
 Sorts: nom, prix mini actuel, plus bas historique, dernière vue.
@@ -807,27 +887,21 @@ progress note, not a record — but a machine that suspends mid-job leaves the
 database consistent (batched transactions) and the page saying "en cours" for
 ever. Re-clicking is the fix.
 
-**`admin_guard` is the only thing to write.** It is a no-op returning
-`Admin(name="local", source="lan")`, declared once on the router
-(`dependencies=[Depends(admin_guard)]`), and `tests/test_web_admin.py` overrides
-it with one that refuses and asserts every admin route then answers 401 — that
-test is what makes it a seam and not a comment promising one. On a public host it
-becomes a real check, and the shape does not change:
+**Authentication is done** — see *Who gets in* above. The seam held: `web/auth.py`
+grew the OAuth flow and the fail-closed gate, and no route, template or query
+changed. A fly.io deployment therefore sets, as secrets rather than in `fly.toml`:
 
-```python
-def admin_guard(request: Request) -> Admin:
-    handle = request.session.get("discord")          # or a signed cookie
-    if handle not in config.ADMIN_DISCORD_IDS:
-        raise HTTPException(status_code=401, detail="non authentifié")
-    return Admin(name=handle, source="discord")
+```bash
+flyctl secrets set \
+  WEB_DISCORD_CLIENT_ID=… WEB_DISCORD_CLIENT_SECRET=… \
+  WEB_SESSION_SECRET="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
 ```
 
-The OAuth callback route itself goes in `web/auth.py` beside it, and the client
-secret in `.env` / `flyctl secrets set` — never in source, like every other secret
-here. **Until that exists, a fly.io deployment must not include `/admin`**: the
-public pages cannot write (`file:…?mode=ro`), the admin router can, and "the
-network is the authentication" stops being true the moment the network is the
-internet.
+…plus `WEB_BASE_URL` and `WEB_REQUIRE_AUTH=1` in `[env]`, which are not secrets
+and *should* be visible in the file — `WEB_REQUIRE_AUTH` is the line that makes a
+forgotten secret a failed deploy instead of a public database. Register
+`<WEB_BASE_URL>/connexion/discord` in the Discord application's OAuth2 redirects
+at the same time; a mismatch there is the one failure that cannot be seen locally.
 
 **The sets editor writes into the image, not the volume.** `data/sets.json` is
 git-tracked and lives in `/app`, which is read-only-ish and replaced on every

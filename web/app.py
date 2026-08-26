@@ -39,7 +39,7 @@ from fastapi.templating import Jinja2Templates
 
 from scraper import classify, history, products as product_lines
 
-from . import admin, db, insights, queries
+from . import API_PREFIX as _API_PREFIX, admin, auth, db, insights, queries
 
 logger = logging.getLogger(__name__)
 
@@ -91,15 +91,11 @@ LANGUAGE_LABELS = {
 SQLITE_INT_MAX = 2**63 - 1
 SQLITE_INT_MIN = -(2**63)
 
-#: Everything under here is a machine endpoint and answers in JSON, error
-#: bodies included. ``docs/web.md`` documents
-#: ``GET /api/p/{id}/historique.json`` as a public route, so a consumer calling
-#: ``.json()`` on it must never be handed the site's 404 page instead: the
-#: route itself already answers ``{"erreur": "introuvable"}`` for an id it
-#: cannot find, and an app-wide handler that rendered HTML for the *same*
-#: mistake spelled differently (``/api/p/abc/…``) made the endpoint's content
-#: type depend on which kind of wrong the id was.
-API_PREFIX = "/api/"
+#: Re-exported, not redefined: :data:`web.API_PREFIX` is the one definition, so
+#: that the gate's 401 in :mod:`web.auth` and the error handlers here cannot
+#: disagree about what an API request is. Everything in this module goes on
+#: reading it by this name.
+API_PREFIX = _API_PREFIX
 
 #: Filters that mean something on one board and nothing on the other. The two
 #: vocabularies are disjoint by construction — ``coffret``/``single``/
@@ -407,6 +403,11 @@ def create_app(config, *, clock=None) -> FastAPI:
         ),
         nom_produit=product_label,
         DISPO_LABELS=queries.AVAILABILITY_LABELS,
+        # Who is reading, for the header's "connecté en tant que". A function of
+        # the request rather than a value baked into the context: every template
+        # here is rendered with ``request`` in scope, and threading a user
+        # through forty context dicts is forty places to forget it.
+        utilisateur=auth.current_user,
     )
     app.state.templates = templates
 
@@ -415,6 +416,14 @@ def create_app(config, *, clock=None) -> FastAPI:
     # ``dependencies=[Depends(admin_guard)]``, so mounting it cannot
     # accidentally mount it unguarded. Everything above stays read-only.
     app.include_router(admin.router)
+
+    # The door, and it is the last thing installed on purpose: the gate is a
+    # middleware, so it wraps *everything* mounted above it — the read-only
+    # pages, ``/api``, ``/static`` and ``/admin`` alike. Unconfigured it does
+    # nothing at all and the site stays the LAN-only site it was; with
+    # ``WEB_REQUIRE_AUTH`` set it refuses to start rather than serve open.
+    # See :mod:`web.auth`.
+    auth.install(app, auth.from_config(config))
 
     @app.exception_handler(RequestValidationError)
     async def _bad_request(request: Request, exc: RequestValidationError):
@@ -465,6 +474,18 @@ def create_app(config, *, clock=None) -> FastAPI:
 
     def _open():
         return db.connect(app.state.db_path)
+
+    @app.get(auth.HEALTH_PATH)
+    def sante():
+        """Liveness — the process answers. Not readiness: it says nothing about
+        the database, on purpose.
+
+        Registered here rather than in :mod:`web.auth` even though the gate is
+        what makes it reachable without a session: a platform's health check
+        must not exist only when authentication happens to be configured, or
+        deploying with the gate off is a deploy whose health check 404s.
+        """
+        return JSONResponse({"statut": "ok"})
 
     @app.get("/", response_class=HTMLResponse)
     def produits(

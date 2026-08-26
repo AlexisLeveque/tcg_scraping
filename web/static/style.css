@@ -60,6 +60,16 @@ h2 { font-size: 1.1rem; margin: 1.6rem 0 .6rem; }
 }
 .brand { font-weight: 700; letter-spacing: -.01em; color: var(--texte); }
 .topbar nav { display: flex; gap: 1rem; font-size: .92rem; }
+/* Pushed to the far end of the bar: it is who you are, not where you
+   can go, so it must not read as one more nav link. */
+.moi { margin-left: auto; font-size: .85rem; color: var(--doux); }
+/* The logout form has to read as the link it replaces — it is a POST only so a
+   prefetch cannot press it (web/auth.py), not because it wants a button. */
+.moi .deco { display: inline; }
+.moi .deco button {
+  border: 0; background: none; padding: 0; font: inherit; color: var(--accent);
+  cursor: pointer; text-decoration: underline;
+}
 
 footer { padding: 2rem 1rem; color: var(--doux); font-size: .82rem; }
 

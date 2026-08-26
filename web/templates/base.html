@@ -18,6 +18,19 @@
       <a href="/admin/sets">Extensions</a>
       <a href="/admin/lignes">Lignes</a>
     </nav>
+    {# Only when the Discord gate is actually on: unconfigured, there is nobody
+       to name and a "déconnexion" link would lead to a page that logs nothing
+       out. ``utilisateur`` is web.auth.current_user, bound as a Jinja global. #}
+    {% set moi = utilisateur(request) %}
+    {% if moi %}
+      {# A form, not a link: logging out changes state, and as a GET any link
+         prefetcher or foreign <img> could do it for the reader. #}
+      <span class="moi">{{ moi.label }} —
+        <form class="deco" method="post" action="/deconnexion">
+          <button type="submit">déconnexion</button>
+        </form>
+      </span>
+    {% endif %}
   </header>
   <main>
     {% block content %}{% endblock %}

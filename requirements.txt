@@ -20,6 +20,11 @@ uvicorn>=0.30
 jinja2>=3.1
 httpx>=0.27
 
+# Signed session cookies for the Discord OAuth gate (web/auth.py). Starlette's
+# SessionMiddleware needs this; without it building the app raises at startup,
+# so it is a hard dependency like python-multipart below rather than an extra.
+itsdangerous>=2.1
+
 # Form posts from the Phase 5 review screens (web/admin.py). Starlette parses
 # multipart/form-data through this; without it importing the admin router raises
 # "Form data requires python-multipart to be installed" at startup, so it is a
