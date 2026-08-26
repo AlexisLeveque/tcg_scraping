@@ -1,0 +1,97 @@
+{# The one page a caller sees before being identified.
+
+   Deliberately does NOT extend base.html: base pulls /static/style.css and
+   /static/htmx.min.js, and /static is behind the gate like everything else
+   (web/auth.py: OPEN_PATHS is the login page, the callback, the logout and the
+   health check — nothing else). A login page whose stylesheet 302s to itself
+   renders unstyled and puts a spurious redirect in every log line, so this page
+   carries the handful of rules it needs inline and asks for nothing.
+
+   The form is a GET to the same route with ?demarrer=1 rather than a link
+   straight to Discord: the ``state`` that makes the callback safe has to be
+   minted per attempt and stored in the session, which only the route can do. #}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connexion — Prix TCG</title>
+  <link rel="icon" href="data:,">
+  <style>
+    :root { color-scheme: light dark; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: #f4f5f7;
+      color: #1c1e21;
+    }
+    .carte {
+      background: #fff;
+      padding: 2rem 1.75rem;
+      border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, .12), 0 8px 24px rgba(0, 0, 0, .08);
+      max-width: 22rem;
+      width: calc(100% - 2rem);
+      text-align: center;
+    }
+    h1 { font-size: 1.35rem; margin: 0 0 .25rem; }
+    p { margin: .5rem 0 0; color: #5b6067; font-size: .92rem; }
+    .message {
+      margin-top: 1rem;
+      padding: .6rem .75rem;
+      border-radius: 8px;
+      background: #fdf1e7;
+      color: #8a4b12;
+      font-size: .9rem;
+    }
+    .bouton {
+      display: block;
+      margin-top: 1.5rem;
+      padding: .7rem 1rem;
+      border: 0;
+      border-radius: 8px;
+      width: 100%;
+      background: #5865f2;
+      color: #fff;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .bouton:hover { background: #4752c4; }
+    .bouton-sobre { background: #6b7280; }
+    .bouton-sobre:hover { background: #565d69; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #17181c; color: #e6e7eb; }
+      .carte { background: #22242a; box-shadow: none; }
+      p { color: #a2a6ad; }
+      .message { background: #3a2a18; color: #f0c48a; }
+    }
+  </style>
+</head>
+<body>
+  <main class="carte">
+    <h1>Prix TCG</h1>
+    <p>Ce site est réservé aux membres du serveur Discord.</p>
+    {% if message %}<p class="message">{{ message }}</p>{% endif %}
+    {# GET /deconnexion lands here: the button is shown, not pressed. Logging
+       out is a POST (see web/auth.py) so that a prefetcher or a cross-site
+       <img> cannot do it on the reader's behalf. #}
+    {% if confirmer_deconnexion %}
+    <form method="post" action="/deconnexion">
+      <button class="bouton bouton-sobre" type="submit">Se déconnecter</button>
+    </form>
+    {% endif %}
+    <form method="get" action="/connexion">
+      <input type="hidden" name="demarrer" value="1">
+      {# Where the reader was going before being stopped. Already normalised by
+         auth.safe_next, so this cannot round-trip an off-site URL. #}
+      <input type="hidden" name="suivant" value="{{ suivant }}">
+      <button class="bouton" type="submit">Se connecter avec Discord</button>
+    </form>
+  </main>
+</body>
+</html>

@@ -393,6 +393,58 @@ SETS_REGISTRY_PATH = BASE_DIR / "data" / "sets.json"
 # (`--reclassify --remap`).
 PRODUCTS_REGISTRY_PATH = BASE_DIR / "data" / "products.json"
 
+# --- website access control -------------------------------------------------
+# The price website (web/) used to be LAN-only and unauthenticated. Public, it
+# is gated by Discord: a reader completes an OAuth2 code flow and is let in only
+# if they are a member of WEB_DISCORD_GUILD_ID. There is no user list here — the
+# Discord server IS the user list, and it is the one that stays maintained.
+#
+# Unset client id/secret = no gate at all, which is what keeps `python -m web`
+# usable on the box. That default is safe on the LAN and catastrophic in public,
+# so a public deployment ALSO sets WEB_REQUIRE_AUTH=1: with it on, a missing
+# secret is a refusal to start (web.auth.AuthMisconfigured) instead of a site
+# anyone can read. Everything here is read from .env; the gate itself never
+# calls os.getenv (see web/auth.py).
+#
+# One-off setup: https://discord.com/developers/applications -> your app ->
+#   OAuth2 -> copy Client ID, Reset Secret, and add the redirect
+#   <WEB_BASE_URL>/connexion/discord to the Redirects list. No bot, no intents,
+#   no new invite: the scopes are `identify guilds`, which read nothing else.
+WEB_DISCORD_CLIENT_ID = os.getenv("WEB_DISCORD_CLIENT_ID") or None
+WEB_DISCORD_CLIENT_SECRET = os.getenv("WEB_DISCORD_CLIENT_SECRET") or None
+
+# The owner's server. A real default rather than a required setting: there is
+# exactly one right answer for this box, and an empty env var must not fall back
+# to "any server" — web.auth.GUILD_ID holds the same value for that reason.
+WEB_DISCORD_GUILD_ID = os.getenv("WEB_DISCORD_GUILD_ID") or "423632582572376064"
+
+# Signs the session cookie. Generate one with
+# `python -c "import secrets; print(secrets.token_urlsafe(32))"`. Without it the
+# app mints an ephemeral key and every restart logs everyone out, which is why
+# WEB_REQUIRE_AUTH demands it.
+WEB_SESSION_SECRET = os.getenv("WEB_SESSION_SECRET") or None
+
+# How long a session lasts before Discord is asked again. This is also how long
+# it takes for someone removed from the server to lose access, so it is a
+# staleness budget rather than a convenience knob.
+WEB_SESSION_MAX_AGE_HOURS = int(os.getenv("WEB_SESSION_MAX_AGE_HOURS", "168"))
+
+# The public origin, e.g. https://prix-tcg.fly.dev — used to build the OAuth
+# redirect URI, which has to match the one registered with Discord byte for
+# byte. Set it: behind a proxy the app only ever sees plain http, so a URI
+# derived from the request would be an http:// one Discord refuses. It is also
+# what marks the session cookie Secure, which is why WEB_REQUIRE_AUTH demands
+# it — without it everything still works while the cookie goes out unprotected.
+WEB_BASE_URL = os.getenv("WEB_BASE_URL") or None
+
+# The safety catch described above. Any of 1/true/yes/on turns it on.
+WEB_REQUIRE_AUTH = os.getenv("WEB_REQUIRE_AUTH", "").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
+
 # --- watchlist -------------------------------------------------------------
 # Specific one-off items to hunt for by name, ADDITIVE to the type-based
 # DEAL_ALERT_RULES above. Edit watchlist.json (one JSON object per line:
