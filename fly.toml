@@ -1,0 +1,73 @@
+# The price website on fly.io. The fleet stays on the box — see the Dockerfile
+# for why, and docs/web.md → "Deploying the site" for the whole arrangement.
+#
+# Everything here is deliberately NOT a secret. The three that are
+# (WEB_DISCORD_CLIENT_ID, WEB_DISCORD_CLIENT_SECRET, WEB_SESSION_SECRET) go in
+# with `flyctl secrets set` and never in this file. What *should* be visible
+# here is WEB_REQUIRE_AUTH: it is the line that turns a forgotten secret into a
+# failed deploy instead of a public database, and a reader of this file needs to
+# be able to see that it is on.
+
+app = "prix-tcg"
+primary_region = "cdg"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  # The mirror, on the volume. web/app.py::_database_path has always honoured
+  # this; config.py now reads it from the environment.
+  HISTORY_DB_PATH = "/data/history.db"
+
+  # The review screens do NOT exist here. The database under them is a copy the
+  # box overwrites every hour, so a correction written on fly.io is destroyed by
+  # the next sync — and state/history.db on the box holds the only copy of the
+  # curation. Curate on the box; read anywhere.
+  WEB_ADMIN_ENABLED = "0"
+
+  # The public origin. It builds the OAuth redirect URI (which must match the one
+  # registered in the Discord application byte for byte) and, being https, is
+  # what marks the session cookie Secure. Change it here *and* in the Discord
+  # application if the hostname ever changes.
+  WEB_BASE_URL = "https://prix-tcg.fly.dev"
+
+  # Refuse to start rather than serve open. Without this line, a deploy that
+  # lost its secrets would come up as a public, unauthenticated copy of the
+  # whole price history, and nothing would say so.
+  WEB_REQUIRE_AUTH = "1"
+
+[mounts]
+  source = "prixtcg_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8321
+  force_https = true
+  # One machine, always up. `auto_stop_machines` would be cheaper, but the
+  # hourly database sync (`scripts/sync-history-to-fly.sh`) talks SFTP to a
+  # *running* machine — a suspended one makes the sync fail rather than wake up,
+  # and a site whose data silently stops being refreshed is worse than a machine
+  # that costs a few cents a month.
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+  processes = ["app"]
+
+  [[http_service.checks]]
+    # /sante is answered without a session, on purpose: a health check has no
+    # cookie jar, and one that authenticated would report Discord's outage as
+    # this app being down. It says the process answers — not that the database
+    # is readable, which is a 503 the pages render for a human.
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "10s"
+    method = "GET"
+    path = "/sante"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  # 512 and not 256: /boutiques computes the shop scorecard per request over the
+  # whole catalogue (~66 ms, nothing materialised), and an OOM kill there would
+  # look like a flaky page.
+  memory = "512mb"
+  cpus = 1

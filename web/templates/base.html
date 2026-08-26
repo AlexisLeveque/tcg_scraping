@@ -14,9 +14,14 @@
       <a href="/">Produits</a>
       <a href="/?non_classes=1">Non classés</a>
       <a href="/boutiques">Boutiques</a>
+      {# Only where the screens exist. On fly.io the database is a mirror the
+         box overwrites, so the review router is not mounted at all and these
+         would be three links to a 404 (web/app.py, docs/web.md). #}
+      {% if admin_actif %}
       <a href="/admin/verifier">Relecture</a>
       <a href="/admin/sets">Extensions</a>
       <a href="/admin/lignes">Lignes</a>
+      {% endif %}
     </nav>
     {# Only when the Discord gate is actually on: unconfigured, there is nobody
        to name and a "déconnexion" link would lead to a page that logs nothing
