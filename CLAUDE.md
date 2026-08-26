@@ -516,18 +516,26 @@ change is here.
   `cp`: WAL means a plain copy can be torn); a nightly cron line is in `docs/web.md`.
 - **The site runs in two places and only one of them may write.** On the box, over the
   live database, with `/admin`. On **fly.io** (`Dockerfile`, `fly.toml`,
-  `scripts/sync-history-to-fly.sh`), over an hourly **mirror** — so
+  `scripts/deploy-to-fly.sh`), over a daily **mirror** — so
   `WEB_ADMIN_ENABLED=0` there and `web/app.py` does not mount the router at all: the
   screens answer 404 (they genuinely do not exist on that host) and the nav drops its
-  links. A correction written against a mirror is destroyed by the next sync,
+  links. A correction written against a mirror is destroyed by the next deploy,
   silently, which is the one failure mode here that costs data. **Curate on the box,
   read anywhere.** The *fleet* stays on the box too, and that is not a preference:
   a datacentre IP is how `philibert` and all 22 Shopify stores got blocked
-  (`docs/parallelism-and-throttling.md`). The sync ships a `--backup` copy (never
-  `cp`), uploads to `history.db.new`, then swaps and deletes the `-wal`/`-shm`
-  sidecars in one remote command — a stale `-shm` beside a new main file is how
-  SQLite is made to read a database that no longer exists. Full arrangement:
-  `docs/web.md` → *Deploying the site*.
+  (`docs/parallelism-and-throttling.md`).
+- **The mirror is baked into the image, and that is what lets the machine sleep.**
+  It is 7 MB, read-only and replaced wholesale, so it is not state: a cron line at
+  04:00 stages a fresh `--backup` copy (never `cp` — WAL means a plain copy can be
+  torn) into gitignored `deploy/` and runs `flyctl deploy`. A stateless machine can
+  `auto_stop_machines = "suspend"` with `min_machines_running = 0`, which is the whole
+  cost of this deployment; the previous SFTP-onto-a-volume sync needed a machine
+  running around the clock to receive it. Two consequences to know: a bare
+  `flyctl deploy` **fails** at `COPY deploy/history.db` (staging is the script's job,
+  and a release that builds clean but serves 503s is worse), and every row on fly.io
+  is up to 24 h older than reality — which shifts the 48 h "périmée" badge and
+  `/boutiques`' comparison window, nothing else. Full arrangement: `docs/web.md` →
+  *Deploying the site*.
 
 - **The pages cannot write, and every way they can fail is a 503.** Connections are
   `file:…?mode=ro` (`web/db.py`), so a stray `UPDATE` raises instead of touching a

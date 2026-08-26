@@ -22,3 +22,9 @@ presales_state.json
 # --backup`. Every one of them contains the whole curated database, so they are
 # runtime data like state/ is — and much larger.
 backups/
+
+# The mirror staged for fly.io by scripts/deploy-to-fly.sh: a full copy of
+# state/history.db, made fresh for each deploy and deleted on the way out. It is
+# runtime data like state/ is, and it must NOT be in .dockerignore — the build
+# context is the only way it reaches the image.
+deploy/
