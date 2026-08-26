@@ -501,21 +501,115 @@ loginctl enable-linger "$USER"     # so it survives logout / reboot
 ## Backing up the database
 
 `state/history.db` is the only copy of the price history — it is gitignored, and the
-scrapers cannot reconstruct it (they keep the latest snapshot, not the record). Back
-it up with SQLite's own `.backup`, **never** by copying the file: WAL means a plain
-`cp` can capture a torn database.
+scrapers cannot reconstruct it (they keep the latest snapshot, not the record). What is
+irreplaceable is narrower and more valuable than the observations: the four
+`*_override` columns, `canonical_locked`, the `merged_into` tombstones and
+`dismissed_lines` are a human's curation, recorded nowhere else and not derivable from
+any scrape.
 
-```cron
-17 4 * * * cd $HOME/Projects/card_scraping && .venv/bin/python -c "import sqlite3,datetime,pathlib; d=pathlib.Path('backups'); d.mkdir(exist_ok=True); s=sqlite3.connect('file:state/history.db?mode=ro',uri=True); t=sqlite3.connect(str(d/('history-%s.db' % datetime.date.today()))); s.backup(t); t.close(); s.close()" 2>>logs/cron.err
+```bash
+.venv/bin/python -m scraper.history --backup
 ```
 
-Or, if the `sqlite3` CLI is installed:
+Writes `backups/history-YYYY-MM-DD.db` and prunes copies older than 30 days
+(`--keep-days`, `--backup-dir` to override; `--keep-days 0` keeps only today's). The
+day is the **box's** local day, not UTC — cron runs on that clock, and under UTC a
+backup taken at 00:30 local carries yesterday's name and overwrites yesterday's copy.
+Re-running on the same day overwrites that day's file, so it is safe by hand, from
+cron, or twice at once: the temp file carries the pid, so concurrent runs cannot
+delete each other's work in progress.
+
+`--backup` **falls through** to the other steps rather than returning, so
+`--backup --reclassify --remap` does all three, in that order — which is the order you
+want, since the last two rewrite every derived column of 11k rows and the backup is
+what you would reach for if they went wrong.
+
+Three things it does that the obvious one-liner does not, each of them a way to end up
+with a backup that is not one:
+
+- **SQLite's own online-backup API, never `cp`.** The database is in WAL mode, so the
+  committed state is spread across `history.db` and its `-wal` sidecar; copying the main
+  file alone captures a *torn* database — missing rows, sometimes missing the table —
+  and says so to nobody. The backup API takes the same read lock a query does, so it is
+  safe against the live file while cron writes every five minutes.
+- **The source is opened read-only.** Same `mode=ro` URI as `web/db.py`, for the same
+  reason: a backup that can write to what it is backing up is a way to lose data.
+- **Temp file, verified, then renamed.** `PRAGMA integrity_check` runs on the finished
+  copy before it takes today's name, and any failure deletes the partial file. A
+  truncated file sitting at today's name is worse than no backup, because it looks like
+  one.
+
+Install it at 04:17, well clear of the `*/5` scrape:
 
 ```cron
-17 4 * * * cd $HOME/Projects/card_scraping && sqlite3 state/history.db ".backup 'backups/history-$(date +\%F).db'" 2>>logs/cron.err
+17 4 * * * cd $HOME/Projects/card_scraping && .venv/bin/python -m scraper.history --backup >/dev/null 2>>logs/cron.err
 ```
 
-Add `backups/` to `.gitignore` and prune it (`find backups -mtime +30 -delete`).
+Each backup is converted to `journal_mode=DELETE` before it is renamed into place, so it
+is **one self-contained file**: reading it later leaves no `-wal`/`-shm` beside it, which
+matters because the pruner only recognises `history-*.db` and would leave orphaned
+sidecars behind for ever.
+
+`backups/` is gitignored. To restore: stop the site and the cron, delete
+`state/history.db` **and** its `-wal`/`-shm`, copy the dated file into place, then start
+both again — the next connection puts it back into WAL mode.
+
+## Redeploying after a merge
+
+The site is a long-lived Python process, but Jinja reads templates from disk on every
+request. A merge that changes both therefore leaves the box serving **new templates
+against old code** — which is not a subtle degradation: on 2026-08-26 `/admin/verifier`
+answered 500 to every request (`UndefinedError: 'line_options' is undefined`) and
+`/admin/lignes` 404'd for a day after it shipped, because the process had been running
+since before either PR merged.
+
+Nothing in the standard loop had a step for this, so a `.path` unit does it instead —
+the workflow cannot forget what it never has to remember:
+
+```ini
+# ~/.config/systemd/user/prix-tcg-reload.path
+[Unit]
+Description=Surveille main et redéploie le site des prix
+
+[Path]
+PathChanged=%h/Projects/card_scraping/.git/refs/heads/main
+Unit=prix-tcg-reload.service
+
+[Install]
+WantedBy=default.target
+```
+
+```ini
+# ~/.config/systemd/user/prix-tcg-reload.service
+[Unit]
+Description=Redémarre le site des prix après une mise à jour du code
+
+[Service]
+Type=oneshot
+ExecStartPre=/bin/sleep 5
+ExecStart=/usr/bin/systemctl --user restart prix-tcg.service
+```
+
+```bash
+systemctl --user daemon-reload
+systemctl --user reenable prix-tcg-reload.path
+systemctl --user start prix-tcg-reload.path
+```
+
+Three choices worth keeping:
+
+- **It watches the ref, not `web/`.** The loop's last step is `git pull --ff-only` on
+  main, which rewrites `.git/refs/heads/main`. Watching that fires **once per merge**
+  rather than once per changed file, and covers a change anywhere in the tree —
+  `data/sets.json` and `config.py` reach the site too.
+- **The five-second `ExecStartPre`.** A fast-forward writes the ref and the working tree
+  at almost the same moment; restarting instantly could load a half-checked-out tree.
+  Serving torn code would be a worse bug than the stale code this fixes.
+- **Every commit to main restarts it, not just web ones.** The restart is under a second
+  against a read-only LAN site, and the alternative — deciding which paths "count" — is a
+  second place the answer lives and the place that silently stops matching.
+
+Restart by hand with `systemctl --user restart prix-tcg`.
 
 ## Testing
 

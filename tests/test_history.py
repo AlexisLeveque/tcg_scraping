@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import threading
+import time
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -758,3 +761,318 @@ def test_a_persistently_broken_database_logs_one_traceback_per_site(
 
     assert len(caplog.records) == 3                      # nothing is swallowed
     assert sum(r.exc_info is not None for r in caplog.records) == 1
+
+
+# --- backups --------------------------------------------------------------
+
+
+def _seed(path, n=3):
+    """A database with *n* product rows, returned **still open**.
+
+    Closing the last connection checkpoints the WAL back into the main file, so
+    a caller testing the WAL behaviour keeps this open on purpose.
+    """
+    conn = history.connect(path)
+    for i in range(n):
+        conn.execute(
+            "INSERT INTO products (site, site_product_id, name, url, game,"
+            " first_seen_at, last_seen_at) VALUES (?,?,?,?,?,?,?)",
+            (f"shop{i}", str(i), f"Display {i}", f"http://s/{i}", "pokemon",
+             "2026-08-26", "2026-08-26"),
+        )
+    return conn
+
+
+def _count(path):
+    """Products in the database at *path*, or ``None`` if it will not read."""
+    conn = sqlite3.connect(str(path))
+    try:
+        return conn.execute("SELECT COUNT(*) FROM products").fetchone()[0]
+    except sqlite3.DatabaseError:
+        return None
+    finally:
+        conn.close()
+
+
+def test_backup_writes_a_readable_copy_with_the_same_rows(tmp_path):
+    db = tmp_path / "history.db"
+    _seed(db, 4).close()
+
+    result = history.backup(db, tmp_path / "backups", today="2026-08-26")
+
+    assert result.path == tmp_path / "backups" / "history-2026-08-26.db"
+    assert result.size > 0
+    assert _count(result.path) == 4
+    conn = sqlite3.connect(str(result.path))
+    try:
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+    finally:
+        conn.close()
+    assert version == history.SCHEMA_VERSION
+
+
+def test_backup_captures_wal_content_a_file_copy_would_miss(tmp_path):
+    """Why this uses SQLite's backup API and never ``cp``.
+
+    While a writer still holds the database open the committed rows live in the
+    ``-wal`` sidecar, not in ``history.db`` — so copying the main file alone
+    yields a torn database that is missing rows, or the table itself, and says
+    so to nobody.
+    """
+    db = tmp_path / "history.db"
+    writer = _seed(db, 5)  # left open on purpose: nothing checkpoints
+    try:
+        result = history.backup(db, tmp_path / "backups", today="2026-08-26")
+        torn = tmp_path / "torn.db"
+        torn.write_bytes(db.read_bytes())  # what `cp history.db` gives you
+
+        assert _count(result.path) == 5
+        assert _count(torn) != 5
+    finally:
+        writer.close()
+
+
+def test_backup_is_one_self_contained_file(tmp_path):
+    """Opening a backup must not scatter WAL sidecars the pruner cannot see."""
+    db = tmp_path / "history.db"
+    _seed(db, 2).close()
+
+    result = history.backup(db, tmp_path / "backups", today="2026-08-26")
+
+    conn = sqlite3.connect(f"file:{result.path}?mode=ro", uri=True)
+    try:
+        assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "delete"
+        conn.execute("SELECT COUNT(*) FROM products").fetchone()
+    finally:
+        conn.close()
+    assert [p.name for p in result.path.parent.iterdir()] == ["history-2026-08-26.db"]
+
+
+def test_backup_does_not_write_to_the_live_database(tmp_path):
+    db = tmp_path / "history.db"
+    _seed(db, 2).close()
+    before = db.read_bytes()
+
+    history.backup(db, tmp_path / "backups", today="2026-08-26")
+
+    assert db.read_bytes() == before
+
+
+def test_backup_twice_on_one_day_overwrites_rather_than_accumulates(tmp_path):
+    db = tmp_path / "history.db"
+    _seed(db, 1).close()
+    dest = tmp_path / "backups"
+
+    history.backup(db, dest, today="2026-08-26")
+    history.backup(db, dest, today="2026-08-26")
+
+    assert [p.name for p in sorted(dest.glob("*.db"))] == ["history-2026-08-26.db"]
+
+
+def test_backup_that_fails_midway_leaves_nothing_behind(tmp_path):
+    """Temp-file-then-rename: a truncated file sitting at today's name is worse
+    than no backup, because it looks like one — and the temp copy goes too."""
+    db = tmp_path / "history.db"
+    db.write_bytes(b"this is not a database")
+    dest = tmp_path / "backups"
+
+    with pytest.raises(sqlite3.DatabaseError):
+        history.backup(db, dest, today="2026-08-26")
+
+    assert not (dest / "history-2026-08-26.db").exists()
+    assert list(dest.glob(".*.tmp")) == []
+
+
+def test_backup_prunes_only_what_is_older_than_keep_days(tmp_path):
+    db = tmp_path / "history.db"
+    _seed(db, 1).close()
+    dest = tmp_path / "backups"
+    dest.mkdir()
+    for day in ("2026-06-01", "2026-07-26", "2026-08-20"):
+        (dest / f"history-{day}.db").write_bytes(b"old")
+
+    result = history.backup(db, dest, keep_days=30, today="2026-08-26")
+
+    assert [p.name for p in sorted(dest.glob("history-*.db"))] == [
+        "history-2026-08-20.db",
+        "history-2026-08-26.db",
+    ]
+    assert [p.name for p in result.pruned] == [
+        "history-2026-06-01.db",
+        "history-2026-07-26.db",
+    ]
+
+
+def test_backup_never_prunes_a_file_it_does_not_recognise(tmp_path):
+    """The directory is the owner's. A pruner that deletes what it cannot parse
+    eventually deletes something that mattered."""
+    db = tmp_path / "history.db"
+    _seed(db, 1).close()
+    dest = tmp_path / "backups"
+    dest.mkdir()
+    (dest / "history-before-the-big-merge.db").write_bytes(b"hand-made")
+    (dest / "notes.txt").write_text("keep me")
+
+    history.backup(db, dest, keep_days=1, today="2026-08-26")
+
+    assert (dest / "history-before-the-big-merge.db").exists()
+    assert (dest / "notes.txt").exists()
+
+
+def test_backup_never_prunes_the_copy_it_just_wrote(tmp_path):
+    """``--keep-days 0`` must not empty the directory right after a success."""
+    db = tmp_path / "history.db"
+    _seed(db, 1).close()
+    dest = tmp_path / "backups"
+
+    result = history.backup(db, dest, keep_days=0, today="2026-08-26")
+
+    assert result.path.exists()
+
+
+def test_cli_backup_writes_a_copy_and_reports(tmp_path, capsys):
+    state = tmp_path / "state"
+    state.mkdir()
+    _seed(state / "history.db", 3).close()
+    dest = tmp_path / "backups"
+
+    code = history.main(
+        ["--backup", "--state-dir", str(state), "--backup-dir", str(dest)]
+    )
+
+    today = datetime.now().date().isoformat()  # local, as cron sees it
+    assert code == 0
+    assert _count(dest / f"history-{today}.db") == 3
+    assert "Backed up" in capsys.readouterr().out
+
+
+def test_backup_keep_days_zero_keeps_only_today(tmp_path):
+    """``0`` reads as "keep today's copy", never as "retain everything".
+
+    It short-circuited into the latter, so the flag an operator reaches for to
+    stop multi-MB copies accumulating did the one thing it looked like it could
+    not do.
+    """
+    db = tmp_path / "history.db"
+    _seed(db, 1).close()
+    dest = tmp_path / "backups"
+    dest.mkdir()
+    (dest / "history-2026-08-25.db").write_bytes(b"old")
+
+    result = history.backup(db, dest, keep_days=0, today="2026-08-26")
+
+    assert result.path.exists()
+    assert not (dest / "history-2026-08-25.db").exists()
+    assert [p.name for p in result.pruned] == ["history-2026-08-25.db"]
+
+
+def test_backup_survives_a_file_it_cannot_prune(tmp_path, monkeypatch):
+    """Retention is housekeeping and may never fail a backup that succeeded.
+
+    The copy is already renamed into place by the time pruning runs, so an
+    exception here had cron report a traceback for a backup sitting right
+    there on disk.
+    """
+    db = tmp_path / "history.db"
+    _seed(db, 2).close()
+    dest = tmp_path / "backups"
+    dest.mkdir()
+    (dest / "history-2026-01-01.db").write_bytes(b"old")
+
+    real_unlink = Path.unlink
+
+    def refuse(self, *args, **kwargs):
+        if self.name == "history-2026-01-01.db":
+            raise PermissionError(self.name)
+        return real_unlink(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "unlink", refuse)
+
+    result = history.backup(db, dest, keep_days=30, today="2026-08-26")
+
+    assert _count(result.path) == 2
+    assert result.pruned == ()
+    assert (dest / "history-2026-01-01.db").exists()
+
+
+def test_backup_reads_a_path_containing_a_uri_delimiter(tmp_path):
+    """A "?" in the path must not truncate the database the URI names.
+
+    Built by f-string, ``file:/a/b?c/history.db?mode=ro`` opens ``/a/b`` — a
+    *different*, empty database that copies and integrity-checks perfectly, so
+    the backup is written, dated and reported for data it does not contain.
+    """
+    weird = tmp_path / "état ? #1"
+    weird.mkdir()
+    db = weird / "history.db"
+    _seed(db, 5).close()
+
+    result = history.backup(db, tmp_path / "backups", today="2026-08-26")
+
+    assert _count(result.path) == 5
+
+
+def test_backup_leaves_a_concurrent_invocations_temporary_file_alone(tmp_path):
+    """Two backups on one day must not unlink each other's work in progress.
+
+    With a date-only temp name the second run deleted the first's file out from
+    under its open descriptor, and the first died at the rename with a
+    FileNotFoundError although nothing was wrong with it.
+    """
+    db = tmp_path / "history.db"
+    _seed(db, 1).close()
+    dest = tmp_path / "backups"
+    dest.mkdir()
+    # Another live process's half-written copy: same day, different pid.
+    other = dest / f".history-2026-08-26.{os.getpid() + 1}.db.tmp"
+    other.write_bytes(b"in flight")
+
+    history.backup(db, dest, today="2026-08-26")
+
+    assert other.exists()
+
+
+def test_backup_sweeps_a_temporary_file_no_process_can_still_own(tmp_path):
+    """A SIGKILL leaves a temp behind; it must not accumulate for ever."""
+    db = tmp_path / "history.db"
+    _seed(db, 1).close()
+    dest = tmp_path / "backups"
+    dest.mkdir()
+    stale = dest / f".history-2026-08-20.{os.getpid() + 1}.db.tmp"
+    stale.write_bytes(b"killed midway")
+    old = time.time() - 48 * 3600
+    os.utime(stale, (old, old))
+
+    history.backup(db, dest, today="2026-08-26")
+
+    assert not stale.exists()
+
+
+def test_cli_backup_does_not_swallow_the_steps_it_precedes(tmp_path, capsys):
+    """``--backup --reclassify --remap`` is the combination the docs recommend.
+
+    ``--backup`` returned early, so it copied the database and then silently
+    did nothing else — exit status 0, indistinguishable from having worked.
+    """
+    state = tmp_path / "state"
+    state.mkdir()
+    _seed(state / "history.db", 2).close()
+    dest = tmp_path / "backups"
+
+    code = history.main(
+        [
+            "--backup",
+            "--reclassify",
+            "--remap",
+            "--state-dir",
+            str(state),
+            "--backup-dir",
+            str(dest),
+        ]
+    )
+
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "Backed up" in out
+    assert "Reclassified" in out
+    assert "Remapped" in out
