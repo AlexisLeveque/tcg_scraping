@@ -4,8 +4,8 @@
 # Moving it here would move its IP reputation to a datacentre address, and this
 # project has been IP-blocked twice already for less — philibert behind Akamai,
 # and all 22 Shopify stores for days (docs/parallelism-and-throttling.md). The
-# fleet keeps writing state/history.db on the box; this image serves a *mirror*
-# of that file from a fly.io volume. See docs/web.md → "Deploying the site".
+# fleet keeps writing state/history.db on the box; this image *contains* a
+# mirror of that file. See docs/web.md → "Deploying the site".
 #
 # The scraper *package* is still copied, because the site imports it —
 # `scraper.history` for `effective`/`resolve_canonical`, `scraper.classify` and
@@ -40,11 +40,26 @@ COPY scraper/ ./scraper/
 COPY web/ ./web/
 COPY data/ ./data/
 
-# The volume the mirrored database lives on. Declared so a container run without
-# one still has a writable directory there — a read-only SQLite connection still
-# maps the -shm wal-index, so the *directory* has to be writable even though the
-# file is only ever read (web/db.py).
-RUN mkdir -p /data
+# The mirror itself — a ~7 MB read-only copy of state/history.db, staged here by
+# `scripts/deploy-to-fly.sh` (which makes it with SQLite's online-backup API, so
+# it is never the torn copy a `cp` of a WAL database produces).
+#
+# It is baked in rather than mounted from a volume because it is small, never
+# written, and replaced wholesale: that makes the machine stateless, which is
+# what lets it suspend to zero between readers (fly.toml). Refreshing the data
+# is therefore a deploy, and the deploy script is the only supported way to run
+# one — this COPY *fails the build* when nothing has been staged, which is the
+# intended answer to a bare `flyctl deploy`. A site serving an empty database
+# would only say so as a page of 503s.
+#
+# Nothing is ever written beside it, and that is a property of the copy rather
+# than of this directory: `scraper.history.backup` puts the copy into
+# journal_mode=DELETE (history.py), and web/db.py opens it `mode=ro`, so there
+# is no -wal and no -shm wal-index here — unlike the live database on the box,
+# where a read-only connection still maps one and the directory must therefore
+# be writable. Worth knowing before hardening this image: a read-only rootfs or
+# a non-root USER would not break the mirror.
+COPY deploy/history.db ./mirror/history.db
 
 EXPOSE 8321
 

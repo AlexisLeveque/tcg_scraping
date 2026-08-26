@@ -452,14 +452,14 @@ WEB_REQUIRE_AUTH = os.getenv("WEB_REQUIRE_AUTH", "").strip().lower() in {
 # path from STATE_DIR, deliberately. That is why this is set in fly.toml and NOT
 # in .env: on the box, a value here would have the website read one database
 # while cron wrote another, and `--backup` (including the one inside
-# scripts/sync-history-to-fly.sh) would copy the file the site is *not* reading.
+# scripts/deploy-to-fly.sh) would copy the file the site is *not* reading.
 # Nothing would warn. On fly.io there is no fleet, so there is nothing to
-# disagree with — the volume's mirror is the only database on that host.
+# disagree with — the mirror baked into the image is the only database there.
 HISTORY_DB_PATH = os.getenv("HISTORY_DB_PATH") or None
 
 # Whether the review screens exist at all. On a host whose database is a mirror
 # the box overwrites, they must NOT: a correction written there is silently
-# destroyed by the next sync, and `state/history.db` on the box holds the only
+# destroyed by the next deploy, and `state/history.db` on the box holds the only
 # copy of the curation. Off ⇒ the router is never mounted (so /admin is a 404,
 # not a 403) and the nav does not offer links to it. See docs/web.md.
 #

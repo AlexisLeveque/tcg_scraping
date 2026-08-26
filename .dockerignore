@@ -17,6 +17,11 @@ watchlist.json
 # couple of hundred megabytes of database backups to fly.io's remote builder.
 backups/
 
+# NOTE: deploy/ is deliberately absent from this file. It holds the staged
+# mirror of state/history.db, and the build context is the only route it has
+# into the image — excluding it here would fail every deploy at the Dockerfile's
+# `COPY deploy/history.db`. It is gitignored instead.
+
 # Not needed to serve the site, and large.
 .git/
 .github/

@@ -4,21 +4,26 @@ Two settings and one file, all of them cheap to get wrong in a way nothing
 notices for a while:
 
 * ``WEB_ADMIN_ENABLED=0`` — the review router is not mounted. On fly.io the
-  database is a *mirror* the box overwrites hourly, so a correction written
-  there is destroyed by the next sync and ``state/history.db`` on the box holds
+  database is a *mirror* the box rebuilds daily, so a correction written
+  there is destroyed by the next deploy and ``state/history.db`` on the box holds
   the only copy of the curation. This is the one setting whose failure mode is
   silent data loss, so it is tested from both ends: the routes are gone, *and*
   no page offers a link to them.
-* ``HISTORY_DB_PATH`` — the volume's path. ``web/app.py::_database_path`` has
+* ``HISTORY_DB_PATH`` — where the mirror sits in the image.
+  ``web/app.py::_database_path`` has
   always honoured it; what was missing was ``config.py`` reading it from the
   environment, which is what makes the deployment possible at all.
 * ``fly.toml`` — asserted against, because two of its lines are load-bearing
   (``WEB_REQUIRE_AUTH=1`` and ``WEB_ADMIN_ENABLED=0``) and a silent edit to
-  either turns a private read-only site into a public writable one.
+  either turns a private read-only site into a public writable one. The
+  scale-to-zero settings are here for a softer version of the same reason: a
+  machine pinned awake, or a volume left declared, breaks nothing at all and
+  just bills every month until someone reads the invoice.
 """
 
 from __future__ import annotations
 
+import posixpath
 import re
 import tomllib
 from pathlib import Path
@@ -33,6 +38,22 @@ from web.app import create_app
 PROJECT = Path(__file__).resolve().parent.parent
 FLY_TOML = PROJECT / "fly.toml"
 DOCKERFILE = PROJECT / "Dockerfile"
+DEPLOY_SCRIPT = PROJECT / "scripts" / "deploy-to-fly.sh"
+
+
+def _directives(dockerfile: str) -> str:
+    """The Dockerfile with its prose removed.
+
+    Every assertion below is about what the image *does*, and this file explains
+    itself at length — including by naming the mistakes it avoids. A substring
+    search over the comments reads those explanations as the thing they warn
+    against.
+    """
+    return "\n".join(
+        line
+        for line in dockerfile.splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    )
 
 
 @pytest.fixture()
@@ -158,7 +179,7 @@ def test_la_configuration_fly_complete(db, tmp_path):
 
 
 def test_history_db_path_est_lu_dans_l_environnement(monkeypatch):
-    """The one line the fly.io volume needs, and it is in ``config.py``.
+    """The one line the fly.io image needs, and it is in ``config.py``.
 
     ``_database_path`` already preferred an explicit path over ``STATE_DIR``;
     without this setting there was no way to give it one from outside.
@@ -167,10 +188,10 @@ def test_history_db_path_est_lu_dans_l_environnement(monkeypatch):
 
     import config as config_module
 
-    monkeypatch.setenv("HISTORY_DB_PATH", "/data/history.db")
+    monkeypatch.setenv("HISTORY_DB_PATH", "/app/mirror/history.db")
     reloaded = importlib.reload(config_module)
     try:
-        assert str(reloaded.HISTORY_DB_PATH) == "/data/history.db"
+        assert str(reloaded.HISTORY_DB_PATH) == "/app/mirror/history.db"
     finally:
         monkeypatch.delenv("HISTORY_DB_PATH")
         importlib.reload(config_module)
@@ -231,7 +252,7 @@ def test_une_valeur_inconnue_ferme_les_ecrans(monkeypatch, value):
 
     This is the one flag whose failure mode is silent data loss: mounted on the
     fly.io mirror, every correction a curator makes is destroyed by the next
-    hourly sync with no error anywhere. A typo — or an empty
+    daily deploy with no error anywhere. A typo — or an empty
     ``WEB_ADMIN_ENABLED=`` in an env file — must therefore leave the screens
     closed. Written as a denylist of off-values, every one of these opened them.
     """
@@ -246,7 +267,7 @@ def test_fly_toml_garde_les_deux_lignes_qui_protegent(db):
 
     ``WEB_REQUIRE_AUTH`` off ⇒ a deploy that lost its secrets serves the whole
     price history to anyone who finds the URL. ``WEB_ADMIN_ENABLED`` on ⇒ every
-    correction made there is destroyed by the next database sync. Neither
+    correction made there is destroyed by the next deploy. Neither
     failure raises anything anywhere, which is why they are asserted in a test
     rather than trusted to review.
     """
@@ -254,7 +275,7 @@ def test_fly_toml_garde_les_deux_lignes_qui_protegent(db):
     env = fly["env"]
     assert env["WEB_REQUIRE_AUTH"] == "1"
     assert env["WEB_ADMIN_ENABLED"] == "0"
-    assert env["HISTORY_DB_PATH"] == "/data/history.db"
+    assert env["HISTORY_DB_PATH"] == "/app/mirror/history.db"
     assert env["WEB_BASE_URL"].startswith("https://")
 
 
@@ -277,11 +298,59 @@ def test_fly_toml_ne_contient_aucun_secret():
         assert interdit not in env, interdit
 
 
-def test_fly_toml_monte_le_volume_ou_la_base_est_attendue():
-    """The mount point and the database path have to agree, or the site is empty."""
+def test_fly_toml_ne_declare_aucun_volume():
+    """No volume: the mirror rides in the image, and that is what buys zero.
+
+    A volume is billed per provisioned GB for as long as it exists, whether or
+    not a machine is attached — and, being state, it is also what would stop the
+    machine suspending cleanly. Deleting it from this file while one still
+    exists on the account leaves an orphan nothing points at, so
+    ``docs/web.md`` says to destroy it by hand; this assertion only keeps the
+    file from growing one back.
+    """
     fly = tomllib.loads(FLY_TOML.read_text())
-    destination = fly["mounts"]["destination"]
-    assert fly["env"]["HISTORY_DB_PATH"].startswith(destination + "/")
+    assert "mounts" not in fly
+
+
+def test_fly_toml_pointe_la_base_la_ou_l_image_la_copie():
+    """The env path and the Dockerfile's COPY have to agree, or the site is empty.
+
+    This is the successor to the mount-point check: the same failure, one layer
+    down. A mismatch is not a build error — the image is fine, the file is
+    simply somewhere else — so the first thing that says so is every page of the
+    live site answering 503.
+    """
+    fly = tomllib.loads(FLY_TOML.read_text())
+    attendu = fly["env"]["HISTORY_DB_PATH"]
+
+    directives = _directives(DOCKERFILE.read_text())
+    workdir = re.search(r"^WORKDIR (\S+)", directives, re.MULTILINE)
+    copie = re.search(r"^COPY deploy/history\.db (\S+)", directives, re.MULTILINE)
+    # Checked rather than dereferenced: reworded away, an unguarded `.group()`
+    # fails with AttributeError on a NoneType, which says nothing about what
+    # this test is for.
+    assert workdir is not None, "le Dockerfile ne déclare pas de WORKDIR"
+    assert copie is not None, "le Dockerfile ne copie pas deploy/history.db"
+
+    # posixpath and not str.replace: `mirror/history.db` and `./mirror/history.db`
+    # are the same destination to Docker, and a bare prefix swap only recognises
+    # the second.
+    resolu = posixpath.normpath(posixpath.join(workdir.group(1), copie.group(1)))
+    assert resolu == attendu
+
+
+def test_fly_toml_s_eteint_tout_seul():
+    """Scale to zero — the whole reason this configuration was rewritten.
+
+    Nothing breaks if these three drift back: the site works, and the only
+    symptom is a machine billed around the clock to serve a page read a few
+    times a day. That is exactly the kind of regression a test has to hold,
+    because no one notices it until the invoice.
+    """
+    service = tomllib.loads(FLY_TOML.read_text())["http_service"]
+    assert service["min_machines_running"] == 0
+    assert service["auto_stop_machines"] in {"stop", "suspend"}
+    assert service["auto_start_machines"] is True
 
 
 def test_fly_toml_verifie_la_sante_sur_une_route_ouverte():
@@ -303,17 +372,52 @@ def test_le_conteneur_n_embarque_ni_etat_ni_secret():
     """`COPY . .` would ship state/history.db and .env into a public image."""
     # Directives only. The file explains *why* it is not `COPY . .`, and a
     # substring search over the prose reads that explanation as the mistake.
-    directives = [
-        line for line in DOCKERFILE.read_text().splitlines()
-        if line.strip() and not line.lstrip().startswith("#")
-    ]
-    text = "\n".join(directives)
+    text = _directives(DOCKERFILE.read_text())
     assert "COPY . ." not in text
     copied = set(re.findall(r"^COPY (\S+)", text, re.MULTILINE))
-    assert copied == {"requirements.txt", "config.py", "scraper/", "web/", "data/"}
+    assert copied == {
+        "requirements.txt",
+        "config.py",
+        "scraper/",
+        "web/",
+        "data/",
+        # The staged mirror. It is a copy of state/history.db, which the rest of
+        # this test exists to keep out of the image — the difference is that
+        # this one is made with the online-backup API, holds no secret, and is
+        # the whole point of the deployment.
+        "deploy/history.db",
+    }
 
 
 def test_dockerignore_exclut_l_etat_et_les_secrets():
     ignored = (PROJECT / ".dockerignore").read_text().splitlines()
     for entree in (".env", "state/", "logs/", "watchlist.json"):
         assert entree in ignored, entree
+
+
+def test_le_miroir_stage_est_ignore_par_git_et_pas_par_docker():
+    """``deploy/`` has to be in exactly one of the two ignore files.
+
+    In ``.gitignore``, because it is a full copy of the curated database — 7 MB
+    of runtime state, committed by accident the first time someone runs ``git
+    add -A`` after a deploy. Out of ``.dockerignore``, because the build context
+    is the only route it has into the image; excluding it there fails every
+    deploy at ``COPY deploy/history.db``. The two files disagreeing on this one
+    path is the single way this deployment stops working.
+    """
+    gitignore = (PROJECT / ".gitignore").read_text().splitlines()
+    dockerignore = (PROJECT / ".dockerignore").read_text().splitlines()
+
+    assert "deploy/" in gitignore
+    assert not any(
+        ligne.strip() == "deploy/" or ligne.strip() == "deploy"
+        for ligne in dockerignore
+        if not ligne.lstrip().startswith("#")
+    )
+
+
+def test_le_script_de_deploiement_est_executable():
+    """cron runs it directly, so a lost +x is a nightly "permission denied"."""
+    assert DEPLOY_SCRIPT.exists()
+    assert DEPLOY_SCRIPT.stat().st_mode & 0o111
+

@@ -3,8 +3,8 @@
 The scraper fleet alerts; this reads back. One FastAPI app over `state/history.db`,
 **read-only**, meant to be opened from a phone while deciding whether 209 € is a
 good price for a display. It runs in two places: on the box beside cron, over the
-live database, with the review screens; and on fly.io, over an hourly mirror of
-it, without them — see *Deploying the site* below.
+live database, with the review screens; and on fly.io, over a mirror of it that
+is rebuilt once a day, without them — see *Deploying the site* below.
 
 ```bash
 .venv/bin/python -m web                 # 0.0.0.0:8321
@@ -825,25 +825,37 @@ preference: moving the scrapers would move their IP reputation to a datacentre
 address, and this project has been IP-blocked twice for less — `philibert`
 behind Akamai, and all 22 Shopify stores for *days*
 (`docs/parallelism-and-throttling.md`). So the box goes on writing
-`state/history.db` every five minutes and fly.io serves a **mirror** of that
-file from a volume, refreshed hourly.
+`state/history.db` every five minutes, and fly.io serves a **mirror** of that
+file that is **baked into the image** and rebuilt once a day.
 
 Everything that follows is committed: `Dockerfile`, `.dockerignore`, `fly.toml`,
-`scripts/sync-history-to-fly.sh`. `tests/test_web_deploy.py` asserts the parts of
-it whose failure is silent.
+`scripts/deploy-to-fly.sh`. `tests/test_web_deploy.py` asserts the parts of it
+whose failure is silent.
 
 ### First deploy
 
 ```bash
 flyctl launch --no-deploy --copy-config          # reads the committed fly.toml
-flyctl volumes create prixtcg_data --size 1 --region cdg
 flyctl secrets set \
   WEB_DISCORD_CLIENT_ID=… \
   WEB_DISCORD_CLIENT_SECRET=… \
   WEB_SESSION_SECRET="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
-flyctl deploy
-scripts/sync-history-to-fly.sh                   # first fill of the mirror
+
+# Only if an earlier version of this file was followed: it said to create a
+# `prixtcg_data` volume, and there is no volume any more. Do this BEFORE the
+# first deploy — flyctl can refuse to update a machine that still has one
+# attached, and a detached volume goes on billing per provisioned GB with
+# nothing pointing at it.
+flyctl volumes list
+flyctl volumes destroy <id>
+
+scripts/deploy-to-fly.sh                         # stages the mirror, then deploys
 ```
+
+No volume, and **no bare `flyctl deploy`**: the mirror is a build input, so the
+script that stages it is the only supported way to release. Running `flyctl
+deploy` by hand fails at `COPY deploy/history.db` — deliberately, because the
+alternative is a release that builds cleanly and serves a page of 503s.
 
 Then register `https://<app>.fly.dev/connexion/discord` in the Discord
 application's **OAuth2 → Redirects** list, and put the same origin in
@@ -858,84 +870,143 @@ check them:
 |---|---|
 | `WEB_REQUIRE_AUTH = "1"` | A deploy that lost its secrets **fails to start** instead of serving the whole price history to anyone who finds the URL. |
 | `WEB_ADMIN_ENABLED = "0"` | The review screens are not mounted here — see below. |
-| `HISTORY_DB_PATH = "/data/history.db"` | The mirror, on the volume. Read by `web/` only, and set **here and never in the box's `.env`**: on the box it would have the site read one database while cron wrote another, and `--backup` would copy the one the site is not reading. |
+| `HISTORY_DB_PATH = "/app/mirror/history.db"` | Where the Dockerfile copies the mirror. Read by `web/` only, and set **here and never in the box's `.env`**: on the box it would have the site read one database while cron wrote another, and `--backup` would copy the one the site is not reading. |
 | `WEB_BASE_URL` | The public origin: builds the OAuth redirect URI, and being `https` is what marks the session cookie `Secure`. |
+
+### Keeping the bill at nothing
+
+One machine, `shared-cpu-1x`, **256 MB**, no volume, and
+`auto_stop_machines = "suspend"` with `min_machines_running = 0`. That is the
+whole deployment. fly.io bills CPU and RAM for a *running* machine, so a site
+read a few times a day should be asleep for essentially all of the month, and
+the first request after an idle spell pays a resume (a few hundred ms from a
+suspend, ~1–3 s if fly.io falls back to a full stop) instead of a monthly line
+item.
+
+**Scaling to zero is what the image-baked mirror bought.** The first version of
+this deployment pushed the database onto a volume over SFTP, which needs a
+*running* machine — so the machine could never be allowed to sleep, and the
+volume was billed per provisioned GB whether or not anything was attached. A
+7 MB read-only file that is replaced wholesale has no business being state:
+putting it in the image makes the machine stateless, and a stateless machine can
+suspend.
+
+Two things to check after the first live day, because both fail by costing money
+rather than by breaking:
+
+- **`flyctl machine list` should show the machine stopped** between visits. If it
+  never stops, suspect the `[[http_service.checks]]` block first — platform health
+  checks are not proxy traffic and should not keep it awake, but that is the one
+  thing here that polls.
+- **`flyctl logs` should show no OOM kill.** 256 MB is the deliberate choice over
+  512: the heaviest page (`/boutiques`) is ~66 ms of SQL over a 7 MB database, and
+  nothing in the process grows with the catalogue. An OOM would say otherwise, and
+  the fix is one line in `fly.toml`.
+
+Deleting `[mounts]` from `fly.toml` stops a machine *using* a volume but does
+not delete it, which is why destroying `prixtcg_data` is a step in *First deploy*
+above and not an afterthought: an orphaned volume bills per provisioned GB for
+ever, with nothing pointing at it and no page anywhere saying so.
 
 ### The mirror, and why `/admin` is off there
 
 `state/history.db` on the box holds the **only** copy of the human curation — the
 four `*_override` columns, `canonical_locked`, the `merged_into` tombstones,
-`dismissed_lines` — and the site on fly.io reads a copy that is overwritten every
-hour. A correction written there would be destroyed by the next sync, *silently*.
+`dismissed_lines` — and the site on fly.io reads a copy replaced on every deploy.
+A correction written there would be destroyed by the next one, *silently*.
 So `WEB_ADMIN_ENABLED=0` and `web/app.py` does not mount the router at all: the
 screens answer **404**, not 403, because on that host they genuinely do not
 exist, and the nav does not offer links to them. **Curate on the box, read
 anywhere.**
 
-The sync is `scripts/sync-history-to-fly.sh`, from cron on the box:
+The refresh is `scripts/deploy-to-fly.sh`, from cron on the box:
 
 ```cron
 PATH=/home/alex/.fly/bin:/usr/local/bin:/usr/bin:/bin
 HOME=/home/alex
-17 * * * * cd <project> && flock -n state/.flysync.lock scripts/sync-history-to-fly.sh >>logs/flysync.log 2>&1
+0 4 * * * cd <project> && scripts/deploy-to-fly.sh >>logs/flydeploy.log 2>&1
 ```
+
+**No `flock` on this line**, unlike the fleet's — the script takes
+`state/.flydeploy.lock` itself, because the staged mirror is at a fixed path and
+a *hand-run* overlapping the nightly one would otherwise delete the file out from
+under an in-flight build. Wrapping it in a second `flock` on that same file would
+deadlock it against itself: flock(2) treats two open descriptions of one file
+independently even within a single process, so the lock cron already held would
+deny the script's own and every night would end at "un déploiement est déjà en
+cours".
 
 **Those two lines above the schedule are load-bearing.** cron runs with
 `PATH=/usr/bin:/bin` and no `HOME`; `flyctl` lives in `~/.fly/bin` and reads
-`~/.fly/config.yml` for its credentials, so without them every hourly run dies at
-"command not found", `set -e` aborts before the swap, and **the mirror silently
+`~/.fly/config.yml` for its credentials, so without them every run dies at
+"command not found", `set -e` aborts before the deploy, and **the mirror silently
 freezes** at whatever the last good run left — for ever, since nothing here
 reports to `scraper/alarm.py`. The script defends itself as well (it looks in
 `~/.fly/bin` when `flyctl` is not on `PATH`, and names what is missing rather
 than letting the shell do it), but the cron environment is the thing to get
-right. After the first live run, check `logs/flysync.log` says *"miroir à
+right. After the first live run, check `logs/flydeploy.log` says *"miroir à
 jour"* — that log is the only thing that will ever tell you.
 
-Five things in it are decisions rather than plumbing:
+04:00 is seventeen minutes *before* the nightly `--backup` (04:17), which is
+deliberate: the script makes its own fresh copy, so reusing the nightly one would
+have meant shipping a database written the previous morning, and coupling the
+mirror to a cron line that has nothing to do with it.
+
+Four things in the script are decisions rather than plumbing:
 
 - **The copy comes from `scraper.history --backup`, never `cp`.** The database is
   in WAL mode, so a plain copy of `history.db` captures a *torn* database missing
   everything since the last checkpoint — silently. `--backup` uses SQLite's
-  online-backup API and verifies the result with `PRAGMA integrity_check`. It is
-  a **fresh** copy into a temp directory, not the nightly backup in
-  `<project>/backups`: an hourly mirror built from a file written at 04:17 would
-  be up to a day stale, which is the one thing a mirror may not be.
-- **The transferred size is checked before the swap.** `--backup` verifies the
-  *local* copy and that guarantee stops at the network: a short transfer that
-  still exits 0 would install a truncated database, and the site would serve its
-  503 page for an hour with nothing to say why. Byte length is the proportionate
-  check — SSH authenticates every packet, so truncation is the failure that gets
-  through, not silent corruption.
-- **It uploads to `history.db.new` and swaps on the machine.** SFTP writes into
-  the destination directly, so uploading onto the live path would have the site
-  reading a half-transferred file for the length of the transfer.
-- **The swap deletes the `-wal` and `-shm` sidecars.** The site's read-only
-  connections create a `-shm` wal-index; a stale one beside a *new* main file is
-  how SQLite is made to read a database that no longer exists. The site opens a
-  fresh connection per request, so there is no handle to invalidate — a request
-  landing inside the swap window gets the app's own 503 page and the next one is
-  fine.
-- **A failed upload leaves the old mirror alone.** A stale mirror shows yesterday's
-  prices; a truncated one shows a page of 503s.
+  online-backup API and verifies the result with `PRAGMA integrity_check`.
+- **The staged copy is deleted on the way out**, success or failure. It exists only
+  for the length of the build-context upload; leaving it would mean a later
+  hand-run `flyctl deploy` quietly shipped a stale database instead of failing.
+- **`--remote-only`, explicitly.** There is no Docker daemon on the box, so
+  fly.io's remote builder is the only way this can build. Naming it makes the
+  failure a flag error rather than a confusing local build attempt.
+- **A failure leaves the previous release serving.** fly.io only routes to a new
+  machine once its health check passes, so a broken build or an image that will
+  not start is a site showing yesterday's prices — never a site showing nothing.
 
-`auto_stop_machines` is **off** with `min_machines_running = 1`. Suspending would
-be cheaper, but the sync talks SFTP to a *running* machine — a suspended one makes
-it fail rather than wake up, and a site whose data quietly stops being refreshed
-is worse than a machine costing a few cents a month.
+### What a daily mirror means for the numbers
+
+The prices themselves barely notice: recording is change-only, so for almost
+every product "the price now" and "the price this morning" are the same row. Two
+things *are* shifted by up to 24 hours on fly.io, and neither is wrong so much as
+early:
+
+- **The "périmée" badge.** Staleness keys on `products.last_seen_at` against a
+  48 h window, and every row in the mirror is between 0 and 24 h older than
+  reality — so on fly.io the badge effectively means "last seen 24–48 h ago".
+- **`/boutiques` coverage.** The scorecard only counts listings served inside that
+  same window (`insights.COMPARABLE_WINDOW`), so a shop whose listings are
+  genuinely near the edge contributes fewer comparisons there than on the box.
+
+The box's own site is unaffected — it reads the live file. If either of these
+ever matters more than the machine-hours, the lever is the cron schedule, not the
+code: the script is safe to run as often as you like.
 
 ### What the image contains
 
-Only `config.py`, `scraper/`, `web/` and `data/` — an explicit `COPY` list, never
-`COPY . .`, with `.dockerignore` saying the same thing from the other side.
-`state/` (the real database), `.env`, `watchlist.json`, `logs/`, `fixtures/` and
-the tests are not in a public image. The `scraper` package *is*, because the site
-imports it (`history.effective`, `resolve_canonical`, and the two registries) —
-but nothing in the image ever runs a scrape.
+Only `config.py`, `scraper/`, `web/`, `data/` and the staged mirror — an explicit
+`COPY` list, never `COPY . .`, with `.dockerignore` saying the same thing from the
+other side. `state/` (the real database), `.env`, `watchlist.json`, `logs/`,
+`fixtures/` and the tests are not in a public image. The `scraper` package *is*,
+because the site imports it (`history.effective`, `resolve_canonical`, and the two
+registries) — but nothing in the image ever runs a scrape.
 
-Two properties the volume must have, both already load-bearing on the box: the
-**directory** has to be writable even though the file is only read (a read-only
-WAL connection still maps the `-shm` wal-index — the same trap as
-`ProtectSystem=strict` above), and nothing may hold state in the process.
+`deploy/` is the one path that must be in `.gitignore` and **not** in
+`.dockerignore`: it is 7 MB of runtime state that would be committed by the first
+`git add -A` after a deploy, and the build context is the only route it has into
+the image. `tests/test_web_deploy.py` holds both halves of that.
+
+**The mirror needs no writable directory, unlike the live database.** That trap
+is real on the box — a read-only connection to a WAL database still maps the
+`-shm` wal-index, which is what `ProtectSystem=strict` breaks above — but it does
+not reach here: `--backup` leaves its copy in `journal_mode=DELETE`, and `web/db.py`
+opens it `mode=ro`, so no sidecar is ever created beside it. Anyone hardening this
+image later (read-only rootfs, non-root `USER`) can rely on that. The one property
+that *does* carry over is that nothing may hold state in the process.
 
 **The registries ride in the image, and that is now consistent.** `data/sets.json`
 and `data/products.json` are git-tracked and live in `/app`, which is replaced on
