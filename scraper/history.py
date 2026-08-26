@@ -67,10 +67,11 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import sqlite3
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import NamedTuple
 
@@ -1710,8 +1711,177 @@ def _lines_registry(override, config):
     return product_lines.load_registry(path) if path else None
 
 
+# --- keeping a copy ----------------------------------------------------------
+
+#: How long a dated backup is kept. Chosen against what this database holds that
+#: is *irreplaceable* — the ``*_override`` columns, ``canonical_locked``, the
+#: ``merged_into`` tombstones and the dismissed lines, all of them curated by
+#: hand and recorded nowhere else (``state/`` is gitignored). Everything else
+#: regenerates from the next scrape, so the window only has to outlast the gap
+#: between a mistake and someone noticing it.
+BACKUP_KEEP_DAYS = 30
+
+#: ``history-YYYY-MM-DD.db``. The date is in the *name* rather than left to the
+#: file's mtime so that pruning reads what a backup **is** instead of when it was
+#: last touched — a restore that copies a file around must not make it look young.
+_BACKUP_RE = re.compile(r"^history-(\d{4}-\d{2}-\d{2})\.db$")
+
+
+class BackupResult(NamedTuple):
+    """What :func:`backup` did: where it wrote, how big, and what it removed."""
+
+    path: Path
+    size: int
+    pruned: tuple[Path, ...]
+
+
+def backup(
+    db: Path,
+    dest_dir: Path,
+    *,
+    keep_days: int = BACKUP_KEEP_DAYS,
+    today: str | None = None,
+) -> BackupResult:
+    """Write a consistent copy of *db* into *dest_dir* and prune old ones.
+
+    Three things here are the whole point, and each is a way the obvious version
+    is wrong:
+
+    * **SQLite's own online-backup API, never a file copy.** The database runs in
+      WAL mode, so the committed state is spread across ``history.db`` and its
+      ``-wal`` sidecar; a plain ``cp`` of the first captures a *torn* database
+      missing everything since the last checkpoint, and does it silently. The
+      backup API takes the same read lock a query does, so it is safe to run
+      against the live file while cron is writing to it every five minutes.
+    * **The source is opened read-only.** A backup that can write to the thing it
+      is backing up is a way to lose data, not a way to keep it. This is the same
+      ``mode=ro`` URI :mod:`web.db` uses, and it works for the same reason: a
+      read-only connection still writes the ``-shm`` wal-index, which is why
+      ``state/`` has to stay writable and is not a contradiction.
+    * **The copy is written under a temporary name and renamed into place only
+      after it verifies.** A crash midway through otherwise leaves a truncated
+      file sitting at today's name, which is worse than no backup at all: it
+      looks like one. ``PRAGMA integrity_check`` on the finished copy is what
+      turns "we wrote some bytes" into "we wrote a database that opens".
+
+    Re-running on the same day overwrites that day's file rather than adding to
+    it, so this is safe to run by hand, from cron, or twice in a row.
+    """
+    # Local date, not UTC. Everything *inside* the database is UTC and stays
+    # that way, but this names a file for the operator's day, and cron runs on
+    # the box's clock (Europe/Paris) — the same reasoning as SITE_ACTIVE_HOURS.
+    # Under UTC a backup taken at 00:30 local carries yesterday's name and
+    # overwrites yesterday's copy, quietly costing a day of retention.
+    day = today or datetime.now().date().isoformat()
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    final = dest_dir / f"history-{day}.db"
+    # The temp name carries the pid, so two invocations on the same day cannot
+    # unlink each other's half-written copy out from under an open descriptor —
+    # which a date-only name did, killing the *first* run with a bewildering
+    # FileNotFoundError at the rename even though nothing was actually wrong.
+    tmp = dest_dir / f".history-{day}.{os.getpid()}.db.tmp"
+    _sweep_stale_temps(dest_dir)
+
+    try:
+        # as_uri() percent-encodes, for the reason web.db spells out: a bare "?"
+        # or "#" in the path would otherwise start the URI's query or fragment,
+        # and SQLite would happily *create* the truncated name instead. That
+        # failure is silent all the way through — the wrong file opens, the copy
+        # verifies, and a backup is reported for a database it does not contain.
+        source = sqlite3.connect(f"{Path(db).resolve().as_uri()}?mode=ro", uri=True)
+        try:
+            target = sqlite3.connect(str(tmp))
+            try:
+                source.backup(target)
+                # The copy inherits WAL mode from the source, which makes it a
+                # *three*-file database: anything that later opens it — a
+                # verification, a look at last month's prices — leaves `-shm`
+                # and `-wal` beside it, and the pruner deliberately only
+                # recognises `history-*.db`, so those sidecars would outlive the
+                # backup they belong to. A backup wants to be one portable file.
+                target.execute("PRAGMA journal_mode=DELETE")
+                problem = target.execute("PRAGMA integrity_check").fetchone()[0]
+            finally:
+                target.close()
+        finally:
+            source.close()
+        if problem != "ok":
+            raise sqlite3.DatabaseError(
+                f"backup of {db} failed integrity_check: {problem}"
+            )
+    except BaseException:
+        # Anything at all — a corrupt source, a full disk, a Ctrl-C — takes the
+        # half-written copy with it. Leaving it costs the next run nothing (it
+        # clears a stale temp first) but it would accumulate one file per
+        # failure in a directory whose whole job is to be trustworthy.
+        tmp.unlink(missing_ok=True)
+        raise
+
+    tmp.replace(final)
+    # Deliberately after the rename *and* outside the failure path above: from
+    # here on the backup exists and has verified, so nothing retention does may
+    # turn that into a traceback. A root-owned leftover from a restore, or a
+    # read-only mount, would otherwise have cron report a successful backup as
+    # a failure and an operator go looking for a copy sitting right there.
+    return BackupResult(final, final.stat().st_size, _prune_backups(dest_dir, keep_days, day))
+
+
+def _sweep_stale_temps(dest_dir: Path, *, older_than_hours: int = 6) -> None:
+    """Remove half-written copies no live invocation can still own.
+
+    ``backup`` unlinks its own temp on any exception, so the only way one
+    survives is a kill the process never sees (SIGKILL, power loss) — and those
+    would otherwise accumulate one multi-MB file per crash in the directory
+    whose whole job is to be trustworthy. The age floor is what keeps this from
+    being the very bug the pid suffix fixes: a concurrent backup's temp is
+    seconds old (7 MiB copies take well under a second), never hours.
+    """
+    cutoff = time.time() - older_than_hours * 3600
+    for path in dest_dir.glob(".history-*.db.tmp"):
+        try:
+            if path.stat().st_mtime < cutoff:
+                path.unlink()
+        except OSError:
+            continue
+
+
+def _prune_backups(dest_dir: Path, keep_days: int, today: str) -> tuple[Path, ...]:
+    """Delete dated backups older than *keep_days*, oldest first.
+
+    Two refusals, both in the safe direction. A file whose name this does not
+    recognise is **never** deleted — the directory belongs to the owner, and a
+    pruner that removes what it cannot parse is a pruner that eventually removes
+    something that mattered. And today's copy is never a candidate, whatever
+    ``keep_days`` says: that is the only thing standing between a misconfigured
+    negative value and a directory emptied the moment after a successful
+    backup, which is why it is a separate condition rather than trusting the
+    arithmetic to keep today on the right side of the cutoff.
+
+    ``keep_days = 0`` therefore means *keep only today's copy*, which is what
+    the flag reads like. It used to short-circuit into "retain everything for
+    ever" — the exact opposite — and unbounded growth of multi-MB files is not
+    something anyone notices until the disk fills.
+    """
+    cutoff = (
+        datetime.fromisoformat(today).replace(tzinfo=timezone.utc)
+        - timedelta(days=keep_days)
+    ).date().isoformat()
+    pruned = []
+    for path in sorted(dest_dir.glob("history-*.db")):
+        match = _BACKUP_RE.match(path.name)
+        if not match or match.group(1) >= cutoff or match.group(1) == today:
+            continue
+        try:
+            path.unlink()
+        except OSError as exc:
+            logger.warning("could not prune old backup %s: %s", path, exc)
+            continue
+        pruned.append(path)
+    return tuple(pruned)
+
+
 def main(argv=None) -> int:
-    """``python -m scraper.history [--backfill|--reclassify|--remap]``."""
+    """``python -m scraper.history [--backfill|--reclassify|--remap|--backup]``."""
     import argparse
 
     import config
@@ -1731,6 +1901,22 @@ def main(argv=None) -> int:
         "--remap",
         action="store_true",
         help="regroup every unlocked product under its canonical product",
+    )
+    parser.add_argument(
+        "--backup",
+        action="store_true",
+        help="write a dated copy into --backup-dir and prune old ones",
+    )
+    parser.add_argument(
+        "--backup-dir",
+        default=None,
+        help="where backups live (default: <project>/backups)",
+    )
+    parser.add_argument(
+        "--keep-days",
+        type=int,
+        default=BACKUP_KEEP_DAYS,
+        help=f"prune backups older than this many days (default: {BACKUP_KEEP_DAYS})",
     )
     parser.add_argument(
         "--state-dir",
@@ -1759,6 +1945,28 @@ def main(argv=None) -> int:
     # unclassified and ungrouped, and --reclassify --remap is what finishes
     # them. Returning early from any one step is what made --backfill --remap
     # regroup an empty database and exit.
+    if args.backup:
+        # First in the pipeline, and it falls through like every other step. A
+        # backup is what you want *before* --reclassify or --remap rewrites 11k
+        # rows, and this is where that ordering is expressed — the steps run in
+        # the order written here, not the order typed, so there is nothing for a
+        # flag order to make ambiguous. It returned early once, which made the
+        # one combination the docs recommend, --backup --reclassify --remap,
+        # copy the database and then silently do nothing else, exit status 0.
+        dest = (
+            Path(args.backup_dir)
+            if args.backup_dir
+            else Path(__file__).resolve().parent.parent / "backups"
+        )
+        result = backup(path, dest, keep_days=args.keep_days)
+        pruned = (
+            f", pruned {len(result.pruned)}" if result.pruned else ""
+        )
+        print(
+            f"Backed up {path} -> {result.path} "
+            f"({result.size / 1_048_576:.1f} MiB{pruned})"
+        )
+
     if args.backfill:
         rates = fx.get_rates(
             fx.cache_path(state_dir),
@@ -1830,7 +2038,7 @@ def main(argv=None) -> int:
             f"{groups} canonical product(s), {spread} of them at >1 shop"
         )
 
-    if args.backfill or args.reclassify or args.remap:
+    if args.backup or args.backfill or args.reclassify or args.remap:
         return 0
 
     with connect(path) as conn:

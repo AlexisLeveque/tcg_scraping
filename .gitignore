@@ -17,3 +17,8 @@ watchlist.json
 
 # Legacy monolith runtime/dedup state (local only)
 presales_state.json
+
+# Dated copies of state/history.db, written by `python -m scraper.history
+# --backup`. Every one of them contains the whole curated database, so they are
+# runtime data like state/ is — and much larger.
+backups/

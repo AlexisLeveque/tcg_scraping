@@ -496,8 +496,24 @@ trusting a number off this table — none of it is the grouping key being wrong:
 
 The fleet alerts; `web/` is where the record is *read*. FastAPI + Jinja2 + HTMX over
 `state/history.db`, on the box at **:8321** (`python -m web`), for a phone on the LAN.
-Routes, filters, the systemd **user** unit, vendored assets, measured timings and the
-backup cron: **`docs/web.md`**. Only what constrains a change is here.
+Routes, filters, the systemd **user** unit, vendored assets, measured timings, the
+backup command and the redeploy watcher: **`docs/web.md`**. Only what constrains a
+change is here.
+
+- **It is a long-lived process serving templates read from disk, so a merge that
+  touches both leaves it serving new templates against old code.** That is not a
+  degradation but a hard failure — `/admin/verifier` answered 500 to every request for
+  a day (`UndefinedError: 'line_options' is undefined`) and `/admin/lignes` 404'd from
+  the moment it shipped. A `prix-tcg-reload.path` unit watches
+  `.git/refs/heads/main` and restarts the service, so the standard loop needs no deploy
+  step and cannot forget one. **Nothing in the repo enforces this** — it is box config,
+  documented in `docs/web.md`; if the site ever looks a version behind, check that unit
+  before debugging the code.
+- **`state/history.db` holds the only copy of the human curation** — the four
+  `*_override` columns, `canonical_locked`, the `merged_into` tombstones,
+  `dismissed_lines` — and `state/` is gitignored, so nothing else on the box or in git
+  has it. `python -m scraper.history --backup` is the copy (SQLite's backup API, never
+  `cp`: WAL means a plain copy can be torn); a nightly cron line is in `docs/web.md`.
 
 - **The pages cannot write, and every way they can fail is a 503.** Connections are
   `file:…?mode=ro` (`web/db.py`), so a stray `UPDATE` raises instead of touching a
@@ -688,6 +704,7 @@ Always use the project venv — **never install system-wide** (user preference).
 .venv/bin/python run.py --site ultrajeux --dry-run   # dev loop; NO state, NO Discord
 .venv/bin/python -m pytest -q                        # tests
 .venv/bin/python -m web                              # the price website on :8321
+.venv/bin/python -m scraper.history --backup         # dated copy of history.db, 30d retention
 ```
 
 `run.py --help` lists the rest (`--list`, `--no-notify`).
