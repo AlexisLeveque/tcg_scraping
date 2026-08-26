@@ -4,7 +4,18 @@
    numbers and the same seeding form — a "create" button that behaved differently
    depending on which screen it was clicked from would be a second copy of the
    rules. #}
-<article class="candidat-ligne" id="cand-{{ c.token }}">
+{# id from `handle`, not `token`: a token is `game~alias` and an alias always
+   carries spaces, which HTML5 forbids in an id and which as a CSS selector
+   matches nothing — silently, which is how the swap shipped inert. #}
+<article class="candidat-ligne" id="{{ c.handle }}">
+  {# A refused write comes back *here*, on the card, rather than as a banner at
+     the top of a page the reader has been scrolled away from.
+
+     Its own name, not the page's `erreur`: an {% include %} inherits the
+     surrounding context, so on the no-JS path — where the 303 puts the message
+     in `?erreur=` and the board renders it at the top — every one of the 25
+     cards printed the same sentence again. #}
+  {% if erreur_carte %}<p class="bandeau bandeau-non">{{ erreur_carte }}</p>{% endif %}
   <header>
     <h3>{{ c.alias }}</h3>
     <p class="chiffres">
@@ -53,8 +64,15 @@
   {% if configure %}
     <details class="seed">
       <summary>Créer la ligne</summary>
-      <form method="post" action="/admin/lignes/creer" class="formulaire">
+      {# Swaps the card, never the page: the board is a long list worked down
+         from the top, and a 303 back to it returned the reader to the top
+         having recomputed every candidate. Keeps method/action so a browser
+         with JavaScript off still posts and still gets its redirect. #}
+      <form method="post" action="/admin/lignes/creer" class="formulaire"
+            hx-post="/admin/lignes/creer"
+            hx-target="#{{ c.handle }}" hx-swap="outerHTML">
         <input type="hidden" name="game" value="{{ c.game }}">
+        <input type="hidden" name="token" value="{{ c.token }}">
         <label>Identifiant
           <input name="line_id" value="{{ suggest_id(c.game, c.alias) }}" required>
           <span class="sous">Il entre dans chaque clé produit et n'en sort plus.
@@ -121,7 +139,9 @@
     </details>
   {% endif %}
 
-  <form method="post" action="/admin/lignes/ignorer" class="inline">
+  <form method="post" action="/admin/lignes/ignorer" class="inline"
+        hx-post="/admin/lignes/ignorer"
+        hx-target="#{{ c.handle }}" hx-swap="outerHTML">
     <input type="hidden" name="token" value="{{ c.token }}">
     <button type="submit" class="lien">Ignorer ce candidat</button>
   </form>

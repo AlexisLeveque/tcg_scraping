@@ -58,6 +58,7 @@ rules that goes stale the next time someone edits either registry.
 from __future__ import annotations
 
 import collections
+import hashlib
 import re
 from typing import NamedTuple
 
@@ -263,11 +264,41 @@ class Candidate(NamedTuple):
         """
         return f"{self.game}{TOKEN_SEP}{self.alias}"
 
+    @property
+    def handle(self) -> str:
+        """The same candidate as a **CSS-selector-safe** id. See :func:`make_handle`."""
+        return make_handle(self.token)
+
 
 def make_token(game: str, alias: str) -> str:
     """The same handle, for a caller that has no :class:`Candidate` — the
     dismissed list, which is two columns out of the database."""
     return f"{str(game).strip().lower()}{TOKEN_SEP}{str(alias).strip()}"
+
+
+def make_handle(token: str) -> str:
+    """A DOM id for one candidate, safe to put in a CSS selector.
+
+    :attr:`Candidate.token` cannot be one. It is ``game~alias``, and an alias is
+    always at least two words — so the id reads ``cand-one_piece~tin pack set``,
+    which HTML5 forbids outright (an ``id`` may not contain ASCII whitespace)
+    and which, as a selector, silently parses as *four* combined selectors and
+    matches nothing at all. It does not raise; it simply never finds the card.
+    That is exactly how it shipped broken: htmx resolved the target to nothing,
+    fired ``htmx:targetError`` and issued no request, so both buttons on every
+    card did nothing in any browser with JavaScript on — while the test suite,
+    which only asserted the id *string* appeared in the HTML, stayed green.
+
+    A digest rather than a slug because the safety has to be structural: the
+    obvious "replace spaces with dashes" collides across the ``~``
+    (``game="one"`` + ``alias="piece tin pack set"`` and ``game="one_piece"`` +
+    ``alias="tin pack set"`` slugify identically), and a scheme that is only
+    correct because of which games happen to exist today is one new game away
+    from two cards sharing an id. Short, since it only has to be unique within
+    one page.
+    """
+    digest = hashlib.blake2s(str(token).encode("utf-8"), digest_size=6)
+    return f"cand-{digest.hexdigest()}"
 
 
 def parse_token(token: str) -> tuple[str, str]:
@@ -418,16 +449,56 @@ def population_size(conn, game: str = "") -> int:
     return int(conn.execute(f"SELECT COUNT(*) FROM ({body})", params).fetchone()[0])
 
 
+def named_by_registry(index, row) -> bool:
+    """True when ``data/products.json`` already recognises this listing's title.
+
+    The population query cannot know this. It reads ``product_key`` **out of the
+    database**, and that column is only re-derived on a title change or a stale
+    ``CLASSIFIER_VERSION`` — neither of which adding a line to the registry
+    causes. So between seeding a line and reclassifying, every listing it names
+    still has a NULL key and the phrase a curator *just wrote down* heads the
+    board again on the next render, asking to be added a second time.
+
+    The test is the matcher's **own** compiled aliases rather than a second
+    reading of the file, for the reason every other check on these screens is:
+    a board that decided "already known" by its own rules would drift from the
+    thing it is reporting a gap in.
+
+    Deliberately not :func:`scraper.products.identify`, which answers a stricter
+    question — it returns ``None`` when a required volume is missing, so a line
+    declared with ``ordinal: required`` would read as unclaimed and come
+    straight back. What is being asked here is "has the registry been taught
+    this wording", not "can a key be built from this title".
+    """
+    if index is None:
+        return False
+    game = product_lines._game_key(row["game"])
+    if game is None:
+        return False
+    text_norm = normalize(str(row["name"] or ""))
+    return any(
+        pattern.search(text_norm)
+        for _line, pattern in index.aliases.get(game, ())
+    )
+
+
 def candidates(conn, *, min_shops: int = MIN_SHOPS, dismissed=(), game: str = "",
-               examples: int = 3) -> list[Candidate]:
+               examples: int = 3, known=None) -> list[Candidate]:
     """Every phrase reaching ``min_shops``, most shops first.
 
     ``dismissed`` is the set of ``(game, alias)`` a human has already ruled out
     — see :func:`scraper.history.dismissed_lines`. Filtered here rather than in
     SQL because a dismissal is about a *phrase*, and the phrases do not exist
     until this function has computed them.
+
+    ``known`` is the loaded :class:`~scraper.products.LineIndex`. A listing the
+    registry can already name is dropped **whole**, before it votes — not merely
+    barred from proposing that one phrase. A row about to be keyed by the next
+    reclassification is leaving this population, and letting it cast a vote for
+    some shorter wording on its way out inflates a different candidate with
+    listings that will not be there to support it.
     """
-    rows = population(conn, game)
+    rows = [row for row in population(conn, game) if not named_by_registry(known, row)]
 
     shops: dict[tuple[str, str], set] = collections.defaultdict(set)
     per_row: dict[int, list[str]] = {}
@@ -575,16 +646,23 @@ def candidates(conn, *, min_shops: int = MIN_SHOPS, dismissed=(), game: str = ""
 
 
 def find(conn, game: str, alias: str, *, min_shops: int = MIN_SHOPS,
-         examples: int = 200) -> Candidate | None:
+         examples: int = 200, known=None) -> Candidate | None:
     """One candidate by ``(game, alias)``, with its members — or ``None``.
 
     What the "voir les annonces" view and the seeding POST both read, so the
     listings a human approves are the listings the same rules selected. Recomputed
     rather than cached for the reason the module docstring gives; at ~150 ms that
     is a price worth paying to never show a stale member list.
+
+    ``known`` must be passed whatever the board was rendered with, or the two
+    disagree. It is not only that a seeded candidate would still be reachable
+    here: dropping listings changes which phrases clear :data:`MIN_SHOPS`, and
+    the vote/ban loop then redistributes the rest — so a *neighbouring*
+    candidate can win a different alias, and a lookup done over the unfiltered
+    population answers ``None`` for a card the board is displaying right now.
     """
     for candidate in candidates(
-        conn, min_shops=min_shops, game=game, examples=examples
+        conn, min_shops=min_shops, game=game, examples=examples, known=known
     ):
         if candidate.alias == alias:
             return candidate

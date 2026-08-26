@@ -20,10 +20,11 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
+from bs4 import BeautifulSoup
 from fastapi.testclient import TestClient
 
 from scraper import classify, history, products
-from web import discovery, products_editor
+from web import admin, discovery, products_editor
 from web.app import create_app
 
 NOW = datetime(2026, 8, 25, 12, 0, tzinfo=timezone.utc)
@@ -1172,3 +1173,303 @@ def test_the_warning_and_the_refusal_use_one_predicate():
     assert discovery.looks_like_set_code("booster sv5k wild force") is True
     assert discovery.looks_like_set_code("coffret academie de combat v3") is False
     assert discovery.looks_like_set_code("") is False
+
+
+# --- a seeded line stops being a question -------------------------------------
+
+
+@pytest.fixture(autouse=True)
+def _no_stray_job():
+    """No reclassification may outlive the test that started it.
+
+    Seeding a line now launches one, so this suite needs the guard
+    ``tests/test_insights.py`` has: ``admin.reclassement`` is a module global,
+    and a daemon thread left running here would go on writing into the
+    *previous* test's ``tmp_path`` database while the next one runs.
+    """
+    yield
+    assert admin.reclassement.join(30), "reclassement toujours en cours"
+
+
+def seed_tin(client, conn, **overrides):
+    tin = alias_of(discovery.candidates(conn), "tin pack set")
+    fields = {
+        "game": tin.game, "line_id": "OP-TIN-PACK-SET",
+        "display_name": "Tin Pack Set", "alias": tin.alias,
+        "aliases": "", "ordinal": "required", "bare_ordinal": "", "codes": "TS",
+        "token": tin.token,
+    }
+    fields.update(overrides)
+    return tin, client.post(
+        "/admin/lignes/creer", data=fields, follow_redirects=False
+    )
+
+
+def test_a_seeded_line_leaves_the_board_at_once(client, conn):
+    """The board answers "which line should I add next?" — not "again?".
+
+    The population query reads ``product_key`` **out of the database**, and that
+    column is only re-derived on a title change or a stale
+    ``CLASSIFIER_VERSION``. Seeding causes neither, so the phrase a curator had
+    just written into the registry headed the board again on the very next
+    render, asking to be added a second time.
+    """
+    _, response = seed_tin(client, conn)
+    assert response.status_code == 303
+
+    board = client.get("/admin/lignes")
+    assert "tin pack set" not in board.text
+
+
+def test_a_named_listing_leaves_the_board_with_its_key_still_null(conn, registry):
+    """It leaves because the *registry* names it, not because rows moved.
+
+    Stated without touching the background job on purpose: the re-derivation
+    takes an indeterminate time, and a board that only cleared once it had
+    landed would offer every candidate back for the seconds in between — which
+    is exactly the window a curator is looking at. So the rows here keep the
+    NULL ``product_key`` they were inserted with, and the candidate has to be
+    gone anyway.
+    """
+    before = alias_of(discovery.candidates(conn), "tin pack set")
+    assert before is not None
+
+    products_editor.apply(registry, "ligne", {
+        "game": "one_piece", "line_id": "OP-TIN-PACK-SET",
+        "display_name": "Tin Pack Set", "alias": "tin pack set",
+        "aliases": "", "ordinal": "required", "bare_ordinal": False, "codes": "",
+    })
+    index = products.load_registry(registry)
+
+    assert conn.execute(
+        "SELECT COUNT(*) FROM products WHERE product_key IS NOT NULL"
+    ).fetchone()[0] == 0
+    assert alias_of(discovery.candidates(conn, known=index), "tin pack set") is None
+
+
+def test_seeding_re_derives_the_listings_without_being_asked(client, conn, db):
+    """Nothing else would.
+
+    ``record_run`` re-classifies a row whose title moved or whose
+    ``classifier_version`` is stale; adding a line to the registry is neither,
+    so no scrape ever picks it up. A curator who seeded ten lines and never
+    knew to press "Reclassifier maintenant" on /admin/sets had ten registry
+    entries and not one grouped listing.
+    """
+    seed_tin(client, conn)
+    assert admin.reclassement.join(30)
+    assert admin.reclassement.etat == "terminé", admin.reclassement.message
+
+    with sqlite3.connect(db) as check:
+        keys = [
+            row[0] for row in check.execute(
+                "SELECT product_key FROM products ORDER BY product_key"
+            )
+        ]
+    assert all(key and key.startswith("OP-TIN-PACK-SET#") for key in keys), keys
+
+
+def test_a_listing_the_registry_names_does_not_vote_for_something_else(
+    client, conn, db
+):
+    """A row on its way out of the population must not prop up a neighbour.
+
+    It is about to be keyed and to leave, so a vote it casts for some shorter
+    wording inflates a different candidate with listings that will not be there
+    to support it — a candidate that shrinks or vanishes the moment the job
+    lands.
+    """
+    add(conn, "zeta", "One Piece - Tin Pack Set Vol.2 - Edition Speciale")
+    add(conn, "eta", "One Piece - Tin Pack Set Vol.1 - Edition Speciale")
+    add(conn, "theta", "One Piece - Tin Pack Set Vol.1 - Edition Speciale")
+    conn.commit()
+
+    seed_tin(client, conn)
+
+    board = client.get("/admin/lignes").text
+    assert "tin pack set" not in board
+    assert "edition speciale" not in board
+
+
+# --- acting on a card must not move the page ----------------------------------
+
+
+def test_seeding_swaps_the_card_instead_of_reloading_the_board(client, conn):
+    """The board is a long list worked down from the top.
+
+    Every action on it was a 303 back to ``/admin/lignes``, which recomputes
+    every candidate and returns the reader to the top of the page having lost
+    the one they were looking at.
+    """
+    tin = alias_of(discovery.candidates(conn), "tin pack set")
+    response = client.post(
+        "/admin/lignes/creer",
+        data={
+            "game": tin.game, "line_id": "OP-TIN-PACK-SET",
+            "display_name": "Tin Pack Set", "alias": tin.alias,
+            "ordinal": "required", "token": tin.token,
+        },
+        headers={"HX-Request": "true"},
+        follow_redirects=False,
+    )
+    assert response.status_code == 200
+    assert f'id="{discovery.make_handle(tin.token)}"' in response.text
+    assert "OP-TIN-PACK-SET enregistré" in response.text
+    # A fragment, not the page: swapping a whole document into one card is how
+    # a board ends up with a second copy of itself nested inside it.
+    assert "<h1>" not in response.text
+    assert "Créer la ligne" not in response.text
+
+
+def test_a_refused_creation_swaps_the_card_back_with_its_form(client, conn):
+    """A refused id is the normal outcome of typing one.
+
+    The next thing the curator does is type a better one, so the form has to
+    come back with the sentence — a dead-end confirmation would send them to
+    reload the board, which is the thing this avoids.
+    """
+    seed_tin(client, conn)
+    tin = discovery.make_token("one_piece", "tin pack set")
+    response = client.post(
+        "/admin/lignes/creer",
+        data={
+            "game": "one_piece", "line_id": "OP-OTHER", "display_name": "Other",
+            "alias": "tin pack set", "ordinal": "required", "token": tin,
+        },
+        headers={"HX-Request": "true"},
+        follow_redirects=False,
+    )
+    assert response.status_code == 200
+    assert "bandeau-non" in response.text
+
+
+def test_dismissing_swaps_the_card_instead_of_reloading_the_board(client):
+    token = discovery.make_token("one_piece", "tin pack set")
+    response = client.post(
+        "/admin/lignes/ignorer", data={"token": token},
+        headers={"HX-Request": "true"}, follow_redirects=False,
+    )
+    assert response.status_code == 200
+    assert f'id="{discovery.make_handle(token)}"' in response.text
+    assert "ignoré" in response.text
+    assert "<h1>" not in response.text
+
+
+def test_without_javascript_the_forms_still_redirect(client, conn):
+    """Progressive enhancement: the swap is an addition, not a replacement."""
+    _, response = seed_tin(client, conn)
+    assert response.status_code == 303
+    assert response.headers["location"].startswith("/admin/lignes?message=")
+
+
+def test_every_swap_target_actually_matches_its_card(client):
+    """The assertion the first version of this feature was missing.
+
+    A card's ``id`` used to be built from :attr:`Candidate.token`, which is
+    ``game~alias`` — and an alias always carries spaces. So the board emitted
+    ``id="cand-one_piece~tin pack set"``: forbidden by HTML5, and as a CSS
+    selector it parses **without error** into four combined selectors that match
+    nothing. htmx resolved the target to nothing, fired ``htmx:targetError`` and
+    issued no request, so every button on every card did nothing in any browser
+    with JavaScript on — while the tests, which only checked that the id string
+    appeared in the HTML, stayed green.
+
+    So this resolves each ``hx-target`` as a real selector, the way a browser
+    will, and insists it finds the card it names.
+    """
+    soup = BeautifulSoup(client.get("/admin/lignes").text, "html.parser")
+    cards = soup.select("article.candidat-ligne")
+    assert cards, "le tableau doit afficher au moins un candidat"
+
+    targets = 0
+    for card in cards:
+        assert " " not in card["id"], card["id"]
+        for form in card.select("form[hx-target]"):
+            targets += 1
+            selector = form["hx-target"]
+            assert selector == f"#{card['id']}"
+            assert soup.select(selector) == [card], selector
+    assert targets >= 2, "les deux formulaires doivent viser la carte"
+
+
+def test_a_refused_card_shows_three_examples_not_two_hundred(client, conn, registry):
+    """``find``'s default is 200, for the "toutes les annonces" page.
+
+    The card renders ``c.examples`` unsliced, so borrowing that default handed a
+    curator who typed a duplicate id a card carrying a 200-item bullet list
+    where the board had shown three.
+    """
+    for i in range(12):
+        add(conn, f"shop{i}", f"One Piece - Tin Pack Set Vol.1 - lot {i}")
+    conn.commit()
+
+    tin = alias_of(discovery.candidates(conn), "tin pack set")
+    assert tin.n_listings > 3
+
+    response = client.post(
+        "/admin/lignes/creer",
+        data={
+            "game": tin.game, "line_id": "pas un identifiant valide !",
+            "display_name": "X", "alias": tin.alias, "ordinal": "required",
+            "token": tin.token,
+        },
+        headers={"HX-Request": "true"}, follow_redirects=False,
+    )
+    assert response.status_code == 200
+    card = BeautifulSoup(response.text, "html.parser")
+    assert card.select("form"), "le formulaire doit revenir"
+    assert len(card.select("ul.exemples li")) == 3
+
+
+def test_the_page_banner_is_not_repeated_inside_every_card(client, conn):
+    """An {% include %} inherits the surrounding context.
+
+    The card's error slot was called ``erreur``, the same name the board uses
+    for its own top-of-page banner — so on the no-JS path, where the 303 puts
+    the sentence in ``?erreur=``, every one of the 25 cards printed it again.
+    """
+    for i in range(4):
+        add(conn, f"shop{i}", f"One Piece - Devil Fruits Collection Vol.{i} - FR")
+    conn.commit()
+
+    response = client.get("/admin/lignes?erreur=BOOM-UNIQUE")
+    assert response.status_code == 200
+    assert len(BeautifulSoup(response.text, "html.parser")
+               .select("article.candidat-ligne")) >= 2
+    assert response.text.count("BOOM-UNIQUE") == 1
+
+
+def test_an_unwritable_registry_is_reported_on_the_card(client, conn, registry):
+    """htmx does not swap a non-2xx response.
+
+    ``_erreur`` renders a ``<tr>`` for the review queue's table *and* a 4xx/5xx,
+    so once these forms post over HTMX a failed write showed the curator
+    nothing at all — strictly worse than the error page it replaced.
+    """
+    tin = alias_of(discovery.candidates(conn), "tin pack set")
+    registry.chmod(0o444)
+    registry.parent.chmod(0o555)
+    try:
+        response = client.post(
+            "/admin/lignes/creer",
+            data={
+                "game": tin.game, "line_id": "OP-TIN-PACK-SET",
+                "display_name": "Tin Pack Set", "alias": tin.alias,
+                "ordinal": "required", "token": tin.token,
+            },
+            headers={"HX-Request": "true"}, follow_redirects=False,
+        )
+    finally:
+        registry.parent.chmod(0o755)
+        registry.chmod(0o644)
+    assert response.status_code == 200, "un non-2xx ne serait pas affiché"
+    assert "bandeau-non" in response.text
+
+
+def test_a_bad_token_is_reported_on_the_card_too(client):
+    response = client.post(
+        "/admin/lignes/ignorer", data={"token": "n-importe-quoi"},
+        headers={"HX-Request": "true"}, follow_redirects=False,
+    )
+    assert response.status_code == 200
+    assert "bandeau-non" in response.text

@@ -1,0 +1,28 @@
+{# The reply to an action on one candidate, swapped over the card it acted on.
+
+   Two outcomes, and the distinction is the same one `_corrige.html` draws for a
+   queue row. If the candidate is settled — the line was seeded, or the phrase
+   was dismissed — it is replaced by a one-line confirmation and stops being a
+   question. If the write was refused, the card comes **back**, form and all,
+   wearing the sentence that explains why: a refused id is the normal outcome of
+   typing one, and the next thing the curator does is type a better one. Handing
+   them a dead-end sentence instead would send them back to reload the board,
+   which is exactly what swapping in place exists to avoid.
+
+   The id has to be `handle`, never `token`: the swap is resolved as a CSS
+   selector, and a token carries spaces. See `discovery.make_handle`. #}
+{% if c %}
+  {% include "admin/_candidat_ligne.html" %}
+{% else %}
+<article class="candidat-ligne candidat-traite" id="{{ handle }}">
+  {% if erreur_carte %}
+    <p class="bandeau bandeau-non">{{ erreur_carte }}</p>
+    <p class="sous">
+      Ce candidat n'est plus calculé sur cette page&nbsp;; rechargez le tableau
+      pour le retrouver dans son état courant.
+    </p>
+  {% else %}
+    <p><span class="flash">✓</span> {{ message }}</p>
+  {% endif %}
+</article>
+{% endif %}

@@ -1578,3 +1578,128 @@ def test_the_atomic_write_keeps_the_registry_readable(registry):
     )
     sets_editor.save(registry, payload)
     assert stat.S_IMODE(registry.stat().st_mode) == 0o644
+
+
+def test_a_registry_edit_during_a_run_is_not_dropped(client, db, registry):
+    """Single-flight is right for the button and wrong for a registry edit.
+
+    Refusing a second run assumes the one in flight will do the work anyway.
+    That holds for a button clicked twice over an unchanged file — the job is
+    idempotent, the second has nothing to do. It does not hold when the file
+    changed in between: ``_pass`` loads ``data/products.json`` when it *starts*,
+    so a line seeded a moment later is absent from the index that run is using,
+    and a plain refusal drops that line's re-derivation on the floor while the
+    page reports success.
+
+    So ``rerun_if_busy`` coalesces: any number of requests arriving mid-run
+    become exactly one more pass, never a queue of them.
+    """
+    passes, started, release = [], threading.Event(), threading.Event()
+    real = history.reclassify
+
+    def slow(conn, index, **kw):
+        passes.append(1)
+        started.set()
+        # Only the first pass blocks; the second must be free to finish.
+        if len(passes) == 1:
+            assert release.wait(10)
+        return real(conn, index, **kw)
+
+    admin.history.reclassify = slow
+    try:
+        assert client.post(
+            "/admin/sets/reclassifier", follow_redirects=False
+        ).status_code == 303
+        assert started.wait(10)
+
+        # Three edits land while the first pass is still blocked.
+        for _ in range(3):
+            assert admin.reclassement.start(
+                lambda: webdb.connect_write(db.path),
+                client.app.state.sets_path, client.app.state.products_path, rerun_if_busy=True,
+            ) is False
+    finally:
+        release.set()
+        assert admin.reclassement.join(30)
+        admin.history.reclassify = real
+
+    assert admin.reclassement.etat == "terminé", admin.reclassement.message
+    assert passes == [1, 1], "trois demandes doivent donner une seule reprise"
+
+
+def test_a_second_click_on_the_button_is_still_refused(client):
+    """``rerun_if_busy`` is opt-in: the button's contract does not change."""
+    passes, started, release = [], threading.Event(), threading.Event()
+    real = history.reclassify
+
+    def slow(conn, index, **kw):
+        passes.append(1)
+        started.set()
+        if len(passes) == 1:
+            assert release.wait(10)
+        return real(conn, index, **kw)
+
+    admin.history.reclassify = slow
+    try:
+        client.post("/admin/sets/reclassifier", follow_redirects=False)
+        assert started.wait(10)
+        client.post("/admin/sets/reclassifier", follow_redirects=False)
+    finally:
+        release.set()
+        assert admin.reclassement.join(30)
+        admin.history.reclassify = real
+
+    assert passes == [1], "un second clic ne doit pas relancer le travail"
+
+
+def test_a_rerun_request_does_not_survive_into_the_next_job(client, db, registry):
+    """``_again`` is cleared on the way *in* as well as on the way out.
+
+    It is set by a request that arrived while a run was busy. If that run
+    finishes without consuming it — which the lost-wakeup window allowed — the
+    flag would sit there and buy the *next*, unrelated job a spurious second
+    pass over 11k rows.
+    """
+    passes = []
+    real = history.reclassify
+
+    def counted(conn, index, **kw):
+        passes.append(1)
+        return real(conn, index, **kw)
+
+    admin.history.reclassify = counted
+    try:
+        with admin.reclassement._lock:
+            admin.reclassement._again = True  # left over from an earlier race
+        assert admin.reclassement.start(
+            lambda: webdb.connect_write(db.path),
+            client.app.state.sets_path, client.app.state.products_path,
+        ) is True
+        assert admin.reclassement.join(30)
+    finally:
+        admin.history.reclassify = real
+
+    assert passes == [1], "un drapeau périmé ne doit pas offrir un second passage"
+    assert admin.reclassement._again is False
+
+
+def test_the_job_reports_itself_idle_only_once_it_really_is(client, db, registry):
+    """``en_cours`` is a flag released under the lock, not ``thread.is_alive()``.
+
+    A thread stays alive for a window after ``_run`` returns, and a
+    ``rerun_if_busy`` request landing in that window set ``_again`` on a thread
+    that would never read it again — the seeded line's re-derivation dropped
+    while the page said it had been launched.
+    """
+    assert admin.reclassement.start(
+        lambda: webdb.connect_write(db.path),
+        client.app.state.sets_path, client.app.state.products_path,
+    ) is True
+    assert admin.reclassement.join(30)
+    assert admin.reclassement.en_cours is False
+    # And the job is genuinely free again, rather than merely looking free.
+    assert admin.reclassement.start(
+        lambda: webdb.connect_write(db.path),
+        client.app.state.sets_path, client.app.state.products_path,
+    ) is True
+    assert admin.reclassement.join(30)

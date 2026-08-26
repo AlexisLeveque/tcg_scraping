@@ -476,6 +476,8 @@ class Reclassification:
     def __init__(self):
         self._lock = threading.Lock()
         self._thread = None
+        self._running = False
+        self._again = False
         self.etat = "jamais"
         self.message = ""
         self.demarre = None
@@ -483,8 +485,19 @@ class Reclassification:
 
     @property
     def en_cours(self) -> bool:
-        thread = self._thread
-        return thread is not None and thread.is_alive()
+        """Whether a run owns this job right now.
+
+        A flag the worker sets and clears **under the lock**, not
+        ``thread.is_alive()``. The thread stays alive for a window after
+        :meth:`_run` returns — it still has to unwind and release its tstate
+        lock — and a ``start(rerun_if_busy=True)`` landing in that window would
+        set ``_again`` on a thread that will never look at it again, dropping
+        the seeded line's re-derivation while the page said it was launched.
+        The flag closes that window because the same lock that clears it is the
+        one ``start`` must hold to read it.
+        """
+        with self._lock:
+            return self._running
 
     def join(self, timeout: float = 30.0) -> bool:
         """Wait for the in-flight run, if any. For tests and for shutdown.
@@ -500,8 +513,21 @@ class Reclassification:
         thread.join(timeout)
         return not thread.is_alive()
 
-    def start(self, open_conn, registry_path, products_path=None) -> bool:
+    def start(self, open_conn, registry_path, products_path=None, *,
+              rerun_if_busy: bool = False) -> bool:
         """Kick off a run. ``False`` when one is already in flight.
+
+        ``rerun_if_busy`` is for the caller that just **changed a registry
+        file**, and it is the one case the single-flight refusal gets wrong.
+        Refusing assumes the in-flight run will do the work anyway, which holds
+        for a button clicked twice over an unchanged file — the job is
+        idempotent and the second has nothing to do. It does not hold here:
+        :meth:`_run` reads ``data/products.json`` when it *starts*, so a line
+        seeded a moment later is missing from the index that run is using, and
+        a plain refusal would drop that line's re-derivation on the floor with
+        the page reporting success. With this set, the request is remembered and
+        one more pass runs when the current one finishes. Still not a queue —
+        the flag coalesces any number of requests into a single extra pass.
 
         ``open_conn`` is a *callable*, not a connection: the connection has to be
         created on the thread that uses it.
@@ -517,8 +543,16 @@ class Reclassification:
         succeed at un-grouping the catalogue.
         """
         with self._lock:
-            if self.en_cours:
+            # ``self._running``, never ``self.en_cours`` — the property takes
+            # this same non-reentrant lock, and reading it here would deadlock.
+            if self._running:
+                self._again = self._again or rerun_if_busy
                 return False
+            self._running = True
+            # Cleared on the way in as well as on the way out: a request that
+            # arrived while the *previous* run was unwinding would otherwise
+            # leave the flag set and buy this run a spurious second pass.
+            self._again = False
             self.etat = "en cours"
             self.message = "Reclassement en cours…"
             self.demarre = time.time()
@@ -531,6 +565,39 @@ class Reclassification:
             return True
 
     def _run(self, open_conn, registry_path, products_path=None):
+        # One pass, then one more if a registry changed while this was running
+        # (see ``rerun_if_busy``). A loop rather than a fresh thread so
+        # ``en_cours`` stays true across the whole thing: a caller must never
+        # see an idle job between two passes it is waiting on. A failed pass
+        # stops here — the message reports it, and spinning on a broken
+        # registry would only rewrite it into the log every 1.7 s.
+        try:
+            while True:
+                ok = self._pass(open_conn, registry_path, products_path)
+                with self._lock:
+                    if not ok or not self._again:
+                        # Ownership is released *here*, under the lock, and not
+                        # by the thread eventually dying: that is what lets a
+                        # ``start`` racing this moment either win the job or be
+                        # remembered, and never neither.
+                        self._running = False
+                        self._again = False
+                        return
+                    self._again = False
+                    self.etat = "en cours"
+                    self.message = "Reclassement en cours…"
+                    self.demarre = time.time()
+                    self.duree = None
+        except BaseException:
+            # _pass catches everything it can report; anything reaching here is
+            # the thread dying, and it must not leave the job marked busy for
+            # the life of the process.
+            with self._lock:
+                self._running = False
+                self._again = False
+            raise
+
+    def _pass(self, open_conn, registry_path, products_path=None) -> bool:
         started = time.time()
         try:
             if not products_path:
@@ -553,7 +620,7 @@ class Reclassification:
             self.etat = "échec"
             self.message = f"Échec : {exc}"
             self.duree = time.time() - started
-            return
+            return False
         self.duree = time.time() - started
         self.etat = "terminé"
         self.message = (
@@ -562,3 +629,4 @@ class Reclassification:
             f"en {self.duree:.1f} s."
         )
         logger.info("reclassement terminé: %s", self.message)
+        return True
