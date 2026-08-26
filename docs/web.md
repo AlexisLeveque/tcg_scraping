@@ -1,8 +1,10 @@
 # The price-insight website (`web/`)
 
 The scraper fleet alerts; this reads back. One FastAPI app over `state/history.db`,
-**read-only**, on the same box as cron, meant to be opened from a phone on the LAN
-while deciding whether 209 € is a good price for a display.
+**read-only**, meant to be opened from a phone while deciding whether 209 € is a
+good price for a display. It runs in two places: on the box beside cron, over the
+live database, with the review screens; and on fly.io, over an hourly mirror of
+it, without them — see *Deploying the site* below.
 
 ```bash
 .venv/bin/python -m web                 # 0.0.0.0:8321
@@ -816,96 +818,128 @@ its alias lists are already sorted, so the round-trip test alone could not see
 `ensure_ascii` or a sorted rewrite; and `set_options` is only ever filled by a
 review queue that has rows in it.
 
-## Deploying it off the box (fly.io)
+## Deploying the site (fly.io)
 
-The app is on the LAN today and that is the right place for it. What follows is
-what moving it costs, because two of the three pieces are already seams and the
-third is not — and it is worth knowing which is which before anyone starts.
+The **site** runs on fly.io; the **fleet stays on the box**. That split is not a
+preference: moving the scrapers would move their IP reputation to a datacentre
+address, and this project has been IP-blocked twice for less — `philibert`
+behind Akamai, and all 22 Shopify stores for *days*
+(`docs/parallelism-and-throttling.md`). So the box goes on writing
+`state/history.db` every five minutes and fly.io serves a **mirror** of that
+file from a volume, refreshed hourly.
 
-**The database needs a volume, and it is not the same database.** `history.db` is
-a SQLite file that cron writes on the box every five minutes; a fly.io machine
-cannot write to it and must not pretend to. Two honest arrangements:
+Everything that follows is committed: `Dockerfile`, `.dockerignore`, `fly.toml`,
+`scripts/sync-history-to-fly.sh`. `tests/test_web_deploy.py` asserts the parts of
+it whose failure is silent.
 
-* **Read-only mirror.** The box pushes a `.backup` copy to the volume on a cron
-  (the same `sqlite3 .backup` invocation as *Backing up the database* above, plus
-  a `flyctl ssh sftp` or a small sync). The site is then genuinely read-only and
-  is as fresh as the last push. `/admin` must be **disabled** in this shape —
-  overrides written into a mirror are overwritten by the next push, silently.
-* **Move the fleet too.** The scrapers and the site share one machine and one
-  volume. Then `/admin` works and nothing is a mirror, but the fleet's IP
-  reputation moves with it — and `philibert`, `gentlemen_du_jeu` and the 22
-  Shopify stores have all been blocked by an IP before (see
-  `docs/parallelism-and-throttling.md`). A datacentre IP is a worse starting
-  position than a domestic one.
-
-Either way, one volume, mounted where the database lives:
-
-```toml
-# fly.toml
-app = "prix-tcg"
-primary_region = "cdg"
-
-[build]
-  dockerfile = "Dockerfile"
-
-[env]
-  HISTORY_DB_PATH = "/data/history.db"
-  SETS_REGISTRY_PATH = "/app/data/sets.json"
-
-[mounts]
-  source = "prixtcg_data"
-  destination = "/data"
-
-[http_service]
-  internal_port = 8321
-  force_https = true
-  auto_stop_machines = true
-  auto_start_machines = true
-  min_machines_running = 0
-```
+### First deploy
 
 ```bash
+flyctl launch --no-deploy --copy-config          # reads the committed fly.toml
 flyctl volumes create prixtcg_data --size 1 --region cdg
-```
-
-**`HISTORY_DB_PATH` is already the seam.** `create_app` reads it and falls back to
-`STATE_DIR` only when it is unset (`web/app.py::_database_path`), so nothing in
-the code changes — but `config.py` does not read the environment today, so the
-one line to add is on the config side:
-
-```python
-HISTORY_DB_PATH = os.getenv("HISTORY_DB_PATH") or None   # None ⇒ STATE_DIR
-```
-
-Two things the volume must respect, both already load-bearing on the box: the
-**directory** has to be writable even for the read-only connection (a read-only
-WAL connection still maps the `-shm` wal-index — this is the same trap as
-`ProtectSystem=strict` above), and `auto_stop_machines` is safe only because
-nothing here holds state in the process. The one exception is the reclassification
-job: it lives in memory and dies with the machine, which is correct — it is a
-progress note, not a record — but a machine that suspends mid-job leaves the
-database consistent (batched transactions) and the page saying "en cours" for
-ever. Re-clicking is the fix.
-
-**Authentication is done** — see *Who gets in* above. The seam held: `web/auth.py`
-grew the OAuth flow and the fail-closed gate, and no route, template or query
-changed. A fly.io deployment therefore sets, as secrets rather than in `fly.toml`:
-
-```bash
 flyctl secrets set \
-  WEB_DISCORD_CLIENT_ID=… WEB_DISCORD_CLIENT_SECRET=… \
+  WEB_DISCORD_CLIENT_ID=… \
+  WEB_DISCORD_CLIENT_SECRET=… \
   WEB_SESSION_SECRET="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+flyctl deploy
+scripts/sync-history-to-fly.sh                   # first fill of the mirror
 ```
 
-…plus `WEB_BASE_URL` and `WEB_REQUIRE_AUTH=1` in `[env]`, which are not secrets
-and *should* be visible in the file — `WEB_REQUIRE_AUTH` is the line that makes a
-forgotten secret a failed deploy instead of a public database. Register
-`<WEB_BASE_URL>/connexion/discord` in the Discord application's OAuth2 redirects
-at the same time; a mismatch there is the one failure that cannot be seen locally.
+Then register `https://<app>.fly.dev/connexion/discord` in the Discord
+application's **OAuth2 → Redirects** list, and put the same origin in
+`fly.toml`'s `WEB_BASE_URL`. A mismatch there is the one failure that cannot be
+seen locally: everything works until Discord refuses the redirect.
 
-**The sets editor writes into the image, not the volume.** `data/sets.json` is
-git-tracked and lives in `/app`, which is read-only-ish and replaced on every
-deploy — so an edit made on fly.io is lost at the next release and never reaches
-git. Either put the registry on the volume too (and lose the git history that
-makes it reviewable), or keep `/admin/sets` on the box. The second is the honest
-one: the whole workflow is "edit, then commit the diff by hand".
+The three secrets are secrets and go in with `flyctl secrets set`. The four
+`[env]` values are *not*, and belong in the committed file where a reader can
+check them:
+
+| `[env]` | Why it is in the file |
+|---|---|
+| `WEB_REQUIRE_AUTH = "1"` | A deploy that lost its secrets **fails to start** instead of serving the whole price history to anyone who finds the URL. |
+| `WEB_ADMIN_ENABLED = "0"` | The review screens are not mounted here — see below. |
+| `HISTORY_DB_PATH = "/data/history.db"` | The mirror, on the volume. Read by `web/` only, and set **here and never in the box's `.env`**: on the box it would have the site read one database while cron wrote another, and `--backup` would copy the one the site is not reading. |
+| `WEB_BASE_URL` | The public origin: builds the OAuth redirect URI, and being `https` is what marks the session cookie `Secure`. |
+
+### The mirror, and why `/admin` is off there
+
+`state/history.db` on the box holds the **only** copy of the human curation — the
+four `*_override` columns, `canonical_locked`, the `merged_into` tombstones,
+`dismissed_lines` — and the site on fly.io reads a copy that is overwritten every
+hour. A correction written there would be destroyed by the next sync, *silently*.
+So `WEB_ADMIN_ENABLED=0` and `web/app.py` does not mount the router at all: the
+screens answer **404**, not 403, because on that host they genuinely do not
+exist, and the nav does not offer links to them. **Curate on the box, read
+anywhere.**
+
+The sync is `scripts/sync-history-to-fly.sh`, from cron on the box:
+
+```cron
+PATH=/home/alex/.fly/bin:/usr/local/bin:/usr/bin:/bin
+HOME=/home/alex
+17 * * * * cd <project> && flock -n state/.flysync.lock scripts/sync-history-to-fly.sh >>logs/flysync.log 2>&1
+```
+
+**Those two lines above the schedule are load-bearing.** cron runs with
+`PATH=/usr/bin:/bin` and no `HOME`; `flyctl` lives in `~/.fly/bin` and reads
+`~/.fly/config.yml` for its credentials, so without them every hourly run dies at
+"command not found", `set -e` aborts before the swap, and **the mirror silently
+freezes** at whatever the last good run left — for ever, since nothing here
+reports to `scraper/alarm.py`. The script defends itself as well (it looks in
+`~/.fly/bin` when `flyctl` is not on `PATH`, and names what is missing rather
+than letting the shell do it), but the cron environment is the thing to get
+right. After the first live run, check `logs/flysync.log` says *"miroir à
+jour"* — that log is the only thing that will ever tell you.
+
+Five things in it are decisions rather than plumbing:
+
+- **The copy comes from `scraper.history --backup`, never `cp`.** The database is
+  in WAL mode, so a plain copy of `history.db` captures a *torn* database missing
+  everything since the last checkpoint — silently. `--backup` uses SQLite's
+  online-backup API and verifies the result with `PRAGMA integrity_check`. It is
+  a **fresh** copy into a temp directory, not the nightly backup in
+  `<project>/backups`: an hourly mirror built from a file written at 04:17 would
+  be up to a day stale, which is the one thing a mirror may not be.
+- **The transferred size is checked before the swap.** `--backup` verifies the
+  *local* copy and that guarantee stops at the network: a short transfer that
+  still exits 0 would install a truncated database, and the site would serve its
+  503 page for an hour with nothing to say why. Byte length is the proportionate
+  check — SSH authenticates every packet, so truncation is the failure that gets
+  through, not silent corruption.
+- **It uploads to `history.db.new` and swaps on the machine.** SFTP writes into
+  the destination directly, so uploading onto the live path would have the site
+  reading a half-transferred file for the length of the transfer.
+- **The swap deletes the `-wal` and `-shm` sidecars.** The site's read-only
+  connections create a `-shm` wal-index; a stale one beside a *new* main file is
+  how SQLite is made to read a database that no longer exists. The site opens a
+  fresh connection per request, so there is no handle to invalidate — a request
+  landing inside the swap window gets the app's own 503 page and the next one is
+  fine.
+- **A failed upload leaves the old mirror alone.** A stale mirror shows yesterday's
+  prices; a truncated one shows a page of 503s.
+
+`auto_stop_machines` is **off** with `min_machines_running = 1`. Suspending would
+be cheaper, but the sync talks SFTP to a *running* machine — a suspended one makes
+it fail rather than wake up, and a site whose data quietly stops being refreshed
+is worse than a machine costing a few cents a month.
+
+### What the image contains
+
+Only `config.py`, `scraper/`, `web/` and `data/` — an explicit `COPY` list, never
+`COPY . .`, with `.dockerignore` saying the same thing from the other side.
+`state/` (the real database), `.env`, `watchlist.json`, `logs/`, `fixtures/` and
+the tests are not in a public image. The `scraper` package *is*, because the site
+imports it (`history.effective`, `resolve_canonical`, and the two registries) —
+but nothing in the image ever runs a scrape.
+
+Two properties the volume must have, both already load-bearing on the box: the
+**directory** has to be writable even though the file is only read (a read-only
+WAL connection still maps the `-shm` wal-index — the same trap as
+`ProtectSystem=strict` above), and nothing may hold state in the process.
+
+**The registries ride in the image, and that is now consistent.** `data/sets.json`
+and `data/products.json` are git-tracked and live in `/app`, which is replaced on
+every deploy — so an edit made on fly.io would be lost at the next release and
+never reach git. That used to be a problem to warn about; with `/admin` off there,
+nothing on that host can edit them. The editors stay on the box, where the
+workflow has always been "edit, then commit the diff by hand".

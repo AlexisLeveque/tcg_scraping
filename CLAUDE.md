@@ -514,6 +514,20 @@ change is here.
   `dismissed_lines` — and `state/` is gitignored, so nothing else on the box or in git
   has it. `python -m scraper.history --backup` is the copy (SQLite's backup API, never
   `cp`: WAL means a plain copy can be torn); a nightly cron line is in `docs/web.md`.
+- **The site runs in two places and only one of them may write.** On the box, over the
+  live database, with `/admin`. On **fly.io** (`Dockerfile`, `fly.toml`,
+  `scripts/sync-history-to-fly.sh`), over an hourly **mirror** — so
+  `WEB_ADMIN_ENABLED=0` there and `web/app.py` does not mount the router at all: the
+  screens answer 404 (they genuinely do not exist on that host) and the nav drops its
+  links. A correction written against a mirror is destroyed by the next sync,
+  silently, which is the one failure mode here that costs data. **Curate on the box,
+  read anywhere.** The *fleet* stays on the box too, and that is not a preference:
+  a datacentre IP is how `philibert` and all 22 Shopify stores got blocked
+  (`docs/parallelism-and-throttling.md`). The sync ships a `--backup` copy (never
+  `cp`), uploads to `history.db.new`, then swaps and deletes the `-wal`/`-shm`
+  sidecars in one remote command — a stale `-shm` beside a new main file is how
+  SQLite is made to read a database that no longer exists. Full arrangement:
+  `docs/web.md` → *Deploying the site*.
 
 - **The pages cannot write, and every way they can fail is a 503.** Connections are
   `file:…?mode=ro` (`web/db.py`), so a stray `UPDATE` raises instead of touching a

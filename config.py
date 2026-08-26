@@ -445,6 +445,36 @@ WEB_REQUIRE_AUTH = os.getenv("WEB_REQUIRE_AUTH", "").strip().lower() in {
     "on",
 }
 
+# --- website deployment -----------------------------------------------------
+# Where the history database is, when it is not under STATE_DIR.
+#
+# **Read by web/ only** — scraper/history.py and the runner still derive their
+# path from STATE_DIR, deliberately. That is why this is set in fly.toml and NOT
+# in .env: on the box, a value here would have the website read one database
+# while cron wrote another, and `--backup` (including the one inside
+# scripts/sync-history-to-fly.sh) would copy the file the site is *not* reading.
+# Nothing would warn. On fly.io there is no fleet, so there is nothing to
+# disagree with — the volume's mirror is the only database on that host.
+HISTORY_DB_PATH = os.getenv("HISTORY_DB_PATH") or None
+
+# Whether the review screens exist at all. On a host whose database is a mirror
+# the box overwrites, they must NOT: a correction written there is silently
+# destroyed by the next sync, and `state/history.db` on the box holds the only
+# copy of the curation. Off ⇒ the router is never mounted (so /admin is a 404,
+# not a 403) and the nav does not offer links to it. See docs/web.md.
+#
+# An **allowlist of on-values**, not a denylist of off-values, and the direction
+# matters: this is the one setting in the project whose failure mode is silent
+# data loss, so an empty value or a typo ("0ff", "disabled") has to leave the
+# screens closed rather than quietly open them on a mirror host. Unset is still
+# on — the box is the deployment this was written for.
+WEB_ADMIN_ENABLED = os.getenv("WEB_ADMIN_ENABLED", "1").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
+
 # --- watchlist -------------------------------------------------------------
 # Specific one-off items to hunt for by name, ADDITIVE to the type-based
 # DEAL_ALERT_RULES above. Edit watchlist.json (one JSON object per line:

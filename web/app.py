@@ -415,7 +415,16 @@ def create_app(config, *, clock=None) -> FastAPI:
     # they carry their own authorisation: :data:`web.admin.router` is built with
     # ``dependencies=[Depends(admin_guard)]``, so mounting it cannot
     # accidentally mount it unguarded. Everything above stays read-only.
-    app.include_router(admin.router)
+    # Not mounted at all when the deployment says so, rather than mounted and
+    # refusing: on a host whose database is a mirror the box overwrites (fly.io
+    # — see docs/web.md), a correction written here is destroyed by the next
+    # sync, and `state/history.db` holds the only copy of the human curation.
+    # A 404 is also the honest answer — on that host the screens do not exist.
+    admin_enabled = bool(getattr(config, "WEB_ADMIN_ENABLED", True))
+    app.state.admin_enabled = admin_enabled
+    templates.env.globals["admin_actif"] = admin_enabled
+    if admin_enabled:
+        app.include_router(admin.router)
 
     # The door, and it is the last thing installed on purpose: the gate is a
     # middleware, so it wraps *everything* mounted above it — the read-only
