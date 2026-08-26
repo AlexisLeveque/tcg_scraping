@@ -266,6 +266,12 @@ code { font-size: .85em; color: var(--doux); }
   padding: .85rem 1rem;
   background: var(--carte);
 }
+/* A card that has been settled, swapped in over the one that was acted on. Same
+   green tint as a corrected queue row (.ligne-corrigee), so "dealt with" looks
+   the same on both review screens; it keeps the card's own box so the list does
+   not reflow under the reader's cursor as items are handled. */
+.candidat-traite { background: color-mix(in srgb, var(--ok) 8%, var(--carte)); }
+.candidat-traite p { margin: 0; }
 .candidat-ligne header h3 { margin: 0; font-size: 1.05rem; }
 .candidat-ligne .chiffres { margin: .2rem 0 .6rem; color: var(--doux); font-size: .9rem; }
 .candidat-ligne .exemples { margin: 0 0 .6rem; padding-left: 1.1rem; }

@@ -651,12 +651,37 @@ change is here.
   "V3" is not one) is flagged and pointed at `/admin/sets` rather than hidden: those are the
   JP families this file already records as the known gap, and seeded as a *line* they would
   compete with the set route for the same listings.
+  **Seeding a candidate has to take it off the board, and for a long time it did not.**
+  The population reads `product_key` out of the *database*, and `record_run` re-derives a
+  row only on a title change or a stale `CLASSIFIER_VERSION` — neither of which adding a
+  line to `data/products.json` causes, so **no scrape ever picks a new line up** and the
+  phrase just written down headed the board again on the next render. Live, 134 listings
+  across all nine registry lines were still being mined as candidates, one of them
+  *dismissed by hand* to get it off the screen. Two independent fixes, because they answer
+  at different speeds: `discovery.candidates(known=…)` drops any listing the registry can
+  already name (~4 ms of ~400 ms, and it drops the whole listing — a row about to be keyed
+  is leaving, and a vote on the way out inflates a neighbour with support that will not be
+  there), and `POST /admin/lignes/creer` **launches the re-derivation itself** with
+  `rerun_if_busy=True` — the one case single-flight gets wrong, since `Reclassification`
+  loads the registry when it *starts*, so a line seeded a moment later would be dropped
+  silently while the page reported success.
   **Refusing a candidate has to persist**, which is what schema v5's `dismissed_lines` is
-  for: seeding one takes it off the board on its own (its listings stop being ungrouped)
-  but a character name or an accessory brand has no other exit, and would head page one
+  for: a character name or an accessory brand has no other exit, and would head page one
   for ever. Keyed on the phrase, not on a row — a candidate is recomputed every request and
   has none — and reversible from `/admin/lignes/ignorees`, for the reason `merge`
   tombstones instead of deleting.
+  **Both forms on a card swap the card, not the page**, the idiom `admin/_ligne.html`
+  already uses: every action was a 303 that recomputed 442 candidates and returned the
+  reader to the top of a long list. A refusal swaps the card *back with its form* — typing
+  a rejected id is the normal outcome — and `method`/`action` stay, so a browser with
+  JavaScript off still redirects. The card's id is **`discovery.make_handle(token)`, never
+  the token**: a token is `game~alias` and an alias always carries spaces, so
+  `id="cand-one_piece~tin pack set"` is invalid HTML5 *and* parses as a CSS selector that
+  matches nothing — silently, so htmx issued no request and every button was inert in every
+  browser while a test asserting the id string stayed green. `_ligne.html` gets away with
+  `row.id` only because that is an integer. Anything else that targets one of these cards
+  goes through the same digest, and `tests/test_discovery.py` resolves every `hx-target`
+  as a real selector.
 - **`web/products_editor.py` writes `data/products.json`**, on `sets_editor`'s exact terms
   (no `json.dump` in a route, temp-file + `fsync` + `os.replace`, file mode preserved,
   byte-identical serialisation so one added line is a one-hunk diff). Two rules are its

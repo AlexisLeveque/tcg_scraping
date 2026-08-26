@@ -387,10 +387,64 @@ a set-code alias unless the form's confirmation box is ticked, and the board's
 warning and that check call one predicate (`discovery.looks_like_set_code`) so
 they cannot drift apart.
 
+### Seeding, and the two things that did not follow from it
+
+Seeding a candidate is supposed to remove it from the board. It did not, for two
+reasons that compounded, and both are worth knowing before touching this screen.
+
+**The population reads `product_key` out of the database, and seeding does not put
+one there.** `record_run` re-classifies a listing only when its *title* moved or
+`classifier_version` is stale, and adding a line to `data/products.json` is
+neither — so no scrape ever picks a new line up, whatever the registry says. The
+phrase a curator had just written down therefore headed the board again on the
+next render, asking to be added a second time. Measured on the live catalogue:
+**134 listings across all nine registry lines** were still being mined as
+candidates, `tin pack set` (30), `premium card collection` (23) and `devil fruit
+collection` (14) among them — and one of them had been *dismissed by hand* to get
+it off the board, which is the workaround this cost.
+
+Two fixes, deliberately independent, because they answer at different speeds:
+
+- `discovery.candidates(known=…)` drops any listing the registry can already
+  name, so a seeded candidate is gone on the **next render** rather than when a
+  background job lands. It costs ~4 ms of the board's ~400 ms. The whole listing
+  is dropped, not just that one phrase: a row about to be keyed is leaving this
+  population, and a vote it casts on the way out inflates a neighbouring
+  candidate with listings that will not be there to support it.
+- `POST /admin/lignes/creer` **launches the re-derivation itself**, so the rows
+  actually move. It passes `rerun_if_busy=True`, which is the one case
+  `Reclassification`'s single-flight refusal gets wrong: `_pass` loads
+  `data/products.json` when it *starts*, so a line seeded a moment later is
+  absent from the index that run is using, and a plain refusal would drop it
+  silently while the page reported success. Any number of such requests coalesce
+  into exactly one extra pass — still not a queue.
+
+**The forms swap their own card instead of reloading the page** (`hx-target`
+`#<handle>`, `outerHTML`), the idiom `admin/_ligne.html` already uses for a
+queue row.
+
+The card's id is `discovery.make_handle(token)` — a digest — and **not** the
+token, which is the trap this screen sets. A token is `game~alias` and an alias
+always carries spaces, so `id="cand-one_piece~tin pack set"` is invalid HTML5
+*and*, as a CSS selector, parses without error into four combined selectors that
+match nothing. htmx resolved the target to nothing, fired `htmx:targetError` and
+issued no request: every button on every card did nothing at all in any browser
+with JavaScript on, while a test asserting the id string appeared in the HTML
+stayed green. `admin/_ligne.html`'s precedent is safe only because `row.id` is an
+integer. A digest rather than a slug because the safety has to be structural —
+`game="one"` + `alias="piece tin pack set"` and `game="one_piece"` + `alias="tin
+pack set"` slugify identically. `tests/test_discovery.py` now resolves every
+`hx-target` as a real selector and insists it finds its own card. Every action here used to be a 303 back to `/admin/lignes`, which
+recomputes 442 candidates and returns the reader to the top of a long list having
+lost the one they were working on — a 107 KB page where the reply is now a 314-byte
+fragment. A refusal swaps the card **back, form and all**, because typing a
+rejected id is the normal outcome and the next thing the curator does is type a
+better one. `method`/`action` are kept, so a browser with JavaScript off still
+posts and still gets its redirect.
+
 ### Dismissal, and why it needs a table
 
-Seeding a candidate removes it from the board on its own: its listings stop being
-ungrouped. **Refusing one has no other expression at all**, so without somewhere to
+**Refusing a candidate has no other expression at all**, so without somewhere to
 record it, an accessory brand heads page one for ever and the board stops being
 worth opening. Schema **v5** adds `dismissed_lines(game, alias, dismissed_at)`,
 keyed on the *phrase* because a candidate is recomputed from scratch on every

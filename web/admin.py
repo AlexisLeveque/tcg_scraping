@@ -812,7 +812,10 @@ def lignes(request: Request, page: int = Query(1), jeu: str = "",
             # the next scrape happens to migrate the file.
             logger.warning("dismissed_lines absente: base pas encore en v5")
             dismissed = []
-        found = discovery.candidates(conn, dismissed=dismissed, game=jeu)
+        found = discovery.candidates(
+            conn, dismissed=dismissed, game=jeu,
+            known=getattr(request.app.state, "lines", None),
+        )
         # Filtered by the same game as the candidates: this is the denominator
         # of "N candidates covering M of these listings", and a whole-catalogue
         # count under a filtered numerator is simply a wrong sentence.
@@ -881,7 +884,12 @@ def lignes_annonces(request: Request, token: str):
         return _erreur(request, str(exc), status=404)
     conn = _read(request)
     try:
-        candidate = discovery.find(conn, game, alias)
+        # Same population the board was rendered from — a detail view computed
+        # over a different one answers about a different candidate.
+        candidate = discovery.find(
+            conn, game, alias,
+            known=getattr(request.app.state, "lines", None),
+        )
     finally:
         conn.close()
     if candidate is None:
@@ -892,6 +900,55 @@ def lignes_annonces(request: Request, token: str):
         )
     return _render(request, "admin/candidat.html", {
         "candidat": candidate,
+        "suggest_id": products_editor.suggest_id,
+        "configure": _products_path(request) is not None,
+    })
+
+
+def _carte(request: Request, token: str, *, erreur: str = "", message: str = "",
+           parti: bool = False):
+    """One candidate card's new state, swapped over the card that was acted on.
+
+    The board is a long scrolling list a curator works down, and every action on
+    it was a 303 back to ``/admin/lignes`` — which recomputes 442 candidates and
+    returns the reader to the top of the page, having lost the one they were
+    looking at. So the two forms on a card post with HTMX and swap the card,
+    exactly as :file:`admin/_ligne.html` has always done for a queue row.
+
+    ``parti`` is the card leaving: seeded or dismissed, either way it is no
+    longer a question. On the refusal path the card comes **back**, form and all,
+    because the next thing a curator does with a rejected id is type a better
+    one — and a swap that replaced the form with a sentence would make them
+    reload the page to get it again, which is the very thing this avoids.
+    """
+    candidate = None
+    if not parti:
+        try:
+            game, alias = discovery.parse_token(token)
+        except ValueError:
+            game = alias = ""
+        if game:
+            conn = _read(request)
+            try:
+                # ``examples=3`` to match the board, not ``find``'s default of
+                # 200 — that one is for the "toutes les annonces" page, and the
+                # card renders its examples unsliced, so a curator who typed a
+                # duplicate id got the card back carrying a 200-item list where
+                # it had shown three. ``known`` for the same reason the board
+                # passes it: the two must be looking at one population.
+                candidate = discovery.find(
+                    conn, game, alias, examples=3,
+                    known=getattr(request.app.state, "lines", None),
+                )
+            finally:
+                conn.close()
+    return _render(request, "admin/_candidat_traite.html", {
+        "c": candidate,
+        "token": token,
+        "handle": discovery.make_handle(token),
+        "erreur_carte": erreur,
+        "message": message,
+        "min_shops": discovery.MIN_SHOPS,
         "suggest_id": products_editor.suggest_id,
         "configure": _products_path(request) is not None,
     })
@@ -909,14 +966,24 @@ def ignorer_ligne(request: Request, token: str = Form("")):
     try:
         game, alias = discovery.parse_token(token)
     except ValueError as exc:
+        # Not ``_erreur`` on the HTMX path: that renders a ``<tr>`` for the
+        # review queue's table with a 4xx, and htmx does not swap a non-2xx
+        # response at all — so a failed action showed the curator nothing
+        # whatsoever, which is worse than the error page it replaced.
+        if _fragment(request):
+            return _carte(request, token, erreur=str(exc))
         return _erreur(request, str(exc))
     conn = _write(request)
     try:
         history.dismiss_line(conn, game, alias, request.app.state.clock())
     finally:
         conn.close()
-    note = quote(f"« {alias} » ignoré.")
-    return RedirectResponse(f"/admin/lignes?message={note}", status_code=303)
+    note = f"« {alias} » ignoré."
+    if _fragment(request):
+        return _carte(request, token, message=note, parti=True)
+    return RedirectResponse(
+        f"/admin/lignes?message={quote(note)}", status_code=303
+    )
 
 
 @router.post("/lignes/restaurer")
@@ -946,20 +1013,29 @@ def creer_ligne(
     bare_ordinal: str = Form(""),
     codes: str = Form(""),
     confirme_code: str = Form(""),
+    token: str = Form(""),
 ):
     """Seed one product line into ``data/products.json``.
 
     The write is :mod:`web.products_editor`'s, so the validation is the matcher's
     own and the file is proved loadable before it replaces one that works.
 
-    Nothing is re-derived here. The new line reaches the catalogue on the next
-    scrape of each site (the registry is re-read every run) or immediately via
-    "Reclassifier maintenant" on ``/admin/sets``, and the message says so rather
-    than leaving a curator to wonder why the board looks unchanged.
+    **The re-derivation is launched from here**, and that is not a convenience.
+    It used to say the line would reach the catalogue "on the next scrape, the
+    registry being re-read every run", which is false: the registry is indeed
+    re-read, but :func:`scraper.history.record_run` only re-classifies a row
+    whose *title* changed or whose ``classifier_version`` is stale, and adding a
+    line to ``data/products.json`` does neither. So nothing ever picked the new
+    line up, and a curator who seeded ten of them without knowing to visit
+    ``/admin/sets`` afterwards had ten registry entries, no grouped listing, and
+    a board still offering the same ten candidates back.
     """
     path = _products_path(request)
     if path is None:
-        return _erreur(request, "Aucun registre de lignes configuré.", status=404)
+        note = "Aucun registre de lignes configuré."
+        if _fragment(request):
+            return _carte(request, token, erreur=note)
+        return _erreur(request, note, status=404)
     # The set-code warning on the card is a *banner*, and a banner is something
     # a curator working through a list skims past. The alias that carries a code
     # is the one that must not be seeded casually — it would create a line whose
@@ -973,6 +1049,8 @@ def creer_ligne(
             "la créer ici."
         )
         logger.warning("création de ligne refusée (code d'extension): %s", alias)
+        if _fragment(request):
+            return _carte(request, token, erreur=note)
         return RedirectResponse(
             f"/admin/lignes?erreur={quote(note)}", status_code=303
         )
@@ -992,17 +1070,43 @@ def creer_ligne(
         # is the normal outcome of typing an id, and the next thing the curator
         # does is type a better one.
         logger.warning("création de ligne refusée: %s", exc)
+        if _fragment(request):
+            return _carte(request, token, erreur=str(exc))
         return RedirectResponse(
             f"/admin/lignes?erreur={quote(str(exc))}", status_code=303
         )
     except OSError as exc:
         logger.exception("écriture du registre des lignes impossible")
-        return _erreur(request, f"Écriture impossible : {exc}", status=500)
+        note = f"Écriture impossible : {exc}"
+        # See ignorer_ligne: a non-2xx is not swapped, so this is the one branch
+        # where a curator must be *told* something and would have seen nothing.
+        if _fragment(request):
+            return _carte(request, token, erreur=note)
+        return _erreur(request, note, status=500)
 
     _reload_lines(request)
+    # **Re-derive, here, without being asked.** Nothing else will: `record_run`
+    # only re-classifies a row whose title moved or whose `classifier_version`
+    # is stale, and seeding a line does neither — so a curator who added ten
+    # lines and never visited /admin/sets to press "Reclassifier maintenant"
+    # got ten registry entries and not one grouped listing, while this page
+    # kept offering the same candidates back. `rerun_if_busy` because the
+    # in-flight run may have loaded the registry before this line was in it.
+    registry_path = _registry_path(request)
+    relance = registry_path is not None
+    if relance:
+        # Started, or coalesced onto the run already going — either way the
+        # re-derivation will see this line, which is what the message claims.
+        reclassement.start(
+            lambda: db.connect_write(request.app.state.db_path),
+            registry_path, path, rerun_if_busy=True,
+        )
     note = (
         f"{entry['id']} enregistré. Le fichier {path} est modifié : pensez à le "
-        "committer. Les annonces déjà en base ne bougeront qu'après un "
-        "reclassement."
+        "committer. "
+        + ("Reclassement des annonces lancé." if relance
+           else "Les annonces déjà en base ne bougeront qu'après un reclassement.")
     )
+    if _fragment(request):
+        return _carte(request, token, message=note, parti=True)
     return RedirectResponse(f"/admin/lignes?message={quote(note)}", status_code=303)
