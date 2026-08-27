@@ -321,6 +321,15 @@ not seeded, and a JP set that reuses an international number is mis-mapped (`SV7
 Miracle` reads as EV07 "Couronne Stellaire") — the one systematic *error* in the set index,
 and the reason to keep the confidence column honest.
 
+**Working through the 7,830-row review queue** — the measured breakdown of what is
+still unclassified, and the five-step plan for clearing it (a `MERCH` ban list, the
+missing JP/CN set registry, per-site language defaults, the `coffret` split, and only
+then a per-row LLM pass) is in **`docs/curation-plan.md`**. Its governing rule is worth
+knowing before reaching for a model here: **an LLM should write rules, not rows** —
+`--reclassify` never rewrites an `*_override`, so machine-written overrides are
+permanent and route around every future classifier fix, whereas a registry entry or a
+classify rule fixes the past *and* the future and is reverted by editing one line.
+
 ## Product lines (the things that belong to no expansion)
 
 `scraper/products.py` + `data/products.json` are the **second registry**, for a family
