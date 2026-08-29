@@ -110,6 +110,7 @@ SITES: list[str] = [
     "ironshop",
     "2nains",
     "snooop",
+    "badaboom",
 ]
 
 # --- what to track ---------------------------------------------------------
