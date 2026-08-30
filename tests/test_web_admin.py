@@ -107,6 +107,10 @@ def db(tmp_path):
     # --- the four ways into the review queue --------------------------------
     ids["sans_code"] = add_product(
         conn, site="alpha", site_product_id="mystere", name="Boîte mystère Pokémon",
+        # The queue's whole job is telling a mini-tin from a display from a
+        # carton of displays, and the photograph answers that faster than the
+        # title — which is why one queued row here carries one.
+        image_url="https://cdn.shopify.com/s/files/1/1/mystere.png?v=2",
         url="https://alpha.test/mystere", set_code=None, confidence="low",
     )
     observe(conn, ids["sans_code"], amount=49.9)
@@ -1114,3 +1118,72 @@ def test_reclassifying_without_a_product_registry_refuses_instead_of_ungrouping(
     assert admin.reclassement.etat == "échec"
     assert row_of(db, product_id)["product_key"] == "OP-ILLUSTRATION-BOX#07"
     assert row_of(db, product_id)["canonical_id"] is not None
+
+
+# --- the photograph on the review screen -------------------------------------
+
+
+def test_the_queue_shows_each_listings_photo(client, db):
+    """This is the screen the pictures were added for. Telling a mini-tin from
+    a display from a carton of displays is the judgement the queue collects, and
+    ``CLAUDE.md`` records that the titles alone have not been enough — a
+    ``coffret`` group pooled six different products at five different prices.
+
+    The queue query already returns ``p.image_url``; nothing extra is read.
+    """
+    page = client.get("/admin/verifier").text
+    tiles = re.findall(r'<img class="([^"]*)" src="([^"]+)"', page)
+    assert any("mystere.png" in src for _, src in tiles)
+    assert any("vignette-relecture" in cls for cls, _ in tiles), \
+        "the queue's photographs are the evidence, and are shown larger"
+    assert all("width=240" in src for _, src in tiles if "shopify" in src)
+
+
+def test_the_queue_photos_are_lazy_and_send_no_referrer(client, db):
+    for tag in re.findall(r"<img [^>]+>", client.get("/admin/verifier").text):
+        assert 'loading="lazy"' in tag and 'referrerpolicy="no-referrer"' in tag
+
+
+def test_a_queued_row_with_no_photo_keeps_its_cell(client, db):
+    page = client.get("/admin/verifier").text
+    assert "vignette-vide" in page
+    assert page.count("<td") == page.count("</td>")
+
+
+# --- a swapped-in row has to cover the table it lands in ---------------------
+
+
+def test_a_swapped_row_spans_the_whole_queue_table(client, db):
+    """A one-cell ``<tr>`` swapped over an edited queue row must cover every
+    column.
+
+    These fragments carried a literal ``colspan="4"``, written when the queue
+    had four columns, and went one short the day it gained a photo one — the
+    confirmation then rendered misaligned, with a phantom cell on the end, on a
+    screen whose whole job is to be read quickly. Asserted against the header
+    the table actually has rather than against a number of its own, so the next
+    column cannot break it silently either.
+    """
+    # ``<th[ >]`` and not ``<th``: the latter counts the ``<thead>`` too.
+    colonnes = len(re.findall(r"<th[ >]", client.get("/admin/verifier").text))
+    assert colonnes == 5
+
+    reponse = post_correction(
+        client, db.ids["sans_code"], set_code="ME05", type="display", langue="fr"
+    )
+    spans = [int(n) for n in re.findall(r'colspan="(\d+)"', reponse.text)]
+    assert spans, "the confirmation row is a single cell and must declare a span"
+    assert all(n >= colonnes for n in spans)
+
+
+def test_a_refused_write_spans_the_table_it_lands_in(client, db):
+    """``_erreur.html`` answers for *every* admin write — the queue, the merge
+    screen, both registry editors — and those tables do not have the same number
+    of columns, which is why it spans rather than counts."""
+    reponse = client.post(
+        "/admin/fusion", data={"garder": "", "supprimer": ""},
+        headers={"HX-Request": "true"},
+    )
+    spans = [int(n) for n in re.findall(r'colspan="(\d+)"', reponse.text)]
+    assert spans, "a refused write renders a single-cell row"
+    assert all(n >= 5 for n in spans)

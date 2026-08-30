@@ -1,7 +1,13 @@
 {# A refused write, swapped into the table that asked for it. A row, because
-   that is the shape of its target; the page-shaped version is erreur.html. #}
+   that is the shape of its target; the page-shaped version is erreur.html.
+
+   ``colspan="99"`` because ``_erreur`` answers for *every* admin write — the
+   review queue, the merge screen, both registry editors — and those tables do
+   not have the same number of columns. A browser clamps a colspan to the
+   columns the table really has, so one number is right in all of them; a
+   literal count could only ever be right in one. #}
 <tr class="ligne-erreur">
-  <td colspan="4">
+  <td colspan="99">
     <span class="flash flash-non">Refusé</span> {{ message }}
     — <a href="/admin/verifier">recharger la file</a>
   </td>
