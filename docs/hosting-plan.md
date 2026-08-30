@@ -9,19 +9,26 @@ n'importe où, sans ouvrir un seul port sur la box.**
 
 ---
 
-## 1. La réponse courte : un tunnel Cloudflare
+## 1. La réponse courte : un tunnel sortant
 
-`cloudflared` tourne sur la boîte et ouvre une connexion **sortante** vers le réseau
-Cloudflare. Cloudflare publie `https://prix.<domaine>` sur son edge et pousse le trafic
-dans ce tunnel. Rien n'écoute côté box, il n'y a pas de redirection de port à faire, pas
-d'IP fixe à avoir, et ça marche derrière un CGNAT.
+Un agent tourne sur la boîte et ouvre une connexion **sortante** vers un réseau qui,
+lui, est joignable publiquement. Ce réseau publie `https://<nom d'hôte>` et pousse le
+trafic dans ce tunnel. Rien n'écoute côté box, il n'y a pas de redirection de port à
+faire, pas d'IP fixe à avoir, et ça marche derrière un CGNAT.
+
+Deux implémentations, **toutes les deux gratuites** — `cloudflared` (Cloudflare Tunnel)
+et `tailscale funnel`. Le mécanisme, les conséquences et tout le reste de ce document
+leur sont communs ; elles ne diffèrent que sur le nom d'hôte et ce qu'il y a devant. Le
+choix est au **§5**, et la conclusion y est : Funnel pour démarrer, à zéro euro et sans
+attendre.
 
 Trois conséquences qui vont au-delà de « c'est joignable » :
 
-- **L'IP de la maison n'est jamais publiée.** Le site répond depuis l'edge Cloudflare.
-  Ça compte ici plus qu'ailleurs : cette IP est celle du fleet, et elle a déjà été
-  bannie deux fois par des marchands (`docs/parallelism-and-throttling.md`). Un port
-  ouvert sur la box l'aurait exposée à un scan ; le tunnel non.
+- **L'IP de la maison n'est jamais publiée.** Le site répond depuis l'edge du
+  fournisseur. Ça compte ici plus qu'ailleurs : cette IP est celle du fleet, et elle a
+  déjà été bannie deux fois par des marchands
+  (`docs/parallelism-and-throttling.md`). Un port ouvert sur la box l'aurait exposée à
+  un scan ; le tunnel non.
 - **Le back tape directement sur `state/history.db`.** Plus de miroir, plus de décalage
   de 24 h. Le badge « périmée » à 48 h et la fenêtre de comparaison de `/boutiques`
   redeviennent vrais au lieu d'être vrais à un jour près.
@@ -117,24 +124,95 @@ uvicorn — web/app.py       gate Discord + admin_guard
 Aucune connexion entrante n'est acceptée par la box. Le tunnel est monté **par**
 `cloudflared` vers Cloudflare, et Cloudflare y répond.
 
+**En route A (§5), les deux premières boîtes changent** et le reste est identique : le
+relais Tailscale remplace l'edge Cloudflare, `tailscaled` remplace `cloudflared`, et il
+n'y a ni WAF ni cache. Une différence de fond dans le schéma : le relais Tailscale est un
+proxy **TCP** — le TLS n'est pas terminé chez lui mais par `tailscaled` sur la boîte,
+donc rien entre le navigateur et la maison ne voit les pages en clair. Cloudflare, lui,
+termine le TLS à son edge.
+
 ---
 
-## 5. Le prérequis qui n'est pas du code : un nom de domaine
+## 5. Le prérequis qui n'est pas du code : un nom d'hôte stable
 
-Un tunnel **nommé** avec un hostname stable exige un domaine dont les serveurs de noms
-sont chez Cloudflare. C'est la seule dépendance externe de tout ce plan.
+C'est le seul endroit de ce plan où de l'argent pourrait apparaître, et la réponse est
+qu'il n'a pas à en apparaître : **il existe deux routes entièrement gratuites**. Elles ne
+se valent pas — elles n'ont simplement pas le même défaut.
 
-- Coût : ~10 €/an chez à peu près n'importe quel registrar, ou directement chez
-  Cloudflare Registrar (au prix coûtant).
-- Les *quick tunnels* (`cloudflared tunnel --url …`, URL en `trycloudflare.com`) ne
-  demandent pas de domaine mais donnent une URL **éphémère**, qui change à chaque
-  redémarrage. Utile pour tester une heure, inutilisable pour une URL qu'on met en
-  favori et qui doit correspondre, octet pour octet, à l'URI de redirection enregistrée
-  dans l'application Discord.
+Ce dont on a besoin est précis : un nom d'hôte **stable**, en `https`, avec un certificat
+valide. Stable parce qu'il doit correspondre **octet pour octet** à l'URI de redirection
+enregistrée dans l'application Discord ; c'est ce qui disqualifie d'entrée les URL
+éphémères (les *quick tunnels* `trycloudflare.com`, utiles pour tester une heure et rien
+d'autre).
 
-Le sous-domaine n'a pas besoin d'être devinable (`p7x.<domaine>` marche aussi bien que
-`prix.<domaine>`), mais il ne faut pas compter là-dessus comme sécurité : les certificats
-sont publiés dans les logs de *Certificate Transparency*.
+### Route A — Tailscale Funnel : gratuit, tout de suite, aucun domaine
+
+`tailscale funnel 8321 on` publie le service sur `https://<machine>.<tailnet>.ts.net`,
+joignable par n'importe qui **sans client Tailscale côté visiteur** — c'est ce qui
+distingue *Funnel* de Tailscale tout court, et ce qui en fait une réponse à la demande
+plutôt qu'un VPN de plus. Aucun port ouvert, certificat Let's Encrypt fourni, disponible
+sur le plan gratuit (Personal : 6 utilisateurs, appareils illimités).
+
+**L'avantage auquel on ne pense pas : le TLS se termine sur la boîte, pas chez
+l'hébergeur.** Le relais Tailscale est un proxy TCP qui transporte la connexion chiffrée
+jusqu'à `tailscaled`, qui la déchiffre localement. Cloudflare, lui, termine le TLS à son
+edge et voit donc le contenu des pages en clair. Pour un site qui va afficher ce qu'on a
+payé et ce qu'on possède, c'est une différence réelle — modeste, mais dans le bon sens,
+et c'est exactement l'argument qui avait fait recommander Tailscale au §7 de
+`collection-plan.md`.
+
+Ce qu'on accepte en échange :
+
+- **le nom d'hôte n'est pas le sien** — `prix.tail1a2b3.ts.net`, avec un nom de tailnet
+  généré aléatoirement. Stable, mais moche, et non transférable ailleurs ;
+- **aucun WAF ni rate-limit devant** — il n'y a que la gate applicative. Voir plus bas
+  pourquoi ça compte moins qu'il n'y paraît ici ;
+- **une limite de bande passante non documentée et non configurable.** C'est le vrai
+  risque : on ne peut pas savoir à l'avance si on la touchera. Pour des pages HTML et un
+  `chart.umd.js` de 200 ko mis en cache, c'est très improbable — mais si ça arrive, le
+  repli est la route B ;
+- ports 443 / 8443 / 10000 seulement. Sans objet ici, on en veut un.
+
+### Route B — un domaine `.eu.org` gratuit + le tunnel Cloudflare
+
+`nic.eu.org` distribue depuis 1996 des sous-domaines **gratuits et sans expiration**, et
+— c'est le point qui compte — on peut y déclarer des enregistrements NS, donc **déléguer
+la zone à Cloudflare**. Tout le plan écrit ici fonctionne alors tel quel, à zéro euro :
+WAF, rate-limit, cache edge, et un nom qu'on garde.
+
+Ce qu'on accepte en échange : **l'attente**. Les demandes sont validées à la main par des
+bénévoles, ce qui prend de quelques jours à quelques semaines, et peut être refusé si le
+dossier est bâclé. Et le TLS est terminé par Cloudflare (voir route A).
+
+### Ce qui n'est plus une option
+
+- **Freenom** (`.tk`, `.ml`, `.ga`, `.cf`) — le registre gratuit historique. Fermé en
+  2024 après le procès de Meta pour son rôle dans le phishing, revenu depuis en
+  **payant**. Ne pas y aller.
+- **ngrok gratuit** — donne désormais un domaine statique, mais interpose une **page
+  d'avertissement** sur tout le trafic navigateur HTML (un clic, un cookie de 7 jours) et
+  plafonne à 1 Go/mois. Un écran anti-phishing devant son propre site, tous les huit
+  jours, sur son téléphone : non.
+- **Un VPS « always free »** (Oracle, GCP) en reverse-proxy WireGuard. Gratuit et
+  fonctionnel, mais c'est une deuxième machine à tenir à jour — précisément ce que ce
+  plan cherche à éliminer.
+
+### Recommandation
+
+**Route A pour démarrer.** Zéro euro, zéro attente, ~15 minutes, et le TLS ne quitte pas
+la maison. L'absence de rate-limit edge coûte peu ici : il n'y a pas de mot de passe à
+brute-forcer — la connexion est une redirection OAuth vers Discord — donc ce qu'un WAF
+protégerait, c'est essentiellement contre un déni de service, dont la conséquence sur un
+site personnel est « le site rame ce soir ».
+
+**Route B si** le nom d'hôte moche devient gênant, si la limite de bande passante se
+manifeste, ou simplement pour avoir un domaine à soi. Les deux routes ne diffèrent que
+par les §6 et §7 ; tout le reste du document est commun. Et rien n'empêche de lancer la
+demande `.eu.org` le premier jour et de vivre sur Funnel en attendant la réponse — c'est
+d'ailleurs la meilleure façon de faire, l'attente devenant gratuite.
+
+En prime, route A ou B, installer Tailscale sur la boîte donne aussi l'accès SSH privé
+depuis le téléphone, ce qui est confortable indépendamment du site.
 
 ---
 
@@ -183,6 +261,25 @@ besoins : il ne touche pas au dépôt, il parle à `127.0.0.1:8321`. En unité s
 démarre au boot sans dépendre de `loginctl enable-linger`, ce qui est un point de panne
 en moins sur le chemin « la maison a redémarré ».
 
+### Variante route A — Tailscale Funnel
+
+Nettement plus court, et c'est son intérêt :
+
+```bash
+curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up                 # ouvre un navigateur, lie le compte
+sudo tailscale set --hostname=prix
+
+# Funnel doit être autorisé dans la policy du tailnet (console admin,
+# nodeAttrs → "funnel") avant que la commande suivante réussisse.
+sudo tailscale funnel --bg 8321
+sudo tailscale funnel status      # donne l'URL publique exacte
+```
+
+`tailscaled` s'installe en unité système et démarre au boot tout seul — même raisonnement
+que `cloudflared` ci-dessus, sans avoir à le configurer. L'URL rendue par
+`funnel status` est ce qui va dans `WEB_BASE_URL` et dans l'application Discord.
+
 ---
 
 ## 7. Le durcissement
@@ -202,13 +299,15 @@ Dans l'ordre d'importance :
   démarrer sans secrets.
 - **`WEB_SESSION_SECRET`** : une vraie clé (`python -c "import secrets;
   print(secrets.token_urlsafe(32))"`), pas celle du `.env.example`.
-- **Le token du tunnel est un secret.** `~/.cloudflared/<uuid>.json` donne à qui l'a le
-  droit de se présenter comme ce tunnel. Mode 600, jamais dans git — à ajouter au même
-  réflexe que `.env`.
-- **Une règle de rate-limit à l'edge.** Le plan gratuit en propose une ; la mettre sur
-  `/connexion*` plutôt que sur tout le site, puisque c'est le seul chemin non
-  authentifié qui fait du travail. (Vérifier les limites du plan gratuit au moment de la
-  poser, elles bougent.)
+- **Le credential du tunnel est un secret.** Route B : `~/.cloudflared/<uuid>.json` donne
+  à qui l'a le droit de se présenter comme ce tunnel. Route A : c'est la clé de nœud
+  Tailscale, dans `/var/lib/tailscale`. Mode 600, jamais dans git — même réflexe que
+  `.env`.
+- **Une règle de rate-limit à l'edge — route B seulement.** Le plan gratuit Cloudflare en
+  propose une ; la mettre sur `/connexion*` plutôt que sur tout le site, puisque c'est le
+  seul chemin non authentifié qui fait du travail. (Vérifier les limites du plan gratuit
+  au moment de la poser, elles bougent.) En route A il n'y a pas d'équivalent : voir §5
+  pour pourquoi ça coûte peu ici.
 - **`/sante` reste ouvert et devient le seul chemin public non authentifié.** C'est
   voulu — il répond une constante, et il permet à un moniteur externe gratuit de dire
   que la maison est tombée. Sans fly.io, plus rien ne surveille : c'est le moment de
@@ -258,9 +357,10 @@ chaîne de déploiement entière, et le §7 de la collection réglé.
 
 ---
 
-## 10. Faut-il ajouter Cloudflare Access par-dessus ?
+## 10. Faut-il ajouter Cloudflare Access par-dessus ? (route B)
 
-**Recommandation : non, pas au début.**
+**Recommandation : non, pas au début** — et la question ne se pose pas du tout en route
+A, où il n'y a pas d'edge où poser une politique.
 
 Cloudflare Access (Zero Trust, gratuit jusqu'à 50 utilisateurs) mettrait une
 authentification *à l'edge*, de sorte qu'une requête non authentifiée n'atteindrait
@@ -286,15 +386,14 @@ dupliquer une source d'identité qu'on a déjà.
 - **Ouvrir un port + DNS dynamique.** Exactement ce qui est refusé dans la demande, et à
   raison : ça publie l'IP de la maison — celle du fleet — et ça met la box sur toutes les
   listes de scan.
-- **Tailscale Funnel.** Publie un service du tailnet sur un nom `*.ts.net`, sans domaine
-  ni port ouvert. Techniquement viable, mais le nom d'hôte n'est pas le sien, les limites
-  d'usage sont plus floues, et il n'y a ni WAF ni rate-limit devant. Le Tailscale *privé*
-  (ma recommandation initiale au §7 de `collection-plan.md`) reste par ailleurs une bonne
-  idée pour l'administration SSH de la boîte — mais il oblige à installer un client sur
-  chaque appareil, ce qui est précisément la « question de connexion à la maison » que la
-  demande veut supprimer.
-- **Un petit VPS en reverse-proxy** (WireGuard + nginx). Marche, et coûte une machine à
-  administrer, à mettre à jour et à payer. Le tunnel fait la même chose pour zéro.
+- **Tailscale *privé*** (sans Funnel) — la recommandation initiale du §7 de
+  `collection-plan.md`. Écartée parce qu'elle oblige à installer un client sur chaque
+  appareil qui consulte le site, ce qui est exactement la « question de connexion à la
+  maison » que la demande veut supprimer. *Funnel* n'a pas ce défaut et est devenu la
+  route A du §5.
+- **Un petit VPS en reverse-proxy** (WireGuard + nginx), y compris sur un palier « always
+  free ». Marche, et coûte une deuxième machine à administrer et à mettre à jour — ce que
+  ce plan cherche justement à supprimer.
 - **Garder fly.io en proxy vers la boîte.** Ajoute un saut et une facture pour ne rien
   résoudre : il faudrait *quand même* un tunnel pour joindre la maison.
 
@@ -304,7 +403,9 @@ dupliquer une source d'identité qu'on a déjà.
 
 Chaque étape laisse un site qui marche ; à aucun moment il n'y a de trou.
 
-1. **Domaine** chez Cloudflare (le seul délai incompressible : propagation des NS).
+1. **Choisir la route** (§5). En route A il n'y a rien à attendre ; en route B, déposer la
+   demande `.eu.org` en premier, puisque c'est le seul délai incompressible. Le plus sûr :
+   déposer la demande *et* monter Funnel, pour ne pas attendre.
 2. **`admin_guard` + liste blanche** (§2) — une PR, avec ses tests, mergée avant que
    quoi que ce soit ne soit exposé.
 3. **Monter le tunnel à côté de fly.io.** Les deux servent en parallèle ; ajouter la
@@ -323,12 +424,17 @@ Chaque étape laisse un site qui marche ; à aucun moment il n'y a de trou.
 
 ## 13. Coût
 
-| | avant | après |
-|---|---|---|
-| fly.io | ~0 € (machine suspendue) | — |
-| domaine | — | ~10 €/an |
-| Cloudflare Tunnel + DNS | — | 0 € |
-| électricité | la boîte tourne déjà | inchangé |
+| | avant | route A (Funnel) | route B (`.eu.org` + CF) | route B (domaine acheté) |
+|---|---|---|---|---|
+| fly.io | ~0 € (machine suspendue) | — | — | — |
+| nom d'hôte | — | 0 € | 0 € | ~10 €/an |
+| tunnel + DNS | — | 0 € | 0 € | 0 € |
+| électricité | la boîte tourne déjà | inchangé | inchangé | inchangé |
+| **total** | | **0 €** | **0 €** | **~10 €/an** |
 
-Environ **10 € par an**, contre une chaîne de déploiement en moins, une base de données
-à jour à la minute, et la collection éditable depuis le téléphone.
+**Les deux premières colonnes sont gratuites**, et gratuites pour de bon — pas un palier
+d'essai. Le seul délai est celui de la validation `.eu.org` en route B, et Funnel permet
+de ne pas l'attendre.
+
+Dans tous les cas : une chaîne de déploiement en moins, une base de données à jour à la
+minute au lieu de la veille, et la collection éditable depuis le téléphone.
