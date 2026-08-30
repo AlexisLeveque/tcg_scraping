@@ -254,8 +254,9 @@ le périmètre actuel.
 Deux conséquences : ne saisir que les cartes notables (§3), et savoir qu'il
 existe une porte de sortie plus tard — `pokemontcg.io` (gratuit, données de
 cartes Pokémon *et* prix Cardmarket/TCGplayer dans la réponse) et `TCGdex`
-couvrent le sujet sans écrire un scraper. À évaluer en phase D, pas avant : le
-schéma `cards` doit juste garder de quoi accrocher un identifiant externe.
+couvrent le sujet sans écrire un scraper. À n'évaluer que si la saisie manuelle
+devient pénible à l'usage : le schéma `cards` doit juste garder de quoi
+accrocher un identifiant externe le jour où la question se pose.
 
 ### 4.6 — Un prix manuel pourrit, et c'est ça le vrai travail récurrent
 
@@ -356,34 +357,38 @@ file de revérification est `/admin/verifier` avec un autre prédicat.
 
 ---
 
-## 7. La tension à trancher : consultation à distance
+## 7. La consultation à distance — tranché : on change d'hébergement
 
-Le site tourne à deux endroits et **un seul peut écrire** (`CLAUDE.md` → « The
-website »). Appliqué à la collection, ça donne : consultable sur fly.io mais avec
-un jour de retard, et **modifiable seulement à la maison**. Or c'est
-précisément le genre de données qu'on veut ouvrir en boutique, le téléphone à la
-main.
+*Résolu le 2026-08-31. Le plan de bascule est dans **`docs/hosting-plan.md`**.*
 
-Trois options :
+Le problème posé ici était que le site tourne à deux endroits et qu'**un seul
+peut écrire** : la collection aurait été consultable sur fly.io avec un jour de
+retard et modifiable seulement à la maison — soit exactement l'inverse de ce
+qu'on veut d'un inventaire qu'on ouvre en boutique, le téléphone à la main.
 
-- **(a)** l'accepter : lire le miroir, saisir le soir à la maison ;
-- **(b)** ne pas envoyer la collection sur fly.io du tout — le tableau de bord
-  n'existe que sur la boîte ;
-- **(c)** **Tailscale** (ou WireGuard) entre le téléphone et la boîte : le
-  téléphone atteint `:8321` de n'importe où, écriture comprise, sans qu'une
-  seule donnée financière quitte la maison.
+La réponse retenue ne choisit pas entre les options : elle supprime la
+contrainte. **Le site quitte fly.io et est servi depuis la boîte via un tunnel
+Cloudflare** — connexion sortante, aucun port ouvert sur la box, l'IP de la
+maison jamais publiée. Il n'y a plus qu'un seul hôte, il lit la base vivante, et
+`/admin` y est monté. Trois conséquences pour ce document :
 
-**Recommandation : (c) + (b).** Une installation unique, zéro ligne de code, et
-la question de la confidentialité sur fly.io disparaît au lieu d'être gérée. À
-trancher avant la phase A : c'est ce qui décide si le routeur collection est
-seulement monté sous `WEB_ADMIN_ENABLED` ou s'il faut en plus une version
-lecture seule pour le miroir.
+- le miroir disparaît, donc §2 (« le miroir fly.io est une copie servie sur
+  l'internet public ») perd son urgence — `state/collection.db` reste malgré
+  tout un fichier séparé, pour les trois autres raisons qui y sont données ;
+- la valeur affichée n'a plus 24 h de retard ;
+- **une condition préalable apparaît** : `web/auth.py:admin_guard` autorise
+  aujourd'hui *tout membre du serveur Discord* à écrire. Acceptable pour de la
+  curation sur une boîte en LAN, non pour un relevé d'achats sur un hôte public.
+  Une liste blanche d'identifiants Discord (`WEB_ADMIN_DISCORD_IDS`) doit être en
+  place **avant** la phase A. Détail en `docs/hosting-plan.md` §2.
 
 ---
 
 ## 8. Découpage
 
 Chaque phase est une PR sous la boucle standard, testable et utile seule.
+Précédées de la bascule d'hébergement (`docs/hosting-plan.md`), dont seule la
+liste blanche `admin_guard` est bloquante.
 
 - **Phase A — la colonne vertébrale.** `state/collection.db` + le ladder de
   migrations, `orders`, `items`, `valuations`, l'allocation du port, la
@@ -394,9 +399,12 @@ Chaque phase est une PR sous la boucle standard, testable et utile seule.
   commande (§4.2), réconciliation, annulations.
 - **Phase C — les ouvertures.** `cards`, la ligne de vrac, le rapport
   d'ouverture (§4.4).
-- **Phase D — le confort.** Import CSV, file de revérification affinée,
-  concentration par extension, gradation, lien avec les salons d'alertes,
-  éventuellement une source de prix pour les singles (§4.5).
+
+**Il n'y a pas de phase D.** Le confort (import CSV, concentration par extension,
+gradation, lien avec les salons d'alertes, une source de prix pour les singles)
+n'est pas planifié d'avance : ce qui manque vraiment se verra à l'usage, et une
+liste écrite aujourd'hui serait une liste de suppositions. Les points §4.5 et
+§4.9 restent là comme mémo, pas comme feuille de route.
 
 ---
 
