@@ -39,7 +39,7 @@ from fastapi.templating import Jinja2Templates
 
 from scraper import classify, history, products as product_lines
 
-from . import API_PREFIX as _API_PREFIX, admin, auth, db, insights, queries
+from . import API_PREFIX as _API_PREFIX, admin, auth, db, images, insights, queries
 
 logger = logging.getLogger(__name__)
 
@@ -388,6 +388,10 @@ def create_app(config, *, clock=None) -> FastAPI:
         jeu=game_label,
         typ=type_label,
         langue=language_label,
+        # The ``src`` a product photo is asked for under: identity for most
+        # hosts, a width for the CDNs that resize. See :mod:`web.images` for
+        # why nothing is cached and why only Shopify is rewritten.
+        vignette=images.thumbnail,
     )
     templates.env.globals.update(
         # Called as ``is_stale(row.last_seen_at, now)`` — ``now`` comes from the
@@ -402,6 +406,10 @@ def create_app(config, *, clock=None) -> FastAPI:
             app.state.registry, game, code, langue
         ),
         nom_produit=product_label,
+        # The width ``/p/{id}``'s single photo is asked for; the boards use the
+        # macro's default. A global rather than a number in the template so the
+        # two sizes live beside each other in :mod:`web.images`.
+        HERO_WIDTH=images.HERO_WIDTH,
         DISPO_LABELS=queries.AVAILABILITY_LABELS,
         # Who is reading, for the header's "connecté en tant que". A function of
         # the request rather than a value baked into the context: every template
@@ -521,12 +529,21 @@ def create_app(config, *, clock=None) -> FastAPI:
                 sort = tri if tri in queries.LISTING_SORTS else queries.DEFAULT_LISTING_SORT
                 rows, total = queries.list_singletons(conn, filters, sort, page)
                 rows = [_decorate_listing(row) for row in rows]
+                # A singleton *is* its own listing, so its photo is on the row
+                # the query already returned (``p.image_url``); nothing to look
+                # up, and the template reads it directly.
+                vignettes = {}
             else:
                 sort = (
                     tri if tri in queries.CANONICAL_SORTS
                     else queries.DEFAULT_CANONICAL_SORT
                 )
                 rows, total = queries.list_canonicals(conn, filters, sort, page)
+                # One photograph per group, for the rows on *this* page and
+                # never on the board query itself — see
+                # :func:`web.queries.group_thumbnails` for why it is asked
+                # separately, and why it ignores the filters above.
+                vignettes = queries.group_thumbnails(conn, [r["id"] for r in rows])
             # Only the full page has a form to fill. ``filter_options`` runs
             # five ``SELECT DISTINCT`` sweeps — 28.7 ms of a 63 ms request on
             # the live database — and ``_liste.html`` never reads the result,
@@ -551,6 +568,7 @@ def create_app(config, *, clock=None) -> FastAPI:
             "options": options,
             "sort": sort,
             "non_classes": show_singletons,
+            "vignettes": vignettes,
             "sorts": (
                 queries.LISTING_SORTS if show_singletons else queries.CANONICAL_SORTS
             ),
@@ -646,6 +664,13 @@ def create_app(config, *, clock=None) -> FastAPI:
         finally:
             conn.close()
 
+        # The group's photograph, off the members already loaded — no query of
+        # its own. Deliberately *not* the first row of that table: it is sorted
+        # cheapest-first, so the picture would change every time a shop
+        # undercut another. :func:`web.images.pick` is the stable rule the
+        # board uses, applied to the same membership.
+        photo = images.pick(members)
+
         now = clock()
         return app.state.templates.TemplateResponse(
             request,
@@ -655,6 +680,7 @@ def create_app(config, *, clock=None) -> FastAPI:
                 "now": now,
                 "produit": group,
                 "membres": members,
+                "photo": photo,
                 "plus_bas": lowest,
                 "n_sites": len({row["site"] for row in members}),
                 "n_perimes": sum(

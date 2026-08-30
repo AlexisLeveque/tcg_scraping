@@ -568,6 +568,35 @@ change is here.
   nobody can pay. "Orderable" is **one** vocabulary with four consumers
   (`queries.ORDERABLE`, derived from `models.ORDERABLE`); widening a single copy is
   exactly how 199 € becomes 195,90 €.
+- **Product photographs are hotlinked from the retailers, and nothing is cached.**
+  The fleet has always recorded `Product.image_url` (91% of listings; 772 of 809
+  groups have one) and until 2026-08-30 nothing read it. Not caching is the fly.io
+  mirror's doing: the image is baked, 7 MB, replaced nightly, which is what lets that
+  machine suspend — a thumbnail cache is a few hundred megabytes baked in beside it.
+  Every `<img>` comes from one macro (`web/templates/_image.html`) so `loading="lazy"`,
+  `referrerpolicy="no-referrer"` and the fixed `object-fit: contain` box cannot drift
+  apart; `contain` and never `cover`, since cropping a display's box and a sealed
+  booster to the same square is how two products come to look alike. Shops serve
+  **originals** (one live Shopify photo is 2.5 MB against a 100-tile board), so
+  `web/images.py` asks Shopify's CDN for a `width=` — 62% of stored URLs, 2.5 MB → 92 KB
+  — and rewrites **nothing else**: WooCommerce's `-300x300` variant was verified working
+  on one shop and exists only where the theme registered that size, so it is a guess that
+  404s into a broken tile. Only the provable case, the same line the orderability gate
+  draws. Which of a group's ~9 photographs is shown is `images.pick`: a resizable member
+  first (21.4 MB a page → 7.7 MB, median 160 → 15 KB), then the lowest `products.id` —
+  deterministic, so the picture moves only when the membership does, never when a price
+  does. Choosing on weight is safe because grouping *asserts* these are one product, so
+  any member's photo is correct — **and that is what makes a tile which does not match
+  its neighbours the first visible tell of a wrong group**, the `coffret`/`case` identity
+  failure that until now could only be inferred from a price spread. `/admin/verifier`
+  is where that pays: telling a mini-tin from a display from a carton of displays is the
+  judgement that screen collects. **A shop can refuse, and the page survives it**: measured,
+  `ludiworld` answers a browser 403 text/html on the same URL curl gets a 200 for (Chrome
+  then blocks it as an opaque response — 17 of 33 tiles on one queue page), independent of
+  the referrer policy and of the burst, so a refused tile falls back to the same empty frame
+  a missing one draws, via one capturing listener in `base.html` (image errors do not bubble,
+  and the document-level hook also covers HTMX-swapped rows). Full rationale, measurements
+  and the CDN warm-up artefact: `docs/web.md` → *Product photographs*.
 - **Change-only recording shapes every "current" figure**, so staleness keys on
   `products.last_seen_at` (> 48h — `philibert` runs weekdays 08–18h) and never on
   `observed_at`, with the clock **injected** (`create_app(config, clock=…)`) so no test

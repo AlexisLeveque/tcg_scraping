@@ -1,0 +1,35 @@
+{# The one place a product photograph becomes HTML.
+
+   A macro and not four copies, because the attributes are the whole safety of
+   this feature and they have to be identical everywhere:
+
+   * ``loading="lazy"`` — fifty rows of a board, and only the ones scrolled to
+     are ever fetched. Shops serve originals (one live Shopify photo is 2.5 MB),
+     so an eager page is tens of megabytes on a phone.
+   * ``referrerpolicy="no-referrer"`` — the reader's browser goes out to 36
+     retailer hosts to draw these, and none of them needs to be told which page
+     it was drawn from. It matches ``rel="noreferrer"`` on every outbound link
+     already here, and it is why hotlink protection was checked against those
+     CDNs before this shipped rather than assumed.
+   * a fixed box with ``object-fit: contain`` — the photos are every aspect
+     ratio there is, and a grid whose rows resize as each one loads is unusable
+     on the phone this site is for. The frame is reserved by CSS before the
+     bytes arrive.
+
+   ``alt`` defaults to empty, which is the correct reading of these: on a board
+   the photo sits beside the product's name as a link, so announcing it again is
+   noise to a screen reader. ``/p/{id}`` passes the real name, because there the
+   product is the page's subject.
+
+   A missing photo renders the empty frame rather than nothing at all — 9% of
+   listings have none, and a cell that disappears takes the grid's alignment
+   with it. #}
+{% macro image_produit(url, alt="", classe="vignette", largeur=None) %}
+  {%- set src = url|vignette(largeur) if largeur else url|vignette -%}
+  {%- if src -%}
+    <img class="{{ classe }}" src="{{ src }}" alt="{{ alt }}"
+         loading="lazy" decoding="async" referrerpolicy="no-referrer">
+  {%- else -%}
+    <span class="{{ classe }} vignette-vide" aria-hidden="true"></span>
+  {%- endif -%}
+{% endmacro %}

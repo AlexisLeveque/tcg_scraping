@@ -275,6 +275,128 @@ here follows that chain:
   the merge's transaction, so a worker can land its `UPDATE canonical_id` just after
   a merge — still appears under the keeper, on the list and on the detail page.
 
+## Product photographs
+
+The fleet has always recorded one — `Product.image_url`, persisted into
+`products.image_url` by `history.record_run` — and until 2026-08-30 nothing read
+it. Live coverage is **10,647 of 11,666 listings (91%)**, and **772 of 809
+canonical groups** have at least one member with a photo. The two sites at 0%
+(`catscollectibles`, `givet`) are disabled or stale, not missing the code.
+
+They appear on four surfaces: both boards on `/`, `/p/{id}` (one for the group,
+plus each shop's own in the price table), and `/admin/verifier`. Three of those
+needed no query change at all — `list_singletons`, `canonical_members` and
+`review_queue` were already selecting `p.image_url`.
+
+**They are hotlinked, and nothing is cached.** The decisive reason is the fly.io
+deployment: it serves a **mirror baked into the Docker image**, 7 MB, replaced
+wholesale every night, which is exactly what lets that machine suspend at
+`min_machines_running = 0` (see *Deploying the site*). A local thumbnail cache is
+a few hundred megabytes that would have to be baked in and rebuilt with it — so
+caching would cost the whole cheap deployment to solve a problem no reader has.
+The CDNs were checked for hotlink protection before this shipped rather than
+assumed: a cross-origin `Referer` against Shopify and four different shop hosts
+answered 200 every time.
+
+Every `<img>` is written by one Jinja macro (`web/templates/_image.html`) so the
+attributes cannot drift apart: `loading="lazy"`, `decoding="async"`,
+`referrerpolicy="no-referrer"` (the reader's browser reaches out to 36 retailer
+hosts to draw a board, and none of them needs to be told which page it was on),
+and a CSS box with `object-fit: contain`. `contain` and never `cover`: a
+display's box and a sealed booster are different shapes, and cropping them both
+to a square is precisely how two products come to look alike, which is the one
+thing these pictures exist to prevent. A listing with no photo — 9% of them —
+renders an **empty frame** rather than an absent cell, because a row that loses
+its first column takes the grid's alignment with it.
+
+### The size problem, and the only rewrite that is provable
+
+Shops serve **originals**. One Shopify photo in the live catalogue is 2.5 MB, and
+one page of the grouped board is 100 tiles. Shopify's CDN takes a `width=`
+parameter — the same photo is **92 KB at `width=240`** — and it covers 62% of
+stored URLs (6,616 on `cdn.shopify.com`, plus 25 served through a shop's own
+domain, where the only tell is the `/cdn/shop/` path).
+
+WooCommerce is the second family and is **not** rewritten, though it looks like
+it could be: WordPress publishes `-300x300` variants beside the original and one
+was verified working (66 KB → 11 KB). It exists only where the theme registered
+that size, under a name that varies, so the rewrite is a guess that 404s into a
+broken tile on the shops that do not have it. Same line the price-increase policy
+and the orderability gate draw: only the provable case. Everything else is
+emitted verbatim and held in place by the CSS box and lazy loading.
+
+`web.images.thumbnail` also returns `None` for anything not served over **https**
+— the fly.io host is https, so an http image is blocked as mixed content and
+draws a broken tile, whereas `None` draws the honest empty frame. All 10,647
+stored URLs are https today; the guard is for the site that adds one.
+
+### Which of a group's photographs gets shown
+
+A canonical product is the same physical thing at up to 55 shops (median 9), so
+it has that many photographs. `web.images.pick` chooses on **weight, then
+stability**:
+
+1. Prefer a member whose host takes a width. This is not a nicety. Taking the
+   earliest listing regardless put 25 of 98 groups on a resizable host and
+   weighed **21.4 MB** a page, median 160 KB a tile; preferring the resizable
+   member — available in **94 of those same 98 groups** — gives **7.7 MB, median
+   15 KB**, and warm it is mostly ~50 KB WebP (Shopify content-negotiates WebP
+   off the browser's `Accept`).
+2. Then the lowest `products.id`, the earliest listing ever recorded for the
+   group. Ranking on anything *live* — the cheapest shop, the freshest listing —
+   would move the picture every time a price did.
+
+Both halves are deterministic, so the photograph changes only when the group's
+membership does. Choosing on grounds other than "which is the best picture" is
+safe for a specific reason: grouping *asserts* these are one product, so any
+member's photograph is a correct photograph of it. **And that asymmetry pays
+for itself** — a tile that plainly does not match its neighbours is the visible
+tell of a wrong group, which is the `coffret` / `case` identity failure this
+project has so far only been able to infer from a price spread. On `/p/{id}` the
+per-shop thumbnails make the same audit one glance long.
+
+One artefact worth knowing before measuring any of this yourself: a Shopify
+resize that is not yet in the CDN's cache is answered with the **original** while
+the variant is generated, so a freshly-published URL reads as 2-4 MB once and
+~50 KB thereafter. It is a warm-up, not a failed rewrite — and it is why an early
+measurement here said 26 MB.
+
+### A shop can refuse, and the page has to survive it
+
+Hotlinking means the reader's browser asks the shop directly, and a shop may say
+no in a way no query can predict. Measured on **ludiworld**: the same URL that
+answers curl with `200 image/webp` answers a browser with **403 text/html**,
+which Chrome then blocks as an opaque response (`ERR_BLOCKED_BY_ORB`). It was 17
+of 33 tiles on one live page of `/admin/verifier`, and it is a bot rule on their
+side, not a referrer problem — the block is identical with and without a
+`Referer`, and identical for one image as for seventeen, so neither the
+`no-referrer` policy nor the burst causes it. Others will simply have deleted the
+photo.
+
+So a refused tile draws the **same empty frame** a missing one does. That is one
+capturing listener on `document` in `base.html`, not an `onerror` on every tag:
+image errors do not bubble (hence the capture phase), there can be a hundred
+tiles on a page, and a listener on the document also covers rows HTMX swaps in
+later, which a per-page hook would not. Without JavaScript the browser's broken
+icon is what it always was — this can only improve on it.
+
+Worth knowing when a page looks empty of pictures: `/admin/verifier` sorts by
+title, and ludiworld's listings (`(CN) 1 Booster …`) cluster on page 1, so the
+first screen of the queue is mostly empty frames while `?site=poke_geek` is
+mostly photographs. That is the shop, not the feature.
+
+### Cost
+
+`group_thumbnails` is a **second query**, not a column on the board's SQL: that
+statement is wrapped twice (once as `SELECT COUNT(*) FROM (body)`, once with the
+`LIMIT` outside), so a subquery in its SELECT list would run for every group the
+filters match and then again for the count, to render 100. Asked separately, by
+id, it is **7.5 ms** and the whole photo column costs the page **+11 ms** (121 →
+132 ms measured on the box, with and without). It deliberately ignores the
+board's filters: `?site=…` narrows which listings a group is *priced* from, and
+if it narrowed the photograph too, one product would wear different pictures
+depending on how the reader arrived at it.
+
 ## Performance, measured
 
 On the cron box (Intel i5-4590, SSD), against a copy of the live database on
@@ -283,6 +405,7 @@ On the cron box (Intel i5-4590, SSD), against a copy of the live database on
 | Request | Server time |
 |---|---|
 | `GET /` (754 groups, page 1 of 8) | ~102 ms |
+| `GET /` again, with the photo column (809 groups, 2026-08-30) | ~132 ms (121 ms without) |
 | `GET /?game=pokemon&type=display&langue=fr` | ~32 ms |
 | `GET /?q=nuit` (11 groups, matched on member titles) | ~36 ms |
 | `GET /?non_classes=1` (7,735 rows, page 1 of 78) | ~66 ms |

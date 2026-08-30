@@ -307,3 +307,55 @@ code { font-size: .85em; color: var(--doux); }
 .formulaire label.case input { margin-right: .4rem; }
 
 .fil { margin: 0 0 .5rem; font-size: .9rem; }
+
+/* --- product photographs -------------------------------------------------- */
+/*
+ * Hotlinked from the retailers, at whatever aspect ratio and resolution they
+ * happen to serve (web/images.py explains why nothing is cached and why only
+ * Shopify is asked for a width). So the *frame* is fixed here and the picture
+ * is fitted into it: the alternative is a board whose rows resize one by one as
+ * fifty photos arrive, on the phone this site is read from.
+ *
+ * ``object-fit: contain`` and not ``cover``: a display's box and a sealed
+ * booster are different shapes, and cropping to fill the square is exactly how
+ * two different products come to look alike — the one thing these pictures are
+ * here to prevent.
+ */
+.vignette, .photo {
+  display: block; object-fit: contain; background: var(--fond);
+  border: 1px solid var(--trait); border-radius: 6px;
+}
+.vignette { width: 48px; height: 48px; }
+/* Bigger on the review queue, where the picture is the evidence rather than a
+   garnish: telling a mini-tin from a display from a carton of displays is the
+   judgement that screen exists to collect. */
+.vignette-relecture { width: 88px; height: 88px; }
+.photo { width: 100%; max-width: 200px; height: auto; aspect-ratio: 1 / 1; }
+
+/* No photo — about 9% of listings. An empty frame and not an absent cell: a
+   row that loses its first column pulls the whole grid out of alignment, and
+   "we have no picture of this" is worth showing as such. */
+.vignette-vide { background: var(--fond); border-style: dashed; }
+
+/* The photo column carries no data-label, so the mobile card layout must not
+   reserve a gap for the missing header (the empty-label rule above hides the
+   ::before; this stops the flex row from centring the picture). */
+.col-image { width: 1%; }
+@media (max-width: 640px) {
+  .grille td.col-image { justify-content: flex-start; }
+}
+
+/* ``/p/{id}``: the picture and the identity read as one block, side by side on
+   a desktop and stacked on a phone. */
+.entete-produit { display: flex; gap: 1rem; align-items: flex-start; flex-wrap: wrap; }
+.entete-produit > div { flex: 1 1 16rem; min-width: 0; }
+.entete-produit h1 { margin-top: 0; }
+.entete-produit .photo { flex: 0 0 auto; }
+
+/* Visible to a screen reader, not on screen — the photo columns have a header
+   for the same reason every other column does, but showing the word above a
+   picture is noise. */
+.sr {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+}
