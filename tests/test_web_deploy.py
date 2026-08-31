@@ -213,7 +213,7 @@ def reload_config(monkeypatch, **env):
     import config as config_module
 
     monkeypatch.setattr(dotenv, "load_dotenv", lambda *a, **k: False)
-    for name in ("WEB_ADMIN_ENABLED", "HISTORY_DB_PATH"):
+    for name in ("WEB_ADMIN_ENABLED", "HISTORY_DB_PATH", "WEB_ADMIN_DISCORD_IDS"):
         monkeypatch.delenv(name, raising=False)
     for name, value in env.items():
         monkeypatch.setenv(name, value)
@@ -257,6 +257,35 @@ def test_une_valeur_inconnue_ferme_les_ecrans(monkeypatch, value):
     closed. Written as a denylist of off-values, every one of these opened them.
     """
     assert reload_config(monkeypatch, WEB_ADMIN_ENABLED=value).WEB_ADMIN_ENABLED is False
+
+
+@pytest.mark.parametrize(
+    "brut, attendu",
+    [
+        ("42", ("42",)),
+        ("42,7", ("42", "7")),
+        (" 42 , 7 ", ("42", "7")),
+        ("42,,7,", ("42", "7")),
+        ("", ()),
+        ("   ", ()),
+        (",", ()),
+    ],
+)
+def test_web_admin_discord_ids_se_lit(monkeypatch, brut, attendu):
+    """Whitespace and stray commas are what a hand-edited .env actually contains."""
+    assert reload_config(
+        monkeypatch, WEB_ADMIN_DISCORD_IDS=brut
+    ).WEB_ADMIN_DISCORD_IDS == attendu
+
+
+def test_web_admin_discord_ids_par_defaut_est_vide(monkeypatch):
+    """Unset = every member may write, which is the box on the LAN.
+
+    Safe there and wrong in public, which is why the refusal to start lives in
+    ``web.auth.install`` next to ``WEB_REQUIRE_AUTH`` rather than in a default
+    here: only the deployment knows which of the two it is.
+    """
+    assert reload_config(monkeypatch).WEB_ADMIN_DISCORD_IDS == ()
 
 
 # --- the deployment files ----------------------------------------------------

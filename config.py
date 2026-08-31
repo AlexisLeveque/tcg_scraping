@@ -447,6 +447,28 @@ WEB_REQUIRE_AUTH = os.getenv("WEB_REQUIRE_AUTH", "").strip().lower() in {
     "on",
 }
 
+# Who may WRITE, once the gate is on. Membership of the Discord server answers
+# "may this account read the site"; this answers "may it change something", and
+# they stopped being the same question the day the review screens went public:
+# they rewrite curation that state/history.db holds the only copy of.
+#
+# Comma-separated Discord user IDs — the snowflake, never the handle. An id is
+# permanent; a handle is whatever its owner last chose, so an allowlist keyed on
+# one is an allowlist that can be taken over by a rename. Get yours from Discord
+# with Developer Mode on: right-click your own name -> "Copier l'identifiant".
+#
+# Empty = every member of the server may write, which is what the box on the LAN
+# has always done and what keeps `python -m web` and the tests unchanged. That
+# default is right there and wrong on a public host, so WEB_REQUIRE_AUTH=1 with
+# the review screens mounted and this list empty is a refusal to start
+# (web.auth.AuthMisconfigured) — the same shape as a missing session secret, for
+# the same reason: half-configured is the dangerous state.
+WEB_ADMIN_DISCORD_IDS = tuple(
+    part.strip()
+    for part in os.getenv("WEB_ADMIN_DISCORD_IDS", "").split(",")
+    if part.strip()
+)
+
 # --- website deployment -----------------------------------------------------
 # Where the history database is, when it is not under STATE_DIR.
 #

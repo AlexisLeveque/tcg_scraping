@@ -39,6 +39,12 @@ Trois conséquences qui vont au-delà de « c'est joignable » :
 
 ## 2. Le seul vrai changement de code — et il n'est pas optionnel
 
+> **Fait le 2026-08-31.** `WEB_ADMIN_DISCORD_IDS` est en place, avec ses tests et
+> le refus de démarrer décrit plus bas. Ce qui suit décrit pourquoi, et reste la
+> référence : la section est conservée telle quelle plutôt que réécrite au passé,
+> parce que c'est le raisonnement qui justifie de ne jamais laisser la liste vide
+> sur un hôte public. Il n'y a plus de code à écrire pour basculer.
+
 **`web/auth.py:admin_guard` autorise aujourd'hui *n'importe quel membre du serveur
 Discord* à écrire.**
 
@@ -406,8 +412,9 @@ Chaque étape laisse un site qui marche ; à aucun moment il n'y a de trou.
 1. **Choisir la route** (§5). En route A il n'y a rien à attendre ; en route B, déposer la
    demande `.eu.org` en premier, puisque c'est le seul délai incompressible. Le plus sûr :
    déposer la demande *et* monter Funnel, pour ne pas attendre.
-2. **`admin_guard` + liste blanche** (§2) — une PR, avec ses tests, mergée avant que
-   quoi que ce soit ne soit exposé.
+2. ~~**`admin_guard` + liste blanche** (§2)~~ — **fait** (2026-08-31). Reste à
+   renseigner `WEB_ADMIN_DISCORD_IDS` dans le `.env` de la boîte avant de l'exposer :
+   le code refuse de démarrer sans, ce qui est exactement le rappel voulu.
 3. **Monter le tunnel à côté de fly.io.** Les deux servent en parallèle ; ajouter la
    nouvelle URI de redirection dans l'application Discord sans retirer l'ancienne.
 4. **Vérifier sur le nouveau nom** : connexion Discord, `/`, `/p/{id}`, `/boutiques`,
