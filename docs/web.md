@@ -2,9 +2,12 @@
 
 The scraper fleet alerts; this reads back. One FastAPI app over `state/history.db`,
 **read-only**, meant to be opened from a phone while deciding whether 209 € is a
-good price for a display. It runs in two places: on the box beside cron, over the
-live database, with the review screens; and on fly.io, over a mirror of it that
-is rebuilt once a day, without them — see *Deploying the site* below.
+good price for a display. It runs in **one** place: on the box, beside cron, over
+the live database, with the review screens — and it is reachable from the public
+internet through a Tailscale Funnel, see *Hosting it on the public internet*
+below. It ran on fly.io too until 2026-09-01, over a mirror rebuilt nightly and
+without the review screens; that host is gone and nothing here is a mirror any
+more.
 
 ```bash
 .venv/bin/python -m web                 # 0.0.0.0:8321
@@ -13,8 +16,10 @@ is rebuilt once a day, without them — see *Deploying the site* below.
 
 Access is a **Discord guild membership check** — see *Who gets in* below. Left
 unconfigured (no `WEB_DISCORD_CLIENT_ID`) the site is open, which is the LAN
-arrangement it was built as; a public deployment also sets `WEB_REQUIRE_AUTH=1`,
-which turns a missing secret into a refusal to start rather than an open site.
+arrangement it was built as. The box now sets `WEB_REQUIRE_AUTH=1`, which turns
+a missing secret into a refusal to start rather than an open site — and which,
+now that the box *is* the public host, is the single thing standing between a
+mistyped `.env` and a published price database.
 
 ## What is on it
 
@@ -317,15 +322,23 @@ plus each shop's own in the price table), and `/admin/verifier`. Three of those
 needed no query change at all — `list_singletons`, `canonical_members` and
 `review_queue` were already selecting `p.image_url`.
 
-**They are hotlinked, and nothing is cached.** The decisive reason is the fly.io
-deployment: it serves a **mirror baked into the Docker image**, 7 MB, replaced
-wholesale every night, which is exactly what lets that machine suspend at
-`min_machines_running = 0` (see *Deploying the site*). A local thumbnail cache is
-a few hundred megabytes that would have to be baked in and rebuilt with it — so
-caching would cost the whole cheap deployment to solve a problem no reader has.
-The CDNs were checked for hotlink protection before this shipped rather than
-assumed: a cross-origin `Referer` against Shopify and four different shop hosts
-answered 200 every time.
+**They are hotlinked, and nothing is cached** — but the reason that decided it
+has since expired, so it is worth being clear about what is left. It used to be
+the fly.io deployment: that host served a **mirror baked into the Docker image**,
+7 MB, replaced wholesale every night, which is exactly what let the machine
+suspend at `min_machines_running = 0`; a thumbnail cache is a few hundred
+megabytes that would have had to be baked in and rebuilt beside it. With that
+host retired (2026-09-01) the remaining case is weaker: nothing is fetched, so
+nothing can be stale or need invalidating, and no reader has asked for it. The
+CDNs were checked for hotlink protection before this shipped rather than assumed:
+a cross-origin `Referer` against Shopify and four different shop hosts answered
+200 every time.
+
+What *has* appeared meanwhile is a reason to reconsider: `ludiworld` answers a
+**browser** 403 on the same URL curl gets a 200 for (17 of 33 tiles on one queue
+page — see below), and a server-side cache is the only thing that would fix those
+tiles. Not urgent, and not a decision taken here; it is simply no longer argued
+away by the deployment.
 
 Every `<img>` is written by one Jinja macro (`web/templates/_image.html`) so the
 attributes cannot drift apart: `loading="lazy"`, `decoding="async"`,
@@ -355,7 +368,7 @@ and the orderability gate draw: only the provable case. Everything else is
 emitted verbatim and held in place by the CSS box and lazy loading.
 
 `web.images.thumbnail` also returns `None` for anything not served over **https**
-— the fly.io host is https, so an http image is blocked as mixed content and
+— the public site is https, so an http image is blocked as mixed content and
 draws a broken tile, whereas `None` draws the honest empty frame. All 10,647
 stored URLs are https today; the guard is for the site that adds one.
 
@@ -761,17 +774,34 @@ After=network.target
 [Service]
 Type=simple
 WorkingDirectory=%h/Projects/card_scraping
-ExecStart=%h/Projects/card_scraping/.venv/bin/python -m web --host 0.0.0.0 --port 8321
+# 127.0.0.1 and not 0.0.0.0: the Funnel proxies to the loopback, so binding
+# wider adds no reachability and would leave the LAN a second, ungated way in
+# on a host that is now published. See *Hosting it on the public internet*.
+ExecStart=%h/Projects/card_scraping/.venv/bin/python -m web --host 127.0.0.1 --port 8321
 Restart=on-failure
 RestartSec=5
-# Read-only at the OS level too — but `state/` must stay writable, and that is
-# not a contradiction: a read-only WAL connection still has to write the `-shm`
-# wal-index to map it. With `ProtectSystem=strict` and no `ReadWritePaths`,
-# $HOME is read-only and every request fails with "attempt to write a readonly
-# database" (reproduced: a WAL database in a 555 directory). The application's
-# own `file:…?mode=ro` is what actually prevents writes to the data.
+# Read-only at the OS level too, and two directories are named as exceptions.
+# `state/` because a read-only WAL connection still has to write the `-shm`
+# wal-index to map it — not a contradiction: the application's own
+# `file:…?mode=ro` is what actually prevents writes to the *data*. And `data/`
+# because `/admin/sets` and `/admin/lignes` write `sets.json` / `products.json`
+# there, each through a temp file created in that same directory (`os.replace`
+# is only atomic within one filesystem), so a read-only `data/` would 500 the
+# registry editors rather than degrade them.
+#
+# Both lines are declarations of intent more than live guards, and it is worth
+# knowing which. Measured on this box (systemd 252, **user** manager, these
+# exact settings): `/usr` comes back read-only, so the sandbox is applied — but
+# `$HOME` stays writable, so neither `state/` nor `data/` actually needed
+# naming. An earlier version of this comment claimed the opposite ("$HOME is
+# read-only and every request fails"); that was never reproduced under
+# `ProtectSystem=` at all, only against a 555 directory, and it is wrong here.
+# The lines stay because the day this runs under a system unit, a newer
+# systemd, or a `ProtectHome=`, the failure is a 500 on a screen nobody opens
+# daily — and naming the two directories costs nothing.
 ProtectSystem=strict
 ReadWritePaths=%h/Projects/card_scraping/state
+ReadWritePaths=%h/Projects/card_scraping/data
 PrivateTmp=true
 
 [Install]
@@ -970,199 +1000,96 @@ its alias lists are already sorted, so the round-trip test alone could not see
 `ensure_ascii` or a sorted rewrite; and `set_options` is only ever filled by a
 review queue that has rows in it.
 
-## Deploying the site (fly.io)
+## Hosting it on the public internet (Tailscale Funnel)
 
-The **site** runs on fly.io; the **fleet stays on the box**. That split is not a
-preference: moving the scrapers would move their IP reputation to a datacentre
-address, and this project has been IP-blocked twice for less — `philibert`
-behind Akamai, and all 22 Shopify stores for *days*
-(`docs/parallelism-and-throttling.md`). So the box goes on writing
-`state/history.db` every five minutes, and fly.io serves a **mirror** of that
-file that is **baked into the image** and rebuilt once a day.
+The box is the host. `tailscaled` publishes it as **`https://prix.taile65c14.ts.net`**
+and proxies to the app on the loopback; there is no second machine, no image and no
+mirror. Retired on 2026-09-01, along with `Dockerfile`, `fly.toml`, `.dockerignore`
+and `scripts/deploy-to-fly.sh`.
 
-Everything that follows is committed: `Dockerfile`, `.dockerignore`, `fly.toml`,
-`scripts/deploy-to-fly.sh`. `tests/test_web_deploy.py` asserts the parts of it
-whose failure is silent.
-
-### First deploy
-
-```bash
-flyctl launch --no-deploy --copy-config          # reads the committed fly.toml
-flyctl secrets set \
-  WEB_DISCORD_CLIENT_ID=… \
-  WEB_DISCORD_CLIENT_SECRET=… \
-  WEB_SESSION_SECRET="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
-
-# Only if an earlier version of this file was followed: it said to create a
-# `prixtcg_data` volume, and there is no volume any more. Do this BEFORE the
-# first deploy — flyctl can refuse to update a machine that still has one
-# attached, and a detached volume goes on billing per provisioned GB with
-# nothing pointing at it.
-flyctl volumes list
-flyctl volumes destroy <id>
-
-scripts/deploy-to-fly.sh                         # stages the mirror, then deploys
+```
+$ tailscale serve status
+https://prix.taile65c14.ts.net (Funnel on)
+|-- / proxy http://127.0.0.1:8321
 ```
 
-No volume, and **no bare `flyctl deploy`**: the mirror is a build input, so the
-script that stages it is the only supported way to release. Running `flyctl
-deploy` by hand fails at `COPY deploy/history.db` — deliberately, because the
-alternative is a release that builds cleanly and serves a page of 503s.
+**What this arrangement buys, and what it costs.** The site now reads the same
+database the fleet writes, so `/admin` is on the only host there is: no more
+"curate on the box, read anywhere", no more 24-hour staleness shift in the
+"périmée" badge or `/boutiques`' comparison window, and a correction can be made
+from a phone on mobile data. It is free, and the fleet was never going to leave
+the box anyway (a datacentre IP is how `philibert` and 22 Shopify stores got
+blocked — `docs/parallelism-and-throttling.md`). What it costs is that **nothing
+watches the box any more**: fly.io was the second thing that would have shown the
+site was down. `/sante` is open precisely so an external monitor can poll it.
 
-Then register `https://<app>.fly.dev/connexion/discord` in the Discord
-application's **OAuth2 → Redirects** list, and put the same origin in
-`fly.toml`'s `WEB_BASE_URL`. A mismatch there is the one failure that cannot be
-seen locally: everything works until Discord refuses the redirect.
+### Setting it up
 
-The three secrets are secrets and go in with `flyctl secrets set`. The four
-`[env]` values are *not*, and belong in the committed file where a reader can
-check them:
+The order below is load-bearing. The `.env` gate and the loopback bind must be in
+place **before** the Funnel opens, or the whole price database is briefly
+published with no authentication at all.
 
-| `[env]` | Why it is in the file |
+1. **The gate, in the box's `.env`** — `WEB_DISCORD_CLIENT_ID`,
+   `WEB_DISCORD_CLIENT_SECRET`, `WEB_SESSION_SECRET`, `WEB_REQUIRE_AUTH=1`,
+   `WEB_BASE_URL=https://prix.taile65c14.ts.net`, and `WEB_ADMIN_DISCORD_IDS`
+   with your own Discord id. `WEB_REQUIRE_AUTH=1` makes a missing one of these a
+   refusal to start; `WEB_BASE_URL` is what marks the session cookie `Secure`.
+   Neither `HISTORY_DB_PATH` nor `WEB_ADMIN_ENABLED` belongs here — see
+   *Two settings that are set nowhere* below.
+2. **Bind the loopback** — `--host 127.0.0.1` in `prix-tcg.service`, then
+   `systemctl --user daemon-reload && systemctl --user restart prix-tcg`.
+3. **Let the tailnet do HTTPS** — in the admin console, enable HTTPS
+   certificates, and grant the node the `funnel` node attribute in the tailnet
+   policy file. Without the attribute `tailscale funnel` refuses; without the
+   certificates it starts and serves nothing usable.
+4. **Open it** — `tailscale funnel --bg 8321`. This publishes a *public* DNS
+   record for the node; it is the step that makes the box reachable from outside
+   the tailnet.
+5. **Register the redirect URI** — `https://prix.taile65c14.ts.net/connexion/discord`
+   in the Discord application, OAuth2 → Redirects. It must match `WEB_BASE_URL`
+   byte for byte or the login fails with an unregistered-redirect error.
+
+### Two ways to think it works when it does not
+
+Both cost an evening during the switch, and neither shows up as an error.
+
+- **Testing from inside the tailnet proves nothing.** MagicDNS resolves
+  `prix.taile65c14.ts.net` to the node's `100.x` address for every device on the
+  tailnet, so `curl` from the box — or from a phone that is on the tailnet — takes
+  the private path and answers 200 whether or not the Funnel works at all. Test
+  from a device that is *off* the tailnet (mobile data with the VPN disabled), or
+  ask a public resolver directly: `dig @1.1.1.1 prix.taile65c14.ts.net` must come
+  back with an A record. NOERROR with `ANSWER: 0` means the funnel is not
+  published, whatever the local checks say.
+- **Discord's two credentials have confusable shapes.** The OAuth2 **client
+  secret** is 32 characters; the **bot token** (`DISCORD_BOT_TOKEN`, for the
+  status channel) is 72 with two dots. Pasting the bot token into
+  `WEB_DISCORD_CLIENT_SECRET` fails in a way that looks like anything but a wrong
+  secret: the authorize step succeeds and hands back a `code`, and then the token
+  exchange answers `401 Unauthorized` and the callback 502s. If
+  `échange OAuth Discord échoué` appears in `journalctl --user -u prix-tcg`, the
+  client id is proven good — the authorize step used it — so the secret is the
+  only thing left. Reset it in the portal; the bot token is a separate credential
+  and the status channel is unaffected.
+
+### Two settings that are set nowhere
+
+`HISTORY_DB_PATH` and `WEB_ADMIN_ENABLED` were the fly.io deployment's, and no
+host sets them today. They stay because what they protect against has not gone
+away with the host:
+
+| Setting | Why it still exists |
 |---|---|
-| `WEB_REQUIRE_AUTH = "1"` | A deploy that lost its secrets **fails to start** instead of serving the whole price history to anyone who finds the URL. |
-| `WEB_ADMIN_ENABLED = "0"` | The review screens are not mounted here — see below. |
-| `HISTORY_DB_PATH = "/app/mirror/history.db"` | Where the Dockerfile copies the mirror. Read by `web/` only, and set **here and never in the box's `.env`**: on the box it would have the site read one database while cron wrote another, and `--backup` would copy the one the site is not reading. |
-| `WEB_BASE_URL` | The public origin: builds the OAuth redirect URI, and being `https` is what marks the session cookie `Secure`. |
+| `WEB_ADMIN_ENABLED` | Off ⇒ the review router is never mounted, so `/admin` is a **404** rather than a 403. That is the only silent-data-loss guard in the project — on a host reading a copy of the database, every correction is destroyed by the next refresh — and it is also what keeps 403 and 404 on `/admin` answering two different questions ("you may not write" vs "the screens are not here"). Unset is **on**: the box is the deployment this was written for. |
+| `HISTORY_DB_PATH` | Read by `web/` only. Set on the box it would have the site read one database while cron wrote another, and `--backup` would copy the file the site is *not* reading, with nothing to warn. It exists for a host whose database is not under `STATE_DIR`. |
 
-### Keeping the bill at nothing
+`tests/test_web_deploy.py` still covers both, because a setting nothing exercises
+is a setting that has quietly stopped working by the time it is next needed.
 
-One machine, `shared-cpu-1x`, **256 MB**, no volume, and
-`auto_stop_machines = "suspend"` with `min_machines_running = 0`. That is the
-whole deployment. fly.io bills CPU and RAM for a *running* machine, so a site
-read a few times a day should be asleep for essentially all of the month, and
-the first request after an idle spell pays a resume (a few hundred ms from a
-suspend, ~1–3 s if fly.io falls back to a full stop) instead of a monthly line
-item.
+### The registries
 
-**Scaling to zero is what the image-baked mirror bought.** The first version of
-this deployment pushed the database onto a volume over SFTP, which needs a
-*running* machine — so the machine could never be allowed to sleep, and the
-volume was billed per provisioned GB whether or not anything was attached. A
-7 MB read-only file that is replaced wholesale has no business being state:
-putting it in the image makes the machine stateless, and a stateless machine can
-suspend.
-
-Two things to check after the first live day, because both fail by costing money
-rather than by breaking:
-
-- **`flyctl machine list` should show the machine stopped** between visits. If it
-  never stops, suspect the `[[http_service.checks]]` block first — platform health
-  checks are not proxy traffic and should not keep it awake, but that is the one
-  thing here that polls.
-- **`flyctl logs` should show no OOM kill.** 256 MB is the deliberate choice over
-  512: the heaviest page (`/boutiques`) is ~66 ms of SQL over a 7 MB database, and
-  nothing in the process grows with the catalogue. An OOM would say otherwise, and
-  the fix is one line in `fly.toml`.
-
-Deleting `[mounts]` from `fly.toml` stops a machine *using* a volume but does
-not delete it, which is why destroying `prixtcg_data` is a step in *First deploy*
-above and not an afterthought: an orphaned volume bills per provisioned GB for
-ever, with nothing pointing at it and no page anywhere saying so.
-
-### The mirror, and why `/admin` is off there
-
-`state/history.db` on the box holds the **only** copy of the human curation — the
-four `*_override` columns, `canonical_locked`, the `merged_into` tombstones,
-`dismissed_lines` — and the site on fly.io reads a copy replaced on every deploy.
-A correction written there would be destroyed by the next one, *silently*.
-So `WEB_ADMIN_ENABLED=0` and `web/app.py` does not mount the router at all: the
-screens answer **404**, not 403, because on that host they genuinely do not
-exist, and the nav does not offer links to them. **Curate on the box, read
-anywhere.**
-
-The refresh is `scripts/deploy-to-fly.sh`, from cron on the box:
-
-```cron
-PATH=/home/alex/.fly/bin:/usr/local/bin:/usr/bin:/bin
-HOME=/home/alex
-0 4 * * * cd <project> && scripts/deploy-to-fly.sh >>logs/flydeploy.log 2>&1
-```
-
-**No `flock` on this line**, unlike the fleet's — the script takes
-`state/.flydeploy.lock` itself, because the staged mirror is at a fixed path and
-a *hand-run* overlapping the nightly one would otherwise delete the file out from
-under an in-flight build. Wrapping it in a second `flock` on that same file would
-deadlock it against itself: flock(2) treats two open descriptions of one file
-independently even within a single process, so the lock cron already held would
-deny the script's own and every night would end at "un déploiement est déjà en
-cours".
-
-**Those two lines above the schedule are load-bearing.** cron runs with
-`PATH=/usr/bin:/bin` and no `HOME`; `flyctl` lives in `~/.fly/bin` and reads
-`~/.fly/config.yml` for its credentials, so without them every run dies at
-"command not found", `set -e` aborts before the deploy, and **the mirror silently
-freezes** at whatever the last good run left — for ever, since nothing here
-reports to `scraper/alarm.py`. The script defends itself as well (it looks in
-`~/.fly/bin` when `flyctl` is not on `PATH`, and names what is missing rather
-than letting the shell do it), but the cron environment is the thing to get
-right. After the first live run, check `logs/flydeploy.log` says *"miroir à
-jour"* — that log is the only thing that will ever tell you.
-
-04:00 is seventeen minutes *before* the nightly `--backup` (04:17), which is
-deliberate: the script makes its own fresh copy, so reusing the nightly one would
-have meant shipping a database written the previous morning, and coupling the
-mirror to a cron line that has nothing to do with it.
-
-Four things in the script are decisions rather than plumbing:
-
-- **The copy comes from `scraper.history --backup`, never `cp`.** The database is
-  in WAL mode, so a plain copy of `history.db` captures a *torn* database missing
-  everything since the last checkpoint — silently. `--backup` uses SQLite's
-  online-backup API and verifies the result with `PRAGMA integrity_check`.
-- **The staged copy is deleted on the way out**, success or failure. It exists only
-  for the length of the build-context upload; leaving it would mean a later
-  hand-run `flyctl deploy` quietly shipped a stale database instead of failing.
-- **`--remote-only`, explicitly.** There is no Docker daemon on the box, so
-  fly.io's remote builder is the only way this can build. Naming it makes the
-  failure a flag error rather than a confusing local build attempt.
-- **A failure leaves the previous release serving.** fly.io only routes to a new
-  machine once its health check passes, so a broken build or an image that will
-  not start is a site showing yesterday's prices — never a site showing nothing.
-
-### What a daily mirror means for the numbers
-
-The prices themselves barely notice: recording is change-only, so for almost
-every product "the price now" and "the price this morning" are the same row. Two
-things *are* shifted by up to 24 hours on fly.io, and neither is wrong so much as
-early:
-
-- **The "périmée" badge.** Staleness keys on `products.last_seen_at` against a
-  48 h window, and every row in the mirror is between 0 and 24 h older than
-  reality — so on fly.io the badge effectively means "last seen 24–48 h ago".
-- **`/boutiques` coverage.** The scorecard only counts listings served inside that
-  same window (`insights.COMPARABLE_WINDOW`), so a shop whose listings are
-  genuinely near the edge contributes fewer comparisons there than on the box.
-
-The box's own site is unaffected — it reads the live file. If either of these
-ever matters more than the machine-hours, the lever is the cron schedule, not the
-code: the script is safe to run as often as you like.
-
-### What the image contains
-
-Only `config.py`, `scraper/`, `web/`, `data/` and the staged mirror — an explicit
-`COPY` list, never `COPY . .`, with `.dockerignore` saying the same thing from the
-other side. `state/` (the real database), `.env`, `watchlist.json`, `logs/`,
-`fixtures/` and the tests are not in a public image. The `scraper` package *is*,
-because the site imports it (`history.effective`, `resolve_canonical`, and the two
-registries) — but nothing in the image ever runs a scrape.
-
-`deploy/` is the one path that must be in `.gitignore` and **not** in
-`.dockerignore`: it is 7 MB of runtime state that would be committed by the first
-`git add -A` after a deploy, and the build context is the only route it has into
-the image. `tests/test_web_deploy.py` holds both halves of that.
-
-**The mirror needs no writable directory, unlike the live database.** That trap
-is real on the box — a read-only connection to a WAL database still maps the
-`-shm` wal-index, which is what `ProtectSystem=strict` breaks above — but it does
-not reach here: `--backup` leaves its copy in `journal_mode=DELETE`, and `web/db.py`
-opens it `mode=ro`, so no sidecar is ever created beside it. Anyone hardening this
-image later (read-only rootfs, non-root `USER`) can rely on that. The one property
-that *does* carry over is that nothing may hold state in the process.
-
-**The registries ride in the image, and that is now consistent.** `data/sets.json`
-and `data/products.json` are git-tracked and live in `/app`, which is replaced on
-every deploy — so an edit made on fly.io would be lost at the next release and
-never reach git. That used to be a problem to warn about; with `/admin` off there,
-nothing on that host can edit them. The editors stay on the box, where the
-workflow has always been "edit, then commit the diff by hand".
+`data/sets.json` and `data/products.json` are git-tracked, and `/admin/sets` and
+`/admin/lignes` edit them in place on the box. That was a hazard worth warning
+about while a second host replaced `/app` on every deploy; with one host it is
+simply the workflow it always was on the box — edit from the browser, then commit
+the diff by hand.

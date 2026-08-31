@@ -408,23 +408,37 @@ dupliquer une source d'identité qu'on a déjà.
 ## 12. La séquence de bascule
 
 Chaque étape laisse un site qui marche ; à aucun moment il n'y a de trou.
+**Bascule terminée le 2026-09-01** — le site public est
+`https://prix.taile65c14.ts.net`, servi par la boîte via Tailscale Funnel.
 
-1. **Choisir la route** (§5). En route A il n'y a rien à attendre ; en route B, déposer la
-   demande `.eu.org` en premier, puisque c'est le seul délai incompressible. Le plus sûr :
-   déposer la demande *et* monter Funnel, pour ne pas attendre.
-2. ~~**`admin_guard` + liste blanche** (§2)~~ — **fait** (2026-08-31). Reste à
-   renseigner `WEB_ADMIN_DISCORD_IDS` dans le `.env` de la boîte avant de l'exposer :
-   le code refuse de démarrer sans, ce qui est exactement le rappel voulu.
-3. **Monter le tunnel à côté de fly.io.** Les deux servent en parallèle ; ajouter la
-   nouvelle URI de redirection dans l'application Discord sans retirer l'ancienne.
-4. **Vérifier sur le nouveau nom** : connexion Discord, `/`, `/p/{id}`, `/boutiques`,
-   `/admin/verifier`, un `POST` de correction, `/sante`. Et vérifier que le refus marche
-   — se déconnecter, recharger, obtenir la page de connexion.
+1. ~~**Choisir la route** (§5)~~ — **route A** (Funnel), pour n'attendre aucun délai.
+2. ~~**`admin_guard` + liste blanche** (§2)~~ — **fait** (2026-08-31), et
+   `WEB_ADMIN_DISCORD_IDS` est renseigné dans le `.env` de la boîte.
+3. ~~**Monter le tunnel à côté de fly.io**~~ — **fait**. Deux pièges rencontrés, tous
+   deux notés dans `docs/web.md` → *Two ways to think it works when it does not* :
+   tester depuis le tailnet ne prouve rien (MagicDNS résout vers le `100.x`), et le
+   *client secret* OAuth2 se confond avec le *bot token* — collé à sa place, l'étape
+   d'autorisation réussit et seul l'échange de jeton répond `401`.
+   Ordre corrigé au passage : le `.env` et l'écoute sur `127.0.0.1` doivent précéder
+   l'ouverture du Funnel, sans quoi la base de prix est publiée sans authentification.
+4. ~~**Vérifier sur le nouveau nom**~~ — connexion Discord, `/`, `/admin/lignes`,
+   `/admin/sets`, `/sante` : vus en 200 dans le journal, et les sondes de l'internet
+   public sont bien renvoyées en 303 vers la page de connexion. Restent à confirmer à
+   la main : un `POST` de correction, `/boutiques`, `/p/{id}`, et le refus après
+   déconnexion.
 5. **Basculer les favoris**, laisser tourner quelques jours.
-6. **Retirer fly.io** : `flyctl apps destroy prix-tcg`, supprimer les fichiers du §8,
-   retirer la ligne de cron 04:00, retirer l'ancienne URI de redirection Discord, mettre
-   à jour `CLAUDE.md` et `docs/web.md`.
-7. **Phase A de la collection** (`docs/collection-plan.md`), qui n'a plus de question
+6. ~~**Retirer fly.io**~~ — **fait** : l'application est détruite et les fichiers du §8
+   sont supprimés du dépôt. Deux précisions par rapport à ce qui était prévu ici :
+   il n'y avait **aucune ligne de cron 04:00 à retirer** (`crontab -l` ne contient que
+   le scrape `*/5` et la sauvegarde `17 4`), donc le miroir n'était déjà plus rafraîchi ;
+   et `WEB_ADMIN_ENABLED` / `HISTORY_DB_PATH` sont **conservés** bien que plus personne
+   ne les règle — c'est le seul garde-fou contre une perte de données silencieuse, et ce
+   qui fait que 403 et 404 sur `/admin` répondent à deux questions différentes.
+   Reste à faire : retirer l'ancienne URI de redirection dans l'application Discord.
+7. **Un moniteur externe sur `/sante`.** Nouveau, et pas dans le plan d'origine :
+   fly.io était la deuxième chose qui aurait montré que le site était tombé. Il n'y a
+   plus rien qui surveille la boîte, et `/sante` est ouvert exactement pour ça.
+8. **Phase A de la collection** (`docs/collection-plan.md`), qui n'a plus de question
    d'hébergement ouverte devant elle.
 
 ---

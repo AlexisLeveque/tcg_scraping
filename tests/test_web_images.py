@@ -102,7 +102,7 @@ def test_a_scheme_relative_url_is_upgraded_not_refused():
 
 
 def test_non_https_is_refused():
-    """Not paranoia about the shops: the fly.io deployment is https, so an http
+    """Not paranoia about the shops: the public site is https, so an http
     image is blocked as mixed content and draws a broken tile. ``None`` renders
     the empty frame, which is the honest picture of "we have no photo"."""
     assert images.thumbnail("http://boutique.example/a.jpg") is None

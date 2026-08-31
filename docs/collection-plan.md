@@ -54,12 +54,15 @@ Deux limites mesurées, à connaître avant de promettre un graphique :
    différente ⇒ sauvegarde différente, et un fichier séparé fait de « copie
    hors-boîte » un `rsync` d'une ligne sur un fichier de quelques centaines de
    ko.
-2. **Le miroir fly.io est une copie de `history.db` cuite dans une image Docker
-   servie sur l'internet public.** Des prix d'achat dans ce fichier, c'est un
-   `scripts/deploy-to-fly.sh` qui publie un relevé financier. Avec un fichier
-   séparé, l'exclusion est l'absence d'une ligne de copie — pas une étape de
-   nettoyage qu'un refactor futur peut oublier silencieusement, pour un échec
-   irrattrapable.
+2. ~~**Le miroir fly.io est une copie de `history.db` cuite dans une image
+   Docker servie sur l'internet public.**~~ *Caduc au 2026-09-01 : fly.io est
+   retiré, il n'y a plus de miroir (§7).* L'argument était que des prix d'achat
+   dans ce fichier, c'était un `scripts/deploy-to-fly.sh` qui publiait un relevé
+   financier. Il ne tient plus, et il est laissé ici parce que la forme du
+   raisonnement survit à l'hôte : dès qu'une copie de `history.db` part
+   quelque part, l'exclusion doit être l'absence d'une ligne de copie et pas une
+   étape de nettoyage qu'un refactor futur peut oublier silencieusement. Les
+   raisons 1, 3 et 4 suffisent de toute façon à garder le fichier séparé.
 3. **La connexion d'écriture peut attacher `history.db` en lecture seule**
    (`ATTACH 'file:…history.db?mode=ro' AS h`). Les routes collection deviennent
    alors *structurellement* incapables d'écrire dans la base de prix — le même
@@ -301,8 +304,9 @@ leviers, tous deux peu coûteux :
   une ligne à l'écran, et c'est la seule mesure de risque qui compte pour un
   portefeuille de cartes.
 - **Photos / preuve d'achat** : utile pour l'assurance et la revente, **mais pas
-  dans SQLite** — la base est cuite dans une image Docker. Chemin de fichier sur
-  le disque, ou hors périmètre.
+  dans SQLite** — quelques mégaoctets de blobs dans un fichier que `--backup` et
+  la copie hors-boîte recopient en entier à chaque fois. Chemin de fichier sur le
+  disque, ou hors périmètre.
 - **Lien avec les salons de bonnes affaires existants** : une alerte pour un
   produit déjà possédé pourrait porter « tu en as 2, payés 189 € ». C'est
   gratuit une fois le lien canonique posé, et ça transforme l'alerte en décision.
@@ -337,8 +341,10 @@ unique sans provenance est un chiffre auquel on finit par ne plus croire.
 ## 6. Les écrans
 
 Tous écrivent, donc tous vivent derrière `admin_guard`, dans un routeur monté
-seulement quand `WEB_ADMIN_ENABLED=1` — c'est-à-dire sur la boîte, jamais sur
-fly.io. Même quarantaine que `/admin`, pour la même raison.
+seulement quand `WEB_ADMIN_ENABLED=1` — c'est-à-dire partout où la base est la
+base vivante, ce qui depuis le retrait de fly.io veut dire partout. Le réglage
+reste pour un hôte qui n'en lirait qu'une copie. Même quarantaine que `/admin`,
+pour la même raison.
 
 | Route | Ce qu'elle répond |
 |---|---|
@@ -357,9 +363,11 @@ file de revérification est `/admin/verifier` avec un autre prédicat.
 
 ---
 
-## 7. La consultation à distance — tranché : on change d'hébergement
+## 7. La consultation à distance — tranché : on a changé d'hébergement
 
-*Résolu le 2026-08-31. Le plan de bascule est dans **`docs/hosting-plan.md`**.*
+*Résolu le 2026-08-31, fait le 2026-09-01. Le plan de bascule est dans
+**`docs/hosting-plan.md`** ; l'arrangement en service est dans `docs/web.md` →
+**Hosting it on the public internet**.*
 
 Le problème posé ici était que le site tourne à deux endroits et qu'**un seul
 peut écrire** : la collection aurait été consultable sur fly.io avec un jour de
@@ -367,21 +375,22 @@ retard et modifiable seulement à la maison — soit exactement l'inverse de ce
 qu'on veut d'un inventaire qu'on ouvre en boutique, le téléphone à la main.
 
 La réponse retenue ne choisit pas entre les options : elle supprime la
-contrainte. **Le site quitte fly.io et est servi depuis la boîte via un tunnel
-sortant** (Tailscale Funnel ou Cloudflare Tunnel, les deux gratuits) — aucun
-port ouvert sur la box, l'IP de la maison jamais publiée. Il n'y a plus qu'un
-seul hôte, il lit la base vivante, et
-`/admin` y est monté. Trois conséquences pour ce document :
+contrainte. **Le site a quitté fly.io et est servi depuis la boîte via un tunnel
+sortant** — Tailscale Funnel, sur `https://prix.taile65c14.ts.net` : aucun port
+ouvert sur la box, l'IP de la maison jamais publiée. Il n'y a plus qu'un seul
+hôte, il lit la base vivante, et `/admin` y est monté. Trois conséquences pour ce
+document :
 
 - le miroir disparaît, donc §2 (« le miroir fly.io est une copie servie sur
   l'internet public ») perd son urgence — `state/collection.db` reste malgré
   tout un fichier séparé, pour les trois autres raisons qui y sont données ;
 - la valeur affichée n'a plus 24 h de retard ;
-- **une condition préalable apparaît** : `web/auth.py:admin_guard` autorise
-  aujourd'hui *tout membre du serveur Discord* à écrire. Acceptable pour de la
-  curation sur une boîte en LAN, non pour un relevé d'achats sur un hôte public.
-  Une liste blanche d'identifiants Discord (`WEB_ADMIN_DISCORD_IDS`) doit être en
-  place **avant** la phase A. Détail en `docs/hosting-plan.md` §2.
+- ~~**une condition préalable apparaît**~~ *— faite.* `admin_guard` demandait
+  seulement d'être *membre du serveur Discord*, ce qui convient à de la curation
+  sur une boîte en LAN et pas à un relevé d'achats sur un hôte public. La liste
+  blanche `WEB_ADMIN_DISCORD_IDS` a été livrée avant la bascule (PR #120) et est
+  active sur la boîte : la phase A n'a plus de préalable d'hébergement devant
+  elle.
 
 ---
 

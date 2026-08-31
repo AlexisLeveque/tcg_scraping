@@ -46,7 +46,8 @@ about what it is testing. That default is safe on a LAN and catastrophic on a
 public host, so a deployment sets ``WEB_REQUIRE_AUTH=1`` and then a missing
 credential, session key or base URL is a refusal to start
 (:class:`AuthMisconfigured`) rather than a site anyone can read — or one whose
-cookie quietly goes out without ``Secure``. fly.io sets it; see ``docs/web.md``.
+cookie quietly goes out without ``Secure``. The box's ``.env`` sets both;
+see ``docs/web.md``.
 
 **Membership is re-checked by expiry, not by polling.** A session is good for
 :data:`DEFAULT_SESSION_HOURS` and then the caller goes through Discord again, so
@@ -412,8 +413,9 @@ def _external_base(request: Request, settings: Settings) -> str:
     ``WEB_BASE_URL`` wins, because the redirect URI has to match the one
     registered in the Discord application byte for byte and a value read off a
     request is a value a proxy gets to decide. Without it, fall back to the
-    forwarded headers — behind fly.io's proxy the app itself only ever sees
-    plain ``http``, so trusting ``request.url.scheme`` would build an
+    forwarded headers — TLS terminates at the proxy (the Tailscale Funnel, which
+    speaks plain ``http`` to 127.0.0.1), so the app itself never sees the scheme
+    the browser used and trusting ``request.url.scheme`` would build an
     ``http://`` redirect URI that Discord rejects.
     """
     if settings.base_url:
@@ -421,7 +423,7 @@ def _external_base(request: Request, settings: Settings) -> str:
     scheme = _first(request.headers.get("x-forwarded-proto")) or request.url.scheme
     # Both forwarded headers are comma-lists when more than one proxy is in
     # front (an edge plus a CDN), and both have to be read the same way. Taking
-    # ``X-Forwarded-Host`` whole builds "https://prix.example, internal.fly.dev/…",
+    # ``X-Forwarded-Host`` whole builds "https://prix.example, interne.invalid/…",
     # which Discord refuses as an unregistered redirect — and which, by
     # construction, cannot be reproduced anywhere but in production.
     host = _first(request.headers.get("x-forwarded-host")) or request.headers.get(

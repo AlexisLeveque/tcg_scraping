@@ -504,7 +504,8 @@ trusting a number off this table — none of it is the grouping key being wrong:
 ## The website (`web/`) — reading the history back
 
 The fleet alerts; `web/` is where the record is *read*. FastAPI + Jinja2 + HTMX over
-`state/history.db`, on the box at **:8321** (`python -m web`), for a phone on the LAN.
+`state/history.db`, on the box at **:8321** (`python -m web`), read from a phone —
+over the public funnel URL since 2026-09-01, where it used to be the LAN.
 Routes, filters, the systemd **user** unit, vendored assets, measured timings, the
 backup command and the redeploy watcher: **`docs/web.md`**. Only what constrains a
 change is here.
@@ -523,28 +524,27 @@ change is here.
   `dismissed_lines` — and `state/` is gitignored, so nothing else on the box or in git
   has it. `python -m scraper.history --backup` is the copy (SQLite's backup API, never
   `cp`: WAL means a plain copy can be torn); a nightly cron line is in `docs/web.md`.
-- **The site runs in two places and only one of them may write.** On the box, over the
-  live database, with `/admin`. On **fly.io** (`Dockerfile`, `fly.toml`,
-  `scripts/deploy-to-fly.sh`), over a daily **mirror** — so
-  `WEB_ADMIN_ENABLED=0` there and `web/app.py` does not mount the router at all: the
-  screens answer 404 (they genuinely do not exist on that host) and the nav drops its
-  links. A correction written against a mirror is destroyed by the next deploy,
-  silently, which is the one failure mode here that costs data. **Curate on the box,
-  read anywhere.** The *fleet* stays on the box too, and that is not a preference:
+- **The site runs in one place, and it is the box.** Over the live database, with
+  `/admin`, published to the public internet by a **Tailscale Funnel**
+  (`https://prix.taile65c14.ts.net` → `127.0.0.1:8321`). It ran on fly.io as well
+  until 2026-09-01, over a mirror rebuilt nightly and with the review screens off;
+  that host is retired and `Dockerfile`, `fly.toml`, `.dockerignore` and
+  `scripts/deploy-to-fly.sh` are gone with it. Consequences worth knowing: there is
+  no mirror, so nothing is 24 h stale and the 48 h "périmée" badge means what it
+  says; the app is spoken to in plain http on the loopback, so `WEB_BASE_URL` (not
+  `request.url.scheme`) is what builds the OAuth redirect URI and marks the cookie
+  `Secure`; and **nothing watches the box now** — fly.io was the second host, so
+  `/sante` wants an external monitor. The *fleet* was always going to stay here:
   a datacentre IP is how `philibert` and all 22 Shopify stores got blocked
-  (`docs/parallelism-and-throttling.md`).
-- **The mirror is baked into the image, and that is what lets the machine sleep.**
-  It is 7 MB, read-only and replaced wholesale, so it is not state: a cron line at
-  04:00 stages a fresh `--backup` copy (never `cp` — WAL means a plain copy can be
-  torn) into gitignored `deploy/` and runs `flyctl deploy`. A stateless machine can
-  `auto_stop_machines = "suspend"` with `min_machines_running = 0`, which is the whole
-  cost of this deployment; the previous SFTP-onto-a-volume sync needed a machine
-  running around the clock to receive it. Two consequences to know: a bare
-  `flyctl deploy` **fails** at `COPY deploy/history.db` (staging is the script's job,
-  and a release that builds clean but serves 503s is worse), and every row on fly.io
-  is up to 24 h older than reality — which shifts the 48 h "périmée" badge and
-  `/boutiques`' comparison window, nothing else. Full arrangement: `docs/web.md` →
-  *Deploying the site*.
+  (`docs/parallelism-and-throttling.md`). Full arrangement, including the two ways
+  the switch looks like it worked when it has not: `docs/web.md` →
+  *Hosting it on the public internet*.
+- **`WEB_ADMIN_ENABLED` and `HISTORY_DB_PATH` are now set by nothing, and stay.**
+  They were fly.io's. `WEB_ADMIN_ENABLED=0` leaves the review router unmounted, so
+  `/admin` is a **404** and not a 403 — the one silent-data-loss guard in the
+  project (a correction written against a copy of the database is destroyed by the
+  next refresh), and what keeps those two status codes answering different
+  questions. Unset is *on*.
 
 - **The pages cannot write, and every way they can fail is a 503.** Connections are
   `file:…?mode=ro` (`web/db.py`), so a stray `UPDATE` raises instead of touching a
@@ -570,9 +570,12 @@ change is here.
   exactly how 199 € becomes 195,90 €.
 - **Product photographs are hotlinked from the retailers, and nothing is cached.**
   The fleet has always recorded `Product.image_url` (91% of listings; 772 of 809
-  groups have one) and until 2026-08-30 nothing read it. Not caching is the fly.io
-  mirror's doing: the image is baked, 7 MB, replaced nightly, which is what lets that
-  machine suspend — a thumbnail cache is a few hundred megabytes baked in beside it.
+  groups have one) and until 2026-08-30 nothing read it. Not caching was the fly.io
+  mirror's doing — a thumbnail cache is a few hundred megabytes that would have had
+  to be baked into a 7 MB image replaced nightly — and with that host retired the
+  case is thinner: nothing is fetched, so nothing goes stale, and no reader has
+  asked. The one argument the other way is now `ludiworld`'s browser-only 403 below,
+  which only a cache would fix.
   Every `<img>` comes from one macro (`web/templates/_image.html`) so `loading="lazy"`,
   `referrerpolicy="no-referrer"` and the fixed `object-fit: contain` box cannot drift
   apart; `contain` and never `cover`, since cropping a display's box and a sealed
@@ -613,8 +616,9 @@ change is here.
   matching when a route moves; one that *removes* it for four named paths cannot.
   `/static` is gated with everything else, which is why `connexion.html` carries its
   own CSS. Unconfigured (no `WEB_DISCORD_CLIENT_ID`) the app is the open LAN site it
-  always was — and `WEB_REQUIRE_AUTH=1` turns that state into a refusal to start, which
-  is the only thing standing between a forgotten fly.io secret and a public database.
+  always was — and `WEB_REQUIRE_AUTH=1` turns that state into a refusal to start, which,
+  now that the box itself is the public host, is the only thing standing between a
+  mistyped `.env` and a published price database.
   The Discord *server* is the user list: no user table, no invite list, and a member
   removed there loses access within `WEB_SESSION_MAX_AGE_HOURS` (membership is
   re-checked by expiry, never polled per request). Full rationale and the setup steps:
