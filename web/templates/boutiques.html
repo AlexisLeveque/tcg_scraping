@@ -37,7 +37,7 @@
   <p class="note">
     Le reste du catalogue n'est pas comparable&nbsp;: la plupart des annonces
     n'ont pas encore de code d'extension et restent donc hors groupe
-    ({% if admin_actif %}<a href="/admin/verifier">file de relecture</a>{% else %}file
+    ({% if admin_actif(request) %}<a href="/admin/verifier">file de relecture</a>{% else %}file
     de relecture{% endif %}), et un produit qu'une seule
     boutique vend n'a pas de médiane dont s'écarter.
   </p>
@@ -159,7 +159,7 @@
       même si elle en a plusieurs annonces.</li>
   <li>Un mauvais regroupement fausse un produit et donc une ligne&nbsp;: la médiane
       protège des cas isolés, pas d'une erreur systématique. Les groupes douteux
-      se corrigent depuis la {% if admin_actif %}<a href="/admin/fusion">fusion</a>{%
+      se corrigent depuis la {% if admin_actif(request) %}<a href="/admin/fusion">fusion</a>{%
       else %}fusion{% endif %}.</li>
 </ul>
 {% endblock %}

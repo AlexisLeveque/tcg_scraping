@@ -31,7 +31,7 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import FastAPI, Query, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -430,7 +430,15 @@ def create_app(config, *, clock=None) -> FastAPI:
     # A 404 is also the honest answer — on that host the screens do not exist.
     admin_enabled = bool(getattr(config, "WEB_ADMIN_ENABLED", True))
     app.state.admin_enabled = admin_enabled
-    templates.env.globals["admin_actif"] = admin_enabled
+    # A function of the request, like ``utilisateur`` above and for the same
+    # reason: whether the screens exist is a property of the deployment, but
+    # whether *this* reader may use them is a property of the reader
+    # (``WEB_ADMIN_DISCORD_IDS`` — see :mod:`web.auth`). A template asking
+    # ``admin_actif(request)`` gets both, so a member who may read but not write
+    # is not offered three links that answer 403.
+    templates.env.globals["admin_actif"] = (
+        lambda request: admin_enabled and auth.can_write(request)
+    )
     if admin_enabled:
         app.include_router(admin.router)
 
@@ -462,6 +470,40 @@ def create_app(config, *, clock=None) -> FastAPI:
         if _wants_json(request):
             return JSONResponse({"erreur": "introuvable"}, status_code=404)
         return _not_found(request, app, "Adresse ou paramètre invalide.")
+
+    @app.exception_handler(HTTPException)
+    async def _refus(request: Request, exc: HTTPException):
+        """A refusal renders the site's own page, not FastAPI's JSON body.
+
+        Same reasoning as :func:`_bad_request` one handler up: this is an HTML
+        site read on a phone, and ``{"detail": "…"}`` is neither French nor
+        navigable. The reader who sees it is not a hypothetical — it is a guild
+        member who bookmarked ``/admin/verifier``, or one whose id has since
+        left ``WEB_ADMIN_DISCORD_IDS``.
+
+        Only 401 and 403 are re-rendered, and every other status keeps the exact
+        body FastAPI would have sent: this handler exists to translate a
+        *refusal* for a human, not to become a second, quieter place where the
+        app decides what an error looks like. Under :data:`API_PREFIX` the JSON
+        stands whatever the status — the reader there is a program, and the
+        content type must not depend on which kind of wrong the request was.
+
+        Registered for :class:`fastapi.HTTPException` specifically, not
+        Starlette's: an unmatched path raises the Starlette one, which keeps
+        going to FastAPI's own handler and stays a plain 404.
+        """
+        if exc.status_code in (401, 403) and not _wants_json(request):
+            return app.state.templates.TemplateResponse(
+                request,
+                "interdit.html",
+                {"request": request, "message": str(exc.detail)},
+                status_code=exc.status_code,
+            )
+        return JSONResponse(
+            {"detail": exc.detail},
+            status_code=exc.status_code,
+            headers=getattr(exc, "headers", None),
+        )
 
     @app.exception_handler(db.DatabaseUnavailable)
     async def _db_missing(request: Request, exc: db.DatabaseUnavailable):

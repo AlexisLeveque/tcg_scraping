@@ -55,13 +55,42 @@ templates and the queries are untouched by this.
 | `WEB_BASE_URL` | The public origin, no trailing slash. The redirect URI is built from it, and `https://` is what marks the cookie `Secure`. **Required** when `WEB_REQUIRE_AUTH` is on. |
 | `WEB_SESSION_MAX_AGE_HOURS` | Default 168 (a week). Also the window in which a removed member loses access. |
 | `WEB_REQUIRE_AUTH` | `1` ⇒ a missing client id, secret, session key **or base URL** is a startup failure instead of an open (or insecurely-cookied) site. |
+| `WEB_ADMIN_DISCORD_IDS` | Comma-separated Discord ids allowed to **write**. Empty ⇒ every member may, which is the LAN arrangement — and a startup failure when `WEB_REQUIRE_AUTH=1` and the review screens are mounted. |
 
 One-off setup: <https://discord.com/developers/applications> → your application →
 **OAuth2** → copy the Client ID, reset the Client Secret, and register the
 redirect `<WEB_BASE_URL>/connexion/discord`. No bot, no intents, no new server
 invite: `identify guilds` reads nothing else, and the consent screen says so.
 
-Five things about this that are decisions rather than details:
+Six things about this that are decisions rather than details:
+
+- **Reading and writing are two different questions, and there are two rungs.**
+  Guild membership answers the first: everyone in the server may read the price
+  history, which is what the server is for. It is not an answer to the second —
+  the review screens rewrite curation `state/history.db` holds the only copy of,
+  and soon a record of what was bought and for how much. So writing takes
+  `WEB_ADMIN_DISCORD_IDS`, an allowlist checked in `auth.admin_guard`: a member
+  who is not on it reads the site normally and gets **403** on `/admin` (403, not
+  404 — the screens exist here; the 404 is reserved for a host where the router
+  is genuinely not mounted, and telling the two apart is how you know which knob
+  is wrong). That 403 is the site's own page — `interdit.html`, through the
+  app-wide `HTTPException` handler in `web/app.py`, which keeps the JSON body
+  only under `/api/`; a bookmark to `/admin/verifier` is how a reader actually
+  meets this refusal, and FastAPI's default `{"detail": …}` on a phone is the
+  same complaint that put `_bad_request` there. The navigation does not offer
+  links that would 403, which is why `admin_actif` is a function of the request
+  rather than a boolean global — and why `can_write` asks `_authorise_write` for
+  its *quiet* form: it runs on every render, so logging the refusal from the
+  shared core made "écriture refusée" mean "somebody loaded a page".
+  Setting the allowlist while Discord sign-in is **not** configured logs a
+  warning and nothing else: there is no id to compare against, so it is inert,
+  and the symptom would otherwise be silence.
+  Keyed on the Discord **id**, never the handle: a handle is whatever its owner
+  last chose, and an allowlist a rename can join is not one. Empty ⇒ every
+  member may write, unchanged, so the box on the LAN and `python -m web` behave
+  exactly as before — but empty **with** `WEB_REQUIRE_AUTH=1` and the screens
+  mounted is a refusal to start, the same shape as a missing session secret and
+  for the same reason: that state looks exactly like it working.
 
 - **It gates everything and it fails closed.** One HTTP middleware refuses every
   request whose path is not in `auth.OPEN_PATHS` (login, callback, logout,

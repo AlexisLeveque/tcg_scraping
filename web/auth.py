@@ -26,6 +26,18 @@ forgotten by a new route — a route added tomorrow is protected because it is n
 in that set. ``/static`` is in neither list and so is gated too: the login page
 carries its own styling for exactly that reason.
 
+**Reading and writing are two different questions.** Guild membership answers
+the first: everyone in the owner's server may read the price history, which is
+what the server is for. It stopped being an answer to the second the day the
+review screens went public — those rewrite the curation that
+``state/history.db`` holds the only copy of, and soon a record of what was
+bought and for how much. So writing takes a second rung,
+``WEB_ADMIN_DISCORD_IDS``: an allowlist of Discord ids checked in
+:func:`admin_guard`, empty by default so the LAN arrangement is untouched, and
+*required* on a public deployment that mounts the screens — see :func:`install`.
+It is keyed on the id and never on the handle, because a handle is whatever its
+owner last chose and an allowlist a rename can join is not one.
+
 **Unconfigured means open, and there is a switch that refuses to allow it.**
 With no client id / secret / guild id, :func:`install` registers nothing at all
 and the app behaves exactly as it did on the LAN — which is what keeps
@@ -155,11 +167,32 @@ class Settings:
     base_url: str | None = None
     session_max_age: int = DEFAULT_SESSION_HOURS * 3600
     required: bool = False
+    #: Discord ids allowed to *write*. Empty means "every member of the guild",
+    #: which is the arrangement this started as; :func:`install` refuses to
+    #: start a public deployment that leaves it empty with the screens mounted.
+    admin_ids: frozenset[str] = frozenset()
 
     @property
     def enabled(self) -> bool:
         """True when there is enough here to actually ask Discord anything."""
         return bool(self.client_id and self.client_secret and self.guild_id)
+
+
+def _parse_ids(value) -> frozenset[str]:
+    """Normalise the allowlist, from ``config`` or straight from a test.
+
+    Accepts the comma-separated string an env var actually is as well as the
+    tuple ``config.py`` turns it into: the two differ only in where the split
+    happened, and a string handed straight to ``frozenset`` is split *per
+    character* — ``frozenset("42")`` is ``{"4", "2"}``, an allowlist that admits
+    users 4 and 2 and refuses user 42. Silent both ways, which is the only kind
+    of bug an allowlist must not have.
+    """
+    if isinstance(value, str):
+        value = value.split(",")
+    return frozenset(
+        stripped for item in (value or ()) if (stripped := str(item).strip())
+    )
 
 
 def from_config(config) -> Settings:
@@ -173,6 +206,7 @@ def from_config(config) -> Settings:
         base_url=getattr(config, "WEB_BASE_URL", None),
         session_max_age=int(hours) * 3600,
         required=bool(getattr(config, "WEB_REQUIRE_AUTH", False)),
+        admin_ids=_parse_ids(getattr(config, "WEB_ADMIN_DISCORD_IDS", ())),
     )
 
 
@@ -286,17 +320,16 @@ def _remember(request: Request, viewer: Viewer) -> None:
     }
 
 
-def admin_guard(request: Request = None) -> Admin:
-    """Authorise a request to the admin screens.
+def _authorise_write(request: Request | None, *, log: bool) -> Admin:
+    """The rule itself, with the logging made optional.
 
-    With the gate on this is a second, cheaper check: the middleware already
-    refused an anonymous caller, so reaching here without a session means a
-    route escaped the middleware — answer 401 rather than assume. With the gate
-    off it returns :data:`LOCAL`, which is what it always did.
-
-    Raise :class:`fastapi.HTTPException` here to refuse — that is the entire
-    contract, and ``tests/test_web_admin.py`` exercises it by overriding this
-    callable with one that does.
+    One copy, two callers, and they want different noise. A route being refused
+    deserves a line; the navigation asking *would this be refused?* does not —
+    bound as a Jinja global, :func:`can_write` runs on every render, so the same
+    line fired three times per view of ``/boutiques`` and once per view of
+    everything else, the 404 page included. That drowns the one line whose whole
+    job is to say somebody tried to write, and turns "écriture refusée" into a
+    synonym for "somebody looked at a page".
     """
     settings = getattr(request.app.state, "auth", None) if request else None
     if settings is None or not settings.enabled:
@@ -304,7 +337,65 @@ def admin_guard(request: Request = None) -> Admin:
     viewer = current_user(request)
     if viewer is None:
         raise HTTPException(status_code=401, detail="Connexion Discord requise.")
+    if settings.admin_ids and viewer.id not in settings.admin_ids:
+        if log:
+            logger.info(
+                "écriture refusée à %s (%s): absent de WEB_ADMIN_DISCORD_IDS",
+                viewer.label,
+                viewer.id,
+            )
+        raise HTTPException(
+            status_code=403,
+            detail="Ce compte Discord peut consulter le site mais pas le modifier.",
+        )
     return Admin(name=viewer.label, source="discord")
+
+
+def admin_guard(request: Request = None) -> Admin:
+    """Authorise a request to the admin screens.
+
+    Two rungs, and they answer different questions. **Authentication**: the
+    middleware already refused an anonymous caller, so reaching here without a
+    session means a route escaped it — answer 401 rather than assume.
+    **Authorisation**: being in the guild is permission to *read* the site, and
+    these routes write, so a signed-in caller outside
+    :attr:`Settings.admin_ids` is refused with a 403. That is the whole
+    difference between the two status codes here: 401 says "nobody is signed
+    in", 403 says "you are, and it is not enough".
+
+    An empty allowlist means every member, which is what this did before the
+    second rung existed and what keeps the LAN arrangement and the tests
+    unchanged. It is only dangerous on a public deployment, and that case is
+    caught at startup in :func:`install` rather than guessed at here — a guard
+    that decided policy from a missing setting would be deciding it once per
+    request, on the request's terms.
+
+    With the gate off entirely it returns :data:`LOCAL`, which is what it always
+    did.
+
+    Raise :class:`fastapi.HTTPException` here to refuse — that is the entire
+    contract, and ``tests/test_web_admin.py`` exercises it by overriding this
+    callable with one that does.
+    """
+    return _authorise_write(request, log=True)
+
+
+def can_write(request: Request = None) -> bool:
+    """Whether this caller would get past :func:`admin_guard`.
+
+    Bound as a Jinja global so the navigation only offers the review screens to
+    someone who can actually use them; without it a reader who may look but not
+    touch is shown three links that answer 403. Shares
+    :func:`_authorise_write` with the guard rather than re-testing the
+    allowlist, because a second copy of the rule is a second copy to forget: the
+    links and the routes then disagree, and the one that is wrong is whichever
+    was not edited last. It asks for the quiet form — see there for why.
+    """
+    try:
+        _authorise_write(request, log=False)
+    except HTTPException:
+        return False
+    return True
 
 
 # --- URLs --------------------------------------------------------------------
@@ -455,6 +546,19 @@ def install(app, settings: Settings) -> Settings:
             "site sans authentification (WEB_DISCORD_CLIENT_ID absent) — "
             "à ne servir que sur le LAN ou derrière un VPN"
         )
+        if settings.admin_ids:
+            # The allowlist keys on a Discord id, so with no Discord sign-in
+            # there is nobody to compare against and ``admin_guard`` returns
+            # ``LOCAL`` before it ever reads it. Said out loud because the
+            # symptom is *nothing*: an operator who set WEB_ADMIN_DISCORD_IDS
+            # and typo'd WEB_DISCORD_CLIENT_ID gets a site where every caller
+            # can write and a boot log that mentions the restriction nowhere.
+            # A warning and not a refusal — WEB_REQUIRE_AUTH is the switch that
+            # makes this fatal, and a box on the LAN is allowed to be open.
+            logger.warning(
+                "WEB_ADMIN_DISCORD_IDS est ignoré sans authentification "
+                "Discord : tout appelant peut écrire"
+            )
         return settings
 
     if settings.required and not settings.base_url:
@@ -483,6 +587,29 @@ def install(app, settings: Settings) -> Settings:
         logger.warning(
             "WEB_SESSION_SECRET absent : clé de session éphémère, les sessions "
             "ne survivront pas à un redémarrage"
+        )
+
+    if settings.required and not settings.admin_ids and getattr(
+        app.state, "admin_enabled", False
+    ):
+        # The third half-configured state, and the newest. The other two are
+        # about the gate itself; this one is about what is behind it. A public
+        # host that mounts the review screens with an empty allowlist lets every
+        # member of the Discord server rewrite the curation — and the collection
+        # — from a phone, which looks exactly like it working. Read off
+        # ``app.state`` rather than ``config`` because that is the flag the mount
+        # decision itself used a few lines earlier in ``create_app``: asking the
+        # config a second question is how the answer drifts from the mount.
+        # Absent (an app assembled by hand in a test) counts as not mounted —
+        # there are no screens to protect. Last of the three refusals, also on
+        # purpose: a deployment missing several settings should be told about
+        # the one nearest the door, and a check that jumped the queue would
+        # answer "the allowlist is empty" to someone whose actual problem is a
+        # session secret they never set.
+        raise AuthMisconfigured(
+            "WEB_REQUIRE_AUTH est actif et les écrans de relecture sont montés, "
+            "mais WEB_ADMIN_DISCORD_IDS est vide : tout membre du serveur "
+            "Discord pourrait écrire."
         )
 
     app.state.oauth = DiscordOAuth(settings)
@@ -623,8 +750,14 @@ def install(app, settings: Settings) -> Settings:
         )
 
     logger.info(
-        "authentification Discord active (serveur %s, session %sh)",
+        "authentification Discord active (serveur %s, session %sh, écriture: %s)",
         settings.guild_id,
         settings.session_max_age // 3600,
+        # Said at boot because the alternative is finding out from a 403: the
+        # count, not the ids, since a log is not the place to publish an
+        # allowlist.
+        f"{len(settings.admin_ids)} compte(s)"
+        if settings.admin_ids
+        else "tout membre du serveur",
     )
     return settings

@@ -623,7 +623,28 @@ change is here.
   `/admin` (`web/admin.py`) is an `APIRouter` built with
   `dependencies=[Depends(admin_guard)]` — now a real check that names the Discord
   account (`Admin(name=…, source="discord")`), and the *second* one on the path, since
-  the gate already refused an anonymous caller. It takes its own read-write connection
+  the gate already refused an anonymous caller. **The two rungs are different
+  questions**: guild membership is permission to *read*, `WEB_ADMIN_DISCORD_IDS` is
+  permission to *write*. A member outside that allowlist reads the site and gets 403 on
+  `/admin` — 403 and not 404, which stays reserved for a host where the router is not
+  mounted at all, so the two knobs are distinguishable from the answer. Empty ⇒ every
+  member may write (the LAN arrangement, untouched), but empty **with**
+  `WEB_REQUIRE_AUTH=1` and the screens mounted is `AuthMisconfigured` at startup: the
+  precondition the hosting switch (`docs/hosting-plan.md` §2) had to land before the box
+  itself becomes the public host. Keyed on the Discord id, never the handle — an
+  allowlist a rename can join is not one — and `admin_actif` is a function of the
+  request for the matching reason: the nav must not offer links that answer 403.
+  Two details the first cut got wrong and that generalise. The refusal is
+  rendered as the site's **own page** (`interdit.html`) by an app-wide
+  `HTTPException` handler, JSON only under `API_PREFIX` — a bookmark to
+  `/admin/verifier` is exactly how a reader meets this, and FastAPI's default
+  `{"detail": …}` is neither French nor navigable, the same complaint that put
+  `_bad_request` there. And `can_write` (what `admin_actif` calls) shares
+  `_authorise_write` with the guard but asks for its **quiet** form: logged from
+  the shared core, one read-only member browsing filed three "écriture refusée"
+  lines per view of `/boutiques` and one everywhere else, so the line that exists
+  to say *somebody tried to write* meant *somebody looked at a page*.
+  It takes its own read-write connection
   (`web/db.py:connect_write`, which is `history.connect` plus a row factory, and which
   refuses to *create* a missing file), one short transaction per POST. **Every mutation
   is a function in `scraper/history.py`** — `set_overrides`, `attach_canonical`, the
