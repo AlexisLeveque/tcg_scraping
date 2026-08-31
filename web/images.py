@@ -6,15 +6,22 @@ The fleet already records one — ``Product.image_url``, persisted into
 pages **hotlink the retailer's own URL**, and this module only decides what
 that URL should say.
 
-Not caching them is the deliberate half. The site runs in two places and the
-fly.io one serves a *mirror baked into the Docker image* (``Dockerfile``,
-``docs/web.md``) — 7 MB, replaced wholesale every night, which is precisely what
-lets that machine suspend at ``min_machines_running = 0``. A local thumbnail
-cache is a few hundred megabytes that would have to be baked in and rebuilt with
-it, so caching costs the whole cheap deployment to solve a problem no reader
-has. The retailers' CDNs were checked for hotlink protection before this was
-written (a cross-origin ``Referer`` against Shopify and four different shop
-hosts: 200 every time).
+Not caching them is the deliberate half, and the argument for it is thinner
+now than when it was made. It used to be decisive: the site also ran on fly.io,
+over a *mirror baked into the Docker image* — 7 MB, replaced wholesale every
+night, which is exactly what let that machine suspend at
+``min_machines_running = 0``, and a thumbnail cache is a few hundred megabytes
+that would have had to be baked in and rebuilt beside it. That host was retired
+on 2026-09-01, so what is left is smaller: nothing is fetched, so nothing can be
+stale or need invalidating, and no reader has asked. The retailers' CDNs were
+checked for hotlink protection before this was written (a cross-origin
+``Referer`` against Shopify and four different shop hosts: 200 every time).
+
+There is now a real case for revisiting it, which there was not before: one shop
+answers a *browser* 403 on the same URL curl gets a 200 for (``ludiworld``, see
+``docs/web.md``), and a cache is the only thing that would fix that tile. Not
+urgent — it is 17 tiles on one page — but it is no longer argued away by the
+deployment.
 
 What *is* a real problem is that shops serve **originals**. One Shopify tripack
 photo in the live catalogue is 2.5 MB, and fifty of those on one page of the
@@ -65,9 +72,9 @@ def thumbnail(url: str | None, width: int = THUMB_WIDTH) -> str | None:
     """The URL to put in ``src``, sized where the host allows it.
 
     Returns ``None`` for a missing image *and for anything not served over
-    https*, which is not paranoia about the shops: the fly.io deployment is
-    https, so an http image is blocked as mixed content and renders as a broken
-    tile rather than as nothing. A ``None`` renders the empty frame instead,
+    https*, which is not paranoia about the shops: the public site is https (the
+    Funnel terminates TLS), so an http image is blocked as mixed content and
+    renders as a broken tile rather than as nothing. A ``None`` renders the empty frame instead,
     which is the honest picture of "we have no photo for this". Every one of the
     10,647 stored URLs is https today, so this refuses nothing live — it is
     there for the site that adds one.

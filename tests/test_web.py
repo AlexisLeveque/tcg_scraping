@@ -2033,7 +2033,7 @@ def test_the_detail_page_shows_each_shops_own_photo(client, db):
 
 
 def test_a_listing_served_over_http_draws_the_empty_frame(client, db, tmp_path):
-    """Mixed content: the fly.io deployment is https, so an http photograph is
+    """Mixed content: the public site is https, so an http photograph is
     blocked by the browser and draws a broken tile. The empty frame is the
     honest answer, and it is decided in ``web.images`` rather than per template."""
     import sqlite3

@@ -473,25 +473,28 @@ WEB_ADMIN_DISCORD_IDS = tuple(
 # Where the history database is, when it is not under STATE_DIR.
 #
 # **Read by web/ only** — scraper/history.py and the runner still derive their
-# path from STATE_DIR, deliberately. That is why this is set in fly.toml and NOT
-# in .env: on the box, a value here would have the website read one database
-# while cron wrote another, and `--backup` (including the one inside
-# scripts/deploy-to-fly.sh) would copy the file the site is *not* reading.
-# Nothing would warn. On fly.io there is no fleet, so there is nothing to
-# disagree with — the mirror baked into the image is the only database there.
+# path from STATE_DIR, deliberately, and this stays unset on the box: a value
+# here would have the website read one database while cron wrote another, and
+# `--backup` would copy the file the site is *not* reading. Nothing would warn.
+# It is for a host that has no fleet and serves a copy of the database from
+# somewhere else — the fly.io mirror was that host, until 2026-09-01.
 HISTORY_DB_PATH = os.getenv("HISTORY_DB_PATH") or None
 
-# Whether the review screens exist at all. On a host whose database is a mirror
-# the box overwrites, they must NOT: a correction written there is silently
-# destroyed by the next deploy, and `state/history.db` on the box holds the only
-# copy of the curation. Off ⇒ the router is never mounted (so /admin is a 404,
-# not a 403) and the nav does not offer links to it. See docs/web.md.
+# Whether the review screens exist at all. On a host whose database is a copy of
+# the box's, they must NOT: a correction written there is silently destroyed by
+# the next refresh, and `state/history.db` on the box holds the only copy of the
+# curation. Off ⇒ the router is never mounted (so /admin is a 404, not a 403)
+# and the nav does not offer links to it. See docs/web.md.
+#
+# No deployment sets this today — the fly.io mirror did, and was retired on
+# 2026-09-01. It stays for the failure it prevents, which is the only silent
+# data loss in the project, and because 403 and 404 on /admin answer two
+# different questions only while this exists.
 #
 # An **allowlist of on-values**, not a denylist of off-values, and the direction
-# matters: this is the one setting in the project whose failure mode is silent
-# data loss, so an empty value or a typo ("0ff", "disabled") has to leave the
-# screens closed rather than quietly open them on a mirror host. Unset is still
-# on — the box is the deployment this was written for.
+# matters: an empty value or a typo ("0ff", "disabled") has to leave the screens
+# closed rather than quietly open them on a host that cannot keep a write.
+# Unset is still on — the box is the deployment this was written for.
 WEB_ADMIN_ENABLED = os.getenv("WEB_ADMIN_ENABLED", "1").strip().lower() in {
     "1",
     "true",

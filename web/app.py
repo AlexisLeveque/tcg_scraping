@@ -5,8 +5,8 @@ importing ``config`` at module scope. That is the same rule
 :mod:`scraper.classify` and :mod:`scraper.deals` follow, and it is what lets
 ``tests/test_web.py`` point a whole application at a three-row ``tmp_path``
 database with a ``SimpleNamespace`` — no network, no secrets, no live state
-directory. It is also the seam Phase 6's fly.io deployment needs, where the
-database path comes from an environment variable rather than from ``STATE_DIR``.
+directory. It is also the seam a host whose database is not under
+``STATE_DIR`` needs, where the path comes from an environment variable instead.
 
 Everything defined *here* is still a read. The writes arrived in Phase 5 and
 live in :mod:`web.admin`, mounted below — a router with its own read-write
@@ -424,10 +424,14 @@ def create_app(config, *, clock=None) -> FastAPI:
     # ``dependencies=[Depends(admin_guard)]``, so mounting it cannot
     # accidentally mount it unguarded. Everything above stays read-only.
     # Not mounted at all when the deployment says so, rather than mounted and
-    # refusing: on a host whose database is a mirror the box overwrites (fly.io
-    # — see docs/web.md), a correction written here is destroyed by the next
-    # sync, and `state/history.db` holds the only copy of the human curation.
-    # A 404 is also the honest answer — on that host the screens do not exist.
+    # refusing: on a host whose database is a *copy* of the box's, a correction
+    # written here is destroyed by the next refresh, and `state/history.db`
+    # holds the only copy of the human curation. A 404 is also the honest
+    # answer — on such a host the screens do not exist. No deployment sets this
+    # today; the fly.io mirror was the one that did and it was retired on
+    # 2026-09-01. It stays because the failure it prevents is silent data loss,
+    # and because it is what keeps /admin's 403 and 404 saying two different
+    # things (see web/auth.py).
     admin_enabled = bool(getattr(config, "WEB_ADMIN_ENABLED", True))
     app.state.admin_enabled = admin_enabled
     # A function of the request, like ``utilisateur`` above and for the same
@@ -898,8 +902,8 @@ def _database_path(config) -> Path:
     ``config.py`` deliberately does not hold a ``HISTORY_DB_PATH``: the filename
     is a constant in :mod:`scraper.history` and the path is derived from
     ``STATE_DIR`` at call time, so a test that redirects ``STATE_DIR`` moves the
-    database with it. An explicit ``HISTORY_DB_PATH`` is still honoured — that is
-    what a fly.io volume will set.
+    database with it. An explicit ``HISTORY_DB_PATH`` is still honoured — that
+    is what a host serving a copy of the database from somewhere else sets.
     """
     explicit = getattr(config, "HISTORY_DB_PATH", None)
     if explicit:

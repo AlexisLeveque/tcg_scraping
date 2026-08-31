@@ -508,9 +508,9 @@ def test_cookie_non_secure_en_http(db, tmp_path):
 def test_redirect_uri_suit_les_en_tetes_de_proxy(db, tmp_path):
     """Without WEB_BASE_URL, trust the forwarded scheme rather than the socket.
 
-    Behind fly.io's proxy the app is spoken to in plain http; using
-    ``request.url.scheme`` would register an ``http://`` redirect URI that
-    Discord refuses, and the failure would only ever appear in production.
+    TLS terminates at the proxy — the Tailscale Funnel speaks plain http to
+    127.0.0.1 — so ``request.url.scheme`` would register an ``http://`` redirect
+    URI that Discord refuses, and the failure would only appear in production.
     """
     app = build(db, tmp_path, WEB_BASE_URL=None)
     app.state.oauth = FakeOAuth()
@@ -935,8 +935,9 @@ def test_require_auth_avec_les_ecrans_montes_et_liste_vide_refuse_de_demarrer(
 def test_sans_les_ecrans_la_liste_vide_ne_bloque_pas_le_demarrage(db, tmp_path):
     """A read-only public host has nothing to protect with an allowlist.
 
-    This is the fly.io shape while it lasts, and it must keep booting: the
-    refusal is about screens that are mounted, not about the setting being unset.
+    This is the shape of any host serving a copy of the database — fly.io was
+    one until 2026-09-01 — and it must keep booting: the refusal is about
+    screens that are mounted, not about the setting being unset.
     """
     app = create_app(
         SimpleNamespace(
