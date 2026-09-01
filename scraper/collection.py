@@ -60,7 +60,7 @@ logger = logging.getLogger(__name__)
 DB_FILENAME = "collection.db"
 
 #: Schema version this code writes. Bumped by adding a migration below.
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 #: The name ``history.db`` is attached under. Every cross-database reference in
 #: this file is qualified with it, so a query that forgot the attach fails
@@ -86,12 +86,35 @@ ITEM_STATES = ("scellé", "ouvert", "vendu", "gradé", "offert", "perdu")
 #: pretend it is still on the shelf.
 HELD_STATES = ("scellé", "ouvert", "gradé")
 
-#: Where an order is in its life. Phase A writes ``reçu`` and reads none of
-#: them: the *split* between spent, committed and awaited (plan §4.2) is phase
-#: B's screen. The column lands now for the reason history.py landed its
-#: override columns early — adding one later means migrating a table that is by
-#: then holding the only copy of a financial record.
+#: Where an order is in its life. The three groupings below are what plan §4.2
+#: asks the dashboard to keep apart, and they are **not a partition** — they are
+#: three different questions, and one order legitimately answers two of them.
 ORDER_STATUSES = ("commandé", "payé", "expédié", "reçu", "annulé", "remboursé")
+
+#: **Engagé** — ordered and not yet charged. This whole project exists because
+#: pre-orders sell out in minutes, and most French shops only take the money at
+#: dispatch: an order placed in August for a November release is a commitment,
+#: not a purchase, and adding it to "spent" makes a bank statement disagree with
+#: the dashboard for three months.
+COMMITTED_STATUSES = ("commandé",)
+
+#: **Attendu** — paid for and not yet in the house. Also the list worth opening
+#: every week ("what am I still waiting for?"), which is why it is a status
+#: grouping rather than a screen-local filter.
+AWAITED_STATUSES = ("payé", "expédié")
+
+#: **Dépensé** — the money that actually left, whether the parcel has arrived or
+#: not. Overlaps :data:`AWAITED_STATUSES` on purpose: "paid but not received" is
+#: both spent *and* awaited, and forcing the two into a partition is how a
+#: dashboard ends up under-reporting one of them.
+CHARGED_STATUSES = ("payé", "expédié", "reçu")
+
+#: An order that was called off. The money is not spent, not committed and not
+#: awaited, and — the part that is easy to miss — **its items never arrived**,
+#: so they are not owned either. A cancelled pre-order is a common event rather
+#: than an edge case (plan §4.2); without these two, the money stays counted as
+#: spent for ever and the dashboard claims a display that never shipped.
+DEAD_ORDER_STATUSES = ("annulé", "remboursé")
 
 #: Where a hand-entered price came from. Not free text: the ladder treats all
 #: three identically, but "which of these is this number" is the first thing
@@ -267,6 +290,51 @@ _MIGRATIONS: list[tuple[int, tuple[str, ...]]] = [
             "ON valuations(canonical_id, checked_on DESC, id DESC)",
         ),
     ),
+    (
+        2,
+        (
+            # --- the money that comes back --------------------------------
+            #
+            # Phase B. Without this table the portfolio total goes wrong on the
+            # day of the first sale: phase A already drops a ``vendu`` object
+            # out of every column (it is not owned any more), so the cost of it
+            # left the books with nothing recording what came in exchange.
+            #
+            # **One sale per unit, enforced.** ``items`` is one row per physical
+            # object, so selling one twice is not a thing that can happen; a
+            # UNIQUE index says so rather than a comment, and it is also what
+            # makes a double-submitted form harmless.
+            #
+            # ``state_before`` is what makes deleting a mistyped sale safe.
+            # Recording one flips the item to ``vendu``, and without remembering
+            # what it was — sealed? already opened? — the undo has to guess, and
+            # would quietly turn every un-sold object into a sealed one.
+            #
+            # No ``card_id`` yet. Plan §3 shapes this row as ``item_id|card_id``,
+            # but ``cards`` is phase C and will need a migration of its own to
+            # create; a nullable column referencing a table that does not exist
+            # is not a schema landed early, it is one that cannot be checked.
+            """
+            CREATE TABLE IF NOT EXISTS sales (
+              id INTEGER PRIMARY KEY,
+              item_id INTEGER NOT NULL REFERENCES items(id),
+              sold_on TEXT NOT NULL,
+              channel TEXT NOT NULL DEFAULT '',
+              currency TEXT NOT NULL DEFAULT 'EUR',
+              gross REAL NOT NULL,
+              fees REAL NOT NULL DEFAULT 0,
+              shipping_paid REAL NOT NULL DEFAULT 0,
+              net REAL NOT NULL,
+              net_eur REAL,
+              state_before TEXT NOT NULL DEFAULT '',
+              note TEXT NOT NULL DEFAULT '',
+              created_at TEXT NOT NULL
+            )
+            """,
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_sales_item ON sales(item_id)",
+            "CREATE INDEX IF NOT EXISTS idx_sales_sold_on ON sales(sold_on DESC)",
+        ),
+    ),
 ]
 
 
@@ -391,6 +459,18 @@ def order_total(items_total, shipping=0, fees=0, discount=0) -> float:
     """
     total = _cents(items_total) + _cents(shipping) + _cents(fees) - _cents(discount)
     return total / 100
+
+
+def sale_net(gross, fees=0, shipping_paid=0) -> float:
+    """``gross - fees - shipping_paid``, in euros-as-float.
+
+    ``shipping_paid`` is postage **the seller paid**, which on Vinted and at a
+    fair is a real cost of the sale and on eBay usually is not. Subtracting it
+    is the whole reason the field exists: a 60 € sale that cost 5 € of platform
+    fee and 6 € of postage returned 49 €, and calling it 60 € overstates every
+    realised gain by the price of a parcel.
+    """
+    return (_cents(gross) - _cents(fees) - _cents(shipping_paid)) / 100
 
 
 def allocate(unit_prices, total) -> tuple[float, ...]:
@@ -704,6 +784,21 @@ def delete_order(conn, order_id: int) -> int:
                 f"cette commande porte {held} estimation(s) saisie(s) à la main ; "
                 "les retirer d'abord"
             )
+        sold = conn.execute(
+            "SELECT COUNT(*) FROM sales s JOIN items i ON i.id = s.item_id "
+            "WHERE i.order_id = ?",
+            (order_id,),
+        ).fetchone()[0]
+        if sold:
+            # Named rather than left to the foreign key, which would raise an
+            # IntegrityError nobody can act on. And refused rather than
+            # cascaded: a sale is money that came in, and deleting it as a side
+            # effect of tidying the purchase it came from is how a realised gain
+            # silently disappears.
+            raise CollectionError(
+                f"cette commande a {sold} objet(s) vendu(s) ; retirer les ventes "
+                "d'abord, ou marquer la commande annulée plutôt que la supprimer"
+            )
         removed = conn.execute(
             "DELETE FROM items WHERE order_id = ?", (order_id,)
         ).rowcount
@@ -726,9 +821,18 @@ ITEM_EDITABLE = ("label", "state", "storage", "note", "opened_on")
 def update_item(conn, item_id: int, **fields) -> None:
     """Edit the handful of an item's columns a human owns.
 
-    ``opened_on`` is the one with a rule: it is the day a sealed thing stopped
-    being sealed, so it is cleared when the state goes back to ``scellé`` rather
-    than left behind to contradict the state beside it.
+    Two rules. ``opened_on`` is the day a sealed thing stopped being sealed, so
+    it is cleared when the state goes back to ``scellé`` rather than left behind
+    to contradict the state beside it.
+
+    And **``vendu`` cannot be set here**: it is what :func:`record_sale` writes,
+    in the same transaction as the sale itself. Hiding the option in the form
+    would only be cosmetic — a crafted POST, or a second caller of this
+    function, would still produce an object that has left every total with no
+    record of what it brought in, which is precisely the hole phase B closes.
+    The state is allowed through when a sale already exists, so an unrelated
+    edit to a sold object (a note, a storage location) still round-trips the
+    form it was loaded from.
     """
     unknown = set(fields) - set(ITEM_EDITABLE)
     if unknown:
@@ -743,6 +847,23 @@ def update_item(conn, item_id: int, **fields) -> None:
         values["state"] = _one_of(
             fields["state"], ITEM_STATES, field="état", default="scellé"
         )
+        sold = _has_sale(conn, item_id)
+        if values["state"] == "vendu" and not sold:
+            raise CollectionError(
+                "« vendu » s'obtient en enregistrant la vente, pour que ce qu'elle "
+                "a rapporté soit compté"
+            )
+        if values["state"] != "vendu" and sold:
+            # The other half of the same rule, and the half that was missing.
+            # Leaving ``vendu`` while the sale stands puts the object back in
+            # the held totals *without* taking it out of the realised ones — the
+            # same unit counted twice, which is the contradiction this pair of
+            # checks exists to make impossible. Undoing the sale is the way out,
+            # and it restores the state the object was sold from anyway.
+            raise CollectionError(
+                "cet objet porte une vente ; supprimer la vente le remettra dans "
+                "l'état où il était"
+            )
     if "storage" in fields:
         values["storage"] = _clean(fields["storage"])
     if "note" in fields:
@@ -767,6 +888,15 @@ def update_item(conn, item_id: int, **fields) -> None:
         conn.execute("ROLLBACK")
         raise
     conn.execute("COMMIT")
+
+
+def _has_sale(conn, item_id: int) -> bool:
+    return (
+        conn.execute(
+            "SELECT 1 FROM sales WHERE item_id = ?", (item_id,)
+        ).fetchone()
+        is not None
+    )
 
 
 def attach_item(conn, item_id: int, canonical_id) -> int | None:
@@ -841,6 +971,152 @@ def attach_item(conn, item_id: int, canonical_id) -> int | None:
         raise
     conn.execute("COMMIT")
     return resolved
+
+
+def record_sale(
+    conn,
+    *,
+    item_id: int,
+    sold_on,
+    gross,
+    fees=0,
+    shipping_paid=0,
+    channel="",
+    currency="EUR",
+    note="",
+    rates=None,
+    now=None,
+) -> int:
+    """Record that one owned unit was sold, and mark it sold in the same breath.
+
+    The state change is **not** left to the caller. An object with a sale and a
+    state of ``scellé`` is a contradiction the rest of this module would then
+    have to cope with — it would be counted as owned *and* as realised — and the
+    only way two facts about one object never disagree is for one transaction to
+    write both.
+
+    Refuses a second sale of the same unit, by index rather than by check: an
+    ``items`` row is one physical object, so it sells once. That also makes a
+    double-clicked form harmless.
+    """
+    sold_on = _day(sold_on, field="date de vente")
+    currency = (_clean(currency) or fx.BASE).upper()
+    # All three, not just the gross: the form field accepts a typed minus sign,
+    # and a negative fee *adds* to the net — a 260 € sale with "-12" of
+    # commission books a 72 € gain on a 200 € display rather than a 48 € one.
+    for amount, field in (
+        (gross, "un montant de vente"),
+        (fees, "des frais"),
+        (shipping_paid, "un port"),
+    ):
+        if _cents(amount) < 0:
+            raise CollectionError(f"{field} ne peut pas être négatif")
+    net = sale_net(gross, fees, shipping_paid)
+    net_eur = _eur(net, currency, rates)
+    stamp = _now_iso(now)
+
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        row = conn.execute(
+            "SELECT state FROM items WHERE id = ?", (item_id,)
+        ).fetchone()
+        if row is None:
+            raise CollectionError(f"objet introuvable : {item_id}")
+        existing = conn.execute(
+            "SELECT sold_on FROM sales WHERE item_id = ?", (item_id,)
+        ).fetchone()
+        if existing is not None:
+            raise CollectionError(
+                f"cet objet a déjà été vendu le {existing['sold_on']}"
+            )
+        conn.execute(
+            "INSERT INTO sales (item_id, sold_on, channel, currency, gross, fees, "
+            "shipping_paid, net, net_eur, state_before, note, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                item_id, sold_on, _clean(channel), currency,
+                _cents(gross) / 100, _cents(fees) / 100,
+                _cents(shipping_paid) / 100, net, net_eur,
+                row["state"], _clean(note), stamp,
+            ),
+        )
+        sale_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+        conn.execute("UPDATE items SET state = 'vendu' WHERE id = ?", (item_id,))
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise
+    conn.execute("COMMIT")
+    return sale_id
+
+
+def delete_sale(conn, sale_id: int) -> None:
+    """Undo a sale, putting the object back in the state it was sold from.
+
+    ``state_before`` is why this is not a guess. Recording the sale flipped the
+    item to ``vendu``; restoring it to ``scellé`` because that is the common case
+    would quietly re-seal every display that had been opened before it was sold.
+    """
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        row = conn.execute(
+            "SELECT item_id, state_before FROM sales WHERE id = ?", (sale_id,)
+        ).fetchone()
+        if row is None:
+            raise CollectionError(f"vente introuvable : {sale_id}")
+        conn.execute("DELETE FROM sales WHERE id = ?", (sale_id,))
+        restored = row["state_before"] or "scellé"
+        conn.execute(
+            "UPDATE items SET state = ? WHERE id = ?", (restored, row["item_id"])
+        )
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise
+    conn.execute("COMMIT")
+
+
+def set_order_status(conn, order_id: int, status) -> str:
+    """Move an order along its life — the only thing that writes that column.
+
+    Worth a function of its own rather than a column in a generic updater,
+    because this one value decides three of the dashboard's figures at once
+    (plan §4.2) *and* whether the order's items count as owned at all: an order
+    marked ``annulé`` never delivered anything.
+
+    **Which is why a dead status is refused once something has been sold out of
+    the order.** "Never delivered" and "I sold it" cannot both be true, and the
+    tempting resolutions are both wrong: dropping the sale from the realised
+    figure erases money that really came in, and keeping it leaves the dashboard
+    asserting a sale of a thing that never arrived. The realistic way to get
+    here is a *partial* refund — one line of three sent back — and a status is a
+    property of the whole order, so the honest answer is to refuse and let a
+    human say which it is. Same rule, and the same wording, as
+    :func:`delete_order`.
+    """
+    status = _one_of(status, ORDER_STATUSES, field="état")
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        if status in DEAD_ORDER_STATUSES:
+            sold = conn.execute(
+                "SELECT COUNT(*) FROM sales s JOIN items i ON i.id = s.item_id "
+                "WHERE i.order_id = ?",
+                (order_id,),
+            ).fetchone()[0]
+            if sold:
+                raise CollectionError(
+                    f"cette commande a {sold} objet(s) vendu(s) : elle ne peut pas "
+                    "être annulée sans effacer ce que ces ventes ont rapporté. "
+                    "Retirer les ventes d'abord si elles n'ont pas eu lieu."
+                )
+        changed = conn.execute(
+            "UPDATE orders SET status = ? WHERE id = ?", (status, order_id)
+        ).rowcount
+        if not changed:
+            raise CollectionError(f"commande introuvable : {order_id}")
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise
+    conn.execute("COMMIT")
+    return status
 
 
 def set_valuation(
@@ -1062,7 +1338,10 @@ SELECT i.*,
        vc.amount_eur AS val_canon, vc.checked_on AS val_canon_le,
        vc.source AS val_canon_source, vc.url AS val_canon_url,
        o.placed_on AS commande_le, o.site AS commande_site,
-       o.shop_label AS commande_boutique, o.status AS commande_etat
+       o.shop_label AS commande_boutique, o.status AS commande_etat,
+       s.id AS vente_id, s.sold_on AS vendu_le, s.channel AS vendu_ou,
+       s.net_eur AS vendu_net_eur, s.gross AS vendu_brut,
+       s.currency AS vendu_devise
 FROM items i
 LEFT JOIN canon ON canon.id = i.canonical_id
 LEFT JOIN {H}.canonical_products cp ON cp.id = COALESCE(canon.head, i.canonical_id)
@@ -1070,6 +1349,7 @@ LEFT JOIN marche ON marche.cid = COALESCE(canon.head, i.canonical_id)
 LEFT JOIN val_item vi ON vi.item_id = i.id
 LEFT JOIN val_canon vc ON vc.cid = COALESCE(canon.head, i.canonical_id)
 LEFT JOIN orders o ON o.id = i.order_id
+LEFT JOIN sales s ON s.item_id = i.id
 """
 
 
@@ -1233,6 +1513,29 @@ def order(conn, order_id: int):
     return rows[0] if rows else None
 
 
+def sales(conn, *, item_id=None):
+    """Sales, newest first, with the object each one emptied off the shelf."""
+    where, params = [], []
+    if item_id is not None:
+        where.append("s.item_id = ?")
+        params.append(item_id)
+    sql = (
+        "SELECT s.*, i.label, i.unit_cost_eur, i.set_code, i.game, "
+        "       (s.net_eur - COALESCE(i.unit_cost_eur, 0)) AS gain_eur "
+        "FROM sales s JOIN items i ON i.id = s.item_id"
+    )
+    if where:
+        sql += f" WHERE {' AND '.join(where)}"
+    return conn.execute(
+        sql + " ORDER BY s.sold_on DESC, s.id DESC", params
+    ).fetchall()
+
+
+def sale(conn, item_id: int):
+    rows = sales(conn, item_id=item_id)
+    return rows[0] if rows else None
+
+
 def valuations(conn, *, scope=None, target_id=None):
     """Hand-entered prices, newest first — the history behind one rung.
 
@@ -1279,10 +1582,29 @@ class Portfolio(NamedTuple):
     valeur_eur: float
     remplacement_eur: float
     n_sans_valeur: int
+    # Phase B — the three questions of plan §4.2, which are not a partition, and
+    # the two halves of a gain.
+    engage_eur: float
+    attendu_eur: float
+    depense_eur: float
+    n_attendus: int
+    n_vendus: int
+    realisee_eur: float
+    ventes_eur: float
     par_echelon: tuple
     par_jeu: tuple
     par_etat: tuple
     par_extension: tuple
+
+    @property
+    def latente_eur(self) -> float:
+        """The gain that is still only an estimate: what is held, less its cost.
+
+        A property and not a stored field, so it cannot drift from the two
+        numbers it is made of — the mistake ``Value.stale`` was already caught
+        making once.
+        """
+        return round(self.valeur_eur - self.investi_eur, 2)
 
 
 def portfolio(conn, *, today=None, rows=None) -> Portfolio:
@@ -1300,14 +1622,32 @@ def portfolio(conn, *, today=None, rows=None) -> Portfolio:
     would it fetch" are different questions, and this page answers both rather
     than blending them into one flattering number.
 
-    **Only :data:`HELD_STATES` count.** An object sold, lost or given away is
-    not part of what you own, and leaving it in overstates all three columns at
-    once. ``n_sortis`` is how many were left out, so the screen can say so
-    instead of quietly disagreeing with the inventory below it.
+    **Only :data:`HELD_STATES` count, and only from an order that happened.** An
+    object sold, lost or given away is not part of what you own, and neither is
+    one from an order that was cancelled — it never arrived. Leaving either in
+    overstates all three columns at once. ``n_sortis`` is how many were left
+    out, so the screen can say so instead of quietly disagreeing with the
+    inventory below it.
+
+    **The money is counted per order, not per object**, because that is the
+    grain a bank statement has. ``engage`` / ``attendu`` / ``depense`` are plan
+    §4.2's three questions and deliberately overlap: an order paid for and not
+    yet delivered is both spent and awaited, and forcing them into a partition
+    under-reports one of them.
+
+    ``realisee_eur`` is the gain that actually happened — what the sales
+    returned, less what those objects cost — against ``latente_eur``, which is
+    an estimate about things still on the shelf. Printing one number for both is
+    how a portfolio comes to look realised when it is not.
     """
     today = today or datetime.now(timezone.utc).date()
     rows = items(conn) if rows is None else rows
-    held = [row for row in rows if row["state"] in HELD_STATES]
+    held = [
+        row
+        for row in rows
+        if row["state"] in HELD_STATES
+        and (row["commande_etat"] or "") not in DEAD_ORDER_STATUSES
+    ]
 
     investi = valeur = remplacement = 0.0
     n_lies = n_perimes = n_sans_valeur = 0
@@ -1358,6 +1698,34 @@ def portfolio(conn, *, today=None, rows=None) -> Portfolio:
             for key, cell in sorted(table.items(), key=lambda kv: (-kv[1][2], kv[0]))
         )
 
+    # --- the money, per order ------------------------------------------------
+    engage = attendu = depense = 0.0
+    n_attendus = 0
+    for row in orders(conn):
+        status = row["status"] or ""
+        total = float(row["total_eur"] or 0.0)
+        if status in DEAD_ORDER_STATUSES:
+            continue
+        if status in COMMITTED_STATUSES:
+            engage += total
+        if status in AWAITED_STATUSES:
+            attendu += total
+            n_attendus += 1
+        if status in CHARGED_STATUSES:
+            depense += total
+
+    # --- and the gain that actually happened ---------------------------------
+    #
+    # Every sale, with no status condition. There used to be one here, and it
+    # made this figure disagree with ``/collection/ventes`` — which the dashboard
+    # links to as "le détail" — about the same rows. The population is now the
+    # same one by construction, because :func:`set_order_status` refuses to mark
+    # an order dead while a sale hangs off it: a sale from a cancelled order is
+    # not a case to filter out here, it is a state that cannot be reached.
+    vendus = [row for row in rows if row["vente_id"] is not None]
+    ventes = sum(float(row["vendu_net_eur"] or 0.0) for row in vendus)
+    realisee = ventes - sum(float(row["unit_cost_eur"] or 0.0) for row in vendus)
+
     return Portfolio(
         n_objets=len(held),
         n_sortis=len(rows) - len(held),
@@ -1367,6 +1735,13 @@ def portfolio(conn, *, today=None, rows=None) -> Portfolio:
         valeur_eur=round(valeur, 2),
         remplacement_eur=round(remplacement, 2),
         n_sans_valeur=n_sans_valeur,
+        engage_eur=round(engage, 2),
+        attendu_eur=round(attendu, 2),
+        depense_eur=round(depense, 2),
+        n_attendus=n_attendus,
+        n_vendus=len(vendus),
+        realisee_eur=round(realisee, 2),
+        ventes_eur=round(ventes, 2),
         par_echelon=tuple(
             {"echelon": rung, "n": echelons[rung][0],
              "valeur_eur": round(echelons[rung][1], 2)}
@@ -1454,6 +1829,16 @@ def main(argv=None) -> int:
     print(f"investi      : {stats.investi_eur:.2f} €")
     print(f"valeur       : {stats.valeur_eur:.2f} €")
     print(f"remplacement : {stats.remplacement_eur:.2f} €")
+    print(f"plus-value latente  : {stats.latente_eur:+.2f} €")
+    if stats.n_vendus:
+        print(
+            f"plus-value réalisée : {stats.realisee_eur:+.2f} € "
+            f"sur {stats.n_vendus} vente(s)"
+        )
+    print(
+        f"engagé {stats.engage_eur:.2f} € · attendu {stats.attendu_eur:.2f} € "
+        f"({stats.n_attendus} commande(s)) · dépensé {stats.depense_eur:.2f} €"
+    )
     for row in stats.par_echelon:
         label = RUNG_LABELS[row["echelon"]]
         print(f"  {row['n']:4d} × {label:26s} {row['valeur_eur']:10.2f} €")

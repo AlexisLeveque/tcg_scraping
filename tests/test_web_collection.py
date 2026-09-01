@@ -122,9 +122,11 @@ def flat(text: str) -> str:
 
     A sentence a template wraps across two lines is one sentence to a reader and
     two to ``in``; asserting on the raw text asserts on where Jinja happened to
-    break the line.
+    break the line. Entities are decoded for the same reason: every apostrophe
+    in French copy comes back as ``&#39;``, so an assertion written the way the
+    sentence reads would be an assertion about the escaping.
     """
-    return re.sub(r"\s+", " ", text)
+    return re.sub(r"\s+", " ", html.unescape(text))
 
 
 def stored(client):
@@ -743,15 +745,15 @@ def test_the_dashboard_says_what_it_left_out(client, db):
         item_id = [r for r in store.items(conn) if r["cid"]][0]["id"]
     finally:
         conn.close()
-    assert "sorti de la collection" not in flat(client.get("/collection").text)
+    assert "n'est pas détenu" not in flat(client.get("/collection").text)
 
     response = client.post(f"/collection/objet/{item_id}", data={
-        "label": "Display ME05 FR", "state": "vendu", "opened_on": "",
+        "label": "Display ME05 FR", "state": "perdu", "opened_on": "",
         "storage": "", "note": "",
     }, follow_redirects=False)
     assert response.status_code == 303
 
-    assert "1 objet est sorti de la collection" in flat(client.get("/collection").text)
+    assert "1 objet n'est pas détenu" in flat(client.get("/collection").text)
     conn = stored(client)
     try:
         stats = store.portfolio(conn, today=NOW.date())
@@ -866,3 +868,339 @@ def test_the_rates_never_reach_the_network(client, db, monkeypatch):
         assert row["total_eur"] == pytest.approx(row["total"] * 1.06, abs=0.01)
     finally:
         conn.close()
+
+
+# --- phase B: selling, and the state of an order -----------------------------
+
+
+def sell(client, item_id, **overrides):
+    data = {
+        "sold_on": "2026-08-28", "gross": "260,00", "fees": "12",
+        "shipping_paid": "6", "channel": "vinted", "currency": "EUR", "note": "",
+    }
+    data.update(overrides)
+    return client.post(
+        f"/collection/objet/{item_id}/vente", data=data, follow_redirects=False
+    )
+
+
+def an_item(client, *, linked=True):
+    conn = stored(client)
+    try:
+        rows = [r for r in store.items(conn) if bool(r["cid"]) is linked]
+        return rows[0]["id"]
+    finally:
+        conn.close()
+
+
+def test_the_sale_form_records_and_marks_sold(client, db):
+    commander(client, db)
+    item_id = an_item(client)
+    assert sell(client, item_id).status_code == 303
+
+    conn = stored(client)
+    try:
+        row = store.item(conn, item_id)
+        assert row["state"] == "vendu"
+        assert row["vendu_net_eur"] == 242.0
+    finally:
+        conn.close()
+
+
+def test_the_object_page_shows_the_sale_instead_of_the_form(client, db):
+    commander(client, db)
+    item_id = an_item(client)
+    before = client.get(f"/collection/objet/{item_id}").text
+    assert "Enregistrer la vente" in before
+
+    sell(client, item_id)
+    after = flat(client.get(f"/collection/objet/{item_id}").text)
+    assert "Enregistrer la vente" not in after
+    assert "242,00" in after
+    assert "Annuler cette vente" in after
+
+
+def test_selling_is_the_only_way_to_reach_vendu_from_the_edit_form(client, db):
+    """The state is a consequence of a sale, never a thing to pick from a list.
+
+    Setting it by hand would take the object out of every total with no record
+    of what it brought in — which is the hole phase B exists to close.
+    """
+    commander(client, db)
+    item_id = an_item(client)
+    page = client.get(f"/collection/objet/{item_id}").text
+    assert '<option value="vendu"' not in page
+    # …and once it is sold the option is there, so the form still round-trips.
+    sell(client, item_id)
+    assert '<option value="vendu"' in client.get(f"/collection/objet/{item_id}").text
+
+
+def test_an_unreadable_sale_amount_is_refused_as_a_page(client, db):
+    commander(client, db)
+    item_id = an_item(client)
+    response = sell(client, item_id, gross="beaucoup")
+    assert response.status_code == 400
+    assert "illisible" in response.text
+    conn = stored(client)
+    try:
+        assert store.sales(conn) == []
+    finally:
+        conn.close()
+
+
+def test_selling_the_same_object_twice_is_refused(client, db):
+    commander(client, db)
+    item_id = an_item(client)
+    sell(client, item_id)
+    response = sell(client, item_id, gross="300")
+    assert response.status_code == 400
+    assert "déjà" in flat(response.text)
+
+
+def test_the_sales_page_lists_what_each_one_returned(client, db):
+    commander(client, db)
+    item_id = an_item(client)
+    sell(client, item_id)
+    page = flat(client.get("/collection/ventes").text)
+    assert "242,00" in page      # net
+    assert "vinted" in page
+    assert "+48,59" in page                      # 242,00 net − 193,41 of cost
+
+
+def test_the_sales_page_is_empty_before_anything_sells(client, db):
+    commander(client, db)
+    assert "Rien de vendu" in client.get("/collection/ventes").text
+
+
+def test_undoing_a_sale_from_the_screen(client, db):
+    commander(client, db)
+    item_id = an_item(client)
+    sell(client, item_id)
+    conn = stored(client)
+    try:
+        sale_id = store.sale(conn, item_id)["id"]
+    finally:
+        conn.close()
+
+    response = client.post(
+        f"/collection/vente/{sale_id}/supprimer",
+        data={"retour": f"/collection/objet/{item_id}"}, follow_redirects=False,
+    )
+    assert response.status_code == 303
+    conn = stored(client)
+    try:
+        assert store.item(conn, item_id)["state"] == "scellé"
+        assert store.sales(conn) == []
+    finally:
+        conn.close()
+
+
+def test_the_dashboard_keeps_realised_and_latent_apart(client, db):
+    commander(client, db)
+    sell(client, an_item(client))
+    page = flat(client.get("/collection").text)
+    assert "Plus-value réalisée" in page
+    # The latent one is emphasised in the middle of a sentence, so the words are
+    # separated by a tag rather than by a space; assert on the part that is text.
+    assert "latente</strong>" in page
+    assert "à ne pas additionner" in page
+    assert "/collection/ventes" in client.get("/collection").text
+
+
+def test_the_dashboard_shows_the_three_money_questions(client, db):
+    commander(client, db)
+    page = flat(client.get("/collection").text)
+    for heading in ("Engagé", "Attendu", "Dépensé"):
+        assert heading in page
+    assert "se recoupent volontairement" in page
+
+
+def test_the_order_state_can_be_changed_from_the_screen(client, db):
+    commander(client, db)
+    conn = stored(client)
+    try:
+        order_id = store.orders(conn)[0]["id"]
+    finally:
+        conn.close()
+    response = client.post(
+        f"/collection/commandes/{order_id}/etat", data={"status": "commandé"},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    conn = stored(client)
+    try:
+        assert store.orders(conn)[0]["status"] == "commandé"
+        assert store.portfolio(conn, today=NOW.date()).engage_eur > 0
+    finally:
+        conn.close()
+
+
+def test_an_unknown_order_state_is_refused(client, db):
+    commander(client, db)
+    conn = stored(client)
+    try:
+        order_id = store.orders(conn)[0]["id"]
+    finally:
+        conn.close()
+    response = client.post(
+        f"/collection/commandes/{order_id}/etat", data={"status": "en route"}
+    )
+    assert response.status_code == 400
+
+
+def test_cancelling_an_order_from_the_screen_empties_the_totals(client, db):
+    commander(client, db)
+    conn = stored(client)
+    try:
+        order_id = store.orders(conn)[0]["id"]
+    finally:
+        conn.close()
+    client.post(f"/collection/commandes/{order_id}/etat", data={"status": "annulé"},
+                follow_redirects=False)
+
+    conn = stored(client)
+    try:
+        stats = store.portfolio(conn, today=NOW.date())
+    finally:
+        conn.close()
+    assert stats.n_objets == 0
+    assert stats.investi_eur == 0.0
+    assert stats.depense_eur == 0.0
+    # …and the order is still in the history, badged.
+    assert "hors totaux" in client.get("/collection/commandes").text
+
+
+@pytest.mark.parametrize(
+    "status, shown", [("commandé", "engage"), ("payé", "attendu"), ("reçu", "depense")]
+)
+def test_the_order_filters_are_the_three_questions(client, db, status, shown):
+    commander(client, db)
+    conn = stored(client)
+    try:
+        order_id = store.orders(conn)[0]["id"]
+    finally:
+        conn.close()
+    client.post(f"/collection/commandes/{order_id}/etat", data={"status": status},
+                follow_redirects=False)
+
+    assert "1 commande" in flat(client.get(f"/collection/commandes?etat={shown}").text)
+    for other in ("engage", "attendu", "depense"):
+        page = flat(client.get(f"/collection/commandes?etat={other}").text)
+        if other != shown and not (status == "payé" and other == "depense"):
+            assert "0 commande" in page, (status, other)
+
+
+def test_an_unknown_order_filter_shows_everything(client, db):
+    commander(client, db)
+    assert "1 commande" in flat(client.get("/collection/commandes?etat=zzz").text)
+
+
+def test_no_phase_b_write_reaches_the_price_database(client, db):
+    before = history.connect(db.path)
+    try:
+        counts = (
+            before.execute("SELECT COUNT(*) FROM products").fetchone()[0],
+            before.execute("SELECT COUNT(*) FROM observations").fetchone()[0],
+        )
+    finally:
+        before.close()
+
+    commander(client, db)
+    item_id = an_item(client)
+    sell(client, item_id)
+    conn = stored(client)
+    try:
+        order_id = store.orders(conn)[0]["id"]
+    finally:
+        conn.close()
+    client.post(f"/collection/commandes/{order_id}/etat", data={"status": "annulé"},
+                follow_redirects=False)
+
+    after = history.connect(db.path)
+    try:
+        assert counts == (
+            after.execute("SELECT COUNT(*) FROM products").fetchone()[0],
+            after.execute("SELECT COUNT(*) FROM observations").fetchone()[0],
+        )
+    finally:
+        after.close()
+
+
+def test_a_sold_object_cannot_be_un_sold_from_the_edit_form(client, db):
+    """Otherwise one unit sits in the held totals and the realised ones at once."""
+    commander(client, db)
+    item_id = an_item(client)
+    sell(client, item_id)
+    response = client.post(f"/collection/objet/{item_id}", data={
+        "label": "Display ME05 FR", "state": "scellé", "opened_on": "",
+        "storage": "", "note": "",
+    })
+    assert response.status_code == 400
+    assert "porte une vente" in flat(response.text)
+    conn = stored(client)
+    try:
+        assert store.item(conn, item_id)["state"] == "vendu"
+    finally:
+        conn.close()
+
+
+def test_cancelling_an_order_with_a_sale_is_refused_by_the_screen(client, db):
+    commander(client, db)
+    sell(client, an_item(client))
+    conn = stored(client)
+    try:
+        order_id = store.orders(conn)[0]["id"]
+    finally:
+        conn.close()
+    response = client.post(
+        f"/collection/commandes/{order_id}/etat", data={"status": "annulé"}
+    )
+    assert response.status_code == 400
+    assert "vendu" in flat(response.text)
+    conn = stored(client)
+    try:
+        stats = store.portfolio(conn, today=NOW.date())
+        assert stats.n_vendus == 1
+        assert stats.realisee_eur != 0
+    finally:
+        conn.close()
+
+
+def test_the_dashboard_and_the_sales_page_report_the_same_money(client, db):
+    """The dashboard links to /collection/ventes as "le détail" — one population."""
+    commander(client, db)
+    sell(client, an_item(client))
+    conn = stored(client)
+    try:
+        stats = store.portfolio(conn, today=NOW.date())
+    finally:
+        conn.close()
+    ventes = flat(client.get("/collection/ventes").text)
+    tableau = flat(client.get("/collection").text)
+    figure = f"{stats.realisee_eur:.2f}".replace(".", ",")
+    assert figure in ventes
+    assert figure in tableau
+
+
+def test_an_empty_filter_does_not_claim_there_are_no_orders(client, db):
+    """Reachable in one click from the dashboard's "voir →" links."""
+    commander(client, db)
+    page = flat(client.get("/collection/commandes?etat=engage").text)
+    assert "Aucune commande enregistrée" not in page
+    assert "Aucune commande dans cette catégorie" in page
+    assert "voir les 1" in page
+
+
+def test_with_nothing_at_all_the_page_says_so(client):
+    assert "Aucune commande enregistrée" in client.get("/collection/commandes").text
+
+
+def test_a_foreign_currency_sale_names_its_currency(client, db):
+    commander(client, db)
+    item_id = an_item(client)
+    sell(client, item_id, gross="100", fees="0", shipping_paid="0", currency="CHF")
+    page = flat(client.get(f"/collection/objet/{item_id}").text)
+    # 100 CHF at the fallback rate is 106 €, so the net reads larger than the
+    # gross; the page has to say why rather than leave it looking like a bug.
+    assert "en CHF" in page
+    assert "106,00" in page

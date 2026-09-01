@@ -419,10 +419,27 @@ liste blanche `admin_guard` est bloquante — faite, comme la bascule elle-même
     plancher où la descente s'arrête : une boîte estimée en janvier dont le groupe a
     été revérifié la semaine dernière vaut le chiffre du groupe, pas le prix
     boutique. Le badge, lui, reste — c'est lui la file de revérification.
-- **Phase B — les sorties.** `sales`, plus-value réalisée vs latente, états de
-  commande (§4.2), réconciliation, annulations.
+- ~~**Phase B — les sorties.**~~ **Faite le 2026-09-01.** `sales`, plus-value
+  réalisée vs latente, états de commande (§4.2), réconciliation, annulations.
+  Trois précisions prises en cours de route :
+  - **Une commande annulée sort aussi ses objets**, pas seulement son argent.
+    Le §4.2 ne parlait que de l'argent, mais une précommande annulée n'a rien
+    livré : laisser ses objets dans l'inventaire faisait afficher un display qui
+    n'est jamais arrivé.
+  - **Enregistrer une vente écrit l'état `vendu` dans la même transaction**, et
+    `vendu` a été retiré du menu déroulant de la fiche objet. Un objet portant
+    une vente et un état `scellé` serait compté à la fois comme détenu et comme
+    réalisé.
+  - **`state_before` est stocké sur la vente.** Sans lui, annuler une vente doit
+    deviner l'état d'avant et remet tout à `scellé` — ce qui re-scelle les
+    displays qui avaient été ouverts avant d'être revendus.
+  - Les **échanges** (§4.3) ne sont pas modélisés ; un **cadeau reçu** l'est déjà,
+    sous la forme d'une commande à 0 €.
 - **Phase C — les ouvertures.** `cards`, la ligne de vrac, le rapport
-  d'ouverture (§4.4).
+  d'ouverture (§4.4). `sales` ne porte pas encore de `card_id` : la table `cards`
+  n'existe pas, et une colonne nullable pointant vers une table absente est un
+  schéma qu'on ne peut pas vérifier. Elle arrivera avec la migration qui crée
+  `cards`.
 
 **Il n'y a pas de phase D.** Le confort (import CSV, concentration par extension,
 gradation, lien avec les salons d'alertes, une source de prix pour les singles)

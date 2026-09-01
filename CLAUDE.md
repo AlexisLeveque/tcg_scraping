@@ -805,7 +805,7 @@ change is here.
 ## The collection (`scraper/collection.py` + `/collection`)
 
 The fleet answers "what is for sale and at what price"; this answers **what was bought,
-where the money went, what is still sealed, and what it is worth**. Phase A of
+where the money went, what is still sealed, and what it is worth**. Phases A and B of
 `docs/collection-plan.md`, landed 2026-09-01. Operating note, the ladder in full, and
 the backup: **`docs/collection.md`**. Only what constrains a change is here.
 
@@ -858,6 +858,32 @@ the backup: **`docs/collection.md`**. Only what constrains a change is here.
 - **The market floor is `/p/{id}`'s "prix mini", derived from `models.ORDERABLE` and
   never restated.** Widening one copy of that vocabulary is exactly how the collection
   comes to say a display is worth 195,90 € while the product page says 199,00 €.
+- **A sale and the state it implies are written by one transaction.** `record_sale`
+  marks the object `vendu` itself, and `vendu` is not offered in the edit form's state
+  list: an object carrying a sale and a state of `scellé` would be counted as owned
+  *and* as realised. `state_before` rides on the sale so an undo restores what the
+  object actually was rather than re-sealing every display that was opened before it
+  sold. One sale per unit, enforced by a UNIQUE index — an `items` row is one physical
+  object. The guard is **symmetric**: `vendu` cannot be set without a sale, and cannot
+  be left while one stands, or the unit sits in the held totals and the realised ones
+  at the same time.
+- **`engagé` / `attendu` / `dépensé` are three questions and not a partition**, and
+  they overlap deliberately: an order paid for and not delivered is both spent and
+  awaited. This project exists because pre-orders are placed months before they ship and
+  most French shops charge at dispatch, so folding them into one "spent" makes the
+  dashboard disagree with a bank statement for a quarter. `annulé`/`remboursé` are in
+  none of the three **and their items are not owned** — nothing arrived; the order stays
+  in the history badged "hors totaux", because cancelling is a fact and deleting is for
+  a typo. An order with a sale on it refuses to be deleted **or cancelled**: "never
+  delivered" and "I sold it" cannot both be true, and the realistic route there is a
+  partial refund on an order-wide status, so it refuses rather than picking. That
+  refusal is what lets the realised figure and `/collection/ventes` be one population
+  with no status filter between them.
+- **Realised gain and latent gain are never one number.** One is money that came in
+  (`sales.net_eur` less the cost of those objects, and the net subtracts the platform
+  fee and the postage *the seller* paid); the other is an estimate about what is still
+  on the shelf. `latente_eur` is a property derived from the two figures printed beside
+  it, so it cannot drift from them.
 - **Same gate, same guard as `/admin`.** One `APIRouter` with
   `dependencies=[Depends(admin_guard)]`, mounted only when `WEB_ADMIN_ENABLED` — plan
   §6, for a sharper reason than the review screens have: a host reading a *copy* of the

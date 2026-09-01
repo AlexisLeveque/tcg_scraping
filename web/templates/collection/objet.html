@@ -91,6 +91,61 @@
   </a></p>
 </section>
 
+{% if vente %}
+<section class="encadre">
+  <h2>Vendu</h2>
+  <p class="gros {% if vente.gain_eur > 0 %}moins-cher{% elif vente.gain_eur < 0 %}plus-cher{% endif %}">
+    {{ vente.net_eur|eur }} net
+    ({% if vente.gain_eur >= 0 %}+{% endif %}{{ vente.gain_eur|eur }})
+  </p>
+  <p>
+    Le {{ vente.sold_on|jour }}{% if vente.channel %} sur {{ vente.channel }}{% endif %} —
+    {# The three parts are in the currency of the sale; the net above is in
+       euros. Without saying which, a 100 CHF sale reads "106,00 € net … 100,00 €
+       brut", a net larger than the gross and no way to tell why. #}
+    {{ vente.gross|eur }} brut, moins {{ vente.fees|eur }} de frais et
+    {{ vente.shipping_paid|eur }} de port{% if vente.currency != 'EUR' %},
+    en {{ vente.currency }} — converti au taux du jour de la vente{% endif %}.
+    {% if vente.note %}<br>{{ vente.note }}{% endif %}
+  </p>
+  <p class="note">
+    Cet objet ne compte plus dans les totaux du tableau de bord&nbsp;: il n'est
+    plus détenu. Ce qu'il a rapporté est compté dans la plus-value
+    <strong>réalisée</strong>.
+  </p>
+  <form method="post" action="/collection/vente/{{ vente.id }}/supprimer">
+    <input type="hidden" name="retour" value="/collection/objet/{{ objet.id }}">
+    <button type="submit">Annuler cette vente</button>
+  </form>
+</section>
+{% else %}
+<section class="encadre">
+  <h2>Vendre</h2>
+  <p class="note">
+    Enregistrer une vente marque l'objet vendu au même instant&nbsp;: il sort
+    des totaux, et ce qu'il a rapporté entre dans la plus-value réalisée. Le net
+    retire les frais de plateforme et le port que <em>vous</em> avez payé — sans
+    ça une vente Vinted paraît rapporter le prix affiché.
+  </p>
+  <form class="formulaire" method="post" action="/collection/objet/{{ objet.id }}/vente">
+    <label>Vendu le <input type="date" name="sold_on" value="{{ aujourdhui }}" required></label>
+    <label>Prix de vente <input type="text" name="gross" inputmode="decimal"
+                                placeholder="260,00" required></label>
+    <label>Frais (commission) <input type="text" name="fees" inputmode="decimal" value="0"></label>
+    <label>Port payé par moi <input type="text" name="shipping_paid" inputmode="decimal" value="0"></label>
+    <label>Devise
+      <select name="currency">
+        <option value="EUR">EUR</option><option value="CHF">CHF</option>
+        <option value="USD">USD</option>
+      </select>
+    </label>
+    <label>Où <input type="text" name="channel" placeholder="vinted, bourse, un ami"></label>
+    <label>Note <input type="text" name="note"></label>
+    <button type="submit">Enregistrer la vente</button>
+  </form>
+</section>
+{% endif %}
+
 <section class="encadre">
   <h2>Estimer à la main</h2>
   <p class="note">
@@ -179,8 +234,15 @@
   <label>Intitulé <input type="text" name="label" value="{{ objet.label }}" required></label>
   <label>État
     <select name="state">
+      {# "vendu" is not offered here on purpose: it is what recording a sale
+         does, and setting it by hand would take the object out of the totals
+         with no record of what it brought in — exactly the hole phase B closes.
+         It stays in the list when the object already carries it, so the form
+         can be submitted without silently changing anything. #}
       {% for etat in etats %}
+      {% if etat != 'vendu' or objet.state == 'vendu' %}
       <option value="{{ etat }}" {% if objet.state == etat %}selected{% endif %}>{{ etat }}</option>
+      {% endif %}
       {% endfor %}
     </select>
   </label>
