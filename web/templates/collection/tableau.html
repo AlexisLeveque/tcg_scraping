@@ -68,11 +68,13 @@
   </div>
   <div class="encadre">
     <h2>Valeur estimée</h2>
-    <p class="gros {% if plus_value > 0 %}moins-cher{% elif plus_value < 0 %}plus-cher{% endif %}">
+    <p class="gros {% if stats.latente_eur > 0 %}moins-cher{% elif stats.latente_eur < 0 %}plus-cher{% endif %}">
       {{ stats.valeur_eur|eur }}
     </p>
     <p class="note">
-      {% if plus_value >= 0 %}+{% endif %}{{ plus_value|eur }} par rapport à l'achat.
+      Plus-value <strong>latente</strong>&nbsp;:
+      {% if stats.latente_eur >= 0 %}+{% endif %}{{ stats.latente_eur|eur }}.
+      Une estimation sur ce qui est encore là, pas de l'argent.
     </p>
   </div>
   <div class="encadre">
@@ -81,6 +83,61 @@
     <p class="note">Ce que coûterait le rachat en boutique aujourd'hui.</p>
   </div>
 </section>
+
+{# Plan §4.2's three questions. They are not a partition and the page must not
+   pretend otherwise: an order paid for and not yet delivered is both *dépensé*
+   and *attendu*, and this whole project exists because pre-orders are placed
+   months before they ship. #}
+<section class="encadre">
+  <h2>Où en est l'argent</h2>
+  <table class="grille">
+    <tbody>
+      <tr>
+        <td><strong>Engagé</strong>
+            <span class="sous">commandé, pas encore débité</span></td>
+        <td class="py">{{ stats.engage_eur|eur }}</td>
+        <td><a class="sous" href="/collection/commandes?etat=engage">voir →</a></td>
+      </tr>
+      <tr>
+        <td><strong>Attendu</strong>
+            <span class="sous">payé, pas encore reçu — {{ stats.n_attendus }}
+              commande{{ 's' if stats.n_attendus != 1 }}</span></td>
+        <td class="py">{{ stats.attendu_eur|eur }}</td>
+        <td><a class="sous" href="/collection/commandes?etat=attendu">voir →</a></td>
+      </tr>
+      <tr>
+        <td><strong>Dépensé</strong>
+            <span class="sous">débité, reçu ou non</span></td>
+        <td class="py">{{ stats.depense_eur|eur }}</td>
+        <td><a class="sous" href="/collection/commandes?etat=depense">voir →</a></td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="note">
+    Les trois se recoupent volontairement&nbsp;: une commande payée et pas
+    encore livrée est à la fois dépensée et attendue. Une commande annulée ou
+    remboursée ne compte dans aucune des trois, et ses objets ne comptent pas
+    comme détenus — ils ne sont jamais arrivés.
+  </p>
+</section>
+
+{% if stats.n_vendus %}
+<section class="encadre">
+  <h2>Plus-value réalisée</h2>
+  <p class="gros {% if stats.realisee_eur > 0 %}moins-cher{% elif stats.realisee_eur < 0 %}plus-cher{% endif %}">
+    {% if stats.realisee_eur >= 0 %}+{% endif %}{{ stats.realisee_eur|eur }}
+  </p>
+  <p>
+    Sur {{ stats.n_vendus }} vente{{ 's' if stats.n_vendus != 1 }},
+    {{ stats.ventes_eur|eur }} encaissés net.
+    <a href="/collection/ventes">Le détail →</a>
+  </p>
+  <p class="note">
+    De l'argent qui est rentré, à ne pas additionner avec la latente ci-dessus,
+    qui est une estimation sur ce qui est encore en rayon.
+  </p>
+</section>
+{% endif %}
 
 {# The honesty rule, plan §5: a total has to say what it is made of. This is
    /boutiques printing its sample size above its table, applied to money. #}
@@ -119,10 +176,13 @@
   {% if stats.n_sortis %}
   <p class="note">
     {{ stats.n_sortis }} objet{{ 's' if stats.n_sortis != 1 }}
-    {{ 'sont' if stats.n_sortis != 1 else 'est' }} sorti{{ 's' if stats.n_sortis != 1 }}
-    de la collection (vendu, offert ou perdu) et
+    {{ 'ne sont' if stats.n_sortis != 1 else "n'est" }} pas
+    détenu{{ 's' if stats.n_sortis != 1 }} et
     {{ 'ne comptent' if stats.n_sortis != 1 else 'ne compte' }} dans aucun des
-    chiffres ci-dessus. Ce qu'une vente a rapporté n'est pas encore suivi.
+    chiffres ci-dessus&nbsp;: vendu, offert, perdu, ou issu d'une commande
+    annulée — auquel cas il n'est jamais arrivé.
+    {% if stats.n_vendus %}Ce que les ventes ont rapporté est compté à part,
+    en <a href="/collection/ventes">plus-value réalisée</a>.{% endif %}
   </p>
   {% endif %}
   {% set n_non_lies = stats.n_objets - stats.n_lies %}
@@ -182,6 +242,7 @@
 <p>
   <a href="/collection/objets">Tout l'inventaire →</a>
   · <a href="/collection/commandes">Les commandes →</a>
+  {% if stats.n_vendus %}· <a href="/collection/ventes">Les ventes →</a>{% endif %}
   · <a href="/collection/commandes/nouvelle">Enregistrer une commande</a>
 </p>
 {% endif %}

@@ -203,7 +203,8 @@ def tableau(request: Request):
         {
             "stats": stats,
             "recents": recents,
-            "plus_value": round(stats.valeur_eur - stats.investi_eur, 2),
+            # No separate "plus_value": it is ``stats.latente_eur``, derived from
+            # the two figures printed beside it so the three cannot disagree.
             "fenetre_jours": store.VALUATION_FRESH.days,
         },
     )
@@ -287,6 +288,7 @@ def objet(request: Request, item_id: int, message: str = "", erreur: str = ""):
             if row["cid"] is not None
             else []
         )
+        vente = store.sale(conn, item_id)
     finally:
         conn.close()
     return _render(
@@ -295,6 +297,7 @@ def objet(request: Request, item_id: int, message: str = "", erreur: str = ""):
         {
             "objet": row,
             "valeur": value,
+            "vente": vente,
             "estimations": estimations,
             "estimations_groupe": groupe,
             "etats": store.ITEM_STATES,
@@ -406,6 +409,87 @@ def relier(request: Request, item_id: int, canonical_id: str = Form("")):
     return RedirectResponse(f"/collection/objet/{item_id}?message=lie", 303)
 
 
+# --- the money that comes back -----------------------------------------------
+
+
+@router.post("/objet/{item_id}/vente")
+def vendre(
+    request: Request,
+    item_id: int,
+    sold_on: str = Form(""),
+    gross: str = Form(""),
+    fees: str = Form("0"),
+    shipping_paid: str = Form("0"),
+    channel: str = Form(""),
+    currency: str = Form("EUR"),
+    note: str = Form(""),
+):
+    """Record that this object was sold, which also marks it sold.
+
+    Both facts in one transaction, in the store — an object with a sale and a
+    state of "scellé" is a contradiction no screen should be able to create.
+    """
+    conn = _open(request)
+    try:
+        store.record_sale(
+            conn,
+            item_id=item_id,
+            sold_on=sold_on,
+            gross=_decimal(gross, field="prix de vente"),
+            fees=_decimal(fees, field="frais"),
+            shipping_paid=_decimal(shipping_paid, field="port payé"),
+            channel=channel,
+            currency=currency,
+            note=note,
+            rates=_rates(request),
+        )
+    except store.CollectionError as exc:
+        logger.warning("vente refusée sur l'objet %s : %s", item_id, exc)
+        return _erreur(request, str(exc))
+    finally:
+        conn.close()
+    return RedirectResponse(f"/collection/objet/{item_id}?message=vendu", 303)
+
+
+@router.post("/vente/{sale_id}/supprimer")
+def annuler_vente(request: Request, sale_id: int, retour: str = Form("/collection")):
+    """Undo a mistyped sale, putting the object back in the state it left."""
+    conn = _open(request)
+    try:
+        store.delete_sale(conn, sale_id)
+    except store.CollectionError as exc:
+        return _erreur(request, str(exc))
+    finally:
+        conn.close()
+    return RedirectResponse(_safe_return(retour, "vente-supprimee"), 303)
+
+
+@router.get("/ventes")
+def ventes(request: Request, message: str = ""):
+    """What has been sold, and what each one actually returned.
+
+    The realised half of plan §4.3, per sale rather than as one total: a
+    portfolio's realised gain is the sum of a handful of decisions, and the
+    dashboard figure is only worth believing if the decisions behind it can be
+    read one by one.
+    """
+    conn = _open(request)
+    try:
+        rows = store.sales(conn)
+    finally:
+        conn.close()
+    return _render(
+        request,
+        "collection/ventes.html",
+        {
+            "ventes": rows,
+            "net_eur": round(sum(float(r["net_eur"] or 0) for r in rows), 2),
+            "gain_eur": round(sum(float(r["gain_eur"] or 0) for r in rows), 2),
+            "message": message,
+        },
+    )
+
+
 # --- hand-entered prices -----------------------------------------------------
 
 
@@ -504,15 +588,39 @@ def _safe_return(target: str, message: str) -> str:
 # --- orders ------------------------------------------------------------------
 
 
+#: The order filters, as the three questions plan §4.2 asks rather than as six
+#: raw statuses. "What am I still waiting for?" is a question somebody asks
+#: weekly; "which of these orders is in state *expédié*" is not.
+ORDER_FILTERS = {
+    "engage": store.COMMITTED_STATUSES,
+    "attendu": store.AWAITED_STATUSES,
+    "depense": store.CHARGED_STATUSES,
+    "mort": store.DEAD_ORDER_STATUSES,
+}
+
+ORDER_FILTER_LABELS = {
+    "": "Toutes",
+    "engage": "Engagées (pas encore débitées)",
+    "attendu": "Attendues (payées, pas reçues)",
+    "depense": "Débitées",
+    "mort": "Annulées ou remboursées",
+}
+
+
 @router.get("/commandes")
-def commandes(request: Request, message: str = ""):
+def commandes(request: Request, message: str = "", etat: str = ""):
     """Every purchase, newest first, with what it brought in.
 
     The reconciliation column is the plan's §3 "store both and warn": the sum of
     the lines plus postage against the figure typed as the total. They agree on
     every well-entered order, and when they do not it is a typo worth seeing
     rather than a difference to absorb silently.
+
+    ``etat`` filters by plan §4.2's groupings and not by raw status, because the
+    groupings are the questions: ``attendu`` is the "what am I still waiting
+    for?" list, which is the one worth opening every week.
     """
+    etat = etat if etat in ORDER_FILTERS else ""
     conn = _open(request)
     try:
         rows = store.orders(conn)
@@ -520,6 +628,8 @@ def commandes(request: Request, message: str = ""):
         conn.close()
     lignes = []
     for row in rows:
+        if etat and (row["status"] or "") not in ORDER_FILTERS[etat]:
+            continue
         attendu = store.order_total(
             row["items_total"] or 0, row["shipping"], row["fees"], row["discount"]
         )
@@ -529,10 +639,36 @@ def commandes(request: Request, message: str = ""):
         "collection/commandes.html",
         {
             "lignes": lignes,
-            "total_eur": round(sum(float(r["total_eur"] or 0) for r in rows), 2),
+            "etat": etat,
+            "filtres_etat": ORDER_FILTER_LABELS,
+            "statuts": store.ORDER_STATUSES,
+            "morts": store.DEAD_ORDER_STATUSES,
+            "n_total": len(rows),
+            "total_eur": round(
+                sum(float(row["total_eur"] or 0) for row, _ in lignes), 2
+            ),
             "message": message,
         },
     )
+
+
+@router.post("/commandes/{order_id}/etat")
+def changer_etat(request: Request, order_id: int, status: str = Form("")):
+    """Move an order along — the one control that changes three dashboard figures.
+
+    And, for ``annulé``/``remboursé``, whether its objects are owned at all: a
+    cancelled pre-order never delivered anything, so its items leave the totals
+    with its money.
+    """
+    conn = _open(request)
+    try:
+        store.set_order_status(conn, order_id, status)
+    except store.CollectionError as exc:
+        logger.warning("état refusé sur la commande %s : %s", order_id, exc)
+        return _erreur(request, str(exc))
+    finally:
+        conn.close()
+    return RedirectResponse("/collection/commandes?message=etat", 303)
 
 
 @router.get("/commandes/nouvelle")

@@ -909,13 +909,12 @@ def test_the_portfolio_totals_and_their_provenance(conn, prices):
     )
 
 
-@pytest.mark.parametrize("state", ["vendu", "offert", "perdu"])
+@pytest.mark.parametrize("state", ["offert", "perdu"])
 def test_an_object_that_has_left_is_in_no_total(conn, prices, state):
-    """The dashboard must not claim you own a display you sold last month.
+    """The dashboard must not claim you own a display you gave away last month.
 
-    The edit form offers all six states from phase A, so this is reachable
-    today; what phase A cannot yet say is what the sale brought back, which is
-    why the object leaves the totals rather than being valued at zero.
+    ``vendu`` is not in this list because it is not reachable this way — see
+    :func:`test_vendu_is_not_a_state_you_can_simply_choose`.
     """
     an_order(conn, lines=[{"label": "Display", "unit_price": 200.0, "quantity": 2}],
              shipping=0)
@@ -1106,3 +1105,415 @@ def test_the_collection_is_kept_far_longer_than_the_price_history(tmp_path, pric
     (dest / "collection-2026-01-01.db").write_bytes(b"x")
     result = collection.backup(path, dest, today="2026-09-01")
     assert result.pruned == ()  # eight months old, and still inside a year
+
+
+# --- phase B: the money that comes back --------------------------------------
+
+
+def test_the_net_of_a_sale_takes_the_seller_costs_out():
+    """260 € that cost 12 € of commission and 6 € of postage returned 242 €."""
+    assert collection.sale_net(260, 12, 6) == 242.0
+    assert collection.sale_net(60) == 60.0
+
+
+def test_selling_marks_the_object_sold_in_the_same_breath(conn):
+    """One transaction writes both facts, so they can never disagree."""
+    result = an_order(conn)
+    item_id = result.item_ids[0]
+    collection.record_sale(
+        conn, item_id=item_id, sold_on="2026-08-28", gross=260, fees=12,
+        shipping_paid=6, channel="vinted", rates=RATES, now=NOW,
+    )
+    row = collection.item(conn, item_id)
+    assert row["state"] == "vendu"
+    assert row["vendu_net_eur"] == 242.0
+    assert row["vendu_le"] == "2026-08-28"
+    assert row["vendu_ou"] == "vinted"
+
+
+def test_a_unit_sells_once(conn):
+    result = an_order(conn)
+    collection.record_sale(
+        conn, item_id=result.item_ids[0], sold_on="2026-08-28", gross=260,
+        rates=RATES, now=NOW,
+    )
+    with pytest.raises(collection.CollectionError, match="déjà été vendu"):
+        collection.record_sale(
+            conn, item_id=result.item_ids[0], sold_on="2026-08-29", gross=300,
+            rates=RATES, now=NOW,
+        )
+    assert len(collection.sales(conn)) == 1
+
+
+def test_selling_an_unknown_object_is_refused(conn):
+    with pytest.raises(collection.CollectionError, match="introuvable"):
+        collection.record_sale(
+            conn, item_id=999, sold_on="2026-08-28", gross=10, rates=RATES, now=NOW
+        )
+
+
+def test_a_negative_sale_is_refused(conn):
+    result = an_order(conn)
+    with pytest.raises(collection.CollectionError, match="négatif"):
+        collection.record_sale(
+            conn, item_id=result.item_ids[0], sold_on="2026-08-28", gross=-1,
+            rates=RATES, now=NOW,
+        )
+    assert collection.sales(conn) == []
+
+
+def test_a_sale_in_another_currency_is_converted(conn):
+    result = an_order(conn)
+    collection.record_sale(
+        conn, item_id=result.item_ids[0], sold_on="2026-08-28", gross=100,
+        currency="CHF", rates=RATES, now=NOW,
+    )
+    assert collection.sale(conn, result.item_ids[0])["net_eur"] == pytest.approx(106.0)
+
+
+def test_undoing_a_sale_restores_the_state_it_was_sold_from(conn):
+    """Not "scellé" by default — that would re-seal every display sold opened."""
+    result = an_order(conn)
+    item_id = result.item_ids[0]
+    collection.update_item(conn, item_id, state="ouvert", opened_on="2026-08-01")
+    sale_id = collection.record_sale(
+        conn, item_id=item_id, sold_on="2026-08-28", gross=260, rates=RATES, now=NOW,
+    )
+    assert collection.item(conn, item_id)["state"] == "vendu"
+    collection.delete_sale(conn, sale_id)
+    assert collection.item(conn, item_id)["state"] == "ouvert"
+    assert collection.sales(conn) == []
+
+
+def test_undoing_an_unknown_sale_is_refused(conn):
+    with pytest.raises(collection.CollectionError, match="introuvable"):
+        collection.delete_sale(conn, 999)
+
+
+def test_a_sold_object_leaves_the_totals_and_enters_the_realised_gain(conn, prices):
+    an_order(conn, shipping=0,
+             lines=[{"label": "Display", "unit_price": 200.0, "quantity": 2}])
+    rows = collection.items(conn)
+    for row in rows:
+        collection.attach_item(conn, row["id"], prices.canonical_id)
+
+    before = collection.portfolio(conn, today=TODAY)
+    assert (before.n_objets, before.investi_eur) == (2, 400.0)
+    assert before.realisee_eur == 0.0
+
+    collection.record_sale(
+        conn, item_id=rows[0]["id"], sold_on="2026-08-28", gross=260, fees=12,
+        shipping_paid=6, rates=RATES, now=NOW,
+    )
+    after = collection.portfolio(conn, today=TODAY)
+    assert (after.n_objets, after.n_sortis) == (1, 1)
+    assert after.investi_eur == 200.0
+    # 242 € net against a 200 € cost of goods.
+    assert after.realisee_eur == 42.0
+    assert after.ventes_eur == 242.0
+    assert after.n_vendus == 1
+
+
+def test_a_sale_at_a_loss_is_a_negative_realised_gain(conn):
+    result = an_order(conn, shipping=0,
+                      lines=[{"label": "Display", "unit_price": 200.0}])
+    collection.record_sale(
+        conn, item_id=result.item_ids[0], sold_on="2026-08-28", gross=150,
+        rates=RATES, now=NOW,
+    )
+    assert collection.portfolio(conn, today=TODAY).realisee_eur == -50.0
+
+
+def test_latent_and_realised_are_different_numbers(conn, prices):
+    """One is money that came in; the other is an estimate. Never one figure."""
+    an_order(conn, shipping=0,
+             lines=[{"label": "Display", "unit_price": 200.0, "quantity": 2}])
+    rows = collection.items(conn)
+    for row in rows:
+        collection.attach_item(conn, row["id"], prices.canonical_id)
+    collection.record_sale(
+        conn, item_id=rows[0]["id"], sold_on="2026-08-28", gross=260,
+        rates=RATES, now=NOW,
+    )
+    stats = collection.portfolio(conn, today=TODAY)
+    assert stats.realisee_eur == 60.0            # 260 net − 200 cost
+    assert stats.latente_eur == pytest.approx(-4.10)  # 195,90 floor − 200 cost
+    assert stats.latente_eur != stats.realisee_eur
+
+
+def test_latent_gain_is_derived_from_the_two_figures_beside_it(conn):
+    an_order(conn, shipping=0, lines=[{"label": "x", "unit_price": 10.0}])
+    stats = collection.portfolio(conn, today=TODAY)
+    assert stats.latente_eur == round(stats.valeur_eur - stats.investi_eur, 2)
+
+
+# --- phase B: order states (plan §4.2) ---------------------------------------
+
+
+def test_the_three_money_questions_are_not_a_partition(conn):
+    """A paid, undelivered order is both spent *and* awaited. Both must say so."""
+    an_order(conn, shipping=0, status="commandé",
+             lines=[{"label": "Précommande", "unit_price": 180.0}])
+    an_order(conn, shipping=0, status="payé",
+             lines=[{"label": "En route", "unit_price": 60.0}])
+    an_order(conn, shipping=0, status="reçu",
+             lines=[{"label": "Arrivé", "unit_price": 200.0}])
+
+    stats = collection.portfolio(conn, today=TODAY)
+    assert stats.engage_eur == 180.0
+    assert stats.attendu_eur == 60.0
+    assert stats.n_attendus == 1
+    assert stats.depense_eur == 260.0  # payé + reçu, and the awaited one is in it
+
+
+@pytest.mark.parametrize("status", ["annulé", "remboursé"])
+def test_a_cancelled_order_leaves_the_money_and_its_objects(conn, prices, status):
+    """Its items never arrived, so they are not owned either — plan §4.2."""
+    kept = an_order(conn, shipping=0, status="reçu",
+                    lines=[{"label": "Arrivé", "unit_price": 200.0}])
+    dead = an_order(conn, shipping=0, status="payé",
+                    lines=[{"label": "Annulé", "unit_price": 180.0}])
+    for row in collection.items(conn):
+        collection.attach_item(conn, row["id"], prices.canonical_id)
+
+    before = collection.portfolio(conn, today=TODAY)
+    assert (before.n_objets, before.depense_eur) == (2, 380.0)
+
+    collection.set_order_status(conn, dead.order_id, status)
+    after = collection.portfolio(conn, today=TODAY)
+    assert after.n_objets == 1
+    assert after.n_sortis == 1
+    assert after.depense_eur == 200.0
+    assert after.attendu_eur == 0.0
+    assert after.investi_eur == 200.0
+    assert kept.order_id != dead.order_id
+
+
+@pytest.mark.parametrize("status", ["annulé", "remboursé"])
+def test_an_order_something_was_sold_out_of_cannot_be_cancelled(conn, status):
+    """"Never delivered" and "I sold it" cannot both be true.
+
+    Silently dropping the sale from the realised figure erases money that really
+    came in; keeping it has the dashboard assert a sale of something that never
+    arrived. The realistic route here is a *partial* refund, and a status is a
+    property of the whole order — so this refuses and lets a human say which it
+    is. Same rule as :func:`delete_order`.
+    """
+    result = an_order(conn, shipping=0, status="reçu",
+                      lines=[{"label": "Display", "unit_price": 200.0}])
+    collection.record_sale(
+        conn, item_id=result.item_ids[0], sold_on="2026-08-28", gross=260,
+        rates=RATES, now=NOW,
+    )
+    assert collection.portfolio(conn, today=TODAY).realisee_eur == 60.0
+
+    with pytest.raises(collection.CollectionError, match="vendu"):
+        collection.set_order_status(conn, result.order_id, status)
+
+    stats = collection.portfolio(conn, today=TODAY)
+    assert stats.realisee_eur == 60.0
+    assert stats.n_vendus == 1
+    assert collection.orders(conn)[0]["status"] == "reçu"
+
+
+def test_a_cancellable_order_is_still_cancellable_once_the_sale_is_undone(conn):
+    result = an_order(conn, shipping=0, status="reçu",
+                      lines=[{"label": "Display", "unit_price": 200.0}])
+    collection.record_sale(
+        conn, item_id=result.item_ids[0], sold_on="2026-08-28", gross=260,
+        rates=RATES, now=NOW,
+    )
+    collection.delete_sale(conn, collection.sales(conn)[0]["id"])
+    collection.set_order_status(conn, result.order_id, "annulé")
+    stats = collection.portfolio(conn, today=TODAY)
+    assert stats.n_objets == 0
+    assert stats.realisee_eur == 0.0
+
+
+def test_the_realised_figure_and_the_sales_listing_are_one_population(conn):
+    """The dashboard links to /collection/ventes as "le détail"; it must be one."""
+    result = an_order(conn, shipping=0,
+                      lines=[{"label": "Display", "unit_price": 200.0, "quantity": 2}])
+    for item_id, gross in zip(result.item_ids, (260, 150)):
+        collection.record_sale(
+            conn, item_id=item_id, sold_on="2026-08-28", gross=gross,
+            rates=RATES, now=NOW,
+        )
+    stats = collection.portfolio(conn, today=TODAY)
+    listed = collection.sales(conn)
+    assert stats.n_vendus == len(listed)
+    assert stats.ventes_eur == round(sum(row["net_eur"] for row in listed), 2)
+    assert stats.realisee_eur == round(sum(row["gain_eur"] for row in listed), 2)
+
+
+def test_an_unknown_status_is_refused_and_changes_nothing(conn):
+    result = an_order(conn)
+    with pytest.raises(collection.CollectionError, match="état"):
+        collection.set_order_status(conn, result.order_id, "en route")
+    assert collection.orders(conn)[0]["status"] == "reçu"
+
+
+def test_setting_the_status_of_an_unknown_order_is_refused(conn):
+    with pytest.raises(collection.CollectionError, match="introuvable"):
+        collection.set_order_status(conn, 999, "payé")
+
+
+def test_the_status_groupings_are_drawn_from_one_vocabulary(conn):
+    """Every grouping is made of real statuses, and the dead ones are disjoint."""
+    for group in (
+        collection.COMMITTED_STATUSES,
+        collection.AWAITED_STATUSES,
+        collection.CHARGED_STATUSES,
+        collection.DEAD_ORDER_STATUSES,
+    ):
+        assert set(group) <= set(collection.ORDER_STATUSES), group
+    live = set(collection.COMMITTED_STATUSES) | set(collection.CHARGED_STATUSES)
+    assert not live & set(collection.DEAD_ORDER_STATUSES)
+    # …and the overlap that is deliberate really is there.
+    assert set(collection.AWAITED_STATUSES) < set(collection.CHARGED_STATUSES)
+
+
+def test_an_order_with_a_sale_is_not_deletable(conn):
+    """A realised gain must not vanish as a side effect of tidying a purchase."""
+    result = an_order(conn)
+    collection.record_sale(
+        conn, item_id=result.item_ids[0], sold_on="2026-08-28", gross=260,
+        rates=RATES, now=NOW,
+    )
+    with pytest.raises(collection.CollectionError, match="vendu"):
+        collection.delete_order(conn, result.order_id)
+    assert len(collection.sales(conn)) == 1
+
+
+def test_the_sales_listing_carries_the_gain_of_each(conn):
+    result = an_order(conn, shipping=0,
+                      lines=[{"label": "Display", "unit_price": 200.0}])
+    collection.record_sale(
+        conn, item_id=result.item_ids[0], sold_on="2026-08-28", gross=260, fees=12,
+        shipping_paid=6, rates=RATES, now=NOW,
+    )
+    row = collection.sales(conn)[0]
+    assert row["label"] == "Display"
+    assert row["net_eur"] == 242.0
+    assert row["unit_cost_eur"] == 200.0
+    assert row["gain_eur"] == 42.0
+
+
+def test_migration_two_lands_on_a_phase_a_database(tmp_path, prices):
+    """The ladder has to carry an existing collection forward, not only a new one.
+
+    Built at version 1 with real rows, then reopened by the current code: the
+    orders and items have to survive, which is the only thing that matters about
+    a migration over the one file in the project that does not regenerate.
+    """
+    path = tmp_path / "state" / "collection.db"
+    original = collection._MIGRATIONS
+    # Captured, not written out: restoring a hardcoded 2 pins the module global
+    # for the rest of the session the day phase C bumps it to 3, and the test
+    # that checks a fresh database is at the current version then fails against
+    # a stale constant — a failure a long way from its cause.
+    original_version = collection.SCHEMA_VERSION
+    try:
+        collection._MIGRATIONS = [step for step in original if step[0] <= 1]
+        collection.SCHEMA_VERSION = 1
+        old = collection.connect(path, history_db=prices.path)
+        an_order(old)
+        assert old.execute("PRAGMA user_version").fetchone()[0] == 1
+        old.close()
+    finally:
+        collection._MIGRATIONS = original
+        collection.SCHEMA_VERSION = original_version
+
+    now = collection.connect(path, history_db=prices.path)
+    try:
+        assert now.execute("PRAGMA user_version").fetchone()[0] == original_version
+        assert len(collection.items(now)) == 2
+        assert collection.sales(now) == []
+        # …and the new table is usable straight away.
+        collection.record_sale(
+            now, item_id=collection.items(now)[0]["id"], sold_on="2026-08-28",
+            gross=100, rates=RATES, now=NOW,
+        )
+        assert len(collection.sales(now)) == 1
+    finally:
+        now.close()
+
+
+def test_vendu_is_not_a_state_you_can_simply_choose(conn):
+    """The rule lives in the store, not in a <select> that omits the option.
+
+    Hiding it in the form would be cosmetic: a crafted POST would still produce
+    an object that has left every total with nothing recording what it brought
+    in — which is the hole phase B exists to close.
+    """
+    result = an_order(conn)
+    item_id = result.item_ids[0]
+    with pytest.raises(collection.CollectionError, match="enregistrant la vente"):
+        collection.update_item(conn, item_id, state="vendu")
+    assert collection.item(conn, item_id)["state"] == "scellé"
+
+
+def test_a_sold_object_can_still_be_edited(conn):
+    """…and the form it was loaded from still round-trips, sold state included."""
+    result = an_order(conn)
+    item_id = result.item_ids[0]
+    collection.record_sale(
+        conn, item_id=item_id, sold_on="2026-08-28", gross=260, rates=RATES, now=NOW,
+    )
+    collection.update_item(conn, item_id, state="vendu", storage="Parti", note="ok")
+    row = collection.item(conn, item_id)
+    assert (row["state"], row["storage"]) == ("vendu", "Parti")
+
+
+def test_a_sold_object_cannot_be_moved_back_out_of_vendu(conn):
+    """The other half of the rule: it was one-way, so a unit could be in both.
+
+    Leaving ``vendu`` while the sale stands puts the object back into the held
+    totals without taking it out of the realised ones — measured: the same
+    display counted as 200 € owned *and* as a 60 € realised gain.
+    """
+    result = an_order(conn, shipping=0,
+                      lines=[{"label": "Display", "unit_price": 200.0}])
+    item_id = result.item_ids[0]
+    collection.record_sale(
+        conn, item_id=item_id, sold_on="2026-08-28", gross=260, rates=RATES, now=NOW,
+    )
+    for state in ("scellé", "ouvert", "perdu"):
+        with pytest.raises(collection.CollectionError, match="porte une vente"):
+            collection.update_item(conn, item_id, state=state)
+
+    stats = collection.portfolio(conn, today=TODAY)
+    assert stats.n_objets == 0          # not owned…
+    assert stats.n_vendus == 1          # …and counted exactly once, as realised
+    assert stats.investi_eur == 0.0
+
+
+def test_undoing_the_sale_is_the_way_back(conn):
+    result = an_order(conn, shipping=0,
+                      lines=[{"label": "Display", "unit_price": 200.0}])
+    item_id = result.item_ids[0]
+    collection.update_item(conn, item_id, state="ouvert")
+    sale_id = collection.record_sale(
+        conn, item_id=item_id, sold_on="2026-08-28", gross=260, rates=RATES, now=NOW,
+    )
+    collection.delete_sale(conn, sale_id)
+    assert collection.item(conn, item_id)["state"] == "ouvert"
+    collection.update_item(conn, item_id, state="scellé")
+    assert collection.item(conn, item_id)["state"] == "scellé"
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [("fees", -12), ("shipping_paid", -6), ("gross", -1)],
+)
+def test_no_part_of_a_sale_may_be_negative(conn, field, value):
+    """A negative fee *adds* to the net: 260 € with "-12" of commission books 72 €."""
+    result = an_order(conn)
+    kwargs = {"gross": 260, "fees": 0, "shipping_paid": 0}
+    kwargs[field] = value
+    with pytest.raises(collection.CollectionError, match="négatif"):
+        collection.record_sale(
+            conn, item_id=result.item_ids[0], sold_on="2026-08-28",
+            rates=RATES, now=NOW, **kwargs,
+        )
+    assert collection.sales(conn) == []

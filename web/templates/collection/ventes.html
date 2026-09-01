@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Ventes — Ma collection{% endblock %}
+
+{% block content %}
+<p class="fil"><a href="/collection">← Ma collection</a></p>
+<h1>Ventes</h1>
+
+{% if message %}<p class="flash">Enregistré.</p>{% endif %}
+
+{% if not ventes %}
+<p class="vide">Rien de vendu pour l'instant.</p>
+<p class="note">
+  Une vente se saisit depuis la fiche de l'objet&nbsp;: elle le marque vendu et
+  le sort des totaux au même instant, pour qu'un objet ne puisse jamais être à
+  la fois vendu et compté comme détenu.
+</p>
+{% else %}
+<p class="lede">
+  {{ ventes|length }} vente{{ 's' if ventes|length != 1 }} —
+  <strong>{{ net_eur|eur }}</strong> encaissés net, soit
+  <strong class="{% if gain_eur > 0 %}moins-cher{% elif gain_eur < 0 %}plus-cher{% endif %}">{% if gain_eur >= 0 %}+{% endif %}{{ gain_eur|eur }}</strong>
+  par rapport à ce que ces objets avaient coûté.
+</p>
+<p class="note">
+  C'est la plus-value <strong>réalisée</strong>&nbsp;: de l'argent qui est
+  rentré, pas une estimation. Le net retire les frais de la plateforme et le
+  port payé par le vendeur — une vente à 260&nbsp;€ qui coûte 12&nbsp;€ de
+  commission et 6&nbsp;€ de colis en rapporte 242.
+</p>
+
+<table class="grille">
+  <thead>
+    <tr>
+      <th>Objet</th><th>Vendu le</th><th>Où</th>
+      <th class="py">Brut</th><th class="py">Net</th>
+      <th class="py">Coût</th><th class="py">±</th><th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for vente in ventes %}
+    <tr>
+      <td><a href="/collection/objet/{{ vente.item_id }}">{{ vente.label }}</a></td>
+      <td>{{ vente.sold_on|jour }}</td>
+      <td>{{ vente.channel or '—' }}</td>
+      <td class="py">
+        {{ vente.gross|eur }}
+        {% if vente.currency != 'EUR' %}<span class="sous">{{ vente.currency }}</span>{% endif %}
+      </td>
+      <td class="py">{{ vente.net_eur|eur }}</td>
+      <td class="py">{{ vente.unit_cost_eur|eur }}</td>
+      <td class="py {% if vente.gain_eur > 0 %}moins-cher{% elif vente.gain_eur < 0 %}plus-cher{% endif %}">
+        {% if vente.gain_eur >= 0 %}+{% endif %}{{ vente.gain_eur|eur }}
+      </td>
+      <td>
+        <form method="post" action="/collection/vente/{{ vente.id }}/supprimer" class="inline">
+          <input type="hidden" name="retour" value="/collection/ventes">
+          <button type="submit">supprimer</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+<p class="note">
+  Supprimer une vente remet l'objet dans l'état où il était au moment où il est
+  parti — scellé s'il était scellé, ouvert s'il était ouvert. C'est pour une
+  faute de frappe&nbsp;; un objet réellement vendu se garde.
+</p>
+{% endif %}
+{% endblock %}

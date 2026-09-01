@@ -9,7 +9,8 @@ half: **what was bought, where the money went, what is still sealed, and what it
 worth today**.
 
 Landed 2026-09-01, over the live database, on the box, behind the same Discord gate as
-the rest of the site.
+the rest of the site. Phase B — the money that comes back, and the state an order is
+in — landed the same day.
 
 ---
 
@@ -92,11 +93,12 @@ mistake this is built to avoid (plan §4.1) is blending the last two:
 | **Valeur estimée** | the ladder below, per object | what it would fetch, where anybody has said |
 | **Coût de remplacement** | the market floor, summed | what buying it all again would cost |
 
-All three count **only what is still owned** — `scellé`, `ouvert`, `gradé`. An object
-marked `vendu`, `offert` or `perdu` leaves every column, and the page says how many it
-left out. Valuing it at zero would be as wrong as leaving it in: what a sale actually
-brought back is `sales`, which is phase B. It stays in the inventory, which is where it
-belongs.
+All three count **only what is still owned** — `scellé`, `ouvert`, `gradé`, and only
+from an order that actually happened. An object sold, given away or lost leaves every
+column; so does one from an order marked `annulé` or `remboursé`, because it never
+arrived. The page says how many it left out. What a sale brought back is counted
+separately, as realised gain. Everything excluded is still in the inventory, which is
+where it belongs.
 
 A shop price is a *replacement* cost — retailer's margin included — and is not what a
 private sale fetches. A dashboard that sums shop prices and calls the total "the value
@@ -171,6 +173,71 @@ counts for nothing on every screen is worse than a form that says no.
 
 ---
 
+## Where the money is: three questions, not three buckets
+
+Plan §4.2, and the reason it is not one "spent" figure: this whole project exists
+because pre-orders sell out in minutes, and most French shops only charge at dispatch.
+An order placed in August for a November release is a commitment, not a purchase.
+
+| | statuses | question |
+|---|---|---|
+| **Engagé** | `commandé` | ordered, not yet charged |
+| **Attendu** | `payé`, `expédié` | paid for, not yet in the house |
+| **Dépensé** | `payé`, `expédié`, `reçu` | the money that actually left |
+
+**They overlap on purpose.** An order paid for and not yet delivered is both spent and
+awaited; forcing the three into a partition would under-report one of them. *Attendu* is
+also the list worth opening every week — "what am I still waiting for?" — which is why
+it is a status grouping rather than a filter local to one screen.
+
+`annulé` and `remboursé` are in none of the three, **and their objects are not owned
+either**. A cancelled pre-order is a common event rather than an edge case, and without
+those two statuses the money stays counted as spent for ever while the dashboard claims
+a display that never shipped. The order stays in the history, badged "hors totaux":
+cancelling is a fact worth keeping, which is why it is a status and not a deletion.
+
+**Both are refused once something has been sold out of the order** — as is deleting it.
+"Never delivered" and "I sold it" cannot both be true, and neither resolution is
+acceptable on its own: dropping the sale erases money that really came in, keeping it
+has the dashboard assert a sale of something that never arrived. The realistic way to
+land here is a *partial* refund, and a status is a property of the whole order, so the
+tool refuses and lets you say which it is.
+
+## Selling
+
+A sale is recorded from the object's own page, and **recording it marks the object sold
+in the same transaction**. That is not a convenience: an object carrying a sale and a
+state of `scellé` would be counted as owned *and* as realised, and one transaction
+writing both facts is the only way they can never disagree. For the same reason `vendu`
+is not offered in the edit form's state list — setting it by hand would take the object
+out of every total with no record of what came in.
+
+What is stored is the gross, the platform fee, and the postage **the seller** paid; the
+net is what is left. A 260 € sale that cost 12 € of commission and 6 € of parcel
+returned 242 €, and calling it 260 € overstates every realised gain by the price of a
+parcel. One sale per unit, enforced by a UNIQUE index rather than by a check — an
+`items` row is one physical object, so it sells once, and a double-clicked form is
+harmless.
+
+**Realised is not latent.** The dashboard keeps them apart and says so:
+
+- **latente** = what is held is worth, less what it cost — an estimate about things
+  still on the shelf, and only ever as good as the rung it came from;
+- **réalisée** = what the sales actually returned, less what those objects cost — money
+  that came in.
+
+Adding them together produces a number that looks banked and is not. `/collection/ventes`
+lists every sale behind the realised figure, because a portfolio's realised gain is the
+sum of a handful of decisions and the total is only worth believing if the decisions can
+be read one at a time.
+
+Undoing a sale puts the object back in **the state it was sold from** — sealed if it was
+sealed, opened if it was opened. `state_before` is stored on the sale for exactly that:
+restoring to `scellé` because it is the common case would quietly re-seal every display
+that had been opened before it went.
+
+---
+
 ## The screens
 
 All of them are behind `admin_guard` and mounted only when `WEB_ADMIN_ENABLED` — plan
@@ -183,8 +250,9 @@ so they are on.
 | `/collection/objets` | the inventory, one row per unit, filterable by state, link and staleness |
 | `/collection/objet/{id}` | one object: cost, which rung valued it, the estimate form, the edit form |
 | `/collection/objet/{id}/lier` | attach it to a canonical product (search-as-you-type over the groups) |
-| `/collection/commandes` | the orders, with the reconciliation gap |
+| `/collection/commandes` | the orders, their state, and the reconciliation gap |
 | `/collection/commandes/nouvelle` | record one — prefilled when reached from a product page |
+| `/collection/ventes` | what has been sold and what each one actually returned |
 
 **The fastest way in is the button on `/p/{id}`.** Plan §4.8: the point where a tool
 like this gets abandoned is the initial data entry, and most past purchases came from a
@@ -208,15 +276,20 @@ counts, and "it was 90 € in March" survives being re-checked in September.
 
 ---
 
-## What phase A deliberately does not do
+## What is deliberately not here yet
 
-- **No sales.** Realised versus latent gain, and the order states that make a pre-order
-  "engagé" or "attendu" rather than "dépensé", are phase B. The `status` column is
-  already on `orders` and every value is already writable — what is missing is the
-  screen that splits the dashboard three ways.
-- **No cards, no opening reports.** Phase C.
-- **Deleting an order is not cancelling one.** Delete is for a typo; a pre-order the
-  shop cancelled is a fact worth keeping and becomes a *status*. An order carrying
-  hand-written estimates refuses to be deleted rather than taking them with it.
+- **No cards, no opening reports.** Phase C: `cards`, the bulk line, and "this display
+  cost 189 € and returned 240 € of cards" repeated over ten displays, which is how the
+  open-or-keep-sealed question gets answered with your own data instead of a forum's.
+  `sales` carries no `card_id` yet for that reason — plan §3 shapes the row as
+  `item_id|card_id`, but a nullable column pointing at a table that does not exist is a
+  schema that cannot be checked, and `cards` needs a migration of its own anyway.
+- **No exchanges.** A swap is an exit and an entry with no money moving and a cost basis
+  carried across (plan §4.3); nothing models that. A gift *received* already works —
+  record it as an order whose lines are priced at zero, which the allocation handles as
+  an even split.
+- **Sales are per object, not per lot.** Selling four displays together is four sales.
+  That is the same argument as `items` having no `quantity` column, and it costs three
+  extra form submissions.
 
 There is no phase D on purpose. What is actually missing will show up in use.
