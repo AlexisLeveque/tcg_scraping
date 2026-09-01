@@ -1,0 +1,868 @@
+"""The collection screens — what only the web layer can get wrong.
+
+The rules of money are ``tests/test_collection.py``'s subject and are tested
+against :mod:`scraper.collection` directly. What is left for here is the seam:
+that the authorisation gate covers every route, that a deployment which does not
+mount the router answers 404 rather than 403, that a form posting parallel
+arrays turns into the order the store would have been given by hand, and that
+the numbers a template prints are the ones the ladder chose.
+"""
+
+from __future__ import annotations
+
+import html
+import re
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from fastapi import HTTPException
+from fastapi.testclient import TestClient
+
+from scraper import classify, collection as store, history
+from web import auth, collection as screens
+from web.app import create_app
+
+NOW = datetime(2026, 9, 1, 12, 0, tzinfo=timezone.utc)
+PROJECT = Path(__file__).resolve().parent.parent
+
+
+# --- fixture -----------------------------------------------------------------
+
+
+def add_listing(conn, site, name, price, availability="in_stock"):
+    row = {
+        "site": site, "site_product_id": name, "name": name,
+        "url": f"https://{site}.test/{name}", "game": "pokemon", "category": "",
+        "language": None, "image_url": None,
+        "first_seen_at": NOW.isoformat(), "last_seen_at": NOW.isoformat(),
+        "set_code": "ME05", "product_type": "display", "cls_language": "fr",
+        "pack_count_est": None, "is_lot": 0, "confidence": "high",
+        "classifier_version": classify.CLASSIFIER_VERSION,
+        "set_code_override": None, "product_type_override": None,
+        "language_override": None,
+    }
+    columns = ", ".join(row)
+    conn.execute(
+        f"INSERT INTO products ({columns}) VALUES ({', '.join('?' * len(row))})",
+        list(row.values()),
+    )
+    product_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+    history.map_canonical(conn, product_id, None)
+    conn.execute(
+        "INSERT INTO observations (product_id, observed_at, price_raw, "
+        "price_amount, price_currency, price_eur, availability) "
+        "VALUES (?, ?, ?, ?, 'EUR', ?, ?)",
+        (product_id, NOW.isoformat(), f"{price} €", price, price, availability),
+    )
+    return product_id
+
+
+@pytest.fixture
+def db(tmp_path):
+    path = tmp_path / "state" / "history.db"
+    conn = history.connect(path)
+    conn.execute("BEGIN IMMEDIATE")
+    first = add_listing(conn, "gamesavenue", "Display ME05", 199.00, "in_stock")
+    add_listing(conn, "shop-tcg", "Display ME05 bis", 195.90, "preorder")
+    conn.execute("COMMIT")
+    canonical_id = conn.execute(
+        "SELECT canonical_id FROM products WHERE id = ?", (first,)
+    ).fetchone()[0]
+    conn.close()
+    return SimpleNamespace(path=path, canonical_id=canonical_id, dir=tmp_path)
+
+
+def build(db, **overrides):
+    config = SimpleNamespace(
+        HISTORY_DB_PATH=str(db.path),
+        SETS_REGISTRY_PATH=PROJECT / "data" / "sets.json",
+        PRODUCTS_REGISTRY_PATH=PROJECT / "data" / "products.json",
+        WEB_ADMIN_ENABLED=True,
+        FX_TTL_HOURS=12,
+        FX_FALLBACK_RATES={"CHF": 1.06, "USD": 0.86},
+    )
+    for key, value in overrides.items():
+        setattr(config, key, value)
+    return TestClient(create_app(config, clock=lambda: NOW))
+
+
+@pytest.fixture
+def client(db):
+    return build(db)
+
+
+def commander(client, db, **overrides):
+    """Post the order form the way a browser would, parallel arrays and all."""
+    data = {
+        "placed_on": "2026-08-15",
+        "shop_label": "Games Avenue",
+        "currency": "EUR",
+        "status": "reçu",
+        "shipping": "8,90",
+        "fees": "0",
+        "discount": "0",
+        "total": "",
+        "label": ["Display ME05 FR", "Sleeves", "", ""],
+        "unit_price": ["189,00", "3,50", "", ""],
+        "quantity": ["2", "1", "1", "1"],
+        "line_canonical_id": [str(db.canonical_id), "", "", ""],
+        "line_game": ["pokemon", "", "", ""],
+        "line_set_code": ["ME05", "", "", ""],
+        "line_product_type": ["display", "", "", ""],
+        "line_language": ["fr", "", "", ""],
+    }
+    data.update(overrides)
+    return client.post("/collection/commandes", data=data, follow_redirects=False)
+
+
+def flat(text: str) -> str:
+    """Page text with its line wrapping collapsed.
+
+    A sentence a template wraps across two lines is one sentence to a reader and
+    two to ``in``; asserting on the raw text asserts on where Jinja happened to
+    break the line.
+    """
+    return re.sub(r"\s+", " ", text)
+
+
+def stored(client):
+    """Open the app's own collection database and read it back."""
+    return store.connect(
+        client.app.state.collection_db_path, history_db=client.app.state.db_path
+    )
+
+
+# --- the seam ----------------------------------------------------------------
+
+
+def collection_routes():
+    found = []
+    for route in screens.router.routes:
+        for method in sorted(getattr(route, "methods", set()) - {"HEAD", "OPTIONS"}):
+            path = (
+                route.path.replace("{item_id}", "1")
+                .replace("{order_id}", "1")
+                .replace("{valuation_id}", "1")
+            )
+            found.append((method, path))
+    return found
+
+
+def test_the_guard_gates_every_collection_route(client):
+    """Refuse in one place and nothing under /collection answers.
+
+    This is what proves the guard is on the *router*: a route carrying its own
+    copy would not be reached by this single override. It is the same assertion
+    ``tests/test_web_admin.py`` makes about /admin, and it has to be made again
+    here because this is a second router — which is precisely the thing
+    :mod:`web.admin`'s docstring warns is a second place to forget.
+    """
+    routes = collection_routes()
+    assert len(routes) >= 10, routes
+
+    def refuse():
+        raise HTTPException(status_code=401, detail="non authentifié")
+
+    client.app.dependency_overrides[auth.admin_guard] = refuse
+    try:
+        for method, path in routes:
+            response = client.request(method, path, follow_redirects=False)
+            assert response.status_code == 401, (method, path, response.status_code)
+        assert client.get("/").status_code == 200
+    finally:
+        client.app.dependency_overrides.clear()
+
+    assert client.get("/collection").status_code == 200
+
+
+def test_a_host_that_does_not_mount_the_screens_answers_404(db):
+    """404 and not 403: on such a host these pages do not exist.
+
+    The same distinction ``/admin`` keeps, and it matters more here — a mirror
+    host could not usefully hold a purchase record anyway, since the next
+    refresh would destroy it.
+    """
+    client = build(db, WEB_ADMIN_ENABLED=False)
+    for path in ("/collection", "/collection/objets", "/collection/commandes"):
+        assert client.get(path).status_code == 404, path
+    assert client.post("/collection/commandes", data={}).status_code == 404
+
+
+def test_the_button_only_appears_where_the_screens_do(db):
+    on = build(db)
+    off = build(db, WEB_ADMIN_ENABLED=False)
+    assert "Ajouter à ma collection" in on.get(f"/p/{db.canonical_id}").text
+    assert "Ajouter à ma collection" not in off.get(f"/p/{db.canonical_id}").text
+
+
+def test_the_collection_database_sits_beside_the_price_one(client, db):
+    """They are joined in one statement; a pair from two directories is a bug."""
+    assert client.app.state.collection_db_path == db.path.parent / "collection.db"
+
+
+# --- the empty state ---------------------------------------------------------
+
+
+def test_an_empty_collection_says_how_to_start(client):
+    response = client.get("/collection")
+    assert response.status_code == 200
+    assert "Rien d'enregistré" in response.text
+    assert "/collection/commandes/nouvelle" in response.text
+
+
+def test_every_screen_answers_before_anything_is_recorded(client):
+    for path in ("/collection", "/collection/objets", "/collection/commandes",
+                 "/collection/commandes/nouvelle"):
+        assert client.get(path).status_code == 200, path
+
+
+# --- recording an order through the form -------------------------------------
+
+
+def test_the_form_records_the_order_the_store_would_have_been_given(client, db):
+    response = commander(client, db)
+    assert response.status_code == 303
+    assert response.headers["location"] == "/collection/commandes?message=enregistree"
+
+    conn = stored(client)
+    try:
+        rows = conn.execute("SELECT * FROM orders").fetchall()
+        assert len(rows) == 1
+        assert rows[0]["shop_label"] == "Games Avenue"
+        assert rows[0]["shipping"] == 8.90
+        items = store.items(conn)
+        # Two displays (quantity 2) plus one pack of sleeves.
+        assert len(items) == 3
+        assert round(sum(row["unit_cost"] for row in items), 2) == rows[0]["total"]
+    finally:
+        conn.close()
+
+
+def test_a_french_decimal_comma_is_accepted(client, db):
+    """The layout on this box types "189,00"; refusing it makes the form hostile."""
+    commander(client, db)
+    conn = stored(client)
+    try:
+        assert conn.execute("SELECT items_total FROM orders").fetchone()[0] == 381.50
+    finally:
+        conn.close()
+
+
+@pytest.mark.parametrize(
+    "typed, expected",
+    [
+        ("189,00", 189.0),           # the French keyboard on this box
+        ("189.00", 189.0),           # a pasted anglophone figure
+        ("189,00 €", 189.0),         # copied off a shop page, currency and all
+        ("1\u202f189,00 €", 1189.0),  # …with a narrow no-break separator
+        ("1\u00a0189,00", 1189.0),    # …and with the ordinary no-break one
+        (" 189 ", 189.0),            # sloppy
+    ],
+)
+def test_a_price_is_accepted_as_it_was_pasted(client, db, typed, expected):
+    """Plan §4.7: the form has to take ``12,34 €`` as copied, or it goes unused.
+
+    Which of the three no-break spaces a shop's CSS produced is not something
+    anybody should have to notice, and noticing is what a rejected form makes
+    them do.
+    """
+    response = commander(
+        client, db, unit_price=[typed, "", "", ""], label=["Display", "", "", ""],
+        quantity=["1", "1", "1", "1"], shipping="0",
+    )
+    assert response.status_code == 303, response.text[:400]
+    conn = stored(client)
+    try:
+        assert conn.execute("SELECT items_total FROM orders").fetchone()[0] == expected
+    finally:
+        conn.close()
+
+
+def test_blank_rows_of_the_form_are_not_lines(client, db):
+    commander(client, db)
+    conn = stored(client)
+    try:
+        assert len(store.items(conn)) == 3
+    finally:
+        conn.close()
+
+
+def test_a_form_with_nothing_filled_in_is_refused(client, db):
+    response = commander(
+        client, db,
+        label=["", "", "", ""], unit_price=["", "", "", ""],
+        line_canonical_id=["", "", "", ""],
+    )
+    assert response.status_code == 400
+    assert "aucune ligne" in response.text
+    conn = stored(client)
+    try:
+        assert conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0] == 0
+    finally:
+        conn.close()
+
+
+def test_an_unreadable_amount_is_refused_as_a_page_not_a_500(client, db):
+    response = commander(client, db, unit_price=["beaucoup", "3,50", "", ""])
+    assert response.status_code == 400
+    assert "illisible" in response.text
+    assert "Rien n'a été écrit" in response.text
+
+
+def test_the_line_carries_its_canonical_link_into_the_item(client, db):
+    commander(client, db)
+    conn = stored(client)
+    try:
+        display = [r for r in store.items(conn) if r["label"] == "Display ME05 FR"][0]
+        assert display["cid"] == db.canonical_id
+        assert display["set_code"] == "ME05"
+        # …and the ladder can therefore reach the market floor for it.
+        assert store.choose_value(display, NOW.date()).rung == "marche"
+    finally:
+        conn.close()
+
+
+# --- the prefill -------------------------------------------------------------
+
+
+def test_the_product_page_button_prefills_the_form(client, db):
+    response = client.get(f"/collection/commandes/nouvelle?canonical_id={db.canonical_id}")
+    assert response.status_code == 200
+    assert "Pokémon ME05 display [FR]" in response.text
+    # Today's cheapest orderable price, not the 199 € one shop is asking.
+    assert "195.90" in response.text
+    assert f'value="{db.canonical_id}"' in response.text
+
+
+def test_the_prefill_of_an_unknown_product_is_just_an_empty_form(client):
+    response = client.get("/collection/commandes/nouvelle?canonical_id=4242")
+    assert response.status_code == 200
+    assert "Pré-rempli" not in response.text
+
+
+def test_the_shop_is_never_prefilled(client, db):
+    """A group is a product 27 shops sell; which one it came from is unknowable."""
+    response = client.get(
+        f"/collection/commandes/nouvelle?canonical_id={db.canonical_id}"
+    )
+    field = re.search(r'<input[^>]*name="shop_label"[^>]*>', response.text)
+    assert field is not None
+    assert "value=" not in field.group(0)
+
+
+# --- the dashboard -----------------------------------------------------------
+
+
+def test_the_dashboard_prints_all_three_totals(client, db):
+    commander(client, db)
+    response = client.get("/collection")
+    assert response.status_code == 200
+    for heading in ("Investi", "Valeur estimée", "Coût de remplacement"):
+        assert heading in response.text
+
+
+def test_the_dashboard_says_what_the_value_is_made_of(client, db):
+    """Plan §5's honesty rule: a total without its provenance is not produced."""
+    commander(client, db)
+    # Unescaped, because Jinja autoescaping turns every apostrophe in these
+    # labels into ``&#39;`` — asserting on the raw text would be asserting on
+    # the escaping rather than on the page.
+    page = html.unescape(client.get("/collection").text)
+    assert "De quoi cette valeur est faite" in page
+    # The two rungs this fixture actually produces, and what each is an answer
+    # to: the linked displays fall to the shop price, the sleeves to what they
+    # cost. Printing which is which is the whole point of the section.
+    assert "prix boutique" in page
+    assert "ce que ça coûterait à racheter" in page
+    assert "prix d'achat" in page
+    assert "personne ne l'a estimé" in page
+
+
+def test_the_dashboard_totals_are_the_ladders_own(client, db):
+    commander(client, db)
+    conn = stored(client)
+    try:
+        stats = store.portfolio(conn, today=NOW.date())
+    finally:
+        conn.close()
+    response = client.get("/collection")
+    # The euro filter renders "395,30 €" with a non-breaking space.
+    assert f"{stats.valeur_eur:.2f}".replace(".", ",") in response.text
+    assert f"{stats.investi_eur:.2f}".replace(".", ",") in response.text
+
+
+def test_an_unlinked_object_is_offered_as_work(client, db):
+    commander(client, db)
+    response = client.get("/collection")
+    assert "non lié" in response.text
+    assert "/collection/objets?lien=non" in response.text
+
+
+# --- the inventory -----------------------------------------------------------
+
+
+def test_the_inventory_lists_one_row_per_physical_unit(client, db):
+    commander(client, db)
+    response = client.get("/collection/objets")
+    assert response.status_code == 200
+    assert response.text.count("Display ME05 FR") == 2
+
+
+@pytest.mark.parametrize(
+    "query, expected",
+    [("?lien=non", 1), ("?lien=oui", 2), ("?etat=scellé", 3), ("?extension=ME05", 2)],
+)
+def test_the_inventory_filters(client, db, query, expected):
+    commander(client, db)
+    response = client.get(f"/collection/objets{query}")
+    assert response.status_code == 200
+    assert f"{expected} objet" in response.text
+
+
+def test_a_stale_estimate_is_badged_and_filterable(client, db):
+    commander(client, db)
+    conn = stored(client)
+    try:
+        item_id = [r for r in store.items(conn) if r["cid"]][0]["id"]
+        store.set_valuation(
+            conn, scope="item", target_id=item_id, amount=95,
+            checked_on="2026-01-05", rates={"EUR": 1.0}, now=NOW,
+        )
+    finally:
+        conn.close()
+    assert "estimation périmée" in client.get("/collection/objets").text
+    assert "1 objet" in client.get("/collection/objets?lien=perime").text
+
+
+# --- one object --------------------------------------------------------------
+
+
+def test_an_object_page_names_the_rung_it_was_valued_on(client, db):
+    commander(client, db)
+    conn = stored(client)
+    try:
+        item_id = [r for r in store.items(conn) if r["cid"]][0]["id"]
+    finally:
+        conn.close()
+    response = client.get(f"/collection/objet/{item_id}")
+    assert response.status_code == 200
+    assert "prix boutique" in response.text
+    assert "coût de <em>rachat</em>" in response.text
+
+
+def test_an_unknown_object_is_a_404(client):
+    assert client.get("/collection/objet/999").status_code == 404
+
+
+def test_editing_an_object_from_the_form(client, db):
+    commander(client, db)
+    conn = stored(client)
+    try:
+        item_id = store.items(conn)[0]["id"]
+    finally:
+        conn.close()
+    response = client.post(
+        f"/collection/objet/{item_id}",
+        data={"label": "Display ME05 FR", "state": "ouvert",
+              "opened_on": "2026-08-20", "storage": "Étagère B", "note": ""},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    conn = stored(client)
+    try:
+        row = store.item(conn, item_id)
+        assert row["state"] == "ouvert"
+        assert row["opened_on"] == "2026-08-20"
+        assert row["storage"] == "Étagère B"
+    finally:
+        conn.close()
+
+
+# --- attaching ---------------------------------------------------------------
+
+
+def test_the_attach_screen_searches_the_groups(client, db):
+    commander(client, db)
+    conn = stored(client)
+    try:
+        item_id = [r for r in store.items(conn) if r["cid"] is None][0]["id"]
+    finally:
+        conn.close()
+    response = client.get(f"/collection/objet/{item_id}/lier?q=ME05")
+    assert response.status_code == 200
+    assert "Pokémon ME05 display [FR]" in response.text
+
+
+def test_the_attach_screen_swaps_a_fragment_for_htmx(client, db):
+    commander(client, db)
+    conn = stored(client)
+    try:
+        item_id = store.items(conn)[0]["id"]
+    finally:
+        conn.close()
+    full = client.get(f"/collection/objet/{item_id}/lier")
+    fragment = client.get(
+        f"/collection/objet/{item_id}/lier", headers={"HX-Request": "true"}
+    )
+    assert "<html" in full.text
+    assert "<html" not in fragment.text
+
+
+def test_attaching_from_the_screen_links_and_snapshots(client, db):
+    commander(client, db)
+    conn = stored(client)
+    try:
+        item_id = [r for r in store.items(conn) if r["cid"] is None][0]["id"]
+    finally:
+        conn.close()
+    response = client.post(
+        f"/collection/objet/{item_id}/lier",
+        data={"canonical_id": str(db.canonical_id)},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    conn = stored(client)
+    try:
+        row = store.item(conn, item_id)
+        assert row["cid"] == db.canonical_id
+        assert row["set_code"] == "ME05"
+    finally:
+        conn.close()
+
+
+def test_detaching_from_the_screen(client, db):
+    commander(client, db)
+    conn = stored(client)
+    try:
+        item_id = [r for r in store.items(conn) if r["cid"]][0]["id"]
+    finally:
+        conn.close()
+    client.post(
+        f"/collection/objet/{item_id}/lier", data={"canonical_id": ""},
+        follow_redirects=False,
+    )
+    conn = stored(client)
+    try:
+        assert store.item(conn, item_id)["canonical_id"] is None
+    finally:
+        conn.close()
+
+
+def test_attaching_to_a_group_that_does_not_exist_is_refused(client, db):
+    commander(client, db)
+    conn = stored(client)
+    try:
+        item_id = store.items(conn)[0]["id"]
+    finally:
+        conn.close()
+    response = client.post(
+        f"/collection/objet/{item_id}/lier", data={"canonical_id": "4242"}
+    )
+    assert response.status_code == 400
+    assert "introuvable" in response.text
+
+
+# --- valuations --------------------------------------------------------------
+
+
+def test_the_scope_decides_which_id_the_estimate_lands_on(client, db):
+    """The two ids are posted separately, and the select chooses.
+
+    One "target_id" field whose meaning depended on the select beside it wrote
+    an item valuation against a canonical id the moment the two disagreed —
+    unrelated sequences, so the wrong one is a plausible number pointing at a
+    different object and nothing downstream can tell.
+    """
+    commander(client, db)
+    conn = stored(client)
+    try:
+        item_id = [r for r in store.items(conn) if r["cid"]][0]["id"]
+    finally:
+        conn.close()
+    assert item_id != db.canonical_id
+
+    client.post("/collection/estimation", data={
+        "scope": "item", "item_id": str(item_id),
+        "canonical_id": str(db.canonical_id), "amount": "95",
+        "checked_on": "2026-08-30", "retour": f"/collection/objet/{item_id}",
+    }, follow_redirects=False)
+    client.post("/collection/estimation", data={
+        "scope": "canonical", "item_id": str(item_id),
+        "canonical_id": str(db.canonical_id), "amount": "150",
+        "checked_on": "2026-08-30", "retour": f"/collection/objet/{item_id}",
+    }, follow_redirects=False)
+
+    conn = stored(client)
+    try:
+        by_item = store.valuations(conn, scope="item", target_id=item_id)
+        by_group = store.valuations(
+            conn, scope="canonical", target_id=db.canonical_id
+        )
+        assert [row["amount"] for row in by_item] == [95.0]
+        assert [row["amount"] for row in by_group] == [150.0]
+        # …and the ladder prefers the item's own.
+        assert store.choose_value(store.item(conn, item_id), NOW.date()).rung == "item"
+    finally:
+        conn.close()
+
+
+def test_an_estimate_shows_up_on_the_object_page(client, db):
+    commander(client, db)
+    conn = stored(client)
+    try:
+        item_id = [r for r in store.items(conn) if r["cid"]][0]["id"]
+    finally:
+        conn.close()
+    client.post("/collection/estimation", data={
+        "scope": "item", "item_id": str(item_id), "canonical_id": "",
+        "amount": "95,50", "source": "vente_comparable",
+        "checked_on": "2026-08-30", "retour": f"/collection/objet/{item_id}",
+    }, follow_redirects=False)
+    response = client.get(f"/collection/objet/{item_id}")
+    assert "estimation sur cet objet" in response.text
+    assert "vente_comparable" in response.text
+
+
+def test_deleting_an_estimate_from_the_screen(client, db):
+    commander(client, db)
+    conn = stored(client)
+    try:
+        item_id = store.items(conn)[0]["id"]
+        valuation_id = store.set_valuation(
+            conn, scope="item", target_id=item_id, amount=95,
+            checked_on="2026-08-30", rates={"EUR": 1.0}, now=NOW,
+        )
+    finally:
+        conn.close()
+    response = client.post(
+        f"/collection/estimation/{valuation_id}/supprimer",
+        data={"retour": f"/collection/objet/{item_id}"}, follow_redirects=False,
+    )
+    assert response.status_code == 303
+    conn = stored(client)
+    try:
+        assert store.valuations(conn, scope="item", target_id=item_id) == []
+    finally:
+        conn.close()
+
+
+@pytest.mark.parametrize(
+    "retour, expected",
+    [
+        # Anywhere that is not a path on this site collapses to the dashboard.
+        ("//evil.test/x", "/collection?message=estimee"),
+        # The WHATWG URL parser reads a backslash after the leading slash as a
+        # second slash for http(s), so this resolves to http://evil.test/x in
+        # Chrome, Firefox and Safari while sailing past a startswith("//") test.
+        ("/\\evil.test/x", "/collection?message=estimee"),
+        ("/\\\\evil.test", "/collection?message=estimee"),
+        ("https://evil.test", "/collection?message=estimee"),
+        ("javascript:alert(1)", "/collection?message=estimee"),
+        # A CR or LF in a Location header is header injection, not a redirect.
+        ("/collection\r\nX-Injected: 1", "/collection?message=estimee"),
+        ("", "/collection?message=estimee"),
+        # …and a real one is kept, query string and all.
+        ("/collection/objets", "/collection/objets?message=estimee"),
+        ("/collection/objets?lien=non", "/collection/objets?lien=non&message=estimee"),
+    ],
+)
+def test_the_return_url_never_leaves_this_site(client, db, retour, expected):
+    """A ``retour`` off a form is attacker-controlled; an open redirect is not on."""
+    commander(client, db)
+    conn = stored(client)
+    try:
+        item_id = store.items(conn)[0]["id"]
+    finally:
+        conn.close()
+    response = client.post("/collection/estimation", data={
+        "scope": "item", "item_id": str(item_id), "canonical_id": "",
+        "amount": "10", "retour": retour,
+    }, follow_redirects=False)
+    assert response.status_code == 303
+    assert response.headers["location"] == expected
+
+
+# --- orders ------------------------------------------------------------------
+
+
+def test_the_order_list_shows_the_reconciliation_gap(client, db):
+    """Plan §3: store both figures and show the divergence rather than absorb it."""
+    commander(client, db, total="400,00")
+    response = client.get("/collection/commandes")
+    assert response.status_code == 200
+    assert "écart" in response.text
+
+
+def test_a_well_entered_order_shows_no_gap(client, db):
+    commander(client, db)
+    assert "écart" not in client.get("/collection/commandes").text
+
+
+def test_deleting_a_mistyped_order(client, db):
+    commander(client, db)
+    conn = stored(client)
+    try:
+        order_id = store.orders(conn)[0]["id"]
+    finally:
+        conn.close()
+    response = client.post(
+        f"/collection/commandes/{order_id}/supprimer", follow_redirects=False
+    )
+    assert response.status_code == 303
+    conn = stored(client)
+    try:
+        assert store.orders(conn) == []
+        assert store.items(conn) == []
+    finally:
+        conn.close()
+
+
+def test_an_order_carrying_an_estimate_is_not_deleted_from_the_screen(client, db):
+    commander(client, db)
+    conn = stored(client)
+    try:
+        order_id = store.orders(conn)[0]["id"]
+        store.set_valuation(
+            conn, scope="item", target_id=store.items(conn)[0]["id"], amount=95,
+            checked_on="2026-08-30", rates={"EUR": 1.0}, now=NOW,
+        )
+    finally:
+        conn.close()
+    response = client.post(f"/collection/commandes/{order_id}/supprimer")
+    assert response.status_code == 400
+    assert "estimation" in response.text
+
+
+def test_the_dashboard_says_what_it_left_out(client, db):
+    """An object that has left the collection is in no total, and the page says so."""
+    commander(client, db)
+    conn = stored(client)
+    try:
+        item_id = [r for r in store.items(conn) if r["cid"]][0]["id"]
+    finally:
+        conn.close()
+    assert "sorti de la collection" not in flat(client.get("/collection").text)
+
+    response = client.post(f"/collection/objet/{item_id}", data={
+        "label": "Display ME05 FR", "state": "vendu", "opened_on": "",
+        "storage": "", "note": "",
+    }, follow_redirects=False)
+    assert response.status_code == 303
+
+    assert "1 objet est sorti de la collection" in flat(client.get("/collection").text)
+    conn = stored(client)
+    try:
+        stats = store.portfolio(conn, today=NOW.date())
+    finally:
+        conn.close()
+    assert stats.n_sortis == 1
+    # …and it is still in the inventory, where it belongs.
+    assert "Display ME05 FR" in client.get("/collection/objets").text
+
+
+def test_a_market_floor_from_listings_nobody_has_served_is_badged(client, db):
+    """A discontinued product must not sit in the total with nothing to say so.
+
+    Same 48h window the product pages badge "périmée" with, from the same
+    ``is_stale`` global — one constant for the whole site.
+    """
+    commander(client, db)
+    assert "annonces périmées" not in client.get("/collection/objets").text
+
+    stale = (NOW - timedelta(days=9)).isoformat()
+    conn = history.connect(db.path)
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute("UPDATE products SET last_seen_at = ?", (stale,))
+        conn.execute("COMMIT")
+    finally:
+        conn.close()
+
+    assert "annonces périmées" in client.get("/collection/objets").text
+    conn = stored(client)
+    try:
+        item_id = [r for r in store.items(conn) if r["cid"]][0]["id"]
+    finally:
+        conn.close()
+    assert "vues pour la dernière fois" in client.get(
+        f"/collection/objet/{item_id}"
+    ).text
+
+
+def test_the_expired_estimate_date_is_the_expired_one(client, db):
+    """The page must not print the winning figure's date as the expired one."""
+    commander(client, db)
+    conn = stored(client)
+    try:
+        item_id = [r for r in store.items(conn) if r["cid"]][0]["id"]
+        store.set_valuation(
+            conn, scope="item", target_id=item_id, amount=95,
+            checked_on="2026-01-15", rates={"EUR": 1.0}, now=NOW,
+        )
+        store.set_valuation(
+            conn, scope="canonical", target_id=db.canonical_id, amount=150,
+            checked_on="2026-08-30", rates={"EUR": 1.0}, now=NOW,
+        )
+    finally:
+        conn.close()
+    page = client.get(f"/collection/objet/{item_id}").text
+    assert "Relevée le 30/08/2026" in page
+    assert "estimation saisie du 15/01/2026" in page
+
+
+# --- the prices stay untouched ------------------------------------------------
+
+
+def test_no_collection_write_can_reach_the_price_database(client, db):
+    """The whole point of the read-only attach, asserted end to end."""
+    before = history.connect(db.path)
+    try:
+        counts = (
+            before.execute("SELECT COUNT(*) FROM products").fetchone()[0],
+            before.execute("SELECT COUNT(*) FROM observations").fetchone()[0],
+            before.execute("SELECT COUNT(*) FROM canonical_products").fetchone()[0],
+        )
+    finally:
+        before.close()
+
+    commander(client, db)
+    conn = stored(client)
+    try:
+        item_id = store.items(conn)[0]["id"]
+    finally:
+        conn.close()
+    client.post(f"/collection/objet/{item_id}/lier",
+                data={"canonical_id": str(db.canonical_id)}, follow_redirects=False)
+    client.post("/collection/estimation", data={
+        "scope": "canonical", "item_id": "", "canonical_id": str(db.canonical_id),
+        "amount": "150", "checked_on": "2026-08-30",
+    }, follow_redirects=False)
+
+    after = history.connect(db.path)
+    try:
+        assert counts == (
+            after.execute("SELECT COUNT(*) FROM products").fetchone()[0],
+            after.execute("SELECT COUNT(*) FROM observations").fetchone()[0],
+            after.execute("SELECT COUNT(*) FROM canonical_products").fetchone()[0],
+        )
+        # And no override or lock was written either.
+        assert after.execute(
+            "SELECT COUNT(*) FROM products WHERE canonical_locked = 1"
+        ).fetchone()[0] == 0
+    finally:
+        after.close()
+
+
+def test_the_rates_never_reach_the_network(client, db, monkeypatch):
+    """A form POST must not make an HTTPS call. The conftest guard proves it."""
+    commander(client, db, currency="CHF")
+    conn = stored(client)
+    try:
+        row = conn.execute("SELECT currency, total_eur, total FROM orders").fetchone()
+        assert row["currency"] == "CHF"
+        # No cache and no network ⇒ config.FX_FALLBACK_RATES, 1 CHF = 1,06 €.
+        assert row["total_eur"] == pytest.approx(row["total"] * 1.06, abs=0.01)
+    finally:
+        conn.close()

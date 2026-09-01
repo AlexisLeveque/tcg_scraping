@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Inventaire — Prix TCG{% endblock %}
+
+{% block content %}
+<p class="fil"><a href="/collection">← Ma collection</a></p>
+<h1>Inventaire</h1>
+<p class="lede">
+  Une ligne par unité physique&nbsp;: quatre displays achetés ensemble font
+  quatre lignes, parce qu'ils ne finissent pas au même endroit — on en ouvre un,
+  on en revend un, on garde les autres.
+</p>
+
+<form class="filtres" method="get" action="/collection/objets">
+  <select name="etat" aria-label="État" onchange="this.form.submit()">
+    <option value="">Tous les états</option>
+    {% for etat in etats %}
+    <option value="{{ etat }}" {% if filtres.etat == etat %}selected{% endif %}>{{ etat }}</option>
+    {% endfor %}
+  </select>
+  <select name="lien" aria-label="Rattachement" onchange="this.form.submit()">
+    <option value="">Tous</option>
+    <option value="oui" {% if filtres.lien == 'oui' %}selected{% endif %}>Liés à un produit</option>
+    <option value="non" {% if filtres.lien == 'non' %}selected{% endif %}>Non liés</option>
+    <option value="perime" {% if filtres.lien == 'perime' %}selected{% endif %}>Estimation périmée</option>
+  </select>
+  {% if filtres.extension %}
+    <input type="hidden" name="extension" value="{{ filtres.extension }}">
+    <a class="chip chip-actif" href="/collection/objets">{{ filtres.extension }} ✕</a>
+  {% endif %}
+  <noscript><button type="submit">Filtrer</button></noscript>
+</form>
+
+<p class="compte">
+  {{ lignes|length }} objet{{ 's' if lignes|length != 1 }}
+  {% if lignes|length != n_total %}sur {{ n_total }}{% endif %}
+  — {{ investi|eur }} investis, {{ valeur|eur }} estimés.
+</p>
+
+{% if not lignes %}
+<p class="vide">Aucun objet ne correspond.</p>
+{% else %}
+<table class="grille">
+  <thead>
+    <tr>
+      <th>Objet</th><th>Produit</th><th>État</th><th>Acquis</th>
+      <th class="py">Coût</th><th class="py">Valeur</th><th>Base</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for objet, valeur in lignes %}
+    <tr>
+      <td>
+        <a href="/collection/objet/{{ objet.id }}">{{ objet.label }}</a>
+        {% if objet.storage %}<span class="sous">{{ objet.storage }}</span>{% endif %}
+      </td>
+      <td>
+        {% if objet.cid %}
+          <a href="/p/{{ objet.cid }}">{{ objet.groupe }}</a>
+        {% else %}
+          {# The badge is a work queue, not decoration: nothing but its purchase
+             price can value an object no group has been chosen for. #}
+          <a class="tag tag-faible" href="/collection/objet/{{ objet.id }}/lier">non lié — rattacher</a>
+        {% endif %}
+      </td>
+      <td>{{ objet.state }}</td>
+      <td>{{ objet.acquired_on|jour }}</td>
+      <td class="py">{{ objet.unit_cost_eur|eur }}</td>
+      <td class="py">
+        {% if valeur.amount_eur is none %}—{% else %}{{ valeur.amount_eur|eur }}{% endif %}
+        {% if valeur.stale %}<span class="tag tag-faible">estimation périmée</span>{% endif %}
+        {% if valeur.rung == 'marche' and is_stale(objet.marche_vue_le, now) %}
+          <span class="tag tag-faible">annonces périmées</span>
+        {% endif %}
+      </td>
+      <td class="sous">{{ ECHELONS[valeur.rung] }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

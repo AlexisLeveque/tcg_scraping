@@ -20,6 +20,7 @@
          is not in WEB_ADMIN_DISCORD_IDS may read but not write, and these
          would be three links to a 403 (web/app.py, web/auth.py, docs/web.md). #}
       {% if admin_actif(request) %}
+      <a href="/collection">Ma collection</a>
       <a href="/admin/verifier">Relecture</a>
       <a href="/admin/sets">Extensions</a>
       <a href="/admin/lignes">Lignes</a>

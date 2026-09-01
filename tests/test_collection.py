@@ -1,0 +1,1108 @@
+"""The rules of the collection database — money, not HTTP.
+
+Two halves, split the way ``tests/test_web_admin.py`` splits its own. This file
+tests what :mod:`scraper.collection` decides: that a shipping allocation adds up
+to what the bank saw, that the valuation ladder picks the rung plan §5 says it
+should, that a reference into the *other* database survives a merge. The screens
+that put those on a page are ``tests/test_web_collection.py``'s problem.
+
+Offline like the rest of the suite: every test builds both databases in
+``tmp_path`` through the real openers, so the schema, the migrations and the
+grouping code are the ones the box runs.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from datetime import date, datetime, timezone
+
+import pytest
+
+from scraper import classify, collection, history
+
+NOW = datetime(2026, 9, 1, 12, 0, tzinfo=timezone.utc)
+TODAY = NOW.date()
+RATES = {"EUR": 1.0, "CHF": 1.06, "USD": 0.86}
+
+
+# --- fixtures ----------------------------------------------------------------
+
+
+def add_listing(conn, site, name, price, availability="in_stock", **kw):
+    """One ``products`` row plus one observation, grouped by the real code."""
+    row = {
+        "site": site, "site_product_id": name, "name": name,
+        "url": f"https://{site}.test/{name}", "game": "pokemon", "category": "",
+        "language": None, "image_url": None,
+        "first_seen_at": NOW.isoformat(), "last_seen_at": NOW.isoformat(),
+        "set_code": "ME05", "product_type": "display", "cls_language": "fr",
+        "pack_count_est": None, "is_lot": 0, "confidence": "high",
+        "classifier_version": classify.CLASSIFIER_VERSION,
+        "set_code_override": None, "product_type_override": None,
+        "language_override": None,
+    }
+    row.update(kw)
+    columns = ", ".join(row)
+    conn.execute(
+        f"INSERT INTO products ({columns}) VALUES ({', '.join('?' * len(row))})",
+        list(row.values()),
+    )
+    product_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+    history.map_canonical(conn, product_id, None)
+    if price is not None:
+        conn.execute(
+            "INSERT INTO observations (product_id, observed_at, price_raw, "
+            "price_amount, price_currency, price_eur, availability) "
+            "VALUES (?, ?, ?, ?, 'EUR', ?, ?)",
+            (product_id, NOW.isoformat(), f"{price} €", price, price, availability),
+        )
+    return product_id
+
+
+@pytest.fixture
+def prices(tmp_path):
+    """A price database with one group: 199,00 € in stock, 195,90 € pre-order."""
+    path = tmp_path / "state" / "history.db"
+    conn = history.connect(path)
+    conn.execute("BEGIN IMMEDIATE")
+    first = add_listing(conn, "gamesavenue", "Display ME05", 199.00, "in_stock")
+    add_listing(conn, "shop-tcg", "Display ME05 bis", 195.90, "preorder")
+    # A cheaper listing nobody can buy — the reason "prix mini" is not a bare
+    # MIN, and the reason this fixture has three members.
+    add_listing(conn, "epuise", "Display ME05 ter", 150.00, "out_of_stock")
+    conn.execute("COMMIT")
+    canonical_id = conn.execute(
+        "SELECT canonical_id FROM products WHERE id = ?", (first,)
+    ).fetchone()[0]
+    conn.close()
+    return type("Prices", (), {"path": path, "canonical_id": canonical_id})
+
+
+@pytest.fixture
+def conn(tmp_path, prices):
+    connection = collection.connect(
+        tmp_path / "state" / "collection.db", history_db=prices.path
+    )
+    yield connection
+    connection.close()
+
+
+def an_order(conn, **kw):
+    """Two displays at 189 € plus 8,90 € of postage, unless told otherwise."""
+    kw.setdefault("placed_on", "2026-08-15")
+    kw.setdefault("shop_label", "Games Avenue")
+    kw.setdefault("shipping", 8.90)
+    kw.setdefault("rates", RATES)
+    kw.setdefault("now", NOW)
+    kw.setdefault(
+        "lines",
+        [{"label": "Display ME05 FR", "unit_price": 189.00, "quantity": 2}],
+    )
+    return collection.record_order(conn, **kw)
+
+
+# --- the schema --------------------------------------------------------------
+
+
+def test_a_fresh_database_is_at_the_current_version(tmp_path, prices):
+    conn = collection.connect(tmp_path / "c.db", history_db=prices.path)
+    try:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == (
+            collection.SCHEMA_VERSION
+        )
+        tables = {
+            row[0]
+            for row in conn.execute(
+                "SELECT name FROM sqlite_schema WHERE type = 'table'"
+            )
+        }
+        assert {"orders", "items", "valuations"} <= tables
+    finally:
+        conn.close()
+
+
+def test_reopening_an_up_to_date_database_changes_nothing(tmp_path, prices):
+    path = tmp_path / "c.db"
+    first = collection.connect(path, history_db=prices.path)
+    an_order(first)
+    first.close()
+    second = collection.connect(path, history_db=prices.path)
+    try:
+        assert len(collection.items(second)) == 2
+        assert second.execute("PRAGMA user_version").fetchone()[0] == (
+            collection.SCHEMA_VERSION
+        )
+    finally:
+        second.close()
+
+
+def test_the_price_database_is_attached_read_only(conn):
+    """Plan §2's reason 3, as an engine guarantee rather than a promise.
+
+    This is what makes it safe for the collection's *write* connection to read
+    prices at all: the screens cannot corrupt the price history even by
+    accident, because SQLite refuses.
+    """
+    assert conn.execute("SELECT COUNT(*) FROM h.products").fetchone()[0] == 3
+    with pytest.raises(sqlite3.OperationalError, match="readonly"):
+        conn.execute("UPDATE h.products SET name = 'écrasé'")
+    with pytest.raises(sqlite3.OperationalError, match="readonly"):
+        conn.execute("DELETE FROM h.observations")
+
+
+def test_a_missing_price_database_is_named_at_the_open(tmp_path):
+    with pytest.raises(collection.CollectionError, match="base de prix introuvable"):
+        collection.connect(tmp_path / "c.db", history_db=tmp_path / "absente.db")
+
+
+def test_the_valuation_scopes_cannot_both_be_set(conn):
+    """The CHECK, not a convention: two answers to "which valuation applies"."""
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(
+            "INSERT INTO valuations (scope, canonical_id, item_id, source, amount, "
+            "currency, checked_on, created_at) "
+            "VALUES ('item', 1, 1, 'manuel', 10, 'EUR', '2026-09-01', '2026-09-01')"
+        )
+
+
+# --- the shipping allocation -------------------------------------------------
+
+
+def test_the_parts_sum_to_the_whole_exactly():
+    """Three units splitting 100,00 € get 33,34 / 33,33 / 33,33, never 99,99."""
+    shares = collection.allocate([10, 10, 10], 100.00)
+    assert sorted(shares, reverse=True) == [33.34, 33.33, 33.33]
+    assert round(sum(shares), 2) == 100.00
+
+
+@pytest.mark.parametrize(
+    "prices_in, total",
+    [
+        ([189.0, 189.0], 386.90),
+        ([189.0, 3.5], 201.40),
+        ([1.0, 2.0, 3.0, 4.0, 5.0], 15.07),
+        ([0.01, 0.01, 0.01], 1.00),
+        ([250.0], 250.0),
+    ],
+)
+def test_the_allocation_never_loses_a_cent(prices_in, total):
+    shares = collection.allocate(prices_in, total)
+    assert round(sum(shares), 2) == round(total, 2)
+
+
+def test_postage_lands_in_proportion_to_price():
+    """The dear unit carries more of the postage than the cheap one."""
+    dear, cheap = collection.allocate([189.00, 3.50], 201.40)
+    assert dear > 189.00 and cheap > 3.50
+    assert dear - 189.00 > cheap - 3.50
+
+
+def test_a_free_lot_splits_evenly():
+    """Weighting by price divides by zero when every price is zero."""
+    assert collection.allocate([0, 0, 0, 0], 12.00) == (3.0, 3.0, 3.0, 3.0)
+
+
+def test_the_allocation_is_deterministic():
+    """Two runs of the same order must produce the same cost of goods."""
+    first = collection.allocate([1, 1, 1], 10.00)
+    second = collection.allocate([1, 1, 1], 10.00)
+    assert first == second
+
+
+def test_a_negative_total_is_refused():
+    with pytest.raises(collection.CollectionError, match="négatif"):
+        collection.allocate([10, 10], -5)
+    with pytest.raises(collection.CollectionError, match="négatif"):
+        collection.allocate([-10, 10], 5)
+
+
+def test_order_total_is_the_arithmetic_written_once():
+    assert collection.order_total(100, 8.90, 1.10, 10) == 100.00
+
+
+# --- recording an order ------------------------------------------------------
+
+
+def test_a_quantity_unfolds_into_that_many_units(conn):
+    """Plan §3: no ``quantity`` column, because the units diverge."""
+    result = an_order(conn)
+    assert len(result.item_ids) == 2
+    rows = collection.items(conn)
+    assert len({row["lot_key"] for row in rows}) == 1
+    assert {row["label"] for row in rows} == {"Display ME05 FR"}
+
+
+def test_two_lines_are_two_lots(conn):
+    an_order(
+        conn,
+        lines=[
+            {"label": "Display", "unit_price": 189.0, "quantity": 2},
+            {"label": "Sleeves", "unit_price": 3.5},
+        ],
+    )
+    lots = {row["label"]: row["lot_key"] for row in collection.items(conn)}
+    assert lots["Display"] != lots["Sleeves"]
+
+
+def test_the_unit_costs_reconcile_with_the_order(conn):
+    result = an_order(conn)
+    rows = collection.items(conn)
+    assert round(sum(row["unit_cost"] for row in rows), 2) == result.total
+    assert result.total == 386.90  # 2 × 189 + 8,90 of postage
+
+
+def test_the_classification_is_snapshotted_onto_the_item(conn, prices):
+    """Denormalised on purpose: a ``--remap`` must never rewrite an accounting row."""
+    an_order(
+        conn,
+        lines=[{
+            "label": "Display ME05 FR", "unit_price": 189.0,
+            "canonical_id": prices.canonical_id, "game": "pokemon",
+            "set_code": "ME05", "product_type": "display", "language": "fr",
+        }],
+    )
+    row = collection.items(conn)[0]
+    assert (row["game"], row["set_code"], row["product_type"], row["language"]) == (
+        "pokemon", "ME05", "display", "fr",
+    )
+
+
+def test_a_given_total_wins_over_the_computed_one(conn):
+    """What the bank saw is what gets divided; the parts stay visible beside it."""
+    result = an_order(conn, total=400.00)
+    assert result.total == 400.00
+    row = collection.orders(conn)[0]
+    assert row["items_total"] == 378.00
+    assert row["shipping"] == 8.90
+    assert row["total"] == 400.00
+    # …and the divergence is recoverable, which is what the screen prints.
+    computed = collection.order_total(
+        row["items_total"], row["shipping"], row["fees"], row["discount"]
+    )
+    assert round(computed - row["total"], 2) == -13.10
+    assert round(sum(r["unit_cost"] for r in collection.items(conn)), 2) == 400.00
+
+
+def test_a_foreign_currency_is_frozen_at_the_rate_of_the_day(conn):
+    result = an_order(
+        conn, currency="CHF", shipping=0,
+        lines=[{"label": "Display", "unit_price": 200.0}],
+    )
+    assert result.total == 200.0
+    assert result.total_eur == pytest.approx(212.0)
+    row = collection.items(conn)[0]
+    assert row["currency"] == "CHF"
+    assert row["unit_cost"] == 200.0
+    assert row["unit_cost_eur"] == pytest.approx(212.0)
+
+
+def test_a_currency_with_no_rate_is_refused_rather_than_stored_as_null(conn):
+    """Money that silently counts for nothing is worse than a refusal."""
+    with pytest.raises(collection.CollectionError, match="devise sans taux"):
+        an_order(conn, currency="JPY", lines=[{"label": "x", "unit_price": 1}])
+    assert collection.orders(conn) == []
+
+
+@pytest.mark.parametrize(
+    "lines, message",
+    [
+        ([], "sans ligne"),
+        ([{"label": "  ", "unit_price": 1}], "sans intitulé"),
+        ([{"label": "x", "unit_price": 1, "quantity": 0}], "quantité"),
+        ([{"label": "x", "unit_price": 1, "quantity": 5000}], "limite"),
+        ([{"label": "x", "unit_price": 1, "state": "neuf"}], "état"),
+    ],
+)
+def test_a_refused_order_writes_nothing(conn, lines, message):
+    with pytest.raises(collection.CollectionError, match=message):
+        an_order(conn, lines=lines)
+    assert collection.orders(conn) == []
+    assert collection.items(conn) == []
+
+
+def test_an_unknown_status_is_refused(conn):
+    with pytest.raises(collection.CollectionError, match="état"):
+        an_order(conn, status="en route")
+
+
+def test_a_missing_date_is_refused(conn):
+    with pytest.raises(collection.CollectionError, match="date"):
+        an_order(conn, placed_on="")
+
+
+# --- editing -----------------------------------------------------------------
+
+
+def test_opening_an_item_and_resealing_it_clears_the_date(conn):
+    an_order(conn)
+    item_id = collection.items(conn)[0]["id"]
+    collection.update_item(conn, item_id, state="ouvert", opened_on="2026-08-20")
+    assert collection.item(conn, item_id)["opened_on"] == "2026-08-20"
+    collection.update_item(conn, item_id, state="scellé")
+    assert collection.item(conn, item_id)["opened_on"] is None
+
+
+def test_only_the_human_owned_columns_are_writable(conn):
+    """The cost is a fact of the order, not something a screen may retype."""
+    an_order(conn)
+    item_id = collection.items(conn)[0]["id"]
+    with pytest.raises(collection.CollectionError, match="non modifiable"):
+        collection.update_item(conn, item_id, unit_cost=1.0)
+    with pytest.raises(collection.CollectionError, match="non modifiable"):
+        collection.update_item(conn, item_id, canonical_id=1)
+
+
+def test_editing_an_unknown_item_is_refused(conn):
+    with pytest.raises(collection.CollectionError, match="introuvable"):
+        collection.update_item(conn, 999, note="x")
+
+
+# --- the cross-database reference --------------------------------------------
+
+
+def test_attaching_snapshots_the_group_identity(conn, prices):
+    an_order(conn)
+    item_id = collection.items(conn)[0]["id"]
+    collection.attach_item(conn, item_id, prices.canonical_id)
+    row = collection.item(conn, item_id)
+    assert row["canonical_id"] == prices.canonical_id
+    assert (row["game"], row["set_code"], row["product_type"], row["language"]) == (
+        "pokemon", "ME05", "display", "fr",
+    )
+    assert row["groupe"] == "Pokémon ME05 display [FR]"
+
+
+def test_releasing_an_item_keeps_what_it_is(conn, prices):
+    """"A ME05 display whose group I no longer know" beats a row that forgets."""
+    an_order(conn)
+    item_id = collection.items(conn)[0]["id"]
+    collection.attach_item(conn, item_id, prices.canonical_id)
+    collection.attach_item(conn, item_id, None)
+    row = collection.item(conn, item_id)
+    assert row["canonical_id"] is None
+    assert row["set_code"] == "ME05"
+
+
+def test_attaching_to_an_unknown_group_is_refused(conn):
+    an_order(conn)
+    item_id = collection.items(conn)[0]["id"]
+    with pytest.raises(collection.CollectionError, match="introuvable"):
+        collection.attach_item(conn, item_id, 4242)
+
+
+@pytest.mark.parametrize("junk", ["12a", "abc", "-3", "0", "1.5"])
+def test_a_malformed_group_id_is_refused_not_read_as_detach(conn, prices, junk):
+    """Junk used to fall through to ``None``, which means *release the object*.
+
+    So a mistyped id quietly detached the item and the screen reported success.
+    An id that is well-formed but names nothing was already refused; these now
+    answer the same way.
+    """
+    an_order(conn)
+    item_id = collection.items(conn)[0]["id"]
+    collection.attach_item(conn, item_id, prices.canonical_id)
+    with pytest.raises(collection.CollectionError, match="introuvable"):
+        collection.attach_item(conn, item_id, junk)
+    assert collection.item(conn, item_id)["canonical_id"] == prices.canonical_id
+
+
+def test_an_empty_value_still_detaches(conn, prices):
+    """…while the deliberate release keeps working, which is the whole point."""
+    an_order(conn)
+    item_id = collection.items(conn)[0]["id"]
+    collection.attach_item(conn, item_id, prices.canonical_id)
+    for empty in (None, "", "  "):
+        collection.attach_item(conn, item_id, prices.canonical_id)
+        collection.attach_item(conn, item_id, empty.strip() if empty else empty)
+        assert collection.item(conn, item_id)["canonical_id"] is None
+
+
+def merge_a_second_group_into(prices, keep):
+    """Create a second group, fold it into ``keep``, return its (dead) id."""
+    conn = history.connect(prices.path)
+    conn.execute("BEGIN IMMEDIATE")
+    conn.execute(
+        "INSERT INTO canonical_products (game, set_code, product_type, language, "
+        "display_name, created_by) "
+        "VALUES ('pokemon', 'XX', 'display', 'fr', 'autre', 'test')"
+    )
+    dropped = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+    conn.execute("COMMIT")
+    history.merge(conn, keep=keep, drop=dropped)
+    conn.close()
+    return dropped
+
+
+def test_an_item_attached_to_a_tombstone_lands_on_the_keeper(conn, prices):
+    dropped = merge_a_second_group_into(prices, prices.canonical_id)
+    an_order(conn)
+    item_id = collection.items(conn)[0]["id"]
+    assert collection.attach_item(conn, item_id, dropped) == prices.canonical_id
+    assert collection.item(conn, item_id)["canonical_id"] == prices.canonical_id
+
+
+def test_a_valuation_typed_on_a_tombstone_lands_on_the_keeper(conn, prices):
+    dropped = merge_a_second_group_into(prices, prices.canonical_id)
+    valuation_id = collection.set_valuation(
+        conn, scope="canonical", target_id=dropped, amount=150,
+        checked_on="2026-08-30", rates=RATES, now=NOW,
+    )
+    stored = conn.execute(
+        "SELECT canonical_id FROM valuations WHERE id = ?", (valuation_id,)
+    ).fetchone()[0]
+    assert stored == prices.canonical_id
+
+
+def test_a_canonical_valuation_survives_its_group_being_merged(conn, prices):
+    """The high finding: 150 € typed by hand vanished the day somebody merged.
+
+    ``set_valuation`` resolves the chain at *write* time, so the row keeps
+    whatever the head was that day. A later merge moves the head; the item then
+    joins on the new one and the figure silently stops matching — the portfolio
+    total changes on its own, and the valuation disappears from the object page
+    so it cannot even be deleted. Both sides resolve now.
+    """
+    an_order(conn)
+    item_id = collection.items(conn)[0]["id"]
+    collection.attach_item(conn, item_id, prices.canonical_id)
+    collection.set_valuation(
+        conn, scope="canonical", target_id=prices.canonical_id, amount=150,
+        checked_on="2026-08-30", rates=RATES, now=NOW,
+    )
+    before = valued(conn, item_id)
+    assert (before.rung, before.amount_eur) == ("canonique", 150.0)
+
+    # …now fold that group into a brand-new one, as /admin/fusion would.
+    hconn = history.connect(prices.path)
+    hconn.execute("BEGIN IMMEDIATE")
+    hconn.execute(
+        "INSERT INTO canonical_products (game, set_code, product_type, language, "
+        "display_name, created_by) "
+        "VALUES ('pokemon', 'ME05', 'display', 'en', 'gardé', 'test')"
+    )
+    keeper = hconn.execute("SELECT last_insert_rowid()").fetchone()[0]
+    hconn.execute("COMMIT")
+    history.merge(hconn, keep=keeper, drop=prices.canonical_id)
+    hconn.close()
+
+    after = valued(conn, item_id)
+    assert (after.rung, after.amount_eur) == ("canonique", 150.0)
+    # …and it is still listed under the group it now belongs to, so a human can
+    # see it and delete it.
+    listed = collection.valuations(conn, scope="canonical", target_id=keeper)
+    assert [row["amount"] for row in listed] == [150.0]
+
+
+def test_a_merged_group_keeps_every_valuation_of_the_family(conn, prices):
+    """Both sides of a merge contribute, and the newest of the pair wins."""
+    an_order(conn)
+    item_id = collection.items(conn)[0]["id"]
+    collection.attach_item(conn, item_id, prices.canonical_id)
+    dropped = merge_a_second_group_into(prices, prices.canonical_id)
+    # One valuation written before the merge under the id that later died, one
+    # after under the keeper.
+    conn.execute(
+        "INSERT INTO valuations (scope, canonical_id, source, amount, currency, "
+        "amount_eur, checked_on, created_at) "
+        "VALUES ('canonical', ?, 'manuel', 80, 'EUR', 80, '2026-08-20', ?)",
+        (dropped, NOW.isoformat()),
+    )
+    collection.set_valuation(
+        conn, scope="canonical", target_id=prices.canonical_id, amount=150,
+        checked_on="2026-08-30", rates=RATES, now=NOW,
+    )
+    assert valued(conn, item_id).amount_eur == 150.0
+    listed = collection.valuations(
+        conn, scope="canonical", target_id=prices.canonical_id
+    )
+    assert sorted(row["amount"] for row in listed) == [80.0, 150.0]
+
+
+def test_an_item_whose_group_is_merged_away_still_reads_through(conn, prices):
+    """A merge rewrites no accounting row; every read follows the chain."""
+    an_order(conn)
+    item_id = collection.items(conn)[0]["id"]
+    collection.attach_item(conn, item_id, prices.canonical_id)
+    # …now fold the group the item points at into a *new* one.
+    hconn = history.connect(prices.path)
+    hconn.execute("BEGIN IMMEDIATE")
+    hconn.execute(
+        "INSERT INTO canonical_products (game, set_code, product_type, language, "
+        "display_name, created_by) "
+        "VALUES ('pokemon', 'ME05', 'case', 'fr', 'gardé', 'test')"
+    )
+    keeper = hconn.execute("SELECT last_insert_rowid()").fetchone()[0]
+    hconn.execute("COMMIT")
+    history.merge(hconn, keep=keeper, drop=prices.canonical_id)
+    hconn.close()
+
+    row = collection.item(conn, item_id)
+    assert row["canonical_id"] == prices.canonical_id  # the stored value is untouched
+    assert row["cid"] == keeper  # …and the resolved one is the keeper
+
+
+def test_the_canon_walk_agrees_with_resolve_canonical(conn, prices):
+    """The SQL CTE and the Python resolver must answer the same thing.
+
+    :data:`scraper.collection._CANON_CTE` is a second expression of
+    :func:`scraper.history.resolve_canonical`, qualified with the attach alias.
+    This is the contract that keeps them from drifting — the same role
+    ``test_sql_effective_matches_history_effective`` plays in ``web/queries.py``.
+    """
+    hconn = history.connect(prices.path)
+    hconn.execute("BEGIN IMMEDIATE")
+    ids = []
+    for index in range(3):
+        hconn.execute(
+            "INSERT INTO canonical_products (game, set_code, product_type, "
+            "language, display_name, created_by) "
+            f"VALUES ('pokemon', 'X{index}', 'display', 'fr', 'g{index}', 'test')"
+        )
+        ids.append(hconn.execute("SELECT last_insert_rowid()").fetchone()[0])
+    hconn.execute("COMMIT")
+    # A chain: ids[0] → ids[1] → ids[2] → the fixture's group.
+    history.merge(hconn, keep=ids[1], drop=ids[0])
+    history.merge(hconn, keep=ids[2], drop=ids[1])
+    history.merge(hconn, keep=prices.canonical_id, drop=ids[2])
+    hconn.close()
+
+    walked = dict(
+        conn.execute(f"WITH RECURSIVE {collection._CANON_CTE} SELECT id, head FROM canon")
+    )
+    for start in [*ids, prices.canonical_id]:
+        assert walked[start] == history.resolve_canonical(conn, start), start
+        assert walked[start] == prices.canonical_id
+
+
+# --- the valuation ladder ----------------------------------------------------
+
+
+def valued(conn, item_id, today=TODAY):
+    return collection.choose_value(collection.item(conn, item_id), today)
+
+
+def test_with_nothing_known_the_ladder_falls_to_the_purchase_price(conn):
+    an_order(conn, lines=[{"label": "Sleeves", "unit_price": 3.50}], shipping=0)
+    value = valued(conn, collection.items(conn)[0]["id"])
+    assert (value.rung, value.amount_eur) == ("achat", 3.50)
+    assert collection.RUNG_MEANING[value.rung] == "aucune"
+
+
+def test_a_grouped_item_is_valued_at_the_market_floor(conn, prices):
+    """The cheapest *orderable latest* price — 195,90 €, not the 150 € nobody can buy."""
+    an_order(conn)
+    item_id = collection.items(conn)[0]["id"]
+    collection.attach_item(conn, item_id, prices.canonical_id)
+    value = valued(conn, item_id)
+    assert (value.rung, value.amount_eur) == ("marche", 195.90)
+    assert collection.RUNG_MEANING[value.rung] == "remplacement"
+
+
+def test_a_canonical_valuation_outranks_the_market_floor(conn, prices):
+    an_order(conn)
+    item_id = collection.items(conn)[0]["id"]
+    collection.attach_item(conn, item_id, prices.canonical_id)
+    collection.set_valuation(
+        conn, scope="canonical", target_id=prices.canonical_id, amount=150,
+        checked_on="2026-08-30", rates=RATES, now=NOW,
+    )
+    value = valued(conn, item_id)
+    assert (value.rung, value.amount_eur) == ("canonique", 150.0)
+    assert collection.RUNG_MEANING[value.rung] == "revente"
+
+
+def test_an_item_valuation_outranks_its_group(conn, prices):
+    """The exception the scope exists for: a damaged box, a graded copy."""
+    an_order(conn)
+    item_id = collection.items(conn)[0]["id"]
+    collection.attach_item(conn, item_id, prices.canonical_id)
+    collection.set_valuation(
+        conn, scope="canonical", target_id=prices.canonical_id, amount=150,
+        checked_on="2026-08-30", rates=RATES, now=NOW,
+    )
+    collection.set_valuation(
+        conn, scope="item", target_id=item_id, amount=95,
+        source="vente_comparable", checked_on="2026-08-28", rates=RATES, now=NOW,
+    )
+    value = valued(conn, item_id)
+    assert (value.rung, value.amount_eur) == ("item", 95.0)
+
+
+def test_a_canonical_valuation_covers_every_copy_owned(conn, prices):
+    """Typed once, applied to all four displays — plan §3's whole point."""
+    an_order(conn, lines=[{"label": "Display", "unit_price": 100.0, "quantity": 4}])
+    for row in collection.items(conn):
+        collection.attach_item(conn, row["id"], prices.canonical_id)
+    collection.set_valuation(
+        conn, scope="canonical", target_id=prices.canonical_id, amount=150,
+        checked_on="2026-08-30", rates=RATES, now=NOW,
+    )
+    values = [collection.choose_value(row, TODAY) for row in collection.items(conn)]
+    assert [v.rung for v in values] == ["canonique"] * 4
+    assert sum(v.amount_eur for v in values) == 600.0
+
+
+def test_only_the_newest_valuation_counts(conn, prices):
+    an_order(conn)
+    item_id = collection.items(conn)[0]["id"]
+    for amount, day in ((80, "2026-08-10"), (95, "2026-08-28"), (70, "2026-08-20")):
+        collection.set_valuation(
+            conn, scope="item", target_id=item_id, amount=amount,
+            checked_on=day, rates=RATES, now=NOW,
+        )
+    assert valued(conn, item_id).amount_eur == 95.0
+    # …and nothing was overwritten: the older figures are still on the record.
+    assert len(collection.valuations(conn, scope="item", target_id=item_id)) == 3
+
+
+def test_two_valuations_on_the_same_day_are_broken_by_id(conn):
+    an_order(conn)
+    item_id = collection.items(conn)[0]["id"]
+    collection.set_valuation(
+        conn, scope="item", target_id=item_id, amount=10,
+        checked_on="2026-08-30", rates=RATES, now=NOW,
+    )
+    collection.set_valuation(
+        conn, scope="item", target_id=item_id, amount=20,
+        checked_on="2026-08-30", rates=RATES, now=NOW,
+    )
+    assert valued(conn, item_id).amount_eur == 20.0
+
+
+@pytest.mark.parametrize(
+    "checked_on, expected_rung",
+    [
+        ("2026-09-02", "item"),   # tomorrow — a typo, read as fresh
+        ("2026-09-01", "item"),   # today
+        ("2026-08-02", "item"),   # exactly 30 days
+        ("2026-08-01", "marche"), # 31 days — falls through
+        ("2026-05-01", "marche"),
+    ],
+)
+def test_the_freshness_window_is_exactly_thirty_days(
+    conn, prices, checked_on, expected_rung
+):
+    assert collection.VALUATION_FRESH.days == 30
+    an_order(conn)
+    item_id = collection.items(conn)[0]["id"]
+    collection.attach_item(conn, item_id, prices.canonical_id)
+    collection.set_valuation(
+        conn, scope="item", target_id=item_id, amount=95,
+        checked_on=checked_on, rates=RATES, now=NOW,
+    )
+    assert valued(conn, item_id).rung == expected_rung
+
+
+def test_a_stale_valuation_falls_through_and_says_so(conn, prices):
+    """It stops counting *and* it is flagged — that is what the badge is for."""
+    an_order(conn)
+    item_id = collection.items(conn)[0]["id"]
+    collection.attach_item(conn, item_id, prices.canonical_id)
+    collection.set_valuation(
+        conn, scope="item", target_id=item_id, amount=95,
+        checked_on="2026-01-05", rates=RATES, now=NOW,
+    )
+    value = valued(conn, item_id)
+    assert value.rung == "marche"
+    assert value.amount_eur == 195.90
+    assert value.stale is True
+    # The date of the figure that expired, in its own field. ``checked_on`` is
+    # the date of the one that *won* and there is none: this value came off a
+    # shop price, which has no "relevé le".
+    assert value.stale_on == "2026-01-05"
+    assert value.checked_on is None
+
+
+def test_the_winning_date_and_the_expired_one_are_different_fields(conn, prices):
+    """One field carrying whichever applied told the reader the wrong thing.
+
+    A stale estimate on the object, a fresh one on its group: the value is the
+    group's two-day-old figure, and the object page printed *that* date under
+    "elle date du …, donc elle ne compte plus" — describing a current figure as
+    four months expired and pointing the re-check queue at the wrong one.
+    """
+    an_order(conn)
+    item_id = collection.items(conn)[0]["id"]
+    collection.attach_item(conn, item_id, prices.canonical_id)
+    collection.set_valuation(
+        conn, scope="item", target_id=item_id, amount=95,
+        checked_on="2026-01-15", rates=RATES, now=NOW,
+    )
+    collection.set_valuation(
+        conn, scope="canonical", target_id=prices.canonical_id, amount=150,
+        checked_on="2026-08-30", rates=RATES, now=NOW,
+    )
+    value = valued(conn, item_id)
+    assert (value.rung, value.amount_eur) == ("canonique", 150.0)
+    assert value.checked_on == "2026-08-30"   # what this number is
+    assert value.stale_on == "2026-01-15"     # what needs re-checking
+    assert value.stale is True
+
+
+def test_stale_cannot_disagree_with_the_date_it_comes_from(conn):
+    """It is a property of the date, not a second field to keep in step."""
+    assert collection.Value(1.0, "marche").stale is False
+    assert collection.Value(1.0, "marche", stale_on="2026-01-01").stale is True
+
+
+def test_a_stale_item_valuation_still_yields_to_a_fresh_group_one(conn, prices):
+    an_order(conn)
+    item_id = collection.items(conn)[0]["id"]
+    collection.attach_item(conn, item_id, prices.canonical_id)
+    collection.set_valuation(
+        conn, scope="item", target_id=item_id, amount=95,
+        checked_on="2026-01-05", rates=RATES, now=NOW,
+    )
+    collection.set_valuation(
+        conn, scope="canonical", target_id=prices.canonical_id, amount=150,
+        checked_on="2026-08-30", rates=RATES, now=NOW,
+    )
+    value = valued(conn, item_id)
+    assert value.rung == "canonique"
+    assert value.amount_eur == 150.0
+
+
+def test_a_group_with_nothing_orderable_has_no_floor(tmp_path):
+    """Everything sold out ⇒ no market answer, so the ladder drops a rung."""
+    path = tmp_path / "state" / "history.db"
+    hconn = history.connect(path)
+    hconn.execute("BEGIN IMMEDIATE")
+    first = add_listing(hconn, "epuise", "Display ME05", 150.00, "out_of_stock")
+    hconn.execute("COMMIT")
+    canonical_id = hconn.execute(
+        "SELECT canonical_id FROM products WHERE id = ?", (first,)
+    ).fetchone()[0]
+    hconn.close()
+
+    conn = collection.connect(tmp_path / "c.db", history_db=path)
+    try:
+        an_order(conn, lines=[{"label": "Display", "unit_price": 189.0}], shipping=0)
+        item_id = collection.items(conn)[0]["id"]
+        collection.attach_item(conn, item_id, canonical_id)
+        value = valued(conn, item_id)
+        assert (value.rung, value.amount_eur) == ("achat", 189.0)
+    finally:
+        conn.close()
+
+
+# --- valuations --------------------------------------------------------------
+
+
+def test_a_valuation_needs_a_target(conn):
+    with pytest.raises(collection.CollectionError, match="sans cible"):
+        collection.set_valuation(
+            conn, scope="item", target_id="", amount=10, rates=RATES, now=NOW
+        )
+
+
+def test_a_valuation_on_an_unknown_item_is_refused(conn):
+    with pytest.raises(collection.CollectionError, match="introuvable"):
+        collection.set_valuation(
+            conn, scope="item", target_id=999, amount=10, rates=RATES, now=NOW
+        )
+
+
+def test_a_negative_valuation_is_refused(conn):
+    an_order(conn)
+    item_id = collection.items(conn)[0]["id"]
+    with pytest.raises(collection.CollectionError, match="négative"):
+        collection.set_valuation(
+            conn, scope="item", target_id=item_id, amount=-5, rates=RATES, now=NOW
+        )
+
+
+def test_an_unknown_source_is_refused(conn):
+    an_order(conn)
+    item_id = collection.items(conn)[0]["id"]
+    with pytest.raises(collection.CollectionError, match="source"):
+        collection.set_valuation(
+            conn, scope="item", target_id=item_id, amount=5, source="ebay",
+            rates=RATES, now=NOW,
+        )
+
+
+def test_a_valuation_defaults_to_today_and_is_never_undated(conn):
+    an_order(conn)
+    item_id = collection.items(conn)[0]["id"]
+    collection.set_valuation(
+        conn, scope="item", target_id=item_id, amount=5, rates=RATES, now=NOW
+    )
+    stored = collection.valuations(conn, scope="item", target_id=item_id)[0]
+    assert stored["checked_on"] == datetime.now(timezone.utc).date().isoformat()
+
+
+def test_a_foreign_valuation_is_converted(conn):
+    an_order(conn)
+    item_id = collection.items(conn)[0]["id"]
+    collection.set_valuation(
+        conn, scope="item", target_id=item_id, amount=100, currency="CHF",
+        checked_on="2026-08-30", rates=RATES, now=NOW,
+    )
+    assert valued(conn, item_id).amount_eur == pytest.approx(106.0)
+
+
+def test_deleting_a_valuation_restores_the_rung_below(conn, prices):
+    an_order(conn)
+    item_id = collection.items(conn)[0]["id"]
+    collection.attach_item(conn, item_id, prices.canonical_id)
+    valuation_id = collection.set_valuation(
+        conn, scope="item", target_id=item_id, amount=95,
+        checked_on="2026-08-30", rates=RATES, now=NOW,
+    )
+    assert valued(conn, item_id).rung == "item"
+    collection.delete_valuation(conn, valuation_id)
+    assert valued(conn, item_id).rung == "marche"
+
+
+# --- deleting an order -------------------------------------------------------
+
+
+def test_deleting_an_order_takes_its_units_with_it(conn):
+    result = an_order(conn)
+    assert collection.delete_order(conn, result.order_id) == 2
+    assert collection.items(conn) == []
+    assert collection.orders(conn) == []
+
+
+def test_an_order_carrying_a_hand_written_estimate_is_not_deleted(conn):
+    """A judgement about a specific object is not collateral in a typo fix."""
+    result = an_order(conn)
+    collection.set_valuation(
+        conn, scope="item", target_id=result.item_ids[0], amount=95,
+        checked_on="2026-08-30", rates=RATES, now=NOW,
+    )
+    with pytest.raises(collection.CollectionError, match="estimation"):
+        collection.delete_order(conn, result.order_id)
+    assert len(collection.items(conn)) == 2
+
+
+# --- the dashboard -----------------------------------------------------------
+
+
+def test_the_portfolio_totals_and_their_provenance(conn, prices):
+    an_order(
+        conn,
+        shipping=0,
+        lines=[
+            {"label": "Display", "unit_price": 189.0, "quantity": 2},
+            {"label": "Sleeves", "unit_price": 3.5},
+        ],
+    )
+    rows = collection.items(conn)
+    for row in rows:
+        if row["label"] == "Display":
+            collection.attach_item(conn, row["id"], prices.canonical_id)
+
+    stats = collection.portfolio(conn, today=TODAY)
+    assert stats.n_objets == 3
+    assert stats.n_lies == 2
+    assert stats.investi_eur == 381.50
+    # Two displays at the 195,90 € floor plus 3,50 € of sleeves at cost.
+    assert stats.valeur_eur == pytest.approx(395.30)
+    assert stats.remplacement_eur == pytest.approx(391.80)
+
+    echelons = {row["echelon"]: row for row in stats.par_echelon}
+    assert echelons["marche"]["n"] == 2
+    assert echelons["achat"]["n"] == 1
+    assert sum(row["valeur_eur"] for row in stats.par_echelon) == pytest.approx(
+        stats.valeur_eur
+    )
+
+
+@pytest.mark.parametrize("state", ["vendu", "offert", "perdu"])
+def test_an_object_that_has_left_is_in_no_total(conn, prices, state):
+    """The dashboard must not claim you own a display you sold last month.
+
+    The edit form offers all six states from phase A, so this is reachable
+    today; what phase A cannot yet say is what the sale brought back, which is
+    why the object leaves the totals rather than being valued at zero.
+    """
+    an_order(conn, lines=[{"label": "Display", "unit_price": 200.0, "quantity": 2}],
+             shipping=0)
+    rows = collection.items(conn)
+    for row in rows:
+        collection.attach_item(conn, row["id"], prices.canonical_id)
+    full = collection.portfolio(conn, today=TODAY)
+    assert full.n_objets == 2
+    assert full.investi_eur == 400.0
+
+    collection.update_item(conn, rows[0]["id"], state=state)
+    after = collection.portfolio(conn, today=TODAY)
+    assert after.n_objets == 1
+    assert after.n_sortis == 1
+    assert after.investi_eur == 200.0
+    assert after.valeur_eur == 195.90
+    assert after.remplacement_eur == 195.90
+    # …and it is still in the inventory, which is where it belongs.
+    assert len(collection.items(conn)) == 2
+
+
+@pytest.mark.parametrize("state", ["scellé", "ouvert", "gradé"])
+def test_an_object_still_owned_stays_in_the_totals(conn, state):
+    an_order(conn, lines=[{"label": "Display", "unit_price": 200.0}], shipping=0)
+    item_id = collection.items(conn)[0]["id"]
+    collection.update_item(conn, item_id, state=state)
+    stats = collection.portfolio(conn, today=TODAY)
+    assert (stats.n_objets, stats.n_sortis) == (1, 0)
+    assert stats.investi_eur == 200.0
+
+
+def test_held_states_are_a_subset_of_the_vocabulary(conn):
+    assert set(collection.HELD_STATES) < set(collection.ITEM_STATES)
+
+
+def test_the_breakdowns_add_up_to_the_totals(conn, prices):
+    an_order(
+        conn,
+        lines=[
+            {"label": "Display", "unit_price": 189.0, "quantity": 2,
+             "game": "pokemon", "set_code": "ME05"},
+            {"label": "OP boîte", "unit_price": 60.0, "game": "one_piece",
+             "set_code": "OP11"},
+        ],
+    )
+    stats = collection.portfolio(conn, today=TODAY)
+    for table in (stats.par_jeu, stats.par_etat, stats.par_extension):
+        assert sum(row["n"] for row in table) == stats.n_objets
+        assert sum(row["investi_eur"] for row in table) == pytest.approx(
+            stats.investi_eur, abs=0.02
+        )
+
+
+def test_the_breakdowns_are_heaviest_first(conn):
+    an_order(
+        conn,
+        shipping=0,
+        lines=[
+            {"label": "petit", "unit_price": 5.0, "set_code": "AAA"},
+            {"label": "gros", "unit_price": 500.0, "set_code": "ZZZ"},
+        ],
+    )
+    stats = collection.portfolio(conn, today=TODAY)
+    assert [row["cle"] for row in stats.par_extension] == ["ZZZ", "AAA"]
+
+
+def test_an_empty_collection_is_a_supported_state(conn):
+    stats = collection.portfolio(conn, today=TODAY)
+    assert stats.n_objets == 0
+    assert stats.investi_eur == 0
+    assert stats.valeur_eur == 0
+    assert stats.par_echelon == ()
+
+
+def test_the_stale_count_is_what_the_badge_counts(conn, prices):
+    an_order(conn)
+    for row in collection.items(conn):
+        collection.attach_item(conn, row["id"], prices.canonical_id)
+    collection.set_valuation(
+        conn, scope="canonical", target_id=prices.canonical_id, amount=150,
+        checked_on="2026-01-05", rates=RATES, now=NOW,
+    )
+    stats = collection.portfolio(conn, today=TODAY)
+    assert stats.n_perimes == 2
+    assert {row["echelon"] for row in stats.par_echelon} == {"marche"}
+
+
+# --- the prefill -------------------------------------------------------------
+
+
+def test_the_prefill_carries_the_identity_and_the_floor(conn, prices):
+    row = collection.canonical_snapshot(conn, prices.canonical_id)
+    assert row["display_name"] == "Pokémon ME05 display [FR]"
+    assert row["set_code"] == "ME05"
+    assert row["plancher"] == 195.90
+    assert row["n_sites"] == 3
+
+
+def test_the_prefill_follows_a_tombstone(conn, prices):
+    dropped = merge_a_second_group_into(prices, prices.canonical_id)
+    assert collection.canonical_snapshot(conn, dropped)["id"] == prices.canonical_id
+
+
+def test_the_prefill_of_nothing_is_none(conn):
+    assert collection.canonical_snapshot(conn, None) is None
+    assert collection.canonical_snapshot(conn, "abc") is None
+
+
+# --- keeping a copy ----------------------------------------------------------
+
+
+def test_the_backup_is_a_database_that_opens(tmp_path, prices):
+    path = tmp_path / "state" / "collection.db"
+    conn = collection.connect(path, history_db=prices.path)
+    an_order(conn)
+    conn.close()
+
+    result = collection.backup(path, tmp_path / "backups", today="2026-09-01")
+    assert result.path.name == "collection-2026-09-01.db"
+    copy = sqlite3.connect(str(result.path))
+    try:
+        assert copy.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 2
+        assert copy.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    finally:
+        copy.close()
+
+
+def test_each_pruner_is_blind_to_the_other_database(tmp_path, prices):
+    """One ``backups/`` directory, two retentions, and neither may touch the other."""
+    path = tmp_path / "state" / "collection.db"
+    conn = collection.connect(path, history_db=prices.path)
+    conn.close()
+    dest = tmp_path / "backups"
+    dest.mkdir()
+    (dest / "history-2020-01-01.db").write_text("pas une base, mais pas la mienne")
+
+    collection.backup(path, dest, keep_days=0, today="2026-09-01")
+    assert (dest / "history-2020-01-01.db").exists()
+
+    # …and symmetrically: the history pruner leaves the collection's copies.
+    (dest / "collection-2020-01-01.db").write_bytes(b"x")
+    history.backup(prices.path, dest, keep_days=0, today="2026-09-01")
+    assert (dest / "collection-2020-01-01.db").exists()
+
+
+def test_the_command_line_backs_up_and_reports(tmp_path, prices, monkeypatch, capsys):
+    """``python -m scraper.collection`` — the two things it can do.
+
+    Worth a test even though it is thin: nothing else imports :func:`main`, so a
+    wrong argument to a helper in it is invisible until the night cron runs it.
+    """
+    import config as project_config
+
+    state = tmp_path / "state"
+    state.mkdir(parents=True, exist_ok=True)
+    (prices.path).replace(state / "history.db")
+    monkeypatch.setattr(project_config, "STATE_DIR", state, raising=False)
+    monkeypatch.setattr(project_config, "BASE_DIR", tmp_path, raising=False)
+
+    # Nothing to back up yet: says so, and fails rather than writing an empty one.
+    assert collection.main(["--backup"]) == 1
+    assert "rien à sauvegarder" in capsys.readouterr().out
+
+    conn = collection.connect(
+        collection.db_path(state), history_db=state / "history.db"
+    )
+    an_order(conn)
+    conn.close()
+
+    assert collection.main([]) == 0
+    summary = capsys.readouterr().out
+    assert "2 objet(s)" in summary
+    assert "386.90" in summary
+
+    assert collection.main(["--backup"]) == 0
+    assert "collection-" in capsys.readouterr().out
+    assert list((tmp_path / "backups").glob("collection-*.db"))
+
+
+def test_the_collection_is_kept_far_longer_than_the_price_history(tmp_path, prices):
+    """Different value, different retention — plan §2's first reason, in a number."""
+    assert collection.BACKUP_KEEP_DAYS > history.BACKUP_KEEP_DAYS
+    path = tmp_path / "state" / "collection.db"
+    conn = collection.connect(path, history_db=prices.path)
+    conn.close()
+    dest = tmp_path / "backups"
+    dest.mkdir()
+    (dest / "collection-2026-01-01.db").write_bytes(b"x")
+    result = collection.backup(path, dest, today="2026-09-01")
+    assert result.pruned == ()  # eight months old, and still inside a year

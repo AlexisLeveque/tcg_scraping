@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+{% block title %}{{ objet.label }} — Ma collection{% endblock %}
+
+{% block content %}
+<p class="fil"><a href="/collection/objets">← Inventaire</a></p>
+<h1>{{ objet.label }}</h1>
+
+{% if message %}<p class="flash">Enregistré.</p>{% endif %}
+{% if erreur %}<p class="flash flash-non">{{ erreur }}</p>{% endif %}
+
+<p class="lede">
+  <span class="tag">{{ objet.state }}</span>
+  {% if objet.game %}<span class="tag">{{ objet.game|jeu }}</span>{% endif %}
+  {% if objet.set_code %}<span class="tag">{{ objet.set_code }}</span>{% endif %}
+  {% if objet.product_type %}<span class="tag">{{ objet.product_type|typ }}</span>{% endif %}
+  {% if objet.language %}<span class="tag">{{ objet.language|langue }}</span>{% endif %}
+</p>
+
+<section class="colonnes">
+  <div class="encadre">
+    <h2>Coût de revient</h2>
+    <p class="gros">{{ objet.unit_cost_eur|eur }}</p>
+    <p class="note">
+      Quote-part de la commande, <strong>port et frais compris</strong> — sans
+      quoi ce chiffre est trop bas, toujours dans le sens flatteur.
+      {% if objet.commande_le %}
+        Acheté le {{ objet.commande_le|jour }}
+        {% if objet.commande_boutique %}chez {{ objet.commande_boutique }}{% endif %}.
+      {% endif %}
+    </p>
+  </div>
+  <div class="encadre">
+    <h2>Valeur retenue</h2>
+    <p class="gros">
+      {% if valeur.amount_eur is none %}—{% else %}{{ valeur.amount_eur|eur }}{% endif %}
+    </p>
+    <p class="note">
+      Base&nbsp;: <strong>{{ ECHELONS[valeur.rung] }}</strong>
+      {% if SENS[valeur.rung] == 'remplacement' %}
+        — c'est un coût de <em>rachat</em> en boutique, pas ce qu'on en tirerait
+        à la revente.
+      {% elif SENS[valeur.rung] == 'aucune' %}
+        — personne n'a estimé cet objet&nbsp;; ce chiffre n'est pas une valeur.
+      {% endif %}
+      {% if valeur.checked_on %}
+        <br>Relevée le {{ valeur.checked_on|jour }}.
+      {% endif %}
+      {# ``stale_on`` and not ``checked_on``: the second is the date of the
+         figure that *won*, the first the date of one that expired. They are
+         different rows whenever a stale estimate on this object was skipped in
+         favour of a fresh one on its group, and printing the winner's date
+         under "elle ne compte plus" told the reader a two-day-old figure was
+         four months old. #}
+      {% if valeur.stale_on %}
+        <br>Une estimation saisie du {{ valeur.stale_on|jour }} a passé les
+        {{ fenetre_jours }}&nbsp;jours et ne compte plus&nbsp;: c'est celle-là
+        qu'il faut revérifier.
+      {% endif %}
+    </p>
+  </div>
+</section>
+
+<section class="encadre">
+  <h2>Produit</h2>
+  {% if objet.cid %}
+    <p>
+      <a href="/p/{{ objet.cid }}">{{ objet.groupe }}</a>
+      {% if objet.prix_marche is not none %}
+        — prix mini du jour {{ objet.prix_marche|eur }}
+        sur {{ objet.marche_n_sites }} boutique{{ 's' if objet.marche_n_sites != 1 }}
+        {# The same 48h window the rest of the site badges "périmée" with, from
+           the same ``is_stale`` global: a floor drawn from listings nobody has
+           served in days is still a number, and a discontinued product would
+           otherwise sit in the total with nothing to say so. #}
+        {% if is_stale(objet.marche_vue_le, now) %}
+          <span class="tag tag-faible">annonces vues pour la dernière fois le
+            {{ objet.marche_vue_le|jour }}</span>
+        {% endif %}
+      {% else %}
+        — aucune annonce achetable aujourd'hui
+      {% endif %}
+    </p>
+  {% else %}
+    <p>
+      Cet objet n'est rattaché à aucun produit suivi, donc rien ne peut le
+      valoriser en dehors de ce qu'il a coûté.
+    </p>
+  {% endif %}
+  <p><a class="bouton" href="/collection/objet/{{ objet.id }}/lier">
+    {% if objet.cid %}Changer de produit{% else %}Rattacher à un produit{% endif %}
+  </a></p>
+</section>
+
+<section class="encadre">
+  <h2>Estimer à la main</h2>
+  <p class="note">
+    Cardmarket n'a pas d'API publique et le gratter est contraire à leurs
+    conditions&nbsp;: la saisie à la main est le bon choix ici, pas un pis-aller.
+    Une estimation portée sur le <strong>produit</strong> vaut pour tous les
+    exemplaires possédés&nbsp;; celle portée sur <strong>cet objet</strong> est
+    l'exception — une boîte abîmée, un exemplaire gradé.
+  </p>
+  <form class="formulaire" method="post" action="/collection/estimation">
+    <input type="hidden" name="retour" value="/collection/objet/{{ objet.id }}">
+    <label>Porte sur
+      <select name="scope">
+        {% if objet.cid %}<option value="canonical">le produit (tous mes exemplaires)</option>{% endif %}
+        <option value="item" {% if not objet.cid %}selected{% endif %}>cet objet seulement</option>
+      </select>
+    </label>
+    {# Both ids go up, and the scope above chooses between them server-side.
+       One field carrying "whichever the select meant" writes an item valuation
+       against a canonical id the moment the two disagree. #}
+    <input type="hidden" name="item_id" value="{{ objet.id }}">
+    <input type="hidden" name="canonical_id" value="{{ objet.cid or '' }}">
+    <label>Montant <input type="text" name="amount" inputmode="decimal"
+                          placeholder="12,34" required></label>
+    <label>Devise
+      <select name="currency">
+        <option value="EUR">EUR</option><option value="CHF">CHF</option>
+        <option value="USD">USD</option>
+      </select>
+    </label>
+    <label>Source
+      <select name="source">
+        {% for source in sources %}<option value="{{ source }}">{{ source }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Relevé le <input type="date" name="checked_on" value="{{ aujourdhui }}"></label>
+    <label>Lien <input type="url" name="url" placeholder="https://www.cardmarket.com/…"></label>
+    <button type="submit">Enregistrer l'estimation</button>
+  </form>
+</section>
+
+{% if estimations or estimations_groupe %}
+<h2>Estimations déjà saisies</h2>
+<table class="grille">
+  <thead><tr><th>Porte sur</th><th>Relevé</th><th class="py">Montant</th><th>Source</th><th></th></tr></thead>
+  <tbody>
+    {% for row in estimations %}
+    <tr>
+      <td>cet objet</td>
+      <td>{{ row.checked_on|jour }}</td>
+      <td class="py">{{ row.amount_eur|eur }}</td>
+      <td>{{ row.source }}{% if row.url %} — <a href="{{ row.url }}" rel="noreferrer nofollow" target="_blank">lien ↗</a>{% endif %}</td>
+      <td>
+        <form method="post" action="/collection/estimation/{{ row.id }}/supprimer" class="inline">
+          <input type="hidden" name="retour" value="/collection/objet/{{ objet.id }}">
+          <button type="submit">supprimer</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+    {% for row in estimations_groupe %}
+    <tr>
+      <td>le produit</td>
+      <td>{{ row.checked_on|jour }}</td>
+      <td class="py">{{ row.amount_eur|eur }}</td>
+      <td>{{ row.source }}{% if row.url %} — <a href="{{ row.url }}" rel="noreferrer nofollow" target="_blank">lien ↗</a>{% endif %}</td>
+      <td>
+        <form method="post" action="/collection/estimation/{{ row.id }}/supprimer" class="inline">
+          <input type="hidden" name="retour" value="/collection/objet/{{ objet.id }}">
+          <button type="submit">supprimer</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+<p class="note">
+  Rien n'est écrasé&nbsp;: chaque relevé est une ligne de plus, et seule la plus
+  récente compte. «&nbsp;Ça valait 90&nbsp;€ en mars&nbsp;» survit donc à une
+  revérification en septembre.
+</p>
+{% endif %}
+
+<h2>Modifier</h2>
+<form class="formulaire" method="post" action="/collection/objet/{{ objet.id }}">
+  <label>Intitulé <input type="text" name="label" value="{{ objet.label }}" required></label>
+  <label>État
+    <select name="state">
+      {% for etat in etats %}
+      <option value="{{ etat }}" {% if objet.state == etat %}selected{% endif %}>{{ etat }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Ouvert le <input type="date" name="opened_on" value="{{ objet.opened_on or '' }}"></label>
+  <label>Rangement <input type="text" name="storage" value="{{ objet.storage }}"
+                          placeholder="Étagère B, carton 2"></label>
+  <label>Note <input type="text" name="note" value="{{ objet.note }}"></label>
+  <button type="submit">Enregistrer</button>
+</form>
+<p class="note">
+  Le coût de revient ne se modifie pas ici&nbsp;: c'est un fait de la commande.
+  Le corriger veut dire corriger la <a href="/collection/commandes">commande</a>.
+</p>
+{% endblock %}

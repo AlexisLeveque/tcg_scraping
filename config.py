@@ -480,6 +480,17 @@ WEB_ADMIN_DISCORD_IDS = tuple(
 # somewhere else — the fly.io mirror was that host, until 2026-09-01.
 HISTORY_DB_PATH = os.getenv("HISTORY_DB_PATH") or None
 
+# Where the collection database lives (docs/collection.md). Unset — which is
+# every deployment — it sits **beside HISTORY_DB_PATH**, and that derivation is
+# the point rather than a shortcut: the collection reads prices by attaching the
+# history database read-only, and one SQL statement spans the two. A pair drawn
+# from two different directories would value a portfolio against prices nothing
+# else on the site came from, and nothing would say so.
+#
+# Read by web/ only, like the setting above. `python -m scraper.collection`
+# derives its own path from STATE_DIR.
+COLLECTION_DB_PATH = os.getenv("COLLECTION_DB_PATH") or None
+
 # Whether the review screens exist at all. On a host whose database is a copy of
 # the box's, they must NOT: a correction written there is silently destroyed by
 # the next refresh, and `state/history.db` on the box holds the only copy of the

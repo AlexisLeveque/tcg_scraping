@@ -438,8 +438,8 @@ Chaque étape laisse un site qui marche ; à aucun moment il n'y a de trou.
 7. **Un moniteur externe sur `/sante`.** Nouveau, et pas dans le plan d'origine :
    fly.io était la deuxième chose qui aurait montré que le site était tombé. Il n'y a
    plus rien qui surveille la boîte, et `/sante` est ouvert exactement pour ça.
-8. **Phase A de la collection** (`docs/collection-plan.md`), qui n'a plus de question
-   d'hébergement ouverte devant elle.
+8. ~~**Phase A de la collection**~~ — **faite le 2026-09-01**
+   (`docs/collection-plan.md` §8, mode d'emploi dans `docs/collection.md`).
 
 ---
 

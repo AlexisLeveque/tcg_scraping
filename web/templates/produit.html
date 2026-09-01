@@ -33,6 +33,10 @@
   <span class="tag">{{ produit.language|langue }}</span>
   <span class="tag">{{ n_sites }} boutique{{ 's' if n_sites != 1 }}</span>
 </p>
+{% if admin_actif(request) %}
+<p><a class="bouton" href="/collection/commandes/nouvelle?canonical_id={{ produit.id }}">
+   Ajouter à ma collection</a></p>
+{% endif %}
   </div>
 </div>
 

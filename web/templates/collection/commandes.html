@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Commandes — Ma collection{% endblock %}
+
+{% block content %}
+<p class="fil"><a href="/collection">← Ma collection</a></p>
+<h1>Commandes</h1>
+
+{% if message %}<p class="flash">Enregistré.</p>{% endif %}
+
+<p class="lede">
+  <a class="bouton" href="/collection/commandes/nouvelle">Enregistrer une commande</a>
+  — total enregistré&nbsp;: <strong>{{ total_eur|eur }}</strong>.
+</p>
+
+{% if not lignes %}
+<p class="vide">Aucune commande enregistrée.</p>
+{% else %}
+<table class="grille">
+  <thead>
+    <tr>
+      <th>Date</th><th>Boutique</th><th class="py">Objets</th>
+      <th class="py">Articles</th><th class="py">Port</th><th class="py">Total</th>
+      <th>État</th><th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for commande, ecart in lignes %}
+    <tr>
+      <td>{{ commande.placed_on|jour }}</td>
+      <td>{{ commande.shop_label or commande.site or '—' }}</td>
+      <td class="py">{{ commande.n_objets }}</td>
+      <td class="py">{{ commande.items_total|eur }}</td>
+      <td class="py">{{ commande.shipping|eur }}</td>
+      <td class="py">
+        {{ commande.total|eur }}
+        {% if commande.currency != 'EUR' %}
+          <span class="sous">{{ commande.total_eur|eur }}</span>
+        {% endif %}
+        {# Plan §3: store both and warn when they diverge. Three lines, and it
+           catches every typo in a postage or discount field. #}
+        {% if ecart %}
+          <span class="tag tag-faible" title="articles + port + frais − remise">
+            écart {{ ecart|eur }}
+          </span>
+        {% endif %}
+      </td>
+      <td>{{ commande.status }}</td>
+      <td>
+        <form method="post" action="/collection/commandes/{{ commande.id }}/supprimer"
+              class="inline">
+          <button type="submit">supprimer</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+<p class="note">
+  Supprimer une commande, c'est corriger une faute de frappe — pas annuler une
+  précommande. Une précommande annulée par la boutique est un fait qui mérite
+  d'être gardé&nbsp;; ce sera un <em>état</em> de commande, à la phase suivante.
+</p>
+{% endif %}
+{% endblock %}

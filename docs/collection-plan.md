@@ -398,13 +398,27 @@ document :
 
 Chaque phase est une PR sous la boucle standard, testable et utile seule.
 Précédées de la bascule d'hébergement (`docs/hosting-plan.md`), dont seule la
-liste blanche `admin_guard` est bloquante.
+liste blanche `admin_guard` est bloquante — faite, comme la bascule elle-même.
 
-- **Phase A — la colonne vertébrale.** `state/collection.db` + le ladder de
-  migrations, `orders`, `items`, `valuations`, l'allocation du port, la
-  valorisation à échelons (§5), le tableau de bord, `/collection/objets`,
-  `/collection/lier`, et le bouton « ajouter à ma collection » depuis `/p/{id}`.
-  Ni cartes, ni ventes. **C'est déjà l'essentiel de la demande.**
+- ~~**Phase A — la colonne vertébrale.**~~ **Faite le 2026-09-01.**
+  `state/collection.db` + le ladder de migrations, `orders`, `items`,
+  `valuations`, l'allocation du port, la valorisation à échelons (§5), le tableau
+  de bord, `/collection/objets`, le rattachement, et le bouton « ajouter à ma
+  collection » depuis `/p/{id}`. Ni cartes, ni ventes. Le mode d'emploi est dans
+  **`docs/collection.md`**. Quatre écarts par rapport à ce qui est écrit ci-dessus,
+  tous assumés :
+  - **`/collection/objet/{id}` est livré aussi**, bien qu'il figure au §6 et pas
+    dans cette liste : c'est là que vit le formulaire d'estimation, sans lequel les
+    échelons 1 et 2 de la §5 n'ont jamais rien à lire.
+  - **La saisie d'une commande est livrée aussi**, pour la raison symétrique :
+    sans elle, `items` reste vide et il n'y a rien à valoriser.
+  - **`/collection/lier/{item_id}` s'appelle `/collection/objet/{id}/lier`**, pour
+    coller à `/admin/produit/{id}/rattacher` dont il est la copie.
+  - **La fenêtre de fraîcheur des §5 et §4.6 est une seule constante** de 30 jours
+    (`collection.VALUATION_FRESH`), et un échelon périmé est *indisponible*, pas un
+    plancher où la descente s'arrête : une boîte estimée en janvier dont le groupe a
+    été revérifié la semaine dernière vaut le chiffre du groupe, pas le prix
+    boutique. Le badge, lui, reste — c'est lui la file de revérification.
 - **Phase B — les sorties.** `sales`, plus-value réalisée vs latente, états de
   commande (§4.2), réconciliation, annulations.
 - **Phase C — les ouvertures.** `cards`, la ligne de vrac, le rapport
@@ -423,8 +437,16 @@ liste écrite aujourd'hui serait une liste de suppositions. Les points §4.5 et
 `state/collection.db` est **la seule copie** d'un relevé financier, dans un
 répertoire gitignoré. Avant la phase A, pas après :
 
-- une commande `--backup` sur le modèle de `scraper.history --backup` (API de
-  sauvegarde SQLite, jamais `cp` : WAL) ;
-- une copie **hors de la boîte** — c'est le seul fichier du projet dont la perte
-  ne se rattrape pas, et le dépôt GitHub privé ne peut pas jouer ce rôle
-  puisqu'on n'y publie pas de données personnelles.
+- ~~une commande `--backup` sur le modèle de `scraper.history --backup`~~ —
+  **faite** : `python -m scraper.collection --backup`, qui *appelle*
+  `history.backup` sous un autre préfixe de nom plutôt que d'en recopier les
+  trois précautions (API de sauvegarde SQLite jamais `cp`, source en lecture
+  seule, fichier temporaire vérifié puis renommé). Rétention d'un an contre
+  trente jours pour les prix, parce que la panne à laquelle elle doit survivre
+  n'est pas une mauvaise saisie mais un disque qui meurt. La ligne de cron est
+  dans `docs/collection.md` ;
+- une copie **hors de la boîte** — **reste à faire, et c'est celle qui compte.**
+  C'est le seul fichier du projet dont la perte ne se rattrape pas, et le dépôt
+  GitHub privé ne peut pas jouer ce rôle puisqu'on n'y publie pas de données
+  personnelles. Volontairement pas dans le code : la destination ne regarde pas
+  ce dépôt.
