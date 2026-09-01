@@ -110,7 +110,7 @@ Two layers — keep them separate.
     **in parallel** (`config.MAX_CONCURRENT_SITES` threads) — see "Parallel runs" below.
   - `cli.py` — argparse entrypoint (see Commands).
 - **`web/` — the read-only price-insight website** (bar the quarantined `/admin`
-  screens, which are the only thing that writes). Not part of a scrape: a cron run
+  and `/collection` screens, which are the only things that write). Not part of a scrape: a cron run
   imports none of it, and it imports `scraper.history` / `scraper.classify` /
   `scraper.products` only to reuse `effective`, `resolve_canonical` and the two
   registries. See "The website"
@@ -801,6 +801,70 @@ change is here.
   **"non classés"** board — with dropdowns from *its own* population, since
   `coffret`/`single`/`accessory`/`other` are the types that keep a row out of
   `canonical_products`.
+
+## The collection (`scraper/collection.py` + `/collection`)
+
+The fleet answers "what is for sale and at what price"; this answers **what was bought,
+where the money went, what is still sealed, and what it is worth**. Phase A of
+`docs/collection-plan.md`, landed 2026-09-01. Operating note, the ladder in full, and
+the backup: **`docs/collection.md`**. Only what constrains a change is here.
+
+- **It is a second database, `state/collection.db`, and it is the one file in the
+  project that does not regenerate.** `--backfill` re-seeds the price history from
+  `state/*.json` and `--reclassify`/`--remap` rewrite whole columns of it; there is no
+  equivalent here, because every row is a fact somebody typed about their own money.
+  Hence a retention of **365 days** against `history.db`'s 30, and hence the copy off
+  the box, which is a manual arrangement rather than code and is the backup that
+  matters. `python -m scraper.collection --backup` is `history.backup` under another
+  name stem; the two pruners share `backups/` and are blind to each other's files.
+- **Prices are read across a read-only ATTACH.** `collection.connect(…,
+  history_db=…)` attaches `history.db` as `h` with `?mode=ro`, so the valuation ladder
+  is one statement spanning both files *and* the screens are structurally unable to
+  write a price — measured, SQLite 3.40.1: `UPDATE h.…` answers "attempt to write a
+  readonly database". The cost is that foreign keys do not cross databases, so
+  `items.canonical_id` is unconstrained and resolved through the tombstone chain on
+  every read, which every existing read already does anyway.
+- **One row per physical unit; there is no `quantity` column.** Four displays bought
+  together diverge — one opened, one sold, two kept — and every design that starts with
+  a count ends up implementing a split. The form takes a quantity and unfolds it into
+  rows sharing a `lot_key`. The four classification columns are **denormalised onto the
+  item** at attach time, so an unattached object stays filterable and a `--remap` can
+  never rewrite an accounting row.
+- **`unit_cost` includes the postage, and the parts sum to the whole exactly.** Worked
+  in integer cents with a largest-remainder pass: what is being divided appeared on a
+  bank statement. Without the allocation, "this display cost me 189 €" is wrong by the
+  eight euros of postage, always in the flattering direction. A typed total that
+  disagrees with items+port+frais−remise **wins** (it is what the bank saw) and the gap
+  is shown rather than absorbed.
+- **The value of an object is a ladder, and the rung is never dropped on the way to a
+  template.** Item estimate → group estimate → market floor → purchase price, the first
+  two only while `VALUATION_FRESH` (30 days) old at most. A stale rung is
+  **unavailable, not a floor the walk stops at**: skipping to a fresh group estimate
+  beats falling to a shop price, which is both further from the truth and a
+  *replacement* cost rather than a resale one (`RUNG_MEANING`). Hence two dates on a
+  `Value` and not one — `checked_on` is when the figure that won was taken, `stale_on`
+  when one that expired was, and they are different rows precisely when the skip
+  happened. The dashboard prints three figures and never blends the last two — a total
+  of shop prices called "the value of my collection" flatters the portfolio
+  systematically, and printing what a total is made of is `/boutiques`' sample-size rule
+  applied to money. All three count only `HELD_STATES`: an object sold or given away is
+  not owned, and what the sale brought back is phase B's question.
+- **Everything that reads a `canonical_id` here resolves the tombstone chain, valuations
+  included.** `set_valuation` resolves at write time, so the row keeps the head of the
+  day; the ladder and the object page resolve again at read time, because otherwise a
+  later `/admin/fusion` silently drops every hand-entered price on the absorbed side —
+  the total moves on its own and the figure is no longer even deletable. Same rule as
+  "observations never move": a merge rewrites no history.
+- **The market floor is `/p/{id}`'s "prix mini", derived from `models.ORDERABLE` and
+  never restated.** Widening one copy of that vocabulary is exactly how the collection
+  comes to say a display is worth 195,90 € while the product page says 199,00 €.
+- **Same gate, same guard as `/admin`.** One `APIRouter` with
+  `dependencies=[Depends(admin_guard)]`, mounted only when `WEB_ADMIN_ENABLED` — plan
+  §6, for a sharper reason than the review screens have: a host reading a *copy* of the
+  database has no business rendering a purchase record, nor could it usefully write
+  one. Every mutation is a function in `scraper/collection.py`, never inline SQL in a
+  route, and a POST's FX conversion reads the `state/.fx.json` cache with a `fetch` that
+  always raises — a form handler must not make an HTTPS call.
 
 ## Curated deal channels & watchlist
 

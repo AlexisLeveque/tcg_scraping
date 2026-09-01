@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}Nouvelle commande — Ma collection{% endblock %}
+
+{% block content %}
+<p class="fil"><a href="/collection/commandes">← Commandes</a></p>
+<h1>Enregistrer une commande</h1>
+
+{% if erreur %}<p class="flash flash-non">{{ erreur }}</p>{% endif %}
+
+{% if prefill %}
+<section class="encadre">
+  <h2>Pré-rempli depuis une fiche produit</h2>
+  <p>
+    <a href="/p/{{ prefill.id }}">{{ nom_produit(prefill) }}</a>
+    {% if prefill.plancher is not none %}
+      — prix mini du jour {{ prefill.plancher|eur }}
+      sur {{ prefill.n_sites }} boutique{{ 's' if prefill.n_sites != 1 }}
+    {% endif %}
+  </p>
+  <p class="note">
+    Le prix proposé est celui d'aujourd'hui&nbsp;: remplacez-le par ce qui a
+    réellement été payé, sinon c'est la plus-value qui devient fausse.
+  </p>
+</section>
+{% endif %}
+
+<form class="formulaire" method="post" action="/collection/commandes">
+  <fieldset>
+    <legend>La commande</legend>
+    <label>Date <input type="date" name="placed_on" value="{{ aujourdhui }}" required></label>
+    {# No prefill here even when we came from a product page: a canonical group
+       is a product 27 shops sell, so which one it was bought from is exactly the
+       thing the group does not know. #}
+    <label>Boutique <input type="text" name="shop_label"
+                           placeholder="Games Avenue, Vinted, une bourse…"></label>
+    <label>Identifiant boutique (facultatif)
+      <input type="text" name="site" placeholder="gamesavenue">
+      <span class="sous">Le nom du scraper, quand c'en est une que le robot suit.</span>
+    </label>
+    <label>Référence <input type="text" name="external_ref" placeholder="n° de commande"></label>
+    <label>Devise
+      <select name="currency">
+        <option value="EUR">EUR</option><option value="CHF">CHF</option>
+        <option value="USD">USD</option>
+      </select>
+    </label>
+    <label>État
+      <select name="status">
+        {% for statut in statuts %}
+        <option value="{{ statut }}" {% if statut == 'reçu' %}selected{% endif %}>{{ statut }}</option>
+        {% endfor %}
+      </select>
+    </label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Ce qui a été acheté</legend>
+    <p class="note">
+      Une ligne par produit&nbsp;; la quantité se déplie en autant d'unités
+      physiques, parce qu'elles ne finiront pas au même endroit. Laissez les
+      lignes inutilisées vides.
+    </p>
+    <table class="grille">
+      <thead>
+        <tr><th>Intitulé</th><th class="py">Prix unitaire</th><th class="py">Quantité</th></tr>
+      </thead>
+      <tbody>
+        {% for i in range(6) %}
+        <tr>
+          <td>
+            <input type="text" name="label" aria-label="Intitulé"
+                   value="{{ prefill.display_name if (i == 0 and prefill) else '' }}">
+            {% if i == 0 and prefill %}
+              <input type="hidden" name="line_canonical_id" value="{{ prefill.id }}">
+              <input type="hidden" name="line_game" value="{{ prefill.game or '' }}">
+              <input type="hidden" name="line_set_code" value="{{ prefill.set_code or '' }}">
+              <input type="hidden" name="line_product_type" value="{{ prefill.product_type or '' }}">
+              <input type="hidden" name="line_language" value="{{ prefill.language or '' }}">
+            {% else %}
+              {# The parallel arrays have to stay aligned index for index, so an
+                 unused row still contributes its (empty) entry to every list. #}
+              <input type="hidden" name="line_canonical_id" value="">
+              <input type="hidden" name="line_game" value="">
+              <input type="hidden" name="line_set_code" value="">
+              <input type="hidden" name="line_product_type" value="">
+              <input type="hidden" name="line_language" value="">
+            {% endif %}
+          </td>
+          <td class="py"><input type="text" name="unit_price" inputmode="decimal"
+                 aria-label="Prix unitaire"
+                 value="{% if i == 0 and prefill and prefill.plancher is not none %}{{ '%.2f'|format(prefill.plancher) }}{% endif %}"></td>
+          <td class="py"><input type="number" name="quantity" min="1" step="1"
+                 aria-label="Quantité" value="1"></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </fieldset>
+
+  <fieldset>
+    <legend>Ce qui a été payé</legend>
+    <label>Port <input type="text" name="shipping" inputmode="decimal" value="0"></label>
+    <label>Frais <input type="text" name="fees" inputmode="decimal" value="0"></label>
+    <label>Remise <input type="text" name="discount" inputmode="decimal" value="0"></label>
+    <label>Total débité (facultatif)
+      <input type="text" name="total" inputmode="decimal" placeholder="laisser vide pour calculer">
+      <span class="sous">
+        Le chiffre du relevé bancaire. Laissé vide, il est calculé&nbsp;;
+        renseigné et différent, c'est lui qui est réparti sur les objets et
+        l'écart s'affiche sur la liste des commandes.
+      </span>
+    </label>
+    <label>Note <input type="text" name="note"></label>
+  </fieldset>
+
+  <button type="submit">Enregistrer</button>
+</form>
+
+<p class="note">
+  Le port et les frais sont répartis sur les objets au prorata de leur prix, et
+  la somme des coûts unitaires tombe <em>exactement</em> sur le total. Sans cette
+  répartition, «&nbsp;ce display m'a coûté 189&nbsp;€&nbsp;» est faux des huit
+  euros de port qui sont venus avec — toujours dans le sens flatteur.
+</p>
+{% endblock %}

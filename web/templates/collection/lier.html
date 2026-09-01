@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Rattacher — Ma collection{% endblock %}
+
+{% block content %}
+<p class="fil"><a href="/collection/objet/{{ objet.id }}">← {{ objet.label }}</a></p>
+
+<h1>Rattacher un objet à un produit</h1>
+<p class="lede">
+  Un objet rattaché hérite de tout le tableau de prix du produit&nbsp;: le prix
+  mini du jour sur les 57 boutiques suivies, la courbe, et une estimation saisie
+  une seule fois qui vaut pour tous les exemplaires possédés.
+</p>
+
+<section class="encadre">
+  <p class="gros">{{ objet.label }}</p>
+  <p>
+    <span class="tag">{{ objet.state }}</span>
+    {% if objet.set_code %}<span class="tag">{{ objet.set_code }}</span>{% endif %}
+    {% if objet.product_type %}<span class="tag">{{ objet.product_type|typ }}</span>{% endif %}
+    {% if objet.language %}<span class="tag">{{ objet.language|langue }}</span>{% endif %}
+    <span class="prix">{{ objet.unit_cost_eur|eur }} payés</span>
+  </p>
+  {% if actuel %}
+    <p>Actuellement rattaché à
+       <a href="/p/{{ actuel.id }}">{{ nom_produit(actuel) }}</a>
+       ({{ actuel.n_annonces }} annonce{{ 's' if actuel.n_annonces != 1 }},
+       {{ actuel.n_sites }} boutique{{ 's' if actuel.n_sites != 1 }}).</p>
+    <form method="post" action="/collection/objet/{{ objet.id }}/lier">
+      <input type="hidden" name="canonical_id" value="">
+      <button type="submit">Détacher</button>
+    </form>
+    <p class="note">
+      Détacher garde l'extension et le type déjà notés sur l'objet&nbsp;: «&nbsp;c'est
+      un display ME05 et je ne sais plus de quel groupe il relève&nbsp;» est un
+      état plus utile qu'un objet qui oublie ce qu'il est.
+    </p>
+  {% else %}
+    <p>Cet objet n'appartient à aucun produit&nbsp;: seul son prix d'achat peut
+       le valoriser.</p>
+  {% endif %}
+</section>
+
+<h2>Choisir le produit</h2>
+<form class="filtres" hx-get="/collection/objet/{{ objet.id }}/lier"
+      hx-target="#resultats" hx-swap="innerHTML"
+      hx-trigger="change, submit, keyup changed delay:300ms from:#q"
+      hx-indicator="#chargement"
+      method="get" action="/collection/objet/{{ objet.id }}/lier">
+  <input type="search" id="q" name="q" value="{{ q }}"
+         placeholder="Code d'extension, type…" aria-label="Rechercher un produit">
+  <label><input type="checkbox" name="vides" value="1" {% if vides %}checked{% endif %}>
+         Afficher les groupes vides</label>
+  <noscript><button type="submit">Chercher</button></noscript>
+  <span id="chargement" class="htmx-indicator">…</span>
+</form>
+
+<div id="resultats">
+  {% include "collection/_candidats.html" %}
+</div>
+{% endblock %}

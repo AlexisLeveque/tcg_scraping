@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% block title %}Ma collection — Prix TCG{% endblock %}
+
+{# One table shape for the three breakdowns. They differ only in how the key is
+   rendered — a game slug, an item state, a set code — so they differ only in
+   that here too. #}
+{% macro repartition(rows, genre) %}
+<table class="grille">
+  <thead>
+    <tr><th>{{ genre }}</th><th class="py">Objets</th><th class="py">Investi</th><th class="py">Valeur</th></tr>
+  </thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      <td>
+        {% if not row.cle %}<span class="sous">non renseigné</span>
+        {% elif genre == 'Jeu' %}{{ row.cle|jeu }}
+        {% elif genre == 'Extension' %}
+          {# The code alone, deliberately. ``set_name`` is scoped per game — EB is
+             Pokémon's Épée & Bouclier *and* One Piece's Extra Booster — and this
+             breakdown is keyed on the code only, so there is no game to look the
+             name up under. Guessing one prints a Pokémon name beside a One Piece
+             code, which is worse than printing no name at all. #}
+          <a href="/collection/objets?extension={{ row.cle }}">{{ row.cle }}</a>
+        {% else %}{{ row.cle }}
+        {% endif %}
+      </td>
+      <td class="py">{{ row.n }}</td>
+      <td class="py">{{ row.investi_eur|eur }}</td>
+      <td class="py">{{ row.valeur_eur|eur }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}
+
+{% block content %}
+<h1>Ma collection</h1>
+
+{% if not stats.n_objets %}
+<section class="encadre">
+  <h2>Rien d'enregistré pour l'instant</h2>
+  <p>
+    Une commande, c'est la date, la boutique, ce qui a été acheté et ce qui a
+    été payé&nbsp;: le port se répartit tout seul sur les objets, au prorata de
+    leur prix.
+  </p>
+  <p><a class="bouton" href="/collection/commandes/nouvelle">Enregistrer une commande</a></p>
+  <p class="note">
+    Plus rapide depuis une fiche produit&nbsp;: le bouton
+    «&nbsp;Ajouter à ma collection&nbsp;» y pré-remplit le nom, l'extension et le
+    prix du jour, et il ne reste que la date et ce qui a été payé à taper.
+  </p>
+</section>
+{% else %}
+
+{# Three figures answering three different questions, on purpose. Blending the
+   second and the third is the mistake plan §4.1 is about: un prix boutique est
+   un coût de rachat, pas une valeur de revente. #}
+<section class="colonnes">
+  <div class="encadre">
+    <h2>Investi</h2>
+    <p class="gros">{{ stats.investi_eur|eur }}</p>
+    <p class="note">
+      Ce qui est sorti du compte, port et frais compris, sur les
+      {{ stats.n_objets }} objet{{ 's' if stats.n_objets != 1 }} encore détenus.
+    </p>
+  </div>
+  <div class="encadre">
+    <h2>Valeur estimée</h2>
+    <p class="gros {% if plus_value > 0 %}moins-cher{% elif plus_value < 0 %}plus-cher{% endif %}">
+      {{ stats.valeur_eur|eur }}
+    </p>
+    <p class="note">
+      {% if plus_value >= 0 %}+{% endif %}{{ plus_value|eur }} par rapport à l'achat.
+    </p>
+  </div>
+  <div class="encadre">
+    <h2>Coût de remplacement</h2>
+    <p class="gros">{{ stats.remplacement_eur|eur }}</p>
+    <p class="note">Ce que coûterait le rachat en boutique aujourd'hui.</p>
+  </div>
+</section>
+
+{# The honesty rule, plan §5: a total has to say what it is made of. This is
+   /boutiques printing its sample size above its table, applied to money. #}
+<section class="encadre">
+  <h2>De quoi cette valeur est faite</h2>
+  <table class="grille">
+    <thead>
+      <tr><th>Base retenue</th><th>Ce qu'elle répond</th><th class="py">Objets</th><th class="py">Valeur</th></tr>
+    </thead>
+    <tbody>
+      {% for row in stats.par_echelon %}
+      <tr>
+        <td>{{ ECHELONS[row.echelon] }}</td>
+        <td class="sous">
+          {% if SENS[row.echelon] == 'revente' %}ce que ça vaudrait à la revente
+          {% elif SENS[row.echelon] == 'remplacement' %}ce que ça coûterait à racheter
+          {% else %}rien&nbsp;: personne ne l'a estimé{% endif %}
+        </td>
+        <td class="py">{{ row.n }}</td>
+        <td class="py">{{ row.valeur_eur|eur }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="note">
+    Une estimation saisie à la main cesse de compter au bout de
+    {{ fenetre_jours }}&nbsp;jours&nbsp;: l'échelon devient indisponible, on
+    descend au suivant et l'objet porte le badge «&nbsp;estimation
+    périmée&nbsp;». C'est voulu — un total lissé par des chiffres périmés dérive
+    sans que rien ne le dise à l'écran.
+  </p>
+  {# What is *not* in the three figures above, said out loud rather than left
+     to be discovered by subtracting the inventory from the dashboard. An object
+     sold or given away is no longer owned, so counting it would overstate all
+     three columns at once; what it brought back in is phase B's question. #}
+  {% if stats.n_sortis %}
+  <p class="note">
+    {{ stats.n_sortis }} objet{{ 's' if stats.n_sortis != 1 }}
+    {{ 'sont' if stats.n_sortis != 1 else 'est' }} sorti{{ 's' if stats.n_sortis != 1 }}
+    de la collection (vendu, offert ou perdu) et
+    {{ 'ne comptent' if stats.n_sortis != 1 else 'ne compte' }} dans aucun des
+    chiffres ci-dessus. Ce qu'une vente a rapporté n'est pas encore suivi.
+  </p>
+  {% endif %}
+  {% set n_non_lies = stats.n_objets - stats.n_lies %}
+  {% if stats.n_perimes or stats.n_sans_valeur or n_non_lies %}
+  <p class="motifs">
+    {% if n_non_lies %}
+      <a class="chip" href="/collection/objets?lien=non">{{ n_non_lies }} non lié{{ 's' if n_non_lies != 1 }}</a>
+    {% endif %}
+    {% if stats.n_perimes %}
+      <a class="chip" href="/collection/objets?lien=perime">{{ stats.n_perimes }} estimation{{ 's' if stats.n_perimes != 1 }} périmée{{ 's' if stats.n_perimes != 1 }}</a>
+    {% endif %}
+    {% if stats.n_sans_valeur %}
+      <span class="chip">{{ stats.n_sans_valeur }} sans aucune valeur</span>
+    {% endif %}
+  </p>
+  {% endif %}
+</section>
+
+<section class="colonnes">
+  <div>
+    <h2>Par jeu</h2>
+    {{ repartition(stats.par_jeu, 'Jeu') }}
+  </div>
+  <div>
+    <h2>Par état</h2>
+    {{ repartition(stats.par_etat, 'État') }}
+  </div>
+</section>
+
+<h2>Par extension</h2>
+<p class="lede">
+  Où est l'argent — la seule mesure de risque qui compte vraiment pour un
+  portefeuille de cartes&nbsp;: mille euros sur une seule extension, c'est un
+  pari sur une extension.
+</p>
+{{ repartition(stats.par_extension, 'Extension') }}
+
+<h2>Derniers objets entrés</h2>
+<table class="grille">
+  <thead>
+    <tr><th>Objet</th><th>Acquis</th><th class="py">Coût</th><th class="py">Valeur</th><th>Base</th></tr>
+  </thead>
+  <tbody>
+    {% for objet, valeur in recents %}
+    <tr>
+      <td><a href="/collection/objet/{{ objet.id }}">{{ objet.label }}</a>
+          {% if objet.cid is none %}<span class="tag tag-faible">non lié</span>{% endif %}
+          {% if valeur.stale %}<span class="tag tag-faible">estimation périmée</span>{% endif %}</td>
+      <td>{{ objet.acquired_on|jour }}</td>
+      <td class="py">{{ objet.unit_cost_eur|eur }}</td>
+      <td class="py">{% if valeur.amount_eur is none %}—{% else %}{{ valeur.amount_eur|eur }}{% endif %}</td>
+      <td class="sous">{{ ECHELONS[valeur.rung] }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+<p>
+  <a href="/collection/objets">Tout l'inventaire →</a>
+  · <a href="/collection/commandes">Les commandes →</a>
+  · <a href="/collection/commandes/nouvelle">Enregistrer une commande</a>
+</p>
+{% endif %}
+{% endblock %}

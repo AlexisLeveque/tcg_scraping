@@ -37,9 +37,24 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from scraper import classify, history, products as product_lines
+from scraper import (
+    classify,
+    collection as collection_store,
+    fx,
+    history,
+    products as product_lines,
+)
 
-from . import API_PREFIX as _API_PREFIX, admin, auth, db, images, insights, queries
+from . import (
+    API_PREFIX as _API_PREFIX,
+    admin,
+    auth,
+    collection,
+    db,
+    images,
+    insights,
+    queries,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -375,6 +390,23 @@ def create_app(config, *, clock=None) -> FastAPI:
     # same injection, one place it comes from.
     app.state.clock = clock
 
+    # The collection database (``docs/collection-plan.md``), and it is
+    # deliberately *derived from* the price database rather than configured
+    # beside it: the collection reads prices across a read-only ATTACH of
+    # ``history.db``, so the two files have to be the pair that belong together.
+    # Pointing the site at a copy of the history while the collection kept the
+    # live one is a way to value a portfolio against prices nothing else on the
+    # page came from.
+    app.state.collection_db_path = _collection_path(config)
+    # What a hand-entered CHF or USD figure is converted with. The collection's
+    # POST handlers read this cache and **never** the network — see
+    # :func:`web.collection._rates`. Beside the databases for the same reason
+    # they are beside each other: it is the file the fleet already refreshes
+    # before every run, so on the box it is never more than five minutes old.
+    app.state.fx_cache_path = fx.cache_path(database.parent)
+    app.state.fx_ttl_hours = getattr(config, "FX_TTL_HOURS", 12)
+    app.state.fx_fallback_rates = getattr(config, "FX_FALLBACK_RATES", None)
+
     app.mount(
         "/static", StaticFiles(directory=PACKAGE_DIR / "static"), name="static"
     )
@@ -445,6 +477,12 @@ def create_app(config, *, clock=None) -> FastAPI:
     )
     if admin_enabled:
         app.include_router(admin.router)
+        # The collection screens (plan §6). Same gate as the review screens and
+        # the same guard, for a sharper reason: these hold a record of
+        # purchases, and a host reading a *copy* of the database has no business
+        # rendering one — nor could it usefully write to one, since the next
+        # refresh would destroy the write.
+        app.include_router(collection.router)
 
     # The door, and it is the last thing installed on purpose: the gate is a
     # middleware, so it wraps *everything* mounted above it — the read-only
@@ -912,6 +950,23 @@ def _database_path(config) -> Path:
     if state_dir:
         return history.db_path(state_dir)
     raise RuntimeError("config needs HISTORY_DB_PATH or STATE_DIR")
+
+
+def _collection_path(config) -> Path:
+    """Where ``state/collection.db`` lives for this deployment.
+
+    ``COLLECTION_DB_PATH`` overrides, the way ``HISTORY_DB_PATH`` does for the
+    price database; unset — which is every deployment today — it sits beside the
+    history database it reads prices out of. Derived rather than defaulted from
+    ``STATE_DIR`` so that a host pointed at a database somewhere else keeps the
+    two together: they are joined in one SQL statement, and a pair drawn from
+    two different directories is a portfolio valued against prices nothing else
+    on the site came from.
+    """
+    configured = getattr(config, "COLLECTION_DB_PATH", None)
+    if configured:
+        return Path(configured)
+    return _database_path(config).parent / collection_store.DB_FILENAME
 
 
 def _load_registry(config):
