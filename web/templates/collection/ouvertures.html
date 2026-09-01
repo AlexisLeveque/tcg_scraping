@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Ouvertures — Ma collection{% endblock %}
+
+{% block content %}
+<p class="fil"><a href="/collection">← Ma collection</a></p>
+<h1>Ouvrir ou garder scellé&nbsp;?</h1>
+
+{% if not rapport.lignes %}
+<p class="vide">Aucun objet ouvert.</p>
+<p class="note">
+  Une ouverture se saisit depuis la fiche d'un objet, onglet
+  «&nbsp;ce qui est sorti&nbsp;»&nbsp;: les cartes qui valent la peine d'être
+  suivies, une ligne chacune, et une ligne de vrac pour le reste.
+</p>
+{% else %}
+
+<p class="lede">
+  {{ rapport.lignes|length }} objet{{ 's' if rapport.lignes|length != 1 }} ouvert{{ 's' if rapport.lignes|length != 1 }}{% if rapport.n_en_attente %},
+  dont {{ rapport.n_renseignees }} {{ 'renseigné' if rapport.n_renseignees == 1 else 'renseignés' }}{% endif %} —
+  {# The headline sums the *judgeable* ones, the same population the verdict
+     counts. Summing every line put a huge negative here directly above a note
+     explaining that a box nobody has typed up must not be judged. #}
+  <strong>{{ rapport.cout_eur|eur }}</strong> dépensés,
+  <strong>{{ rapport.rendu_eur|eur }}</strong> rendus, soit
+  <strong class="{% if rapport.gain_eur > 0 %}moins-cher{% elif rapport.gain_eur < 0 %}plus-cher{% endif %}">{% if rapport.gain_eur >= 0 %}+{% endif %}{{ rapport.gain_eur|eur }}</strong>.
+</p>
+
+<p class="note">
+  {# The sample-size line /boutiques prints above its own table, for the same
+     reason: a box opened and never typed up returns 0 € and would read as the
+     worst purchase ever made. It stays in the list — it is a real opening — but
+     it does not get a verdict. #}
+  {% if rapport.n_renseignees %}
+    <strong>{{ rapport.n_rentables }} sur {{ rapport.n_renseignees }}</strong>
+    {{ 'ouverture a' if rapport.n_renseignees == 1 else 'ouvertures ont' }} rendu
+    plus qu'{{ 'elle' if rapport.n_renseignees == 1 else 'elles' }} n'{{ 'a' if rapport.n_renseignees == 1 else 'ont' }} coûté.
+    {% if rapport.n_en_attente %}
+      {# Named, and its cost printed: it is work waiting to be done, not money
+         that never left. Leaving it out of the headline without saying so would
+         be its own kind of flattery. #}
+      {{ rapport.n_en_attente }} autre{{ 's' if rapport.n_en_attente != 1 }} n'{{ 'a' if rapport.n_en_attente == 1 else 'ont' }}
+      ni carte estimée ni carte vendue et
+      {{ "n'est pas jugée" if rapport.n_en_attente == 1 else 'ne sont pas jugées' }}
+      ici — ni dans les totaux ci-dessus —, parce qu'une boîte ouverte dont rien
+      n'a été saisi rendrait 0&nbsp;€ et passerait pour le pire achat jamais
+      fait. {{ 'Elle a' if rapport.n_en_attente == 1 else 'Elles ont' }} coûté
+      <strong>{{ rapport.cout_en_attente_eur|eur }}</strong>&nbsp;: c'est de la
+      saisie qui reste à faire, pas de l'argent qui n'est pas sorti.
+    {% endif %}
+  {% else %}
+    Aucune de ces ouvertures ne porte encore de prix, donc il n'y a rien à
+    juger&nbsp;: le verdict attend qu'au moins une carte soit estimée ou vendue.
+  {% endif %}
+  <br>Le rendu mélange deux choses qui ne se confondent pas —
+  <strong>{{ rapport.realise_eur|eur }}</strong> réellement encaissés et
+  <strong>{{ rapport.estime_eur|eur }}</strong> d'estimations sur ce qui reste
+  en binder. Le coût, lui, est la quote-part de commande
+  ({{ rapport.achat_eur|eur }}){% if rapport.gradation_eur %} plus
+  {{ rapport.gradation_eur|eur }} de gradation{% endif %}&nbsp;; il ne se
+  ventile pas sur les cartes.
+</p>
+
+<table class="grille">
+  <thead>
+    <tr>
+      <th>Objet</th><th>Ouvert le</th><th>Contenu</th>
+      <th class="py">Coût</th><th class="py">Rendu</th><th class="py">±</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for ligne in rapport.lignes %}
+    <tr>
+      <td>
+        <a href="/collection/objet/{{ ligne.item_id }}/ouverture">{{ ligne.label }}</a>
+        {% if ligne.stale %}
+          <span class="tag tag-faible">estimation périmée</span>
+        {% endif %}
+      </td>
+      <td>{{ ligne.opened_on|jour if ligne.opened_on else '—' }}</td>
+      <td>
+        {{ ligne.n_cartes }} carte{{ 's' if ligne.n_cartes != 1 }}
+        {% if ligne.n_vrac %}+ ~{{ ligne.n_vrac }} en vrac{% endif %}
+        {% if ligne.n_vendues %}
+          <span class="sous">{{ ligne.n_vendues }} vendue{{ 's' if ligne.n_vendues != 1 }}</span>
+        {% endif %}
+        {% if ligne.n_sans_prix %}
+          <span class="sous">{{ ligne.n_sans_prix }} sans prix</span>
+        {% endif %}
+      </td>
+      <td class="py">{{ ligne.cout_eur|eur }}</td>
+      <td class="py">
+        {% if ligne.renseignee %}{{ ligne.rendu_eur|eur }}{% else %}—{% endif %}
+      </td>
+      <td class="py {% if ligne.renseignee and ligne.gain_eur > 0 %}moins-cher{% elif ligne.renseignee and ligne.gain_eur < 0 %}plus-cher{% endif %}">
+        {% if ligne.renseignee %}
+          {% if ligne.gain_eur >= 0 %}+{% endif %}{{ ligne.gain_eur|eur }}
+        {% else %}
+          <span class="sous">rien de saisi</span>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<p class="note">
+  C'est la question que la demande pose sans la nommer&nbsp;: répétée sur dix
+  displays, cette colonne y répond avec vos propres données plutôt qu'avec
+  l'avis d'un forum. Elle ne vaut que ce que valent les estimations qui la
+  nourrissent — et une estimation saisie il y a plus de
+  {{ fenetre_jours }}&nbsp;jours ne compte plus, exprès.
+</p>
+{% endif %}
+{% endblock %}

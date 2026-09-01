@@ -60,7 +60,7 @@ logger = logging.getLogger(__name__)
 DB_FILENAME = "collection.db"
 
 #: Schema version this code writes. Bumped by adding a migration below.
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 #: The name ``history.db`` is attached under. Every cross-database reference in
 #: this file is qualified with it, so a query that forgot the attach fails
@@ -89,6 +89,19 @@ HELD_STATES = ("scellé", "ouvert", "gradé")
 #: Where an order is in its life. The three groupings below are what plan §4.2
 #: asks the dashboard to keep apart, and they are **not a partition** — they are
 #: three different questions, and one order legitimately answers two of them.
+#: What can become of a card that came out of a box. Deliberately shorter than
+#: :data:`ITEM_STATES`: a card is never "scellé" or "ouvert" — being out of the
+#: wrapper is the only reason it exists as a row — and there is **no "gradée"**,
+#: because ``cards.grade`` already says so and two columns that can disagree
+#: about the same fact is how a screen comes to show a PSA 10 that is not graded.
+CARD_STATES = ("gardée", "vendue", "offerte", "perdue")
+
+#: The card states that still count as owned, and therefore as value. Same rule
+#: as :data:`HELD_STATES` one level up, and the same trap it exists to avoid: a
+#: card sold out of an opened display must leave the box's value on the day its
+#: money enters the realised figure, or the display is worth its chase twice.
+HELD_CARD_STATES = ("gardée",)
+
 ORDER_STATUSES = ("commandé", "payé", "expédié", "reçu", "annulé", "remboursé")
 
 #: **Engagé** — ordered and not yet charged. This whole project exists because
@@ -123,7 +136,7 @@ VALUATION_SOURCES = ("cardmarket", "vente_comparable", "manuel")
 
 #: A valuation attaches to a *canonical product* by default and to a single
 #: *item* by exception — a damaged box, a graded copy. See plan §3.
-VALUATION_SCOPES = ("canonical", "item")
+VALUATION_SCOPES = ("canonical", "item", "card")
 
 #: How long a hand-entered price counts, and it is deliberately **one** number.
 #: It decides three things that must never disagree: whether the valuation ladder
@@ -163,6 +176,11 @@ ORDERABLE = tuple(sorted(state.value for state in models.ORDERABLE))
 
 _SQL_ORDERABLE = "(" + ", ".join(f"'{value}'" for value in ORDERABLE) + ")"
 
+#: :data:`HELD_CARD_STATES` as a SQL tuple, derived and never restated — the
+#: same discipline as ``_SQL_ORDERABLE`` above, for the same reason: widening one
+#: copy of a vocabulary is how two screens come to disagree about one number.
+_SQL_HELD_CARDS = "(" + ", ".join(f"'{value}'" for value in HELD_CARD_STATES) + ")"
+
 
 class CollectionError(ValueError):
     """A write this module refused, with a message meant for the person typing.
@@ -184,10 +202,16 @@ def db_path(state_dir) -> Path:
 
 # Ordered, idempotent migrations, in the shape :mod:`scraper.history` uses and
 # for the same reasons: ``PRAGMA user_version``, one write transaction, each step
-# stamping its number. There is only one of them today. The shape is copied
-# anyway rather than a bare ``CREATE TABLE IF NOT EXISTS`` at startup, because
-# the second migration is the one that has to be right, and a ladder that starts
-# existing at version 2 has no version-1 rung to have been tested against.
+# stamping its number. Copied rather than a bare ``CREATE TABLE IF NOT EXISTS``
+# at startup because the *second* migration is the one that has to be right, and
+# a ladder that starts existing at version 2 has no version-1 rung to have been
+# tested against. Three rungs now, and migration 3 is why: it rebuilds two tables
+# holding real money to widen their CHECKs, which is not something to attempt on
+# a schema whose history was never exercised.
+#
+# Only steps 2 and 3 are non-idempotent (SQLite has no ADD COLUMN IF NOT EXISTS,
+# and a rebuild is a DROP), which is exactly what ``_migrate``'s re-read of
+# ``user_version`` under the write lock is for. Do not make them "tolerant".
 _MIGRATIONS: list[tuple[int, tuple[str, ...]]] = [
     (
         1,
@@ -332,6 +356,188 @@ _MIGRATIONS: list[tuple[int, tuple[str, ...]]] = [
             )
             """,
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_sales_item ON sales(item_id)",
+            "CREATE INDEX IF NOT EXISTS idx_sales_sold_on ON sales(sold_on DESC)",
+        ),
+    ),
+    (
+        3,
+        (
+            # --- what came out of the box ---------------------------------
+            #
+            # Phase C, and plan §4.4's whole point: **the cost of a container
+            # does not get spread over its cards.** The display stays the unit
+            # of cost and the cards are its *product*, so an opened box is worth
+            # what came out of it rather than what a sealed one sells for. That
+            # is the report the plan says the request describes without naming —
+            # "this display cost 189 €, it returned 240 € of cards", repeated
+            # over ten displays, which answers *open it or keep it sealed?* with
+            # its owner's own data instead of a forum's opinion.
+            #
+            # **The bulk line lives in this table, not beside it**, and it is
+            # what decides whether the feature is used for three years or three
+            # weeks: nobody types 200 cards after every display, and everybody
+            # will type the four chases and "the rest: ~190 cards, about 8 €".
+            # One table means the opening report is one query over one
+            # population rather than a sum of two things that can disagree.
+            #
+            # ``quantity`` exists **only** for that line, and the CHECK says so.
+            # ``items`` has no quantity column because physical units diverge —
+            # one opened, one sold, two kept — and a notable card diverges the
+            # same way, so it is one row apiece. The bulk line is the one thing
+            # here that by definition cannot diverge: it is the undifferentiated
+            # remainder, valued as a lump. Enforcing the split in the schema is
+            # what keeps ``quantity`` from quietly becoming a second way to
+            # record cards, which is the design ``items`` already refused.
+            #
+            # And **one bulk line per item**, by unique index: "the rest" is
+            # singular. Two remainders on one opening is two answers to "what
+            # else came out", and they would silently double-count. Splitting it
+            # later is a dropped index; un-double-counting a year of openings is
+            # not.
+            """
+            CREATE TABLE IF NOT EXISTS cards (
+              id INTEGER PRIMARY KEY,
+              item_id INTEGER NOT NULL REFERENCES items(id),
+              is_bulk INTEGER NOT NULL DEFAULT 0,
+              quantity INTEGER NOT NULL DEFAULT 1,
+              name TEXT NOT NULL DEFAULT '',
+              set_code TEXT,
+              number TEXT,
+              language TEXT,
+              variant TEXT NOT NULL DEFAULT '',
+              grade TEXT,
+              grading_cost REAL NOT NULL DEFAULT 0,
+              state TEXT NOT NULL DEFAULT 'gardée',
+              cardmarket_url TEXT,
+              note TEXT NOT NULL DEFAULT '',
+              created_at TEXT NOT NULL,
+              CHECK (is_bulk IN (0, 1)),
+              CHECK (quantity >= 0),
+              CHECK (grading_cost >= 0),
+              CHECK (
+                (is_bulk = 0 AND quantity = 1 AND name <> '')
+                OR (is_bulk = 1 AND grade IS NULL AND grading_cost = 0)
+              )
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_cards_item ON cards(item_id)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_cards_bulk "
+            "ON cards(item_id) WHERE is_bulk = 1",
+            # --- a card is a third thing a price can be typed about --------
+            #
+            # Rebuilt rather than ALTERed, because the widening this needs is to
+            # the CHECK — SQLite cannot alter one, and adding ``card_id`` alone
+            # would leave every ``scope = 'card'`` row failing a constraint that
+            # names only two scopes.
+            #
+            # A card price is a ``valuations`` row and **not** a column on
+            # ``cards``, for the reason the rest of this project keeps one
+            # vocabulary in one place. Plan §4.5 says card valuation is 100%
+            # manual and §4.6 says a manual price rots; putting card prices in
+            # their own column would mean a second freshness rule, a second
+            # ``checked_on``, and a re-check queue that has to union two tables
+            # and will one day union them differently. Here a card price is the
+            # same kind of fact as a box price, ages by the same constant, and
+            # carries the same ``source``/``url`` — which is exactly what plan
+            # §4.7 asks for, a Cardmarket link found once and typed back.
+            """
+            CREATE TABLE IF NOT EXISTS valuations_v3 (
+              id INTEGER PRIMARY KEY,
+              scope TEXT NOT NULL,
+              canonical_id INTEGER,
+              item_id INTEGER REFERENCES items(id),
+              card_id INTEGER REFERENCES cards(id),
+              source TEXT NOT NULL,
+              amount REAL NOT NULL,
+              currency TEXT NOT NULL,
+              amount_eur REAL,
+              checked_on TEXT NOT NULL,
+              url TEXT,
+              note TEXT NOT NULL DEFAULT '',
+              created_at TEXT NOT NULL,
+              CHECK (
+                (scope = 'canonical'
+                   AND canonical_id IS NOT NULL
+                   AND item_id IS NULL AND card_id IS NULL)
+                OR (scope = 'item'
+                   AND item_id IS NOT NULL
+                   AND canonical_id IS NULL AND card_id IS NULL)
+                OR (scope = 'card'
+                   AND card_id IS NOT NULL
+                   AND canonical_id IS NULL AND item_id IS NULL)
+              )
+            )
+            """,
+            """
+            INSERT INTO valuations_v3
+              (id, scope, canonical_id, item_id, card_id, source, amount,
+               currency, amount_eur, checked_on, url, note, created_at)
+            SELECT id, scope, canonical_id, item_id, NULL, source, amount,
+                   currency, amount_eur, checked_on, url, note, created_at
+            FROM valuations
+            """,
+            "DROP TABLE valuations",
+            "ALTER TABLE valuations_v3 RENAME TO valuations",
+            "CREATE INDEX IF NOT EXISTS idx_val_item "
+            "ON valuations(item_id, checked_on DESC, id DESC)",
+            "CREATE INDEX IF NOT EXISTS idx_val_canonical "
+            "ON valuations(canonical_id, checked_on DESC, id DESC)",
+            "CREATE INDEX IF NOT EXISTS idx_val_card "
+            "ON valuations(card_id, checked_on DESC, id DESC)",
+            # --- and a third thing that can be sold ------------------------
+            #
+            # The column migration 2 deliberately did not write. Plan §3 shapes
+            # a sale as ``item_id|card_id`` and phase B left it at ``item_id``,
+            # on the grounds that a nullable column pointing at a table that
+            # does not exist is a schema nobody can check. ``cards`` exists two
+            # statements up, so it arrives here, as promised.
+            #
+            # Selling the chase card out of an opened display is the obvious
+            # thing to do with it, and without this column the money it returned
+            # would have nowhere to land — the same hole phase B opened and
+            # closed one level up.
+            #
+            # ``item_id`` stops being NOT NULL, so the one-sale-per-thing rule
+            # becomes two **partial** unique indexes rather than one plain
+            # index. A plain UNIQUE would have worked by accident (SQLite counts
+            # NULLs as distinct) and would have said something untrue about what
+            # is being enforced.
+            """
+            CREATE TABLE IF NOT EXISTS sales_v3 (
+              id INTEGER PRIMARY KEY,
+              item_id INTEGER REFERENCES items(id),
+              card_id INTEGER REFERENCES cards(id),
+              sold_on TEXT NOT NULL,
+              channel TEXT NOT NULL DEFAULT '',
+              currency TEXT NOT NULL DEFAULT 'EUR',
+              gross REAL NOT NULL,
+              fees REAL NOT NULL DEFAULT 0,
+              shipping_paid REAL NOT NULL DEFAULT 0,
+              net REAL NOT NULL,
+              net_eur REAL,
+              state_before TEXT NOT NULL DEFAULT '',
+              note TEXT NOT NULL DEFAULT '',
+              created_at TEXT NOT NULL,
+              CHECK (
+                (item_id IS NOT NULL AND card_id IS NULL)
+                OR (card_id IS NOT NULL AND item_id IS NULL)
+              )
+            )
+            """,
+            """
+            INSERT INTO sales_v3
+              (id, item_id, card_id, sold_on, channel, currency, gross, fees,
+               shipping_paid, net, net_eur, state_before, note, created_at)
+            SELECT id, item_id, NULL, sold_on, channel, currency, gross, fees,
+                   shipping_paid, net, net_eur, state_before, note, created_at
+            FROM sales
+            """,
+            "DROP TABLE sales",
+            "ALTER TABLE sales_v3 RENAME TO sales",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_sales_item "
+            "ON sales(item_id) WHERE item_id IS NOT NULL",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_sales_card "
+            "ON sales(card_id) WHERE card_id IS NOT NULL",
             "CREATE INDEX IF NOT EXISTS idx_sales_sold_on ON sales(sold_on DESC)",
         ),
     ),
@@ -799,6 +1005,20 @@ def delete_order(conn, order_id: int) -> int:
                 f"cette commande a {sold} objet(s) vendu(s) ; retirer les ventes "
                 "d'abord, ou marquer la commande annulée plutôt que la supprimer"
             )
+        opened = conn.execute(
+            "SELECT COUNT(*) FROM cards c JOIN items i ON i.id = c.item_id "
+            "WHERE i.order_id = ?",
+            (order_id,),
+        ).fetchone()[0]
+        if opened:
+            # Third instance of the same rule. An opening is the most laborious
+            # thing anybody types into this database — plan §4.4's whole report
+            # is built on it — and cascading it away while fixing a postage
+            # figure is the one outcome that would stop somebody using this.
+            raise CollectionError(
+                f"cette commande a {opened} carte(s) enregistrée(s) à "
+                "l'ouverture ; les retirer d'abord"
+            )
         removed = conn.execute(
             "DELETE FROM items WHERE order_id = ?", (order_id,)
         ).rowcount
@@ -864,6 +1084,16 @@ def update_item(conn, item_id: int, **fields) -> None:
                 "cet objet porte une vente ; supprimer la vente le remettra dans "
                 "l'état où il était"
             )
+        if values["state"] == "scellé" and _has_cards(conn, item_id):
+            # The same shape of guard, about the other transition. Cards exist
+            # because the box was opened; re-sealing it while they stand would
+            # have the ladder price it as a sealed copy again (plan §4.4) while
+            # its contents sit there being counted — the box worth 199 € and its
+            # own chases worth 240 € at the same time.
+            raise CollectionError(
+                "cet objet a des cartes enregistrées ; les retirer d'abord si "
+                "elles n'en sont pas sorties"
+            )
     if "storage" in fields:
         values["storage"] = _clean(fields["storage"])
     if "note" in fields:
@@ -888,6 +1118,15 @@ def update_item(conn, item_id: int, **fields) -> None:
         conn.execute("ROLLBACK")
         raise
     conn.execute("COMMIT")
+
+
+def _has_cards(conn, item_id: int) -> bool:
+    return (
+        conn.execute(
+            "SELECT 1 FROM cards WHERE item_id = ?", (item_id,)
+        ).fetchone()
+        is not None
+    )
 
 
 def _has_sale(conn, item_id: int) -> bool:
@@ -973,10 +1212,314 @@ def attach_item(conn, item_id: int, canonical_id) -> int | None:
     return resolved
 
 
+
+# --- what came out of the box ------------------------------------------------
+
+
+def _openable(conn, item_id: int):
+    """The item a card can be recorded against, or a refusal saying why not.
+
+    A card exists because somebody opened the thing that contained it, so the
+    states that can accept one are the two that describe a box you still have in
+    front of you. A lost, given-away or sold display cannot produce cards
+    tomorrow, and letting it would put value into the collection out of an object
+    that has left it.
+    """
+    row = conn.execute(
+        "SELECT id, state, opened_on FROM items WHERE id = ?", (item_id,)
+    ).fetchone()
+    if row is None:
+        raise CollectionError(f"objet introuvable : {item_id}")
+    if row["state"] not in ("scellé", "ouvert"):
+        raise CollectionError(
+            f"un objet « {row['state']} » ne produit pas de cartes ; "
+            "seul un objet scellé ou déjà ouvert le peut"
+        )
+    return row
+
+
+def _open_item(conn, row, opened_on, stamp) -> None:
+    """Flip a box to ``ouvert`` as part of writing the first card out of it.
+
+    Not left to the caller, for :func:`record_sale`'s reason: a ``scellé`` object
+    with four cards recorded against it is a contradiction every screen would
+    then have to cope with, and the ladder would price it as sealed — the exact
+    mistake plan §4.4 is about. One transaction writes both facts or neither.
+    """
+    day = _day(opened_on, field="date d'ouverture") if opened_on else None
+    # Leave a date that is already there alone unless a new one was typed. But an
+    # object a human moved to ``ouvert`` by hand has no date at all, and the
+    # first card out of it is the moment we learn one — so that case falls
+    # through to the write below rather than staying NULL for ever.
+    if row["state"] == "ouvert" and row["opened_on"] and not day:
+        return
+    conn.execute(
+        "UPDATE items SET state = 'ouvert', opened_on = COALESCE(?, opened_on, ?) "
+        "WHERE id = ?",
+        (day, stamp[:10], row["id"]),
+    )
+
+
+def add_card(
+    conn,
+    item_id: int,
+    *,
+    name,
+    set_code=None,
+    number=None,
+    language=None,
+    variant="",
+    grade=None,
+    grading_cost=0,
+    state="gardée",
+    cardmarket_url=None,
+    note="",
+    opened_on=None,
+    now=None,
+) -> int:
+    """Record one notable card out of an opened box, opening it if need be.
+
+    Plan §3's rule, and the reason this is not a quantity field: a notable card
+    diverges the way a display does — one gets graded, one gets sold, one stays
+    in the binder — so it is one row apiece. The undifferentiated remainder is
+    :func:`set_bulk`'s job and is the *only* thing here that carries a count.
+
+    No price argument. A card's value is a ``valuations`` row like any other
+    (:func:`set_valuation` with ``scope="card"``), so it ages by the same
+    constant, wears the same "périmée" badge and appears in the same re-check
+    queue as a box's — which is what plan §4.6 says the real recurring work is.
+    """
+    label = _clean(name)
+    if not label:
+        raise CollectionError("une carte sans nom")
+    cost = _cents(grading_cost)
+    if cost < 0:
+        raise CollectionError("un coût de gradation ne peut pas être négatif")
+    state = _one_of(state, CARD_STATES, field="état", default="gardée")
+    if state == "vendue":
+        raise CollectionError(
+            "« vendue » s'obtient en enregistrant la vente, pour que ce qu'elle "
+            "a rapporté soit compté"
+        )
+    stamp = _now_iso(now)
+
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        row = _openable(conn, item_id)
+        _open_item(conn, row, opened_on, stamp)
+        conn.execute(
+            "INSERT INTO cards (item_id, is_bulk, quantity, name, set_code, "
+            "number, language, variant, grade, grading_cost, state, "
+            "cardmarket_url, note, created_at) "
+            "VALUES (?, 0, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                item_id, label, _clean(set_code) or None, _clean(number) or None,
+                _clean(language) or None, _clean(variant), _clean(grade) or None,
+                cost / 100, state, _clean(cardmarket_url) or None,
+                _clean(note), stamp,
+            ),
+        )
+        card_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise
+    conn.execute("COMMIT")
+    return card_id
+
+
+def set_bulk(conn, item_id: int, *, quantity, note="", opened_on=None, now=None) -> int:
+    """Create or move the one bulk line on an opening. Returns its card id.
+
+    "Le reste : ~190 cartes, estimé 8 €" — plan §3 calls this the difference
+    between a tool used for three years and one used for three weeks, and it is
+    right: nobody types two hundred commons after every display, and everybody
+    types the four chases and one line for the rest.
+
+    An **upsert**, because the bulk line is singular by definition. "The rest"
+    admits one answer per opening; a second row would be a second remainder and
+    the two would silently add up. Correcting the count is therefore an edit of
+    the line that is there, not a new one — which is also what a form that gets
+    submitted twice needs to do.
+    """
+    count = int(quantity or 0)
+    if count < 0:
+        raise CollectionError("un nombre de cartes ne peut pas être négatif")
+    stamp = _now_iso(now)
+
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        row = _openable(conn, item_id)
+        _open_item(conn, row, opened_on, stamp)
+        existing = conn.execute(
+            "SELECT id FROM cards WHERE item_id = ? AND is_bulk = 1", (item_id,)
+        ).fetchone()
+        if existing is None:
+            conn.execute(
+                "INSERT INTO cards (item_id, is_bulk, quantity, name, note, "
+                "created_at) VALUES (?, 1, ?, '', ?, ?)",
+                (item_id, count, _clean(note), stamp),
+            )
+            card_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+        else:
+            card_id = existing["id"]
+            conn.execute(
+                "UPDATE cards SET quantity = ?, note = ? WHERE id = ?",
+                (count, _clean(note), card_id),
+            )
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise
+    conn.execute("COMMIT")
+    return card_id
+
+
+#: The bulk line is the undifferentiated remainder, so there is no "it" to have
+#: been graded. The schema says so in a CHECK; this says the same thing in the
+#: site's own words, because a ``sqlite3.IntegrityError`` reaching a route is a
+#: 500 page rather than the refusal every other rule in this module renders.
+_BULK_HAS_NO_GRADE = (
+    "la ligne de vrac n'est pas une carte : elle ne porte ni grade ni coût de "
+    "gradation"
+)
+
+#: What :func:`update_card` will write. ``item_id``, ``is_bulk`` and
+#: ``created_at`` are facts about where the row came from, and a permissive
+#: updater over them is how a card quietly moves to another box.
+CARD_EDITABLE = (
+    "name", "set_code", "number", "language", "variant", "grade",
+    "grading_cost", "state", "cardmarket_url", "note", "quantity",
+)
+
+
+def update_card(conn, card_id: int, **fields) -> None:
+    """Edit the columns of one card a human owns.
+
+    Same two-way guard as :func:`update_item`: ``vendue`` is what
+    :func:`record_sale` writes, and cannot be left while the sale stands. A card
+    that were both would sit in an opened box's value *and* in the realised
+    figure — the chase counted twice, which is the whole reason that guard is
+    symmetric one level up.
+    """
+    unknown = set(fields) - set(CARD_EDITABLE)
+    if unknown:
+        raise CollectionError(f"champ non modifiable : {', '.join(sorted(unknown))}")
+    row = conn.execute(
+        "SELECT is_bulk FROM cards WHERE id = ?", (card_id,)
+    ).fetchone()
+    if row is None:
+        raise CollectionError(f"carte introuvable : {card_id}")
+    is_bulk = bool(row["is_bulk"])
+
+    values = {}
+    if "name" in fields:
+        label = _clean(fields["name"])
+        if not label and not is_bulk:
+            raise CollectionError("une carte sans nom")
+        values["name"] = label
+    if "quantity" in fields:
+        if not is_bulk:
+            raise CollectionError(
+                "seule la ligne de vrac porte un nombre ; une carte notable est "
+                "une ligne par exemplaire"
+            )
+        count = int(fields["quantity"] or 0)
+        if count < 0:
+            raise CollectionError("un nombre de cartes ne peut pas être négatif")
+        values["quantity"] = count
+    if "grading_cost" in fields:
+        cost = _cents(fields["grading_cost"])
+        if cost < 0:
+            raise CollectionError("un coût de gradation ne peut pas être négatif")
+        if is_bulk and cost:
+            raise CollectionError(_BULK_HAS_NO_GRADE)
+        values["grading_cost"] = cost / 100
+    if "grade" in fields and is_bulk and _clean(fields["grade"]):
+        raise CollectionError(_BULK_HAS_NO_GRADE)
+    if "state" in fields:
+        values["state"] = _one_of(
+            fields["state"], CARD_STATES, field="état", default="gardée"
+        )
+        sold = _card_has_sale(conn, card_id)
+        if values["state"] == "vendue" and not sold:
+            raise CollectionError(
+                "« vendue » s'obtient en enregistrant la vente, pour que ce "
+                "qu'elle a rapporté soit compté"
+            )
+        if values["state"] != "vendue" and sold:
+            raise CollectionError(
+                "cette carte porte une vente ; supprimer la vente la remettra "
+                "dans l'état où elle était"
+            )
+    for column in ("set_code", "number", "language", "grade", "cardmarket_url"):
+        if column in fields:
+            values[column] = _clean(fields[column]) or None
+    for column in ("variant", "note"):
+        if column in fields:
+            values[column] = _clean(fields[column])
+    if not values:
+        return
+    assignments = ", ".join(f"{column} = ?" for column in values)
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        conn.execute(
+            f"UPDATE cards SET {assignments} WHERE id = ?",
+            [*values.values(), card_id],
+        )
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise
+    conn.execute("COMMIT")
+
+
+def delete_card(conn, card_id: int) -> None:
+    """Remove one card line. The undo for a mistyped name or a wrong box.
+
+    Refuses one that was sold or that carries a hand-entered price, on
+    :func:`delete_order`'s reasoning: both are separate judgements somebody made,
+    and losing them as a side effect of tidying a typo is the kind of thing you
+    find out about a month later, from a total that moved.
+    """
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        row = conn.execute(
+            "SELECT id FROM cards WHERE id = ?", (card_id,)
+        ).fetchone()
+        if row is None:
+            raise CollectionError(f"carte introuvable : {card_id}")
+        if _card_has_sale(conn, card_id):
+            raise CollectionError(
+                "cette carte a été vendue ; retirer la vente d'abord, sans quoi "
+                "ce qu'elle a rapporté disparaîtrait du gain réalisé"
+            )
+        priced = conn.execute(
+            "SELECT COUNT(*) FROM valuations WHERE card_id = ?", (card_id,)
+        ).fetchone()[0]
+        if priced:
+            raise CollectionError(
+                f"cette carte porte {priced} estimation(s) saisie(s) à la main ; "
+                "les retirer d'abord"
+            )
+        conn.execute("DELETE FROM cards WHERE id = ?", (card_id,))
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise
+    conn.execute("COMMIT")
+
+
+def _card_has_sale(conn, card_id: int) -> bool:
+    return (
+        conn.execute(
+            "SELECT 1 FROM sales WHERE card_id = ?", (card_id,)
+        ).fetchone()
+        is not None
+    )
+
+
 def record_sale(
     conn,
     *,
-    item_id: int,
+    item_id: int | None = None,
+    card_id: int | None = None,
     sold_on,
     gross,
     fees=0,
@@ -987,18 +1530,28 @@ def record_sale(
     rates=None,
     now=None,
 ) -> int:
-    """Record that one owned unit was sold, and mark it sold in the same breath.
+    """Record that one owned thing was sold, and mark it sold in the same breath.
+
+    **One item or one card, never both and never neither** — plan §3's
+    ``item_id|card_id``, enforced by the schema as well as here. Selling the
+    chase out of an opened display is the obvious thing to do with it, and phase
+    B had nowhere to put the money because ``cards`` did not exist yet.
 
     The state change is **not** left to the caller. An object with a sale and a
     state of ``scellé`` is a contradiction the rest of this module would then
     have to cope with — it would be counted as owned *and* as realised — and the
     only way two facts about one object never disagree is for one transaction to
-    write both.
+    write both. A card behaves identically, one level down: its estimate leaves
+    the box's value on the day its net enters the realised figure, so the chase
+    is never worth something twice.
 
-    Refuses a second sale of the same unit, by index rather than by check: an
-    ``items`` row is one physical object, so it sells once. That also makes a
-    double-clicked form harmless.
+    Refuses a second sale of the same thing, by index rather than by check: an
+    ``items`` row is one physical object and a non-bulk ``cards`` row is one
+    physical card, so each sells once. That also makes a double-clicked form
+    harmless.
     """
+    if (item_id is None) == (card_id is None):
+        raise CollectionError("une vente porte sur un objet ou sur une carte")
     sold_on = _day(sold_on, field="date de vente")
     currency = (_clean(currency) or fx.BASE).upper()
     # All three, not just the gross: the form field accepts a typed minus sign,
@@ -1015,33 +1568,44 @@ def record_sale(
     net_eur = _eur(net, currency, rates)
     stamp = _now_iso(now)
 
+    if item_id is not None:
+        table, column, target, sold_state, missing = (
+            "items", "item_id", item_id, "vendu", "objet",
+        )
+    else:
+        table, column, target, sold_state, missing = (
+            "cards", "card_id", card_id, "vendue", "carte",
+        )
+
     conn.execute("BEGIN IMMEDIATE")
     try:
         row = conn.execute(
-            "SELECT state FROM items WHERE id = ?", (item_id,)
+            f"SELECT state FROM {table} WHERE id = ?", (target,)
         ).fetchone()
         if row is None:
-            raise CollectionError(f"objet introuvable : {item_id}")
+            raise CollectionError(f"{missing} introuvable : {target}")
         existing = conn.execute(
-            "SELECT sold_on FROM sales WHERE item_id = ?", (item_id,)
+            f"SELECT sold_on FROM sales WHERE {column} = ?", (target,)
         ).fetchone()
         if existing is not None:
             raise CollectionError(
-                f"cet objet a déjà été vendu le {existing['sold_on']}"
+                f"cet(te) {missing} a déjà été vendu(e) le {existing['sold_on']}"
             )
         conn.execute(
-            "INSERT INTO sales (item_id, sold_on, channel, currency, gross, fees, "
-            "shipping_paid, net, net_eur, state_before, note, created_at) "
+            f"INSERT INTO sales ({column}, sold_on, channel, currency, gross, "
+            "fees, shipping_paid, net, net_eur, state_before, note, created_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
-                item_id, sold_on, _clean(channel), currency,
+                target, sold_on, _clean(channel), currency,
                 _cents(gross) / 100, _cents(fees) / 100,
                 _cents(shipping_paid) / 100, net, net_eur,
                 row["state"], _clean(note), stamp,
             ),
         )
         sale_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
-        conn.execute("UPDATE items SET state = 'vendu' WHERE id = ?", (item_id,))
+        conn.execute(
+            f"UPDATE {table} SET state = ? WHERE id = ?", (sold_state, target)
+        )
     except Exception:
         conn.execute("ROLLBACK")
         raise
@@ -1059,14 +1623,19 @@ def delete_sale(conn, sale_id: int) -> None:
     conn.execute("BEGIN IMMEDIATE")
     try:
         row = conn.execute(
-            "SELECT item_id, state_before FROM sales WHERE id = ?", (sale_id,)
+            "SELECT item_id, card_id, state_before FROM sales WHERE id = ?",
+            (sale_id,),
         ).fetchone()
         if row is None:
             raise CollectionError(f"vente introuvable : {sale_id}")
         conn.execute("DELETE FROM sales WHERE id = ?", (sale_id,))
-        restored = row["state_before"] or "scellé"
+        if row["item_id"] is not None:
+            table, target, default = "items", row["item_id"], "scellé"
+        else:
+            table, target, default = "cards", row["card_id"], "gardée"
+        restored = row["state_before"] or default
         conn.execute(
-            "UPDATE items SET state = ? WHERE id = ?", (restored, row["item_id"])
+            f"UPDATE {table} SET state = ? WHERE id = ?", (restored, target)
         )
     except Exception:
         conn.execute("ROLLBACK")
@@ -1091,21 +1660,49 @@ def set_order_status(conn, order_id: int, status) -> str:
     property of the whole order, so the honest answer is to refuse and let a
     human say which it is. Same rule, and the same wording, as
     :func:`delete_order`.
+
+    **The count covers card sales as well as object sales**, and missing them
+    was a real hole: a chase sold out of a display in this order is money that
+    came in just as much as the display would have been, and joining only
+    through ``items`` let the order be marked ``annulé`` with 300 € of realised
+    gain still hanging off it. That also breaks the property :func:`portfolio`
+    now leans on — it filters no sales by status *because* this refusal makes a
+    sale from a dead order unreachable, so a gap here is a wrong dashboard
+    rather than a merely odd one.
+
+    And **cards alone are enough to refuse**, sold or not, for the reason
+    :func:`delete_order` gives: "never delivered" and "I opened it and wrote
+    down what was inside" cannot both be true either.
     """
     status = _one_of(status, ORDER_STATUSES, field="état")
     conn.execute("BEGIN IMMEDIATE")
     try:
         if status in DEAD_ORDER_STATUSES:
             sold = conn.execute(
-                "SELECT COUNT(*) FROM sales s JOIN items i ON i.id = s.item_id "
-                "WHERE i.order_id = ?",
+                "SELECT COUNT(*) FROM sales s "
+                "LEFT JOIN items i ON i.id = s.item_id "
+                "LEFT JOIN cards c ON c.id = s.card_id "
+                "LEFT JOIN items boite ON boite.id = c.item_id "
+                "WHERE COALESCE(i.order_id, boite.order_id) = ?",
                 (order_id,),
             ).fetchone()[0]
             if sold:
                 raise CollectionError(
-                    f"cette commande a {sold} objet(s) vendu(s) : elle ne peut pas "
-                    "être annulée sans effacer ce que ces ventes ont rapporté. "
-                    "Retirer les ventes d'abord si elles n'ont pas eu lieu."
+                    f"cette commande a {sold} objet(s) ou carte(s) vendu(s) : "
+                    "elle ne peut pas être annulée sans effacer ce que ces "
+                    "ventes ont rapporté. Retirer les ventes d'abord si elles "
+                    "n'ont pas eu lieu."
+                )
+            opened = conn.execute(
+                "SELECT COUNT(*) FROM cards c JOIN items i ON i.id = c.item_id "
+                "WHERE i.order_id = ?",
+                (order_id,),
+            ).fetchone()[0]
+            if opened:
+                raise CollectionError(
+                    f"cette commande a {opened} carte(s) enregistrée(s) à "
+                    "l'ouverture : une commande qui n'a rien livré ne peut pas "
+                    "avoir été ouverte. Retirer les cartes d'abord."
                 )
         changed = conn.execute(
             "UPDATE orders SET status = ? WHERE id = ?", (status, order_id)
@@ -1165,6 +1762,10 @@ def set_valuation(
         exists = conn.execute("SELECT 1 FROM items WHERE id = ?", (target,)).fetchone()
         if exists is None:
             raise CollectionError(f"objet introuvable : {target}")
+    elif scope == "card":
+        exists = conn.execute("SELECT 1 FROM cards WHERE id = ?", (target,)).fetchone()
+        if exists is None:
+            raise CollectionError(f"carte introuvable : {target}")
     else:
         # Resolved through the tombstone chain for the same reason the attach
         # is: a valuation typed against a group that is later merged must keep
@@ -1174,13 +1775,14 @@ def set_valuation(
     conn.execute("BEGIN IMMEDIATE")
     try:
         conn.execute(
-            "INSERT INTO valuations (scope, canonical_id, item_id, source, "
-            "amount, currency, amount_eur, checked_on, url, note, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO valuations (scope, canonical_id, item_id, card_id, "
+            "source, amount, currency, amount_eur, checked_on, url, note, "
+            "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 scope,
                 target if scope == "canonical" else None,
                 target if scope == "item" else None,
+                target if scope == "card" else None,
                 source,
                 amount,
                 currency,
@@ -1224,13 +1826,15 @@ def delete_valuation(conn, valuation_id: int) -> None:
 #: The rungs, best first. ``None`` is the fifth state and not a rung: nothing is
 #: known about the thing's value at all, which is different from valuing it at
 #: zero and is counted separately everywhere.
-RUNGS = ("item", "canonique", "marche", "achat")
+RUNGS = ("item", "cartes", "canonique", "marche", "achat")
 
 RUNG_LABELS = {
     "item": "estimation sur cet objet",
+    "cartes": "les cartes sorties",
     "canonique": "estimation saisie",
     "marche": "prix boutique",
     "achat": "prix d'achat",
+    "carte": "estimation sur cette carte",
     None: "non valorisé",
 }
 
@@ -1241,9 +1845,11 @@ RUNG_LABELS = {
 #: two they are looking at.
 RUNG_MEANING = {
     "item": "revente",
+    "cartes": "revente",
     "canonique": "revente",
     "marche": "remplacement",
     "achat": "aucune",
+    "carte": "revente",
     None: "aucune",
 }
 
@@ -1324,8 +1930,71 @@ val_canon AS (
 )
 """
 
+#: The newest hand-entered price per card. Split out of :data:`_VALUATION_CTE`
+#: because :func:`cards` needs it on its own — that query has no canonical walk
+#: to do — and one string used twice cannot drift from itself.
+_VAL_CARD_CTE = """
+val_card AS (
+  SELECT card_id, amount_eur, checked_on, source, url FROM (
+    SELECT card_id, amount_eur, checked_on, source, url,
+           ROW_NUMBER() OVER (
+             PARTITION BY card_id ORDER BY checked_on DESC, id DESC
+           ) AS rang
+    FROM valuations WHERE scope = 'card'
+  ) WHERE rang = 1
+)
+"""
+
+_VALUATION_CTE = _VALUATION_CTE.rstrip() + ",\n" + _VAL_CARD_CTE.strip() + "\n"
+
+#: What came out of each opened box, folded to one row per item.
+#:
+#: Plan §4.4: the cost of a container does not spread over its cards, so an
+#: opened display is worth **what came out of it**. This CTE is that figure, and
+#: it is computed in SQL rather than folded in Python for one reason —
+#: :func:`choose_value` takes a row and a date, six places call it, and a
+#: seventh argument carrying the card total is one every one of those places
+#: could omit. Omitting it would not raise; it would quietly walk on to the
+#: sealed rungs and price an opened box at what a sealed one costs, which is the
+#: single mistake this whole phase exists to prevent. On the row, it cannot be
+#: forgotten.
+#:
+#: Only :data:`HELD_CARD_STATES` contribute to the money. A sold card's net is
+#: in the realised figure; leaving its estimate in the box's value as well would
+#: count the chase twice. The *counts* cover every card, so a screen can say
+#: "7 cartes, dont 2 vendues" rather than appearing to have lost two.
+#:
+#: ``:seuil`` is :func:`fresh_cutoff`, bound by :func:`items`. A card estimate
+#: that has aged out contributes nothing and is reported through
+#: ``cartes_perimee_le`` — stale is *unavailable*, never a stale number carried
+#: quietly, which is the rule :func:`choose_value` already applies one level up.
+#: The oldest such date is the one reported, because it is the one most overdue.
+_CARDS_CTE = f"""
+cartes AS (
+  SELECT c.item_id,
+         COUNT(*) AS n_total,
+         SUM(CASE WHEN c.state IN {_SQL_HELD_CARDS} THEN 1 ELSE 0 END) AS n,
+         SUM(CASE WHEN c.is_bulk = 1 AND c.state IN {_SQL_HELD_CARDS}
+                  THEN c.quantity ELSE 0 END) AS n_vrac,
+         SUM(CASE WHEN c.state IN {_SQL_HELD_CARDS}
+                   AND substr(v.checked_on, 1, 10) >= :seuil
+                  THEN 1 ELSE 0 END) AS n_estimees,
+         SUM(CASE WHEN c.state IN {_SQL_HELD_CARDS}
+                   AND substr(v.checked_on, 1, 10) >= :seuil
+                  THEN v.amount_eur ELSE 0 END) AS montant_eur,
+         MIN(CASE WHEN c.state IN {_SQL_HELD_CARDS}
+                   AND substr(v.checked_on, 1, 10) < :seuil
+                  THEN v.checked_on END) AS perimee_le,
+         SUM(CASE WHEN c.state IN {_SQL_HELD_CARDS}
+                  THEN c.grading_cost ELSE 0 END) AS gradation_eur
+  FROM cards c
+  LEFT JOIN val_card v ON v.card_id = c.id
+  GROUP BY c.item_id
+)
+"""
+
 _ITEMS_SQL = f"""
-WITH RECURSIVE {_CANON_CTE}, {_MARKET_CTE}, {_VALUATION_CTE}
+WITH RECURSIVE {_CANON_CTE}, {_MARKET_CTE}, {_VALUATION_CTE}, {_CARDS_CTE}
 SELECT i.*,
        COALESCE(canon.head, i.canonical_id) AS cid,
        cp.display_name AS groupe,
@@ -1341,7 +2010,14 @@ SELECT i.*,
        o.shop_label AS commande_boutique, o.status AS commande_etat,
        s.id AS vente_id, s.sold_on AS vendu_le, s.channel AS vendu_ou,
        s.net_eur AS vendu_net_eur, s.gross AS vendu_brut,
-       s.currency AS vendu_devise
+       s.currency AS vendu_devise,
+       COALESCE(k.n_total, 0) AS n_cartes_total,
+       COALESCE(k.n, 0) AS n_cartes,
+       COALESCE(k.n_vrac, 0) AS n_vrac,
+       COALESCE(k.n_estimees, 0) AS n_cartes_estimees,
+       k.montant_eur AS cartes_eur,
+       k.perimee_le AS cartes_perimee_le,
+       COALESCE(k.gradation_eur, 0) AS gradation_eur
 FROM items i
 LEFT JOIN canon ON canon.id = i.canonical_id
 LEFT JOIN {H}.canonical_products cp ON cp.id = COALESCE(canon.head, i.canonical_id)
@@ -1350,6 +2026,7 @@ LEFT JOIN val_item vi ON vi.item_id = i.id
 LEFT JOIN val_canon vc ON vc.cid = COALESCE(canon.head, i.canonical_id)
 LEFT JOIN orders o ON o.id = i.order_id
 LEFT JOIN sales s ON s.item_id = i.id
+LEFT JOIN cartes k ON k.item_id = i.id
 """
 
 
@@ -1385,6 +2062,27 @@ class Value(NamedTuple):
         return self.stale_on is not None
 
 
+def fresh_cutoff(today) -> str:
+    """The oldest ``checked_on`` that still counts, as an ISO day.
+
+    **One rule, two consumers**, which is the whole reason this is a function
+    and not an inline subtraction. :func:`_fresh` applies it in Python to the
+    item and group rungs; :data:`_CARDS_CTE` applies it in SQL, because the
+    cards rung is an aggregate and a per-row Python fold would have meant
+    handing every caller of :func:`choose_value` a second argument they could
+    forget — and forgetting it would silently value an opened display at the
+    price of a sealed one, which is exactly what plan §4.4 is about.
+
+    ISO dates compare lexicographically, so ``substr(checked_on, 1, 10) >=
+    cutoff`` in SQL and this comparison in Python are the same test over the
+    same data. ``tests/test_collection.py`` sweeps a range of dates through both
+    and asserts they agree, the way the canonical CTE is checked against
+    :func:`scraper.history.resolve_canonical` — a vocabulary stated twice is
+    only safe while something proves the two copies still say the same thing.
+    """
+    return (today - VALUATION_FRESH).isoformat()
+
+
 def _fresh(checked_on, today) -> bool:
     """Is a hand-entered price still within :data:`VALUATION_FRESH`?
 
@@ -1396,7 +2094,7 @@ def _fresh(checked_on, today) -> bool:
         day = date.fromisoformat(str(checked_on)[:10])
     except (TypeError, ValueError):
         return False
-    return (today - day) <= VALUATION_FRESH
+    return day.isoformat() >= fresh_cutoff(today)
 
 
 def choose_value(row, today) -> Value:
@@ -1421,12 +2119,31 @@ def choose_value(row, today) -> Value:
     and a *replacement* cost at that (see :data:`RUNG_MEANING`). What survives
     the skip is the flag — something hand-entered has expired, and that is a
     fact about the object whichever rung ends up winning.
+    **Once a box has been opened the two sealed rungs stop applying**, and that
+    is plan §4.4 rather than a refinement. ``canonique`` and ``marche`` both
+    price a *sealed* copy of the product — an estimate somebody typed against
+    the group, and what the shops are asking for one today. An opened display is
+    not that product any more: nobody pays 199 € for a box whose packs are on
+    the table. Leaving those rungs in the walk would hold an opened display at
+    the sealed price for ever, which is precisely the flattering answer §4.1
+    exists to refuse, and it would also make the "open it or keep it sealed?"
+    report meaningless — opening would cost nothing on the dashboard.
+
+    So an opened box is worth **what came out of it**, and failing that, what it
+    cost — flagged as unvalued, which is the honest thing to say about a box
+    somebody opened and never wrote down. An item-scoped estimate still wins
+    over the cards: it is a human looking at this specific object and saying
+    what they think it is worth, which is more specific than a sum of parts.
     """
+    opened = row["state"] == "ouvert" or bool(row["n_cartes_total"])
     stale_on = None
     for rung, amount, checked in (
         ("item", row["val_item"], row["val_item_le"]),
         ("canonique", row["val_canon"], row["val_canon_le"]),
     ):
+        if rung == "canonique" and opened:
+            # A group estimate is about a sealed copy; see above.
+            continue
         if amount is None or not checked:
             continue
         if _fresh(checked, today):
@@ -1436,30 +2153,52 @@ def choose_value(row, today) -> Value:
         # The first one seen wins the report, which is the most specific.
         stale_on = stale_on or checked
 
-    if row["prix_marche"] is not None:
+    if opened:
+        # Aged-out card prices are *unavailable*, not carried quietly — the same
+        # rule as the two rungs above, and reported the same way. A box whose
+        # four chases were all priced in January therefore falls to its purchase
+        # price wearing a badge, rather than holding a January total for ever.
+        stale_on = stale_on or row["cartes_perimee_le"]
+        if row["n_cartes_estimees"]:
+            return Value(
+                float(row["cartes_eur"] or 0.0), "cartes", stale_on=stale_on
+            )
+    elif row["prix_marche"] is not None:
         return Value(float(row["prix_marche"]), "marche", stale_on=stale_on)
     if row["unit_cost_eur"] is not None:
         return Value(float(row["unit_cost_eur"]), "achat", stale_on=stale_on)
     return Value(None, None, stale_on=stale_on)
 
 
-def items(conn, *, order_id=None, item_id=None, states=None):
+def items(conn, *, order_id=None, item_id=None, states=None, today=None):
     """Every owned unit, with everything the ladder needs, newest first.
 
     One statement across both databases — which is what the read-only attach
     bought. The alternative, fetching ids here and asking ``history`` for prices
     in a second pass, is the same query written twice with a chance to disagree.
+
+    ``today`` is here because the cards rung is an aggregate, so its freshness
+    has to be decided inside the query — see :func:`fresh_cutoff`. It defaults to
+    the real day, which is what every caller outside a test means; a test injects
+    one, the way ``create_app(config, clock=…)`` does on the read-only site.
+
+    Named parameters throughout, and not by preference: the cutoff is bound six
+    times inside the CTEs and the filters bind after it, and SQLite's driver
+    refuses a statement that mixes ``?`` with ``:name``.
     """
-    where, params = [], []
+    today = today or datetime.now(timezone.utc).date()
+    where = []
+    params: dict = {"seuil": fresh_cutoff(today)}
     if order_id is not None:
-        where.append("i.order_id = ?")
-        params.append(order_id)
+        where.append("i.order_id = :order_id")
+        params["order_id"] = order_id
     if item_id is not None:
-        where.append("i.id = ?")
-        params.append(item_id)
+        where.append("i.id = :item_id")
+        params["item_id"] = item_id
     if states:
-        where.append(f"i.state IN ({', '.join('?' * len(states))})")
-        params.extend(states)
+        names = [f"etat{index}" for index, _ in enumerate(states)]
+        where.append(f"i.state IN ({', '.join(':' + name for name in names)})")
+        params.update(zip(names, states))
     sql = _ITEMS_SQL
     if where:
         sql += f" WHERE {' AND '.join(where)}"
@@ -1467,8 +2206,8 @@ def items(conn, *, order_id=None, item_id=None, states=None):
     return conn.execute(sql, params).fetchall()
 
 
-def item(conn, item_id: int):
-    rows = items(conn, item_id=item_id)
+def item(conn, item_id: int, *, today=None):
+    rows = items(conn, item_id=item_id, today=today)
     return rows[0] if rows else None
 
 
@@ -1513,16 +2252,59 @@ def order(conn, order_id: int):
     return rows[0] if rows else None
 
 
-def sales(conn, *, item_id=None):
-    """Sales, newest first, with the object each one emptied off the shelf."""
+def sales(conn, *, item_id=None, card_id=None):
+    """Sales, newest first — **both kinds, in one population**.
+
+    A card sold out of an opened display is money that came in exactly as much
+    as a display sold whole, and the dashboard links here as "le détail" of one
+    realised figure. Phase B's review already caught that figure and this
+    listing disagreeing once; the fix then, as now, is that there is one query
+    and no filter between them.
+
+    ``cout_eur`` is what the thing sold had cost, and it is **not** symmetric,
+    because plan §4.4 says the cost of a container does not spread over its
+    cards. A display's cost is its share of the order. A card's is what was
+    spent on the card *itself* — its grading, and usually nothing — since the
+    189 € stays on the box it came out of and is answered for there. Netting the
+    box's cost against a card's sale would count that cost twice.
+
+    A box sold with cards still inside carries **their** grading too, and only
+    theirs: any card that was sold separately already netted its own, one row
+    down. Without that term the money spent grading a card left in the box it
+    was sold with is spent *zero* times — it leaves ``investi`` with the box and
+    never reappears, inflating the realised gain, which is the flattering
+    direction this file refuses everywhere else.
+    """
     where, params = [], []
     if item_id is not None:
         where.append("s.item_id = ?")
         params.append(item_id)
+    if card_id is not None:
+        where.append("s.card_id = ?")
+        params.append(card_id)
     sql = (
-        "SELECT s.*, i.label, i.unit_cost_eur, i.set_code, i.game, "
-        "       (s.net_eur - COALESCE(i.unit_cost_eur, 0)) AS gain_eur "
-        "FROM sales s JOIN items i ON i.id = s.item_id"
+        "SELECT s.*, "
+        "       COALESCE(i.label, c.name) AS label, "
+        "       COALESCE(i.set_code, c.set_code) AS set_code, "
+        "       COALESCE(i.game, boite.game) AS game, "
+        "       c.item_id AS carte_de, boite.label AS boite, "
+        "       CASE WHEN s.item_id IS NULL THEN COALESCE(c.grading_cost, 0) "
+        "            ELSE COALESCE(i.unit_cost_eur, 0) + COALESCE(("
+        "              SELECT SUM(reste.grading_cost) FROM cards reste "
+        "              LEFT JOIN sales sienne ON sienne.card_id = reste.id "
+        "              WHERE reste.item_id = i.id AND sienne.id IS NULL), 0) "
+        "       END AS cout_eur, "
+        "       (s.net_eur - (CASE WHEN s.item_id IS NULL "
+        "            THEN COALESCE(c.grading_cost, 0) "
+        "            ELSE COALESCE(i.unit_cost_eur, 0) + COALESCE(("
+        "              SELECT SUM(reste.grading_cost) FROM cards reste "
+        "              LEFT JOIN sales sienne ON sienne.card_id = reste.id "
+        "              WHERE reste.item_id = i.id AND sienne.id IS NULL), 0) "
+        "       END)) AS gain_eur "
+        "FROM sales s "
+        "LEFT JOIN items i ON i.id = s.item_id "
+        "LEFT JOIN cards c ON c.id = s.card_id "
+        "LEFT JOIN items boite ON boite.id = c.item_id"
     )
     if where:
         sql += f" WHERE {' AND '.join(where)}"
@@ -1534,6 +2316,287 @@ def sales(conn, *, item_id=None):
 def sale(conn, item_id: int):
     rows = sales(conn, item_id=item_id)
     return rows[0] if rows else None
+
+
+def card_sale(conn, card_id: int):
+    rows = sales(conn, card_id=card_id)
+    return rows[0] if rows else None
+
+
+_CARDS_SQL = f"""
+WITH {_VAL_CARD_CTE}
+SELECT c.*,
+       boite.label AS objet, boite.state AS objet_etat,
+       boite.order_id AS commande_id,
+       v.amount_eur AS estime_eur, v.checked_on AS estime_le,
+       v.source AS estime_source, v.url AS estime_url,
+       s.id AS vente_id, s.sold_on AS vendu_le, s.channel AS vendu_ou,
+       s.net_eur AS vendu_net_eur, s.gross AS vendu_brut,
+       s.currency AS vendu_devise
+FROM cards c
+JOIN items boite ON boite.id = c.item_id
+LEFT JOIN val_card v ON v.card_id = c.id
+LEFT JOIN sales s ON s.card_id = c.id
+"""
+
+
+def cards(conn, *, item_id=None, card_id=None):
+    """Card lines, with their newest hand-entered price and their sale.
+
+    Notable cards first and the bulk line last, whatever the entry order: on
+    screen the remainder is a footnote to the four cards that matter, and a
+    board that sorts it into the middle by creation date reads as a list with a
+    blank row in it.
+    """
+    where, params = [], []
+    if item_id is not None:
+        where.append("c.item_id = ?")
+        params.append(item_id)
+    if card_id is not None:
+        where.append("c.id = ?")
+        params.append(card_id)
+    sql = _CARDS_SQL
+    if where:
+        sql += f" WHERE {' AND '.join(where)}"
+    sql += " ORDER BY c.is_bulk, c.id"
+    return conn.execute(sql, params).fetchall()
+
+
+def card(conn, card_id: int):
+    rows = cards(conn, card_id=card_id)
+    return rows[0] if rows else None
+
+
+def card_value(row, today) -> Value:
+    """What one card is worth: its own fresh price, or nothing.
+
+    A one-rung ladder, and the missing rungs are the point. There is no market
+    floor — plan §4.5: no scraper here follows singles, ``japondemande``
+    explicitly excludes them, so card pricing is 100% manual and that is a
+    choice rather than a shortfall (§4.7: Cardmarket has no public API and
+    scraping it is against their terms). And there is no purchase price, because
+    §4.4 says the cost of a box does not spread over its cards — the 189 € stays
+    on the display and is answered for there.
+
+    So an un-priced card is worth *nothing recorded*, not zero: the difference
+    is what lets :func:`opening` say "4 cartes, 2 estimées" instead of quietly
+    reporting a total made of half the rows.
+    """
+    checked = row["estime_le"]
+    if row["estime_eur"] is None or not checked:
+        return Value(None, None)
+    if _fresh(checked, today):
+        return Value(float(row["estime_eur"]), "carte", checked_on=checked)
+    return Value(None, None, stale_on=checked)
+
+
+class Opening(NamedTuple):
+    """Plan §4.4's report for one box: what it cost, what it gave back.
+
+    "Ce display m'a coûté 189 €, il a rendu 240 € de cartes." Repeated over ten
+    displays that answers *faut-il ouvrir ou garder scellé ?* out of the owner's
+    own data rather than a forum's opinion — which the plan calls the feature
+    the request describes without naming.
+
+    **The two halves of what came back are never one number**, the same rule the
+    dashboard follows: ``realise_eur`` is money that arrived when a card was
+    sold, ``estime_eur`` is a guess about cards still in the binder. ``rendu_eur``
+    is a property over both so it cannot drift from the pair printed beside it.
+
+    ``cout_eur`` counts **all** grading, held and sold alike, because the
+    question is what this box has cost in total. That is not the same split the
+    portfolio uses — there a sold card's grading is netted against its own sale
+    and a held card's sits in ``investi`` — but the two never double-count, and
+    ``gain_eur`` here is exactly this box's contribution to ``latente_eur`` plus
+    its contribution to ``realisee_eur``. ``tests/test_collection.py`` asserts
+    that identity, because it is the only thing making these two screens
+    describe one collection.
+    """
+
+    item_id: int
+    label: str
+    opened_on: str | None
+    achat_eur: float
+    gradation_eur: float
+    n_cartes: int
+    n_vrac: int
+    n_estimees: int
+    n_sans_prix: int
+    n_vendues: int
+    estime_eur: float
+    realise_eur: float
+    stale_on: str | None
+
+    @property
+    def cout_eur(self) -> float:
+        return round(self.achat_eur + self.gradation_eur, 2)
+
+    @property
+    def rendu_eur(self) -> float:
+        return round(self.estime_eur + self.realise_eur, 2)
+
+    @property
+    def gain_eur(self) -> float:
+        return round(self.rendu_eur - self.cout_eur, 2)
+
+    @property
+    def renseignee(self) -> bool:
+        """Is there enough here to judge the opening at all?
+
+        A box opened and never typed up returns 0 € and would read as the worst
+        purchase ever made. Counting only openings that carry at least one price
+        is ``/boutiques``' sample-size rule, applied to the one screen whose
+        whole purpose is a verdict.
+
+        Money that actually came in counts as knowing something, whether it came
+        from a card or from selling the box on — hence ``realise_eur`` rather
+        than a card count.
+        """
+        return bool(self.n_estimees or self.n_vendues or self.realise_eur)
+
+    @property
+    def stale(self) -> bool:
+        return self.stale_on is not None
+
+
+class Openings(NamedTuple):
+    """Every opening, and the verdict over the ones that can be judged.
+
+    **The totals cover the judgeable ones only**, which is the same population
+    the verdict counts, and it took a review to see why that matters: summing
+    every line put "945,00 € dépensés, 240,00 € rendus, −705,00 €" directly
+    above a sentence explaining that a box nobody has typed up returns 0 € and
+    must not be judged. The headline was the exact distortion the note under it
+    disclaimed — and the more openings were entered, the worse the number got.
+
+    What the untyped ones cost is kept as ``cout_en_attente_eur`` and printed
+    separately, because it is a real amount and hiding it would be its own kind
+    of flattery: it is work waiting to be done, not money that never left.
+    """
+
+    lignes: tuple
+    achat_eur: float
+    gradation_eur: float
+    estime_eur: float
+    realise_eur: float
+    n_renseignees: int
+    n_rentables: int
+    n_en_attente: int
+    cout_en_attente_eur: float
+
+    @property
+    def cout_eur(self) -> float:
+        return round(self.achat_eur + self.gradation_eur, 2)
+
+    @property
+    def rendu_eur(self) -> float:
+        return round(self.estime_eur + self.realise_eur, 2)
+
+    @property
+    def gain_eur(self) -> float:
+        return round(self.rendu_eur - self.cout_eur, 2)
+
+
+def _opening(row, lignes, today) -> Opening:
+    """Fold one box and its cards into the report.
+
+    **A box that was itself sold went with whatever was still inside it**, so
+    its own net counts as part of what the opening returned and its remaining
+    cards stop being an estimate about something on the shelf. Without both
+    halves of that the report shows a cost with no matching return — the box you
+    opened, emptied and sold on reads as a total loss — and the aggregate at the
+    top of ``/collection/ouvertures`` would take a denominator whose numerator
+    went somewhere else.
+
+    With them, this box's ``gain_eur`` stays exactly its contribution to the
+    dashboard's latent gain plus its contribution to the realised one, sold or
+    held, which is the identity the tests pin.
+    """
+    achat = float(row["unit_cost_eur"] or 0.0)
+    vendue = row["vente_id"] is not None
+    gradation = estime = realise = 0.0
+    n_cartes = n_vrac = n_estimees = n_sans_prix = n_vendues = 0
+    stale_on = None
+    if vendue:
+        realise += float(row["vendu_net_eur"] or 0.0)
+    for ligne in lignes:
+        gradation += float(ligne["grading_cost"] or 0.0)
+        if ligne["is_bulk"]:
+            n_vrac += int(ligne["quantity"] or 0)
+        else:
+            n_cartes += 1
+        if ligne["vente_id"] is not None:
+            n_vendues += 1
+            realise += float(ligne["vendu_net_eur"] or 0.0)
+            # A sold card's estimate is not part of what the box still holds;
+            # its money is in ``realise`` and counting both is the chase twice.
+            continue
+        value = card_value(ligne, today)
+        if value.amount_eur is None:
+            n_sans_prix += 1
+        elif not vendue:
+            n_estimees += 1
+            estime += value.amount_eur
+        stale_on = stale_on or value.stale_on
+    return Opening(
+        item_id=row["id"],
+        label=row["label"],
+        opened_on=row["opened_on"],
+        achat_eur=round(achat, 2),
+        gradation_eur=round(gradation, 2),
+        n_cartes=n_cartes,
+        n_vrac=n_vrac,
+        n_estimees=n_estimees,
+        n_sans_prix=n_sans_prix,
+        n_vendues=n_vendues,
+        estime_eur=round(estime, 2),
+        realise_eur=round(realise, 2),
+        stale_on=stale_on,
+    )
+
+
+def openings(conn, *, item_id=None, today=None) -> Openings:
+    """Every opened box and what it gave back — plan §4.4, over the collection.
+
+    An "opened" box is one whose state says so **or** one carrying card lines.
+    The second half is not belt-and-braces: it is what keeps a box that was
+    opened, emptied and then sold on the report, because the money its cards
+    returned is still an answer to *was it worth opening?* long after the
+    display itself has left the inventory.
+    """
+    today = today or datetime.now(timezone.utc).date()
+    par_objet: dict = {}
+    for ligne in cards(conn, item_id=item_id):
+        par_objet.setdefault(ligne["item_id"], []).append(ligne)
+
+    lignes = []
+    for row in items(conn, item_id=item_id, today=today):
+        mes_cartes = par_objet.get(row["id"], [])
+        if not mes_cartes and row["state"] != "ouvert":
+            continue
+        lignes.append(_opening(row, mes_cartes, today))
+
+    lignes.sort(key=lambda one: (one.opened_on or "", one.item_id), reverse=True)
+    jugeables = [one for one in lignes if one.renseignee]
+    en_attente = [one for one in lignes if not one.renseignee]
+    return Openings(
+        lignes=tuple(lignes),
+        # Over ``jugeables``, not over ``lignes`` — see the class docstring.
+        achat_eur=round(sum(one.achat_eur for one in jugeables), 2),
+        gradation_eur=round(sum(one.gradation_eur for one in jugeables), 2),
+        estime_eur=round(sum(one.estime_eur for one in jugeables), 2),
+        realise_eur=round(sum(one.realise_eur for one in jugeables), 2),
+        n_renseignees=len(jugeables),
+        n_rentables=sum(1 for one in jugeables if one.gain_eur > 0),
+        n_en_attente=len(en_attente),
+        cout_en_attente_eur=round(sum(one.cout_eur for one in en_attente), 2),
+    )
+
+
+def opening(conn, item_id: int, *, today=None):
+    """The report for one box, or ``None`` if it has not been opened."""
+    found = openings(conn, item_id=item_id, today=today).lignes
+    return found[0] if found else None
 
 
 def valuations(conn, *, scope=None, target_id=None):
@@ -1562,7 +2625,9 @@ def valuations(conn, *, scope=None, target_id=None):
         where.append("scope = ?")
         params.append(scope)
         if target_id is not None:
-            column = "item_id" if scope == "item" else "canonical_id"
+            column = {"item": "item_id", "card": "card_id"}.get(
+                scope, "canonical_id"
+            )
             where.append(f"{column} = ?")
             params.append(target_id)
     sql = "SELECT * FROM valuations"
@@ -1591,6 +2656,10 @@ class Portfolio(NamedTuple):
     n_vendus: int
     realisee_eur: float
     ventes_eur: float
+    # Phase C — what the openings add to the picture.
+    n_ouverts: int
+    n_cartes_vendues: int
+    gradation_eur: float
     par_echelon: tuple
     par_jeu: tuple
     par_etat: tuple
@@ -1641,7 +2710,7 @@ def portfolio(conn, *, today=None, rows=None) -> Portfolio:
     how a portfolio comes to look realised when it is not.
     """
     today = today or datetime.now(timezone.utc).date()
-    rows = items(conn) if rows is None else rows
+    rows = items(conn, today=today) if rows is None else rows
     held = [
         row
         for row in rows
@@ -1649,8 +2718,8 @@ def portfolio(conn, *, today=None, rows=None) -> Portfolio:
         and (row["commande_etat"] or "") not in DEAD_ORDER_STATUSES
     ]
 
-    investi = valeur = remplacement = 0.0
-    n_lies = n_perimes = n_sans_valeur = 0
+    investi = valeur = remplacement = gradation = 0.0
+    n_lies = n_perimes = n_sans_valeur = n_ouverts = 0
     echelons: dict = {rung: [0, 0.0] for rung in (*RUNGS, None)}
     jeux: dict = {}
     etats: dict = {}
@@ -1658,8 +2727,18 @@ def portfolio(conn, *, today=None, rows=None) -> Portfolio:
 
     for row in held:
         value = choose_value(row, today)
-        cost = float(row["unit_cost_eur"] or 0.0)
+        # Grading is money that left the bank for something still on the shelf,
+        # so it belongs in what was invested — plan §4.9 calls a PSA submission
+        # an investment and it is one. Only *held* cards count: once a card is
+        # sold, what it cost to grade is netted against its own sale instead,
+        # exactly as a display's purchase price is. Counted in both places it
+        # would be spent twice.
+        grade_cost = float(row["gradation_eur"] or 0.0)
+        gradation += grade_cost
+        cost = float(row["unit_cost_eur"] or 0.0) + grade_cost
         investi += cost
+        if row["state"] == "ouvert" or row["n_cartes_total"]:
+            n_ouverts += 1
         if row["cid"] is not None:
             n_lies += 1
         if value.stale:
@@ -1716,15 +2795,19 @@ def portfolio(conn, *, today=None, rows=None) -> Portfolio:
 
     # --- and the gain that actually happened ---------------------------------
     #
-    # Every sale, with no status condition. There used to be one here, and it
-    # made this figure disagree with ``/collection/ventes`` — which the dashboard
-    # links to as "le détail" — about the same rows. The population is now the
-    # same one by construction, because :func:`set_order_status` refuses to mark
-    # an order dead while a sale hangs off it: a sale from a cancelled order is
-    # not a case to filter out here, it is a state that cannot be reached.
-    vendus = [row for row in rows if row["vente_id"] is not None]
-    ventes = sum(float(row["vendu_net_eur"] or 0.0) for row in vendus)
-    realisee = ventes - sum(float(row["unit_cost_eur"] or 0.0) for row in vendus)
+    # **Literally the rows ``/collection/ventes`` renders**, and that is the
+    # point rather than a convenience. Phase B's review caught this figure and
+    # that listing disagreeing about the same sales; the fix was to remove the
+    # filter between them, and reading the same function now makes it structural
+    # instead of a property two pieces of code have to keep agreeing on. It also
+    # brings card sales in for free — money out of an opened display is money.
+    #
+    # ``gain_eur`` is computed there, per row, against the right cost basis:
+    # a display's share of its order, a card's grading and nothing else, because
+    # plan §4.4 leaves the box's cost on the box.
+    vendus = sales(conn)
+    ventes = sum(float(row["net_eur"] or 0.0) for row in vendus)
+    realisee = sum(float(row["gain_eur"] or 0.0) for row in vendus)
 
     return Portfolio(
         n_objets=len(held),
@@ -1742,6 +2825,9 @@ def portfolio(conn, *, today=None, rows=None) -> Portfolio:
         n_vendus=len(vendus),
         realisee_eur=round(realisee, 2),
         ventes_eur=round(ventes, 2),
+        n_ouverts=n_ouverts,
+        n_cartes_vendues=sum(1 for row in vendus if row["card_id"] is not None),
+        gradation_eur=round(gradation, 2),
         par_echelon=tuple(
             {"echelon": rung, "n": echelons[rung][0],
              "valeur_eur": round(echelons[rung][1], 2)}

@@ -110,12 +110,21 @@ trackers do.
 Each object takes the **first available rung**:
 
 1. a hand-entered price on *that object* (a damaged box, a graded copy);
-2. a hand-entered price on its *canonical product* — typed once, applies to every copy
+2. **the cards that came out of it**, if it has been opened — see below;
+3. a hand-entered price on its *canonical product* — typed once, applies to every copy
    owned;
-3. the **market floor**: the cheapest price among the group's members whose *latest*
+4. the **market floor**: the cheapest price among the group's members whose *latest*
    observation is orderable. This is exactly the "prix mini" `/p/{id}` prints — the same
    vocabulary, derived from `models.ORDERABLE`, so the two pages cannot disagree;
-4. failing all of that, what was paid, flagged as *not a valuation*.
+5. failing all of that, what was paid, flagged as *not a valuation*.
+
+**Once a box is opened, rungs 3 and 4 stop applying.** Both price a *sealed* copy of
+the product, and an opened display is not that product any more — nobody pays 199 € for
+a box whose packs are on the table. So an opened object is worth what came out of it,
+and failing that what it cost, badged as unvalued. Holding it at the sealed price would
+make opening free on the dashboard, which makes the whole "open it or keep it sealed?"
+question unanswerable. An estimate on *that specific object* still wins: a human looking
+at the thing is more specific than a sum of its parts.
 
 A hand-entered price counts for **30 days** (`collection.VALUATION_FRESH`) — one
 constant, because it decides three things that must never disagree: whether the ladder
@@ -203,6 +212,75 @@ has the dashboard assert a sale of something that never arrived. The realistic w
 land here is a *partial* refund, and a status is a property of the whole order, so the
 tool refuses and lets you say which it is.
 
+## Opening a box
+
+`/collection/objet/{id}/ouverture` is where what came out of a display gets written
+down, and `/collection/ouvertures` is the report that makes it worth doing: **this
+display cost 218,41 €, it returned 188 € of cards**, one line per opening. Repeated over
+ten displays that answers *open it or keep it sealed?* out of your own record rather
+than out of a forum thread — plan §4.4 calls it the feature the request describes
+without naming.
+
+**The cost does not spread over the cards.** The container stays the unit of cost and
+the cards are its product. Splitting 189 € over 200 cards would give every common a
+price nobody would pay for it, and — worse — would make "what did this box return"
+unanswerable, because the cost would already be inside the answer.
+
+**Two kinds of line, and the difference is why this gets used more than once.**
+
+- **Notable cards**, one row each, because they diverge: one gets graded, one gets sold,
+  one stays in the binder. Exactly the reason `items` has no `quantity` column.
+- **One bulk line** — "le reste : ~190 cartes, 8 €". Nobody types two hundred commons
+  after every display; everybody types the four chases and one line for the rest. That
+  difference is between a tool used for three years and one used for three weeks.
+
+The bulk line is **singular by design**, enforced by a unique index: "the rest" admits
+one answer per opening, and two remainders would silently add up. Correcting it edits
+the line that is there, which is also what a double-submitted form needs to do.
+
+A card's price is a `valuations` row like any other (`scope = 'card'`), not a column on
+`cards`. So it ages by the same 30 days, wears the same "estimation périmée" badge, and
+carries the same `source` and Cardmarket URL. A second price column would have meant a
+second freshness rule, and two freshness rules only ever drift apart.
+
+**No scraper prices single cards** — `sites/japondemande.py` explicitly excludes them —
+so card valuation is 100 % manual, by design rather than for want of effort (plan §4.5
+and §4.7). Enter the notable ones and let the bulk line carry the rest.
+
+### Grading
+
+`grade` and `grading_cost` sit on the card (plan §4.9). The cost is money that left the
+bank, so it counts: while the card is held it is part of `investi`, and the day the card
+sells it leaves and comes back as a subtraction inside that sale's own gain — the same
+journey a display's purchase price makes, and spent exactly once either way.
+
+### What a box's report says
+
+`coût` is the object's share of its order plus **all** its grading. `rendu` is two
+figures that are never blended: what card sales actually netted, and what the cards
+still held are estimated at. An opening's `gain` is exactly that box's contribution to
+the dashboard's *latent* gain plus its contribution to the *realised* one — a test
+asserts that identity, because it is the only thing making the two screens describe one
+collection.
+
+**A box that was itself sold went with whatever was still inside it**, so its own net
+counts as part of what the opening returned and its remaining cards stop being an
+estimate about something on the shelf. Without both halves, a box you opened, emptied
+and sold on shows a cost with no matching return and reads as a total loss.
+
+The board's verdict ("3 sur 7 ouvertures ont rendu plus qu'elles n'ont coûté") counts
+only openings carrying at least one price, **and so do the totals above it**. A box
+opened and never written up returns 0 € and would read as the worst purchase ever made;
+it stays in the list, because it is a real opening, but it is judged by neither. Same
+sample-size honesty `/boutiques` prints above its own table — and the totals had to be
+brought into line with it, because summing every row printed a large loss directly above
+the sentence explaining why such a row must not be judged.
+
+What the un-typed openings cost is printed separately rather than dropped: it is entry
+work waiting to be done, not money that never left.
+
+---
+
 ## Selling
 
 A sale is recorded from the object's own page, and **recording it marks the object sold
@@ -238,6 +316,14 @@ that had been opened before it went.
 
 ---
 
+A **card** sells the same way, from its row on the opening page, and lands in the same
+`/collection/ventes` listing — money out of an opened display is money. Its cost basis
+is what was spent *on the card* (its grading, usually nothing), never the box's 189 €,
+which stays on the box and is answered for there. Counting it in both places would spend
+it twice.
+
+---
+
 ## The screens
 
 All of them are behind `admin_guard` and mounted only when `WEB_ADMIN_ENABLED` — plan
@@ -253,6 +339,8 @@ so they are on.
 | `/collection/commandes` | the orders, their state, and the reconciliation gap |
 | `/collection/commandes/nouvelle` | record one — prefilled when reached from a product page |
 | `/collection/ventes` | what has been sold and what each one actually returned |
+| `/collection/objet/{id}/ouverture` | what came out of a box: the notable cards, the bulk line, the report |
+| `/collection/ouvertures` | open it or keep it sealed? — every opening, with a verdict |
 
 **The fastest way in is the button on `/p/{id}`.** Plan §4.8: the point where a tool
 like this gets abandoned is the initial data entry, and most past purchases came from a
@@ -278,12 +366,11 @@ counts, and "it was 90 € in March" survives being re-checked in September.
 
 ## What is deliberately not here yet
 
-- **No cards, no opening reports.** Phase C: `cards`, the bulk line, and "this display
-  cost 189 € and returned 240 € of cards" repeated over ten displays, which is how the
-  open-or-keep-sealed question gets answered with your own data instead of a forum's.
-  `sales` carries no `card_id` yet for that reason — plan §3 shapes the row as
-  `item_id|card_id`, but a nullable column pointing at a table that does not exist is a
-  schema that cannot be checked, and `cards` needs a migration of its own anyway.
+- **No re-check queue screen.** `/collection/a-verifier` is in plan §6 and in no phase
+  of §8 — it fell between the two. Everything it needs exists: `VALUATION_FRESH`, the
+  "estimation périmée" badge, and a value that knows which figure expired. What is
+  missing is the page that sorts them by age × amount, which §4.6 calls the real
+  recurring work. It is the obvious next thing, and it is not phase C.
 - **No exchanges.** A swap is an exit and an entry with no money moving and a cost basis
   carried across (plan §4.3); nothing models that. A gift *received* already works —
   record it as an order whose lines are priced at zero, which the allocation handles as

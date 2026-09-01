@@ -192,7 +192,7 @@ def tableau(request: Request):
     today = _today(request)
     conn = _open(request)
     try:
-        rows = store.items(conn)
+        rows = store.items(conn, today=today)
         stats = store.portfolio(conn, today=today, rows=rows)
     finally:
         conn.close()
@@ -239,7 +239,11 @@ def objets(request: Request):
     today = _today(request)
     conn = _open(request)
     try:
-        rows = store.items(conn, states=[filtres["etat"]] if filtres["etat"] else None)
+        rows = store.items(
+            conn,
+            states=[filtres["etat"]] if filtres["etat"] else None,
+            today=today,
+        )
     finally:
         conn.close()
 
@@ -278,7 +282,12 @@ def objet(request: Request, item_id: int, message: str = "", erreur: str = ""):
     today = _today(request)
     conn = _open(request)
     try:
-        row = store.item(conn, item_id)
+        # ``today`` both ways round, and it has to be: it binds the freshness
+        # cutoff for the cards rung *inside* the query, while ``choose_value``
+        # applies the same cutoff in Python to the other two. Passing it to one
+        # and not the other had the object page and its own opening page
+        # disagree about whether a card estimate had expired.
+        row = store.item(conn, item_id, today=today)
         if row is None:
             return _introuvable(request, "Objet introuvable.")
         value = store.choose_value(row, today)
@@ -361,7 +370,7 @@ def lier(request: Request, item_id: int, q: str = "", vides: str = ""):
     today = _today(request)
     conn = _open(request)
     try:
-        row = store.item(conn, item_id)
+        row = store.item(conn, item_id, today=today)
         if row is None:
             return _introuvable(request, "Objet introuvable.")
         value = store.choose_value(row, today)
@@ -490,6 +499,255 @@ def ventes(request: Request, message: str = ""):
     )
 
 
+# --- what came out of the box ------------------------------------------------
+
+
+@router.get("/ouvertures")
+def ouvertures(request: Request):
+    """Was it worth opening? — plan §4.4, over every box that was.
+
+    "Ce display m'a coûté 189 €, il a rendu 240 € de cartes", one line per
+    opening. The plan calls this the feature the request describes without
+    naming it, and the reason is the last column: repeated over ten displays it
+    answers *faut-il ouvrir ou garder scellé ?* out of this collection's own
+    record rather than out of a forum thread.
+
+    The verdict counts only openings that carry at least one price, and the page
+    says how many that is. A box opened and never typed up returns 0 € and would
+    otherwise read as the worst purchase ever made — the same sample-size
+    honesty ``/boutiques`` prints above its own table.
+    """
+    today = _today(request)
+    conn = _open(request)
+    try:
+        rapport = store.openings(conn, today=today)
+    finally:
+        conn.close()
+    return _render(
+        request,
+        "collection/ouvertures.html",
+        {"rapport": rapport, "fenetre_jours": store.VALUATION_FRESH.days},
+    )
+
+
+@router.get("/objet/{item_id}/ouverture")
+def ouverture(request: Request, item_id: int, message: str = ""):
+    """Enter what came out of one box, and see what it gave back.
+
+    Two kinds of line, and the difference is the whole reason this screen gets
+    used more than once: the notable cards, one row each because they diverge —
+    one gets graded, one gets sold — and **one bulk line** for the remainder,
+    because nobody types two hundred commons after every display and everybody
+    types "le reste : ~190 cartes, 8 €".
+    """
+    today = _today(request)
+    conn = _open(request)
+    try:
+        row = store.item(conn, item_id, today=today)
+        if row is None:
+            return _introuvable(request, "Objet introuvable.")
+        lignes = [
+            (ligne, store.card_value(ligne, today))
+            for ligne in store.cards(conn, item_id=item_id)
+        ]
+        # Every figure entered on every card, not just the one the ladder is
+        # using. Without this the page had no way to *remove* a card price, and
+        # since :func:`scraper.collection.delete_card` refuses while one stands,
+        # a card typed in wrong and estimated once could never be deleted at
+        # all — the button was there and always landed on the error page.
+        estimations = {
+            ligne["id"]: store.valuations(conn, scope="card", target_id=ligne["id"])
+            for ligne, _ in lignes
+        }
+        rapport = store.opening(conn, item_id, today=today)
+    finally:
+        conn.close()
+    notables = [pair for pair in lignes if not pair[0]["is_bulk"]]
+    vrac = next((pair for pair in lignes if pair[0]["is_bulk"]), None)
+    return _render(
+        request,
+        "collection/ouverture.html",
+        {
+            "objet": row,
+            "rapport": rapport,
+            "notables": notables,
+            "vrac": vrac,
+            "estimations": estimations,
+            "etats": store.CARD_STATES,
+            "sources": store.VALUATION_SOURCES,
+            "fenetre_jours": store.VALUATION_FRESH.days,
+            "aujourdhui": today.isoformat(),
+            "message": message,
+        },
+    )
+
+
+@router.post("/objet/{item_id}/carte")
+def ajouter_carte(
+    request: Request,
+    item_id: int,
+    name: str = Form(""),
+    set_code: str = Form(""),
+    number: str = Form(""),
+    language: str = Form(""),
+    variant: str = Form(""),
+    grade: str = Form(""),
+    grading_cost: str = Form("0"),
+    cardmarket_url: str = Form(""),
+    note: str = Form(""),
+    opened_on: str = Form(""),
+):
+    """Record one notable card, opening the box in the same transaction."""
+    conn = _open(request)
+    try:
+        store.add_card(
+            conn,
+            item_id,
+            name=name,
+            set_code=set_code,
+            number=number,
+            language=language,
+            variant=variant,
+            grade=grade,
+            grading_cost=_decimal(grading_cost, field="coût de gradation"),
+            cardmarket_url=cardmarket_url,
+            note=note,
+            opened_on=opened_on or None,
+        )
+    except store.CollectionError as exc:
+        logger.warning("carte refusée sur l'objet %s : %s", item_id, exc)
+        return _erreur(request, str(exc))
+    finally:
+        conn.close()
+    return RedirectResponse(
+        f"/collection/objet/{item_id}/ouverture?message=carte", 303
+    )
+
+
+@router.post("/objet/{item_id}/vrac")
+def enregistrer_vrac(
+    request: Request,
+    item_id: int,
+    quantity: str = Form("0"),
+    note: str = Form(""),
+    opened_on: str = Form(""),
+):
+    """Create or correct the one bulk line — "le reste : ~190 cartes"."""
+    conn = _open(request)
+    try:
+        store.set_bulk(
+            conn,
+            item_id,
+            quantity=int(_decimal(quantity, field="nombre de cartes")),
+            note=note,
+            opened_on=opened_on or None,
+        )
+    except (store.CollectionError, ValueError) as exc:
+        logger.warning("vrac refusé sur l'objet %s : %s", item_id, exc)
+        return _erreur(request, str(exc))
+    finally:
+        conn.close()
+    return RedirectResponse(f"/collection/objet/{item_id}/ouverture?message=vrac", 303)
+
+
+@router.post("/carte/{card_id}")
+def modifier_carte(
+    request: Request,
+    card_id: int,
+    retour: str = Form(""),
+    name: str = Form(""),
+    set_code: str = Form(""),
+    number: str = Form(""),
+    language: str = Form(""),
+    variant: str = Form(""),
+    grade: str = Form(""),
+    grading_cost: str = Form("0"),
+    state: str = Form(""),
+    cardmarket_url: str = Form(""),
+    note: str = Form(""),
+):
+    """Edit one card line. Never its box: a card moves between openings only by
+    being deleted and re-entered, because "which product produced this card" is
+    the fact plan §4.4's whole report is built on."""
+    conn = _open(request)
+    try:
+        store.update_card(
+            conn,
+            card_id,
+            name=name,
+            set_code=set_code,
+            number=number,
+            language=language,
+            variant=variant,
+            grade=grade,
+            grading_cost=_decimal(grading_cost, field="coût de gradation"),
+            state=state,
+            cardmarket_url=cardmarket_url,
+            note=note,
+        )
+    except store.CollectionError as exc:
+        logger.warning("modification refusée sur la carte %s : %s", card_id, exc)
+        return _erreur(request, str(exc))
+    finally:
+        conn.close()
+    return RedirectResponse(_safe_return(retour, "carte-modifiee"), 303)
+
+
+@router.post("/carte/{card_id}/supprimer")
+def supprimer_carte(request: Request, card_id: int, retour: str = Form("")):
+    conn = _open(request)
+    try:
+        store.delete_card(conn, card_id)
+    except store.CollectionError as exc:
+        logger.warning("suppression refusée sur la carte %s : %s", card_id, exc)
+        return _erreur(request, str(exc))
+    finally:
+        conn.close()
+    return RedirectResponse(_safe_return(retour, "carte-supprimee"), 303)
+
+
+@router.post("/carte/{card_id}/vente")
+def vendre_carte(
+    request: Request,
+    card_id: int,
+    retour: str = Form(""),
+    sold_on: str = Form(""),
+    gross: str = Form(""),
+    fees: str = Form("0"),
+    shipping_paid: str = Form("0"),
+    channel: str = Form(""),
+    currency: str = Form("EUR"),
+    note: str = Form(""),
+):
+    """Sell one card out of an opened box.
+
+    The same store function as an object's sale, with the other target — so the
+    card leaves the box's value and enters the realised figure in one
+    transaction, and ``/collection/ventes`` lists it beside the displays without
+    anything having to remember that cards exist.
+    """
+    conn = _open(request)
+    try:
+        store.record_sale(
+            conn,
+            card_id=card_id,
+            sold_on=sold_on,
+            gross=_decimal(gross, field="prix de vente"),
+            fees=_decimal(fees, field="frais"),
+            shipping_paid=_decimal(shipping_paid, field="port payé"),
+            channel=channel,
+            currency=currency,
+            note=note,
+            rates=_rates(request),
+        )
+    except store.CollectionError as exc:
+        logger.warning("vente refusée sur la carte %s : %s", card_id, exc)
+        return _erreur(request, str(exc))
+    finally:
+        conn.close()
+    return RedirectResponse(_safe_return(retour, "carte-vendue"), 303)
+
+
 # --- hand-entered prices -----------------------------------------------------
 
 
@@ -499,6 +757,7 @@ def estimer(
     scope: str = Form("canonical"),
     item_id: str = Form(""),
     canonical_id: str = Form(""),
+    card_id: str = Form(""),
     retour: str = Form("/collection"),
     amount: str = Form(""),
     currency: str = Form("EUR"),
@@ -521,7 +780,7 @@ def estimer(
     # is how an item valuation gets written against a canonical id: the two are
     # unrelated sequences, so the wrong one is a valid-looking number pointing
     # at a different object, and nothing downstream can tell.
-    target_id = item_id if scope == "item" else canonical_id
+    target_id = {"item": item_id, "card": card_id}.get(scope, canonical_id)
     conn = _open(request)
     try:
         store.set_valuation(
@@ -559,7 +818,7 @@ def supprimer_estimation(
 
 
 def _safe_return(target: str, message: str) -> str:
-    """Where to send the reader back to, refusing anywhere but this site.
+    r"""Where to send the reader back to, refusing anywhere but this site.
 
     A ``retour`` that came off a form is attacker-controlled in principle, and a
     redirect that will follow it anywhere is an open redirect. Only a path on
