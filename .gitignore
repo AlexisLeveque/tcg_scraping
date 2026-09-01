@@ -22,3 +22,16 @@ presales_state.json
 # --backup`. Every one of them contains the whole curated database, so they are
 # runtime data like state/ is — and much larger.
 backups/
+
+# TLS material for the funnel hostname. `tailscale cert <name>` writes
+# `<name>.crt` and `<name>.key` into the *current* directory, so running it from
+# the project root — which is what happened during the 2026-09-01 hosting switch
+# — leaves a private key sitting untracked beside the code, one `git add -A`
+# from being committed to a repo that is pushed to GitHub.
+#
+# Nothing needs these files: `tailscale serve` terminates TLS from tailscaled's
+# own store and never reads the copies. They are a by-product, and the right
+# move is still to delete them; this rule is the guard for the next time
+# somebody runs that command here and does not notice.
+*.ts.net.crt
+*.ts.net.key
