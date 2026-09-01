@@ -147,6 +147,8 @@ def collection_routes():
                 route.path.replace("{item_id}", "1")
                 .replace("{order_id}", "1")
                 .replace("{valuation_id}", "1")
+                .replace("{card_id}", "1")
+                .replace("{sale_id}", "1")
             )
             found.append((method, path))
     return found
@@ -1204,3 +1206,279 @@ def test_a_foreign_currency_sale_names_its_currency(client, db):
     # gross; the page has to say why rather than leave it looking like a bug.
     assert "en CHF" in page
     assert "106,00" in page
+
+# --- phase C: what came out of the box ---------------------------------------
+
+
+def ouvrir(client, item_id, **overrides):
+    """Add one notable card the way the form posts it."""
+    data = {
+        "name": "Dracaufeu ex", "set_code": "ME05", "number": "234/191",
+        "language": "fr", "variant": "alt art", "grade": "", "grading_cost": "0",
+        "cardmarket_url": "", "note": "", "opened_on": "2026-08-20",
+    }
+    data.update(overrides)
+    return client.post(
+        f"/collection/objet/{item_id}/carte", data=data, follow_redirects=False
+    )
+
+
+def estimer_carte(client, card_id, amount, *, checked_on="2026-08-25"):
+    """The card price goes through the same form the boxes use, with scope=card."""
+    return client.post("/collection/estimation", data={
+        "scope": "card", "card_id": str(card_id), "amount": amount,
+        "currency": "EUR", "source": "cardmarket", "checked_on": checked_on,
+        "retour": "/collection",
+    }, follow_redirects=False)
+
+
+def card_ids(client, item_id):
+    conn = stored(client)
+    try:
+        return [row["id"] for row in store.cards(conn, item_id=item_id)]
+    finally:
+        conn.close()
+
+
+def test_the_opening_form_records_a_card_and_opens_the_box(client, db):
+    commander(client, db)
+    item_id = an_item(client)
+    assert ouvrir(client, item_id).status_code == 303
+    conn = stored(client)
+    try:
+        row = store.item(conn, item_id, today=NOW.date())
+        assert row["state"] == "ouvert"
+        assert row["opened_on"] == "2026-08-20"
+        carte = store.cards(conn, item_id=item_id)[0]
+        assert carte["name"] == "Dracaufeu ex"
+        assert carte["number"] == "234/191"
+        assert carte["variant"] == "alt art"
+        assert carte["is_bulk"] == 0 and carte["quantity"] == 1
+    finally:
+        conn.close()
+
+
+def test_the_bulk_form_corrects_the_line_rather_than_adding_one(client, db):
+    """A double-submitted form must not produce two remainders."""
+    commander(client, db)
+    item_id = an_item(client)
+    for count in ("190", "190", "205"):
+        response = client.post(
+            f"/collection/objet/{item_id}/vrac",
+            data={"quantity": count, "note": "communes", "opened_on": ""},
+            follow_redirects=False,
+        )
+        assert response.status_code == 303
+    conn = stored(client)
+    try:
+        vrac = [r for r in store.cards(conn, item_id=item_id) if r["is_bulk"]]
+        assert len(vrac) == 1
+        assert vrac[0]["quantity"] == 205
+    finally:
+        conn.close()
+
+
+def test_the_opening_page_prints_the_two_halves_of_what_came_back(client, db):
+    """Never one number: money that arrived and a guess about what is left."""
+    commander(client, db)
+    item_id = an_item(client)
+    ouvrir(client, item_id, name="Dracaufeu ex", grading_cost="25,00")
+    ouvrir(client, item_id, name="Pikachu ex", grading_cost="0", opened_on="")
+    client.post(f"/collection/objet/{item_id}/vrac",
+                data={"quantity": "190", "note": "", "opened_on": ""},
+                follow_redirects=False)
+    chase, autre, vrac = card_ids(client, item_id)
+    estimer_carte(client, chase, "180,00")
+    estimer_carte(client, vrac, "8,00")
+
+    page = flat(client.get(f"/collection/objet/{item_id}/ouverture").text)
+    # 193,41 of order share (189 € plus its share of the 8,90 € of postage)
+    # plus 25,00 of grading; 188,00 estimated and nothing sold yet.
+    assert "218,41" in page
+    assert "188,00" in page
+    assert "1 ligne sans prix ne compte pas dans ce total" in page
+    assert "Dracaufeu ex" in page and "Pikachu ex" in page
+    assert "~190 cartes" in page or "190 carte" in page
+
+
+def test_a_card_sale_is_listed_beside_the_objects_and_points_at_its_box(client, db):
+    """One population, and a card has no page of its own to link to."""
+    commander(client, db)
+    item_id = an_item(client)
+    ouvrir(client, item_id)
+    chase = card_ids(client, item_id)[0]
+    response = client.post(f"/collection/carte/{chase}/vente", data={
+        "sold_on": "2026-08-28", "gross": "210,00", "fees": "12", "shipping_paid": "5",
+        "channel": "cardmarket", "currency": "EUR", "note": "",
+        "retour": f"/collection/objet/{item_id}/ouverture",
+    }, follow_redirects=False)
+    assert response.status_code == 303
+
+    page = flat(client.get("/collection/ventes").text)
+    assert "Dracaufeu ex" in page
+    assert "carte, sortie de" in page
+    assert f'href="/collection/objet/{item_id}/ouverture"' in flat(
+        client.get("/collection/ventes").text
+    )
+    # And the dashboard counts it in the same realised figure.
+    tableau = flat(client.get("/collection").text)
+    assert "dont 1 carte" in tableau
+
+
+def test_the_openings_board_says_how_many_it_is_judging(client, db):
+    """The sample-size line, on the one screen that returns a verdict."""
+    commander(client, db)
+    conn = stored(client)
+    try:
+        ids = [row["id"] for row in store.items(conn)]
+    finally:
+        conn.close()
+    juge, muet = ids[0], ids[1]
+    ouvrir(client, juge, name="Dracaufeu ex")
+    ouvrir(client, muet, name="Carte sans prix")
+    estimer_carte(client, card_ids(client, juge)[0], "300,00")
+
+    page = flat(client.get("/collection/ouvertures").text)
+    assert "1 sur 1" in page
+    assert "1 autre n'a ni carte estimée ni carte vendue" in page
+    assert "ni dans les totaux ci-dessus" in page
+    assert "rien de saisi" in page
+
+
+def test_an_opened_box_stops_being_priced_as_a_sealed_one(client, db):
+    """§4.4 as the reader meets it: the object page says why the figure moved."""
+    commander(client, db)
+    item_id = an_item(client)          # attached, so the market floor applies
+    avant = flat(client.get(f"/collection/objet/{item_id}").text)
+    assert "prix boutique" in avant
+
+    ouvrir(client, item_id)
+    estimer_carte(client, card_ids(client, item_id)[0], "300,00")
+    apres = flat(client.get(f"/collection/objet/{item_id}").text)
+    assert "les cartes sorties" in apres
+    assert "300,00" in apres
+    assert "n'est plus valorisé au prix d'un exemplaire scellé" in apres
+
+
+def test_the_state_menu_stops_offering_scelle_once_cards_exist(client, db):
+    """A form must not offer what the store refuses — and the store refuses."""
+    commander(client, db)
+    item_id = an_item(client)
+    assert 'value="scellé"' in client.get(f"/collection/objet/{item_id}").text
+    ouvrir(client, item_id)
+    assert 'value="scellé"' not in client.get(f"/collection/objet/{item_id}").text
+
+    refus = client.post(f"/collection/objet/{item_id}", data={
+        "label": "Display ME05 FR", "state": "scellé", "storage": "", "note": "",
+        "opened_on": "",
+    }, follow_redirects=False)
+    assert refus.status_code == 400
+    assert "cartes enregistrées" in flat(refus.text)
+
+
+def test_a_refused_card_write_says_so_as_a_page(client, db):
+    """The same treatment every other refusal here gets, not a 500."""
+    commander(client, db)
+    item_id = an_item(client)
+    response = ouvrir(client, item_id, name="")
+    assert response.status_code == 400
+    assert "carte sans nom" in flat(response.text)
+
+
+def test_the_openings_board_is_empty_before_anything_is_opened(client, db):
+    commander(client, db)
+    page = flat(client.get("/collection/ouvertures").text)
+    assert "Aucun objet ouvert" in page
+
+
+def test_every_screen_dates_the_cards_rung_by_the_injected_clock(db):
+    """The freshness cutoff is bound inside the query, so ``today`` must reach it.
+
+    Four call sites passed it to ``choose_value`` and not to ``items``, so the
+    card rung aged against the wall clock while the two other rungs aged against
+    ``app.state.clock``. On a day past the window that made ``/collection``,
+    ``/collection/objets`` and the object page disagree with the object's own
+    opening page about whether the same estimate had expired — and it would have
+    turned green tests red on a date nobody was looking at.
+    """
+    tard = NOW + timedelta(days=120)
+    client = build(db)
+    commander(client, db)
+    item_id = an_item(client)
+    ouvrir(client, item_id)
+    estimer_carte(client, card_ids(client, item_id)[0], "300,00")
+
+    plus_tard = TestClient(create_app(
+        SimpleNamespace(
+            HISTORY_DB_PATH=str(db.path),
+            SETS_REGISTRY_PATH=PROJECT / "data" / "sets.json",
+            PRODUCTS_REGISTRY_PATH=PROJECT / "data" / "products.json",
+            WEB_ADMIN_ENABLED=True, FX_TTL_HOURS=12,
+            FX_FALLBACK_RATES={"CHF": 1.06, "USD": 0.86},
+        ),
+        clock=lambda: tard,
+    ))
+    plus_tard.app.state.collection_db_path = client.app.state.collection_db_path
+
+    # The estimate is four months old, so every screen must agree it has expired
+    # and that the box has fallen back to what it cost. The opening page still
+    # *lists* the 300 € — that history is what makes it deletable — but must not
+    # count it.
+    fiche = flat(plus_tard.get(f"/collection/objet/{item_id}").text)
+    assert "300,00" not in fiche
+    assert "prix d'achat" in fiche          # the rung it fell back to
+    assert "ne compte plus" in fiche        # and it says which figure expired
+
+    # Asserted on tag-free copy: `flat` unescapes entities but does not strip
+    # tags, and the amounts in that sentence are wrapped in <strong>.
+    ouverture = flat(plus_tard.get(f"/collection/objet/{item_id}/ouverture").text)
+    assert "a passé les 30 jours et ne compte plus" in ouverture
+    assert "estimation périmée" in ouverture
+
+
+def test_a_card_estimate_can_be_taken_back(client, db):
+    """Otherwise deleting the card is a dead end: it refuses while one stands."""
+    commander(client, db)
+    item_id = an_item(client)
+    ouvrir(client, item_id)
+    card_id = card_ids(client, item_id)[0]
+    estimer_carte(client, card_id, "180,00")
+
+    # Refused while the estimate is there, and the page says how to proceed.
+    refus = client.post(f"/collection/carte/{card_id}/supprimer", data={
+        "retour": f"/collection/objet/{item_id}/ouverture"}, follow_redirects=False)
+    assert refus.status_code == 400
+    assert "estimation" in flat(refus.text)
+
+    conn = stored(client)
+    try:
+        estimation_id = store.valuations(conn, scope="card", target_id=card_id)[0]["id"]
+    finally:
+        conn.close()
+    page = flat(client.get(f"/collection/objet/{item_id}/ouverture").text)
+    assert f"/collection/estimation/{estimation_id}/supprimer" in page
+
+    assert client.post(f"/collection/estimation/{estimation_id}/supprimer", data={
+        "retour": f"/collection/objet/{item_id}/ouverture"},
+        follow_redirects=False).status_code == 303
+    assert client.post(f"/collection/carte/{card_id}/supprimer", data={
+        "retour": f"/collection/objet/{item_id}/ouverture"},
+        follow_redirects=False).status_code == 303
+    assert card_ids(client, item_id) == []
+
+
+def test_the_openings_headline_matches_the_verdict_under_it(client, db):
+    commander(client, db)
+    conn = stored(client)
+    try:
+        ids = [row["id"] for row in store.items(conn, today=NOW.date())]
+    finally:
+        conn.close()
+    ouvrir(client, ids[0], name="Chase")
+    ouvrir(client, ids[1], name="Rien")
+    estimer_carte(client, card_ids(client, ids[0])[0], "300,00")
+
+    page = flat(client.get("/collection/ouvertures").text)
+    assert "1 sur 1" in page
+    assert "ni dans les totaux ci-dessus" in page
+    assert "300,00" in page

@@ -805,8 +805,9 @@ change is here.
 ## The collection (`scraper/collection.py` + `/collection`)
 
 The fleet answers "what is for sale and at what price"; this answers **what was bought,
-where the money went, what is still sealed, and what it is worth**. Phases A and B of
-`docs/collection-plan.md`, landed 2026-09-01. Operating note, the ladder in full, and
+where the money went, what is still sealed, what came out of the ones that were
+opened, and what it is worth**. Phases A, B and C of `docs/collection-plan.md`, landed
+2026-09-01. Operating note, the ladder in full, and
 the backup: **`docs/collection.md`**. Only what constrains a change is here.
 
 - **It is a second database, `state/collection.db`, and it is the one file in the
@@ -837,8 +838,9 @@ the backup: **`docs/collection.md`**. Only what constrains a change is here.
   disagrees with items+port+frais−remise **wins** (it is what the bank saw) and the gap
   is shown rather than absorbed.
 - **The value of an object is a ladder, and the rung is never dropped on the way to a
-  template.** Item estimate → group estimate → market floor → purchase price, the first
-  two only while `VALUATION_FRESH` (30 days) old at most. A stale rung is
+  template.** Item estimate → *the cards it produced* → group estimate → market floor →
+  purchase price, all but the last two only while `VALUATION_FRESH` (30 days) old at
+  most. A stale rung is
   **unavailable, not a floor the walk stops at**: skipping to a fresh group estimate
   beats falling to a shop price, which is both further from the truth and a
   *replacement* cost rather than a resale one (`RUNG_MEANING`). Hence two dates on a
@@ -858,6 +860,35 @@ the backup: **`docs/collection.md`**. Only what constrains a change is here.
 - **The market floor is `/p/{id}`'s "prix mini", derived from `models.ORDERABLE` and
   never restated.** Widening one copy of that vocabulary is exactly how the collection
   comes to say a display is worth 195,90 € while the product page says 199,00 €.
+- **Once a box is opened, the two sealed rungs stop applying** (plan §4.4). Both price a
+  *sealed* copy, and an opened display is not that product any more — so it is worth
+  what came out of it, and failing that what it cost, badged as unvalued. Holding it at
+  the sealed price makes opening free on the dashboard, which makes the whole "ouvrir ou
+  garder scellé ?" report meaningless. Symmetrically, **the cost of a container never
+  spreads over its cards**: the box stays the unit of cost, the cards are its product,
+  and the 189 € is answered for on the box — netting it against a card's sale as well
+  would spend it twice.
+- **The bulk line is what decides whether this is used for three years or three weeks.**
+  Nobody types 200 commons after every display; everybody types the four chases and "le
+  reste : ~190 cartes, 8 €". It is a `cards` row with `is_bulk`, and it is the **only**
+  thing here carrying a `quantity` — a notable card diverges the way a display does
+  (graded, sold, kept), so it is one row apiece, which is `items`' no-quantity rule one
+  level down. One bulk line per item, by unique index: "the rest" admits one answer, and
+  two remainders add up silently.
+- **A card price is a `valuations` row (`scope='card'`), never a column on `cards`.**
+  One freshness window, one "périmée" badge, one re-check queue — a second price column
+  means a second freshness rule, and two of those only ever drift apart. No scraper
+  prices singles (`japondemande` excludes them), so this is 100% manual by design
+  (§4.5/§4.7) and the schema's job is just to keep a Cardmarket link and a date.
+- **Freshness is one rule with two consumers.** `collection.fresh_cutoff` is applied in
+  Python for the item and group rungs and bound into `_CARDS_CTE` as `:seuil` for the
+  cards rung, which is an aggregate and cannot be folded per row without handing every
+  caller of `choose_value` an argument they could forget — and forgetting it prices an
+  opened display as a sealed one. A test sweeps dates through both, the way the canonical
+  CTE is checked against `history.resolve_canonical`.
+- **Grading is money, and it is spent once.** `grade`/`grading_cost` on the card (§4.9):
+  in `investi` while the card is held, out of it and netted inside that card's own sale
+  once sold — the same journey a display's purchase price makes.
 - **A sale and the state it implies are written by one transaction.** `record_sale`
   marks the object `vendu` itself, and `vendu` is not offered in the edit form's state
   list: an object carrying a sale and a state of `scellé` would be counted as owned
@@ -883,7 +914,27 @@ the backup: **`docs/collection.md`**. Only what constrains a change is here.
   (`sales.net_eur` less the cost of those objects, and the net subtracts the platform
   fee and the postage *the seller* paid); the other is an estimate about what is still
   on the shelf. `latente_eur` is a property derived from the two figures printed beside
-  it, so it cannot drift from them.
+  it, so it cannot drift from them. An opening's report splits the same way, and its
+  `gain` is exactly that box's contribution to each — asserted by a test, because it is
+  what makes the two screens describe one collection.
+- **`portfolio`'s realised figure *is* `sales(conn)`** — literally the rows
+  `/collection/ventes` renders. Phase B's review caught the two disagreeing once and the
+  fix was to delete the filter between them; reading the same function makes it
+  structural rather than a property two pieces of code have to keep agreeing on, and it
+  brought card sales in for free. A sale is one item **or** one card, never both, by
+  CHECK and by two partial unique indexes.
+- **A verdict counts only what it can judge — and so do the totals printed above it.**
+  `/collection/ouvertures` scores openings carrying at least one price and says how many
+  that is; a box opened and never written up returns 0 € and would read as the worst
+  purchase ever made. `/boutiques`' sample-size rule, on the screen whose whole purpose
+  is a verdict. The headline sums the same population, which took a review to get right:
+  summing every row put a large loss directly above the sentence explaining why such a
+  row must not be judged, and it got worse with every opening entered. What the un-typed
+  ones cost is printed separately — entry work outstanding, not money that never left.
+- **A refusal must have a way out on the screen that raises it.** `delete_card` refuses
+  while a hand-entered price stands, and no page listed card valuations — so a mistyped
+  card that had been estimated once could never be deleted at all. Every guard in this
+  module needs the undo it names to be reachable from the page that hits it.
 - **Same gate, same guard as `/admin`.** One `APIRouter` with
   `dependencies=[Depends(admin_guard)]`, mounted only when `WEB_ADMIN_ENABLED` — plan
   §6, for a sharper reason than the review screens have: a host reading a *copy* of the

@@ -26,6 +26,11 @@
   rentré, pas une estimation. Le net retire les frais de la plateforme et le
   port payé par le vendeur — une vente à 260&nbsp;€ qui coûte 12&nbsp;€ de
   commission et 6&nbsp;€ de colis en rapporte 242.
+  <br>La colonne «&nbsp;coût&nbsp;» n'est pas symétrique, et c'est voulu&nbsp;:
+  pour un objet c'est sa quote-part de commande, pour une carte c'est ce qui a
+  été dépensé <em>sur la carte</em> — sa gradation, le plus souvent rien. Les
+  189&nbsp;€ du display restent sur le display, sans quoi ils seraient comptés
+  deux fois.
 </p>
 
 <table class="grille">
@@ -39,7 +44,17 @@
   <tbody>
     {% for vente in ventes %}
     <tr>
-      <td><a href="/collection/objet/{{ vente.item_id }}">{{ vente.label }}</a></td>
+      <td>
+        {% if vente.item_id %}
+          <a href="/collection/objet/{{ vente.item_id }}">{{ vente.label }}</a>
+        {% else %}
+          {# A card sale points at the opening it came out of: the card has no
+             page of its own, and "which product produced this card" is the fact
+             plan §4.4's report is built on. #}
+          <a href="/collection/objet/{{ vente.carte_de }}/ouverture">{{ vente.label }}</a>
+          <span class="sous">carte, sortie de {{ vente.boite }}</span>
+        {% endif %}
+      </td>
       <td>{{ vente.sold_on|jour }}</td>
       <td>{{ vente.channel or '—' }}</td>
       <td class="py">
@@ -47,7 +62,7 @@
         {% if vente.currency != 'EUR' %}<span class="sous">{{ vente.currency }}</span>{% endif %}
       </td>
       <td class="py">{{ vente.net_eur|eur }}</td>
-      <td class="py">{{ vente.unit_cost_eur|eur }}</td>
+      <td class="py">{{ vente.cout_eur|eur }}</td>
       <td class="py {% if vente.gain_eur > 0 %}moins-cher{% elif vente.gain_eur < 0 %}plus-cher{% endif %}">
         {% if vente.gain_eur >= 0 %}+{% endif %}{{ vente.gain_eur|eur }}
       </td>

@@ -435,11 +435,42 @@ liste blanche `admin_guard` est bloquante — faite, comme la bascule elle-même
     displays qui avaient été ouverts avant d'être revendus.
   - Les **échanges** (§4.3) ne sont pas modélisés ; un **cadeau reçu** l'est déjà,
     sous la forme d'une commande à 0 €.
-- **Phase C — les ouvertures.** `cards`, la ligne de vrac, le rapport
-  d'ouverture (§4.4). `sales` ne porte pas encore de `card_id` : la table `cards`
-  n'existe pas, et une colonne nullable pointant vers une table absente est un
-  schéma qu'on ne peut pas vérifier. Elle arrivera avec la migration qui crée
-  `cards`.
+- ~~**Phase C — les ouvertures.**~~ **Faite le 2026-09-01.** `cards`, la ligne
+  de vrac, le rapport d'ouverture (§4.4), et le `card_id` sur `sales` que la
+  phase B avait promis à la migration qui crée `cards` — migration 3, qui
+  reconstruit aussi `valuations` (le CHECK devait s'élargir à une troisième
+  portée, et SQLite ne sait pas modifier un CHECK). Cinq précisions prises en
+  cours de route :
+  - **Un objet ouvert n'est plus valorisé par les deux échelons « scellés ».**
+    Le §5 les énumère sans dire ce qu'ils deviennent après ouverture, et la
+    réponse est : ils ne s'appliquent plus. Le prix boutique comme l'estimation
+    de groupe portent sur un exemplaire *scellé*, et un display ouvert n'est
+    plus ce produit-là. Le tenir au prix scellé rendrait l'ouverture gratuite au
+    tableau de bord, ce qui vide de sens le rapport que cette phase livre.
+  - **Le prix d'une carte est une ligne de `valuations` (`scope='card'`)**, pas
+    une colonne sur `cards`. Le §3 ne donne pas de colonne de prix à `cards` et
+    c'est bien vu : une colonne dédiée aurait voulu dire une seconde règle de
+    fraîcheur, un second badge et une file de revérification qui doit unir deux
+    tables — alors que le §4.6 tient à ce qu'il n'y en ait qu'une.
+  - **La ligne de vrac est unique par ouverture**, par index. «&nbsp;Le
+    reste&nbsp;» n'admet qu'une réponse ; deux restes s'additionneraient sans
+    que personne le voie. C'est aussi le seul endroit où une `quantity` existe —
+    une carte notable diverge comme un display (gradée, vendue, gardée), donc
+    une ligne par exemplaire, exactement la règle du §3 pour `items`.
+  - **Le coût de gradation compte dans l'investi tant que la carte est
+    détenue**, et sort au profit du gain de sa propre vente le jour où elle est
+    vendue. Le §4.9 dit qu'une soumission est un investissement sans dire où
+    l'argent atterrit ; c'est le même trajet que le prix d'achat d'un display,
+    et il n'est dépensé qu'une fois.
+  - **`/collection/ouverture/{item_id}` s'appelle
+    `/collection/objet/{id}/ouverture`**, pour la raison qui avait déjà déplacé
+    `lier` en phase A : les écrans qui portent sur un objet vivent sous lui.
+
+  **Un écran du §6 n'appartient à aucune phase du §8** : `/collection/a-verifier`,
+  la file de revérification, que le §4.6 appelle pourtant le vrai travail
+  récurrent. Tout ce qu'il lui faut existe (la fenêtre, le badge, la date de
+  l'estimation périmée) ; il manque la page qui trie par ancienneté × montant.
+  C'est la suite évidente, et ce n'était pas la phase C.
 
 **Il n'y a pas de phase D.** Le confort (import CSV, concentration par extension,
 gradation, lien avec les salons d'alertes, une source de prix pour les singles)

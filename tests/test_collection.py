@@ -14,7 +14,7 @@ grouping code are the ones the box runs.
 from __future__ import annotations
 
 import sqlite3
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
@@ -578,7 +578,9 @@ def test_the_canon_walk_agrees_with_resolve_canonical(conn, prices):
 
 
 def valued(conn, item_id, today=TODAY):
-    return collection.choose_value(collection.item(conn, item_id), today)
+    return collection.choose_value(
+        collection.item(conn, item_id, today=today), today
+    )
 
 
 def test_with_nothing_known_the_ladder_falls_to_the_purchase_price(conn):
@@ -1395,7 +1397,7 @@ def test_the_sales_listing_carries_the_gain_of_each(conn):
     row = collection.sales(conn)[0]
     assert row["label"] == "Display"
     assert row["net_eur"] == 242.0
-    assert row["unit_cost_eur"] == 200.0
+    assert row["cout_eur"] == 200.0
     assert row["gain_eur"] == 42.0
 
 
@@ -1517,3 +1519,695 @@ def test_no_part_of_a_sale_may_be_negative(conn, field, value):
             rates=RATES, now=NOW, **kwargs,
         )
     assert collection.sales(conn) == []
+
+# --- phase C: what came out of the box ---------------------------------------
+
+
+def opened(conn, *, grading=0.0, prices=(180.0, 45.0), vrac=8.0, day="2026-08-25"):
+    """One display, opened, with two named cards and a bulk line.
+
+    Returns ``(item_id, [card ids], bulk id)``. A price of ``None`` leaves that
+    card unvalued, which is the case the "3 des 7 estimées" wording exists for.
+    """
+    result = an_order(
+        conn, shipping=0, lines=[{"label": "Display ME05 FR", "unit_price": 189.0}]
+    )
+    item_id = result.item_ids[0]
+    ids = []
+    for index, amount in enumerate(prices):
+        card_id = collection.add_card(
+            conn, item_id, name=f"Carte {index}", set_code="ME05",
+            grading_cost=grading if index == 0 else 0,
+            opened_on="2026-08-20", now=NOW,
+        )
+        ids.append(card_id)
+        if amount is not None:
+            collection.set_valuation(
+                conn, scope="card", target_id=card_id, amount=amount,
+                checked_on=day, rates=RATES, now=NOW,
+            )
+    bulk_id = collection.set_bulk(conn, item_id, quantity=190, now=NOW)
+    if vrac is not None:
+        collection.set_valuation(
+            conn, scope="card", target_id=bulk_id, amount=vrac,
+            checked_on=day, rates=RATES, now=NOW,
+        )
+    return item_id, ids, bulk_id
+
+
+def test_the_cards_table_arrives_with_a_card_id_on_sales(tmp_path, prices):
+    """Migration 3, and the column phase B deliberately left out.
+
+    Phase B's schema comment says a nullable ``card_id`` pointing at a table
+    that does not exist is one nobody can check, and promised it with the
+    migration that creates ``cards``. This is that promise, tested from a real
+    v2 database with rows in it rather than from a fresh file.
+    """
+    path = tmp_path / "state" / "collection.db"
+    original = collection._MIGRATIONS
+    original_version = collection.SCHEMA_VERSION
+    try:
+        collection._MIGRATIONS = [step for step in original if step[0] <= 2]
+        collection.SCHEMA_VERSION = 2
+        old = collection.connect(path, history_db=prices.path)
+        result = an_order(old, shipping=0,
+                          lines=[{"label": "Display", "unit_price": 200.0}])
+        old.execute(
+            "INSERT INTO valuations (scope, item_id, source, amount, currency, "
+            "amount_eur, checked_on, created_at) "
+            "VALUES ('item', ?, 'manuel', 210, 'EUR', 210, '2026-08-20', ?)",
+            (result.item_ids[0], NOW.isoformat()),
+        )
+        old.commit()
+        collection.record_sale(
+            old, item_id=result.item_ids[0], sold_on="2026-08-28", gross=260,
+            rates=RATES, now=NOW,
+        )
+        before = [dict(row) for row in old.execute("SELECT * FROM sales")]
+        old.close()
+    finally:
+        collection._MIGRATIONS = original
+        collection.SCHEMA_VERSION = original_version
+
+    now = collection.connect(path, history_db=prices.path)
+    try:
+        assert now.execute("PRAGMA user_version").fetchone()[0] == original_version
+        assert now.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert now.execute("PRAGMA foreign_key_check").fetchall() == []
+        # Both rebuilt tables keep every value they had.
+        after = [dict(row) for row in now.execute("SELECT * FROM sales")]
+        assert len(after) == len(before) == 1
+        assert all(after[0][key] == value for key, value in before[0].items())
+        assert after[0]["card_id"] is None
+        assert len(collection.valuations(now)) == 1
+        columns = {row[1] for row in now.execute("PRAGMA table_info(valuations)")}
+        assert "card_id" in columns
+    finally:
+        now.close()
+
+
+@pytest.mark.parametrize(
+    "sql, args",
+    [
+        ("INSERT INTO cards (item_id, quantity, name, created_at) "
+         "VALUES (?, 2, 'x', 'n')", None),
+        ("INSERT INTO cards (item_id, created_at) VALUES (?, 'n')", None),
+        ("INSERT INTO cards (item_id, is_bulk, quantity, grade, created_at) "
+         "VALUES (?, 1, 190, 'PSA 10', 'n')", None),
+        ("INSERT INTO cards (item_id, is_bulk, quantity, grading_cost, created_at) "
+         "VALUES (?, 1, 190, 12.0, 'n')", None),
+    ],
+)
+def test_the_schema_refuses_a_card_row_that_makes_no_sense(conn, sql, args):
+    """The rules that are in the CHECK rather than only in Python.
+
+    A count belongs to the bulk line and to nothing else — ``items`` has no
+    quantity column because units diverge, and a notable card diverges the same
+    way. A card with no name is a row nobody can act on. And a *bulk* line with
+    a grade or a grading cost is a contradiction: it is the undifferentiated
+    remainder, so there is no "it" to have been graded.
+    """
+    result = an_order(conn)
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(sql, (result.item_ids[0],))
+
+
+def test_there_is_one_bulk_line_per_opening(conn):
+    """"Le reste" is singular, and two remainders would silently add up."""
+    result = an_order(conn)
+    item_id = result.item_ids[0]
+    first = collection.set_bulk(conn, item_id, quantity=190, now=NOW)
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(
+            "INSERT INTO cards (item_id, is_bulk, quantity, created_at) "
+            "VALUES (?, 1, 40, 'n')",
+            (item_id,),
+        )
+    # Correcting the count edits the line that is there rather than adding one,
+    # which is also what a double-submitted form needs to do.
+    again = collection.set_bulk(conn, item_id, quantity=205, note="communes", now=NOW)
+    assert again == first
+    lignes = [row for row in collection.cards(conn, item_id=item_id) if row["is_bulk"]]
+    assert len(lignes) == 1
+    assert lignes[0]["quantity"] == 205
+    assert lignes[0]["note"] == "communes"
+
+
+@pytest.mark.parametrize("offset", [-5, 0, 1, 29, 30, 31, 90, 400])
+def test_the_freshness_rule_is_the_same_in_python_and_in_sql(conn, offset):
+    """One rule, two consumers — and something proving they still agree.
+
+    The cards rung is an aggregate, so its freshness is decided inside the query
+    while the other two rungs are decided in Python. That is a vocabulary stated
+    twice, and this project's rule for those is that a test walks both. Same
+    shape as the ``_CANON_CTE`` / ``resolve_canonical`` agreement above.
+    """
+    day = (TODAY - timedelta(days=offset)).isoformat()
+    item_id, ids, _ = opened(conn, prices=(180.0,), vrac=None, day=day)
+    row = collection.item(conn, item_id, today=TODAY)
+    assert bool(row["n_cartes_estimees"]) == collection._fresh(day, TODAY)
+    assert (row["cartes_perimee_le"] is not None) == (not collection._fresh(day, TODAY))
+
+
+def test_recording_a_card_opens_the_box_in_the_same_transaction(conn):
+    """A ``scellé`` object with four cards on the table is a contradiction."""
+    result = an_order(conn)
+    item_id = result.item_ids[0]
+    assert collection.item(conn, item_id, today=TODAY)["state"] == "scellé"
+    collection.add_card(conn, item_id, name="Dracaufeu ex", opened_on="2026-08-20",
+                        now=NOW)
+    row = collection.item(conn, item_id, today=TODAY)
+    assert row["state"] == "ouvert"
+    assert row["opened_on"] == "2026-08-20"
+
+
+def test_the_bulk_line_alone_also_opens_the_box(conn):
+    """The realistic entry order: 190 commons typed before any chase is."""
+    result = an_order(conn)
+    collection.set_bulk(conn, result.item_ids[0], quantity=190, now=NOW)
+    assert collection.item(conn, result.item_ids[0], today=TODAY)["state"] == "ouvert"
+
+
+@pytest.mark.parametrize("state", ["vendu", "perdu", "offert"])
+def test_a_box_that_is_gone_cannot_produce_cards(conn, state):
+    result = an_order(conn)
+    item_id = result.item_ids[0]
+    if state == "vendu":
+        collection.record_sale(conn, item_id=item_id, sold_on="2026-08-28",
+                               gross=200, rates=RATES, now=NOW)
+    else:
+        collection.update_item(conn, item_id, state=state)
+    with pytest.raises(collection.CollectionError, match="ne produit pas de cartes"):
+        collection.add_card(conn, item_id, name="Dracaufeu ex", now=NOW)
+
+
+# --- the §4.4 ladder ---------------------------------------------------------
+
+
+def test_an_opened_box_is_worth_its_cards_and_not_the_sealed_price(conn, prices):
+    """Plan §4.4, and the single reason this phase exists.
+
+    The same display, attached to a group whose market floor is 195,90 €. Sealed
+    it is worth that; opened it is worth the 233 € that came out of it. Holding
+    an opened box at the sealed price would make opening cost nothing on the
+    dashboard, which makes the whole "ouvrir ou garder scellé ?" question
+    unanswerable.
+    """
+    item_id, _, _ = opened(conn)
+    collection.attach_item(conn, item_id, prices.canonical_id)
+    row = collection.item(conn, item_id, today=TODAY)
+    assert row["prix_marche"] == 195.90          # the sealed rung is still there…
+    value = collection.choose_value(row, TODAY)
+    assert (value.rung, value.amount_eur) == ("cartes", 233.0)   # …and unused
+    assert collection.RUNG_MEANING[value.rung] == "revente"
+
+
+def test_a_group_estimate_does_not_reach_an_opened_box_either(conn, prices):
+    """A hand-entered *group* price is about a sealed copy just as much."""
+    item_id, _, _ = opened(conn)
+    collection.attach_item(conn, item_id, prices.canonical_id)
+    collection.set_valuation(
+        conn, scope="canonical", target_id=prices.canonical_id, amount=150,
+        checked_on="2026-08-30", rates=RATES, now=NOW,
+    )
+    assert valued(conn, item_id).rung == "cartes"
+
+
+def test_an_estimate_on_this_very_box_still_wins(conn, prices):
+    """A human looking at *this* object is more specific than a sum of parts."""
+    item_id, _, _ = opened(conn)
+    collection.attach_item(conn, item_id, prices.canonical_id)
+    collection.set_valuation(
+        conn, scope="item", target_id=item_id, amount=300,
+        source="vente_comparable", checked_on="2026-08-30", rates=RATES, now=NOW,
+    )
+    value = valued(conn, item_id)
+    assert (value.rung, value.amount_eur) == ("item", 300.0)
+
+
+def test_an_opened_box_with_nothing_priced_falls_to_what_it_cost(conn, prices):
+    """Not to the shop price: it is not that product any more.
+
+    "Nobody has valued this" is the honest thing to say about a box somebody
+    opened and never wrote down, and ``achat`` is how this module says it.
+    """
+    item_id, _, _ = opened(conn, prices=(None, None), vrac=None)
+    collection.attach_item(conn, item_id, prices.canonical_id)
+    value = valued(conn, item_id)
+    assert (value.rung, value.amount_eur) == ("achat", 189.0)
+    assert collection.RUNG_MEANING[value.rung] == "aucune"
+
+
+def test_a_stale_card_price_is_unavailable_and_flagged(conn, prices):
+    """The rule the other two rungs already follow, applied one level down."""
+    item_id, _, _ = opened(conn, day="2026-01-15")
+    collection.attach_item(conn, item_id, prices.canonical_id)
+    value = valued(conn, item_id)
+    assert (value.rung, value.amount_eur) == ("achat", 189.0)
+    assert value.stale and value.stale_on == "2026-01-15"
+
+
+def test_one_stale_card_does_not_retire_the_others(conn):
+    """The oldest stale line is reported; the fresh ones still count.
+
+    Doing this the cheap way — "the opening is as fresh as its oldest line" —
+    would let one forgotten common retire a correct 240 € total.
+    """
+    item_id, ids, _ = opened(conn, prices=(180.0, None), vrac=None)
+    collection.set_valuation(
+        conn, scope="card", target_id=ids[1], amount=45,
+        checked_on="2026-02-01", rates=RATES, now=NOW,
+    )
+    value = valued(conn, item_id)
+    assert (value.rung, value.amount_eur) == ("cartes", 180.0)
+    assert value.stale_on == "2026-02-01"
+
+
+def test_a_sold_card_leaves_the_box_value(conn):
+    """Its money is in the realised figure; both would be the chase twice."""
+    item_id, ids, _ = opened(conn)
+    assert valued(conn, item_id).amount_eur == 233.0
+    collection.record_sale(
+        conn, card_id=ids[0], sold_on="2026-08-28", gross=200, fees=10,
+        rates=RATES, now=NOW,
+    )
+    assert valued(conn, item_id).amount_eur == 53.0
+
+
+# --- selling a card ----------------------------------------------------------
+
+
+def test_selling_a_card_marks_it_sold_in_the_same_breath(conn):
+    item_id, ids, _ = opened(conn)
+    sale_id = collection.record_sale(
+        conn, card_id=ids[0], sold_on="2026-08-28", gross=200, fees=12,
+        shipping_paid=5, channel="Cardmarket", rates=RATES, now=NOW,
+    )
+    carte = collection.card(conn, ids[0])
+    assert carte["state"] == "vendue"
+    assert carte["vente_id"] == sale_id
+    assert carte["vendu_net_eur"] == 183.0
+
+
+def test_a_card_sells_once(conn):
+    item_id, ids, _ = opened(conn)
+    collection.record_sale(conn, card_id=ids[0], sold_on="2026-08-28", gross=200,
+                           rates=RATES, now=NOW)
+    with pytest.raises(collection.CollectionError, match="déjà été vendu"):
+        collection.record_sale(conn, card_id=ids[0], sold_on="2026-08-29", gross=210,
+                               rates=RATES, now=NOW)
+
+
+@pytest.mark.parametrize("kwargs", [{}, {"item_id": 1, "card_id": 1}])
+def test_a_sale_names_exactly_one_thing(conn, kwargs):
+    an_order(conn)
+    with pytest.raises(collection.CollectionError, match="un objet ou sur une carte"):
+        collection.record_sale(conn, sold_on="2026-08-28", gross=1,
+                               rates=RATES, now=NOW, **kwargs)
+
+
+def test_undoing_a_card_sale_restores_the_state_it_was_sold_from(conn):
+    item_id, ids, _ = opened(conn)
+    collection.update_card(conn, ids[0], state="offerte")
+    sale_id = collection.record_sale(conn, card_id=ids[0], sold_on="2026-08-28",
+                                     gross=200, rates=RATES, now=NOW)
+    collection.delete_sale(conn, sale_id)
+    assert collection.card(conn, ids[0])["state"] == "offerte"
+
+
+def test_a_sold_card_cannot_be_moved_back_out_of_vendue(conn):
+    """The symmetric guard, one level down from the one phase B's review found."""
+    item_id, ids, _ = opened(conn)
+    collection.record_sale(conn, card_id=ids[0], sold_on="2026-08-28", gross=200,
+                           rates=RATES, now=NOW)
+    with pytest.raises(collection.CollectionError, match="porte une vente"):
+        collection.update_card(conn, ids[0], state="gardée")
+    with pytest.raises(collection.CollectionError, match="s'obtient en enregistrant"):
+        collection.update_card(conn, ids[1], state="vendue")
+
+
+def test_the_cost_of_a_sold_card_is_its_own_and_not_its_box(conn):
+    """Plan §4.4 from the other end: the 189 € stays on the display.
+
+    Netting the box's cost against the card's sale would spend it twice — once
+    here and once in the box's own latent gain, which still carries it.
+    """
+    item_id, ids, _ = opened(conn, grading=25.0)
+    collection.record_sale(conn, card_id=ids[0], sold_on="2026-08-28", gross=200,
+                           fees=10, rates=RATES, now=NOW)
+    vente = collection.sales(conn)[0]
+    assert vente["cout_eur"] == 25.0        # the grading, not 189 €
+    assert vente["gain_eur"] == 165.0
+    assert vente["carte_de"] == item_id
+
+
+def test_card_sales_and_object_sales_are_one_listing(conn):
+    """The dashboard links to /collection/ventes as "le détail" of one figure."""
+    item_id, ids, _ = opened(conn)
+    other = an_order(conn, shipping=0,
+                     lines=[{"label": "Autre display", "unit_price": 100.0}])
+    collection.record_sale(conn, card_id=ids[0], sold_on="2026-08-28", gross=200,
+                           rates=RATES, now=NOW)
+    collection.record_sale(conn, item_id=other.item_ids[0], sold_on="2026-08-27",
+                           gross=120, rates=RATES, now=NOW)
+    listed = collection.sales(conn)
+    stats = collection.portfolio(conn, today=TODAY)
+    assert len(listed) == stats.n_vendus == 2
+    assert stats.n_cartes_vendues == 1
+    assert stats.ventes_eur == round(sum(r["net_eur"] for r in listed), 2)
+    assert stats.realisee_eur == round(sum(r["gain_eur"] for r in listed), 2)
+
+
+# --- the money adds up -------------------------------------------------------
+
+
+def test_grading_is_invested_while_held_and_netted_once_sold(conn):
+    """Plan §4.9: a PSA submission is an investment, so it is money spent.
+
+    And it is spent exactly once. While the card is held it sits in ``investi``;
+    the day the card sells it leaves, and comes back as a subtraction inside
+    that sale's own gain — the same journey a display's purchase price makes.
+    """
+    item_id, ids, _ = opened(conn, grading=25.0)
+    before = collection.portfolio(conn, today=TODAY)
+    assert before.gradation_eur == 25.0
+    assert before.investi_eur == 214.0
+
+    collection.record_sale(conn, card_id=ids[0], sold_on="2026-08-28", gross=200,
+                           rates=RATES, now=NOW)
+    after = collection.portfolio(conn, today=TODAY)
+    assert after.gradation_eur == 0.0
+    assert after.investi_eur == 189.0
+    assert after.realisee_eur == 175.0
+
+
+def test_an_openings_gain_is_its_two_halves_of_the_portfolio(conn, prices):
+    """The identity that makes these two screens describe one collection.
+
+    An opening's gain is what it returned less what it cost. The dashboard says
+    the same thing in two pieces — a latent part on what is still held, a
+    realised part on what was sold — and if the two ever drifted, one of the two
+    screens would be lying with no way to tell which.
+    """
+    item_id, ids, _ = opened(conn, grading=25.0)
+    collection.attach_item(conn, item_id, prices.canonical_id)
+    collection.record_sale(conn, card_id=ids[0], sold_on="2026-08-28", gross=200,
+                           fees=10, rates=RATES, now=NOW)
+
+    rapport = collection.opening(conn, item_id, today=TODAY)
+    row = collection.item(conn, item_id, today=TODAY)
+    latente = (collection.choose_value(row, TODAY).amount_eur or 0.0) - (
+        float(row["unit_cost_eur"] or 0) + float(row["gradation_eur"])
+    )
+    realisee = sum(
+        float(v["gain_eur"]) for v in collection.sales(conn) if v["carte_de"] == item_id
+    )
+    assert round(latente + realisee, 2) == rapport.gain_eur
+
+
+def test_the_opening_report_never_blends_realised_and_estimated(conn):
+    item_id, ids, _ = opened(conn, grading=25.0)
+    collection.record_sale(conn, card_id=ids[0], sold_on="2026-08-28", gross=200,
+                           fees=10, rates=RATES, now=NOW)
+    rapport = collection.opening(conn, item_id, today=TODAY)
+    assert rapport.achat_eur == 189.0
+    assert rapport.gradation_eur == 25.0
+    assert rapport.cout_eur == 214.0
+    assert rapport.realise_eur == 190.0        # money that arrived
+    assert rapport.estime_eur == 53.0          # a guess about what is left
+    assert rapport.rendu_eur == 243.0
+    assert rapport.gain_eur == 29.0
+    assert (rapport.n_cartes, rapport.n_vrac, rapport.n_vendues) == (2, 190, 1)
+
+
+def test_an_opening_with_nothing_typed_is_not_judged(conn):
+    """/boutiques' sample-size rule, on the one screen that gives a verdict.
+
+    A box opened and never written up returns 0 € and would read as the worst
+    purchase ever made, dragging down a figure whose whole job is to answer
+    "was it worth opening?".
+    """
+    muet, _, _ = opened(conn, prices=(None,), vrac=None)
+    bon, _, _ = opened(conn, prices=(300.0,), vrac=None)
+    rapport = collection.openings(conn, today=TODAY)
+    assert len(rapport.lignes) == 2
+    assert rapport.n_renseignees == 1
+    assert rapport.n_rentables == 1
+    assert {one.item_id: one.renseignee for one in rapport.lignes} == {
+        muet: False, bon: True
+    }
+
+
+def test_a_box_emptied_and_sold_stays_on_the_openings_report(conn):
+    """What its cards returned still answers "was it worth opening?"."""
+    item_id, ids, _ = opened(conn)
+    for card_id in ids:
+        collection.record_sale(conn, card_id=card_id, sold_on="2026-08-28",
+                               gross=100, rates=RATES, now=NOW)
+    collection.record_sale(conn, item_id=item_id, sold_on="2026-08-29", gross=5,
+                           rates=RATES, now=NOW)
+    assert collection.item(conn, item_id, today=TODAY)["state"] == "vendu"
+    lignes = collection.openings(conn, today=TODAY).lignes
+    assert [one.item_id for one in lignes] == [item_id]
+    # Both what the cards fetched and what the emptied box itself did.
+    assert lignes[0].realise_eur == 205.0
+    assert lignes[0].estime_eur == 0.0
+
+
+# --- the guards around an opening --------------------------------------------
+
+
+def test_a_box_with_cards_cannot_be_re_sealed(conn):
+    item_id, _, _ = opened(conn)
+    with pytest.raises(collection.CollectionError, match="cartes enregistrées"):
+        collection.update_item(conn, item_id, state="scellé")
+    # And the way out is the one the message names.
+    for row in collection.cards(conn, item_id=item_id):
+        prix = collection.valuations(conn, scope="card", target_id=row["id"])
+        for estimation in prix:
+            collection.delete_valuation(conn, estimation["id"])
+        collection.delete_card(conn, row["id"])
+    collection.update_item(conn, item_id, state="scellé")
+    assert collection.item(conn, item_id, today=TODAY)["opened_on"] is None
+
+
+def test_deleting_an_order_does_not_swallow_an_opening(conn):
+    """The most laborious thing anybody types in here, protected like a sale."""
+    item_id, _, _ = opened(conn)
+    order_id = collection.item(conn, item_id, today=TODAY)["order_id"]
+    with pytest.raises(collection.CollectionError, match="carte"):
+        collection.delete_order(conn, order_id)
+
+
+def test_a_card_that_was_sold_or_priced_is_not_deleted_by_accident(conn):
+    item_id, ids, _ = opened(conn)
+    with pytest.raises(collection.CollectionError, match="estimation"):
+        collection.delete_card(conn, ids[0])
+    collection.record_sale(conn, card_id=ids[1], sold_on="2026-08-28", gross=50,
+                           rates=RATES, now=NOW)
+    with pytest.raises(collection.CollectionError, match="vendue"):
+        collection.delete_card(conn, ids[1])
+
+
+def test_only_the_bulk_line_carries_a_count(conn):
+    item_id, ids, bulk_id = opened(conn)
+    with pytest.raises(collection.CollectionError, match="ligne de vrac"):
+        collection.update_card(conn, ids[0], quantity=4)
+    collection.update_card(conn, bulk_id, quantity=205)
+    assert collection.card(conn, bulk_id)["quantity"] == 205
+
+
+@pytest.mark.parametrize("value", [-1, -190])
+def test_a_bulk_line_cannot_be_negative(conn, value):
+    result = an_order(conn)
+    with pytest.raises(collection.CollectionError, match="négatif"):
+        collection.set_bulk(conn, result.item_ids[0], quantity=value, now=NOW)
+
+
+def test_a_card_price_is_a_valuation_row_like_any_other(conn):
+    """Plan §4.6: one freshness rule, one badge, one re-check queue.
+
+    A price column on ``cards`` would have meant a second of each, and two
+    freshness rules only ever drift apart.
+    """
+    item_id, ids, _ = opened(conn, prices=(180.0,), vrac=None)
+    rows = collection.valuations(conn, scope="card", target_id=ids[0])
+    assert len(rows) == 1
+    assert rows[0]["amount_eur"] == 180.0
+    assert rows[0]["item_id"] is None and rows[0]["canonical_id"] is None
+    assert collection.card_value(collection.card(conn, ids[0]), TODAY).rung == "carte"
+
+
+def test_a_card_valuation_needs_a_card_that_exists(conn):
+    an_order(conn)
+    with pytest.raises(collection.CollectionError, match="carte introuvable"):
+        collection.set_valuation(conn, scope="card", target_id=999, amount=10,
+                                 rates=RATES, now=NOW)
+
+
+def test_the_first_card_dates_an_opening_a_human_left_undated(conn):
+    """Moving the state by hand records no date; the first card is when we learn one."""
+    result = an_order(conn)
+    item_id = result.item_ids[0]
+    collection.update_item(conn, item_id, state="ouvert")
+    assert collection.item(conn, item_id, today=TODAY)["opened_on"] is None
+    collection.add_card(conn, item_id, name="Dracaufeu ex", now=NOW)
+    row = collection.item(conn, item_id, today=TODAY)
+    assert row["opened_on"] == NOW.date().isoformat()
+
+
+def test_a_box_sold_with_its_cards_still_carries_their_grading(conn):
+    """Grading is spent exactly once — including in the case nobody plans for.
+
+    A graded card left in the display that is then sold whole: its grading left
+    ``investi`` with the box, so unless the box's own sale carries it, the money
+    is spent zero times and the realised gain is overstated by it.
+    """
+    item_id, ids, _ = opened(conn, grading=25.0, prices=(None, None), vrac=None)
+    collection.record_sale(conn, item_id=item_id, sold_on="2026-08-28", gross=250,
+                           rates=RATES, now=NOW)
+    vente = collection.sales(conn)[0]
+    assert vente["cout_eur"] == 214.0        # 189 € of box + 25 € of grading
+    assert vente["gain_eur"] == 36.0
+    assert collection.portfolio(conn, today=TODAY).realisee_eur == 36.0
+
+
+def test_a_card_sold_earlier_does_not_charge_its_grading_to_the_box_as_well(conn):
+    """It already netted its own, one row down."""
+    item_id, ids, _ = opened(conn, grading=25.0, prices=(None, None), vrac=None)
+    collection.record_sale(conn, card_id=ids[0], sold_on="2026-08-27", gross=200,
+                           rates=RATES, now=NOW)
+    collection.record_sale(conn, item_id=item_id, sold_on="2026-08-28", gross=50,
+                           rates=RATES, now=NOW)
+    par_cible = {
+        (row["item_id"], row["card_id"]): row["cout_eur"]
+        for row in collection.sales(conn)
+    }
+    assert par_cible[(None, ids[0])] == 25.0
+    assert par_cible[(item_id, None)] == 189.0
+    stats = collection.portfolio(conn, today=TODAY)
+    assert stats.realisee_eur == round(200 - 25 + 50 - 189, 2)
+
+
+def test_a_box_sold_whole_reports_what_it_fetched_not_a_bare_cost(conn):
+    """It went with whatever was still inside it, so its net is what it returned."""
+    item_id, ids, _ = opened(conn, grading=25.0, prices=(180.0, None), vrac=None)
+    collection.record_sale(conn, item_id=item_id, sold_on="2026-08-28", gross=250,
+                           rates=RATES, now=NOW)
+    rapport = collection.opening(conn, item_id, today=TODAY)
+    assert rapport.cout_eur == 214.0
+    assert rapport.realise_eur == 250.0
+    # The 180 € estimate does not survive the box being sold: that card is gone.
+    assert rapport.estime_eur == 0.0
+    assert rapport.gain_eur == 36.0
+    assert rapport.renseignee
+
+
+@pytest.mark.parametrize("vendre_la_boite", [False, True])
+def test_the_identity_holds_whether_the_box_is_held_or_sold(
+    conn, prices, vendre_la_boite
+):
+    """An opening's gain is its two halves of the dashboard, in both states.
+
+    This is the property that makes ``/collection/ouvertures`` and ``/collection``
+    describe one collection rather than two. If it ever broke, one of the two
+    would be lying with nothing on either screen to say which.
+    """
+    item_id, ids, _ = opened(conn, grading=25.0)
+    collection.attach_item(conn, item_id, prices.canonical_id)
+    collection.record_sale(conn, card_id=ids[0], sold_on="2026-08-27", gross=200,
+                           fees=10, rates=RATES, now=NOW)
+    if vendre_la_boite:
+        collection.record_sale(conn, item_id=item_id, sold_on="2026-08-28", gross=40,
+                               rates=RATES, now=NOW)
+
+    rapport = collection.opening(conn, item_id, today=TODAY)
+    row = collection.item(conn, item_id, today=TODAY)
+    held = row["state"] in collection.HELD_STATES
+    latente = 0.0
+    if held:
+        latente = (collection.choose_value(row, TODAY).amount_eur or 0.0) - (
+            float(row["unit_cost_eur"] or 0) + float(row["gradation_eur"])
+        )
+    realisee = sum(
+        float(v["gain_eur"])
+        for v in collection.sales(conn)
+        if v["carte_de"] == item_id or v["item_id"] == item_id
+    )
+    assert round(latente + realisee, 2) == rapport.gain_eur
+
+
+# --- what the phase C review found -------------------------------------------
+
+
+@pytest.mark.parametrize("status", ["annulé", "remboursé"])
+def test_a_card_sale_also_blocks_a_dead_order_status(conn, status):
+    """The guard joined only through ``items``, so a card sale slipped past it.
+
+    Measured before the fix: an order could be marked ``annulé`` — asserting
+    nothing was ever delivered — while 300 € of realised gain from a chase sold
+    out of one of its displays sat on the dashboard. It also broke the property
+    :func:`portfolio` leans on, which filters no sale by order status precisely
+    because this refusal is supposed to make that state unreachable.
+    """
+    item_id, ids, _ = opened(conn, prices=(None, None), vrac=None)
+    order_id = collection.item(conn, item_id, today=TODAY)["order_id"]
+    for card_id in ids:
+        collection.delete_card(conn, card_id)
+    card_id = collection.add_card(conn, item_id, name="Dracaufeu ex", now=NOW)
+    collection.record_sale(conn, card_id=card_id, sold_on="2026-08-28", gross=300,
+                           rates=RATES, now=NOW)
+
+    with pytest.raises(collection.CollectionError, match="vente"):
+        collection.set_order_status(conn, order_id, status)
+
+    stats = collection.portfolio(conn, today=TODAY)
+    assert stats.realisee_eur == 300.0
+    assert collection.orders(conn)[0]["status"] == "reçu"
+
+
+@pytest.mark.parametrize("status", ["annulé", "remboursé"])
+def test_an_opened_order_cannot_be_cancelled_either(conn, status):
+    """"Never delivered" and "I opened it and wrote down what was inside"."""
+    item_id, _, _ = opened(conn, prices=(None,), vrac=None)
+    order_id = collection.item(conn, item_id, today=TODAY)["order_id"]
+    with pytest.raises(collection.CollectionError, match="carte"):
+        collection.set_order_status(conn, order_id, status)
+
+
+def test_the_bulk_line_refuses_a_grade_in_this_modules_own_words(conn):
+    """The schema already said so; a raw IntegrityError is a 500, not a refusal."""
+    item_id, _, bulk_id = opened(conn, prices=(None,), vrac=None)
+    for field, value in (("grade", "PSA 10"), ("grading_cost", 12.0)):
+        with pytest.raises(collection.CollectionError, match="ligne de vrac"):
+            collection.update_card(conn, bulk_id, **{field: value})
+    # And the same fields are still writable on a real card.
+    card_id = collection.add_card(conn, item_id, name="Dracaufeu ex", now=NOW)
+    collection.update_card(conn, card_id, grade="PSA 10", grading_cost=25.0)
+    assert collection.card(conn, card_id)["grade"] == "PSA 10"
+
+
+def test_the_openings_totals_cover_the_same_lines_as_the_verdict(conn):
+    """Summing every line contradicted the note printed right under it.
+
+    Five displays opened, one written up: the headline read "945,00 € dépensés,
+    240,00 € rendus, −705,00 €" above a sentence explaining that a box nobody
+    has typed up must not be judged — and it got worse with every opening added.
+    """
+    juge = None
+    for index in range(5):
+        item_id, ids, _ = opened(conn, prices=(240.0 if index == 0 else None,),
+                                 vrac=None)
+        if index == 0:
+            juge = item_id
+    rapport = collection.openings(conn, today=TODAY)
+    assert len(rapport.lignes) == 5
+    assert rapport.n_renseignees == 1 and rapport.n_rentables == 1
+    # The totals are the judgeable population, and the rest is named separately
+    # rather than folded in or hidden.
+    assert rapport.achat_eur == 189.0
+    assert rapport.rendu_eur == 240.0
+    assert rapport.gain_eur == 51.0
+    assert rapport.n_en_attente == 4
+    assert rapport.cout_en_attente_eur == 756.0
+    assert juge in {one.item_id for one in rapport.lignes}

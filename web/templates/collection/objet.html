@@ -91,6 +91,40 @@
   </a></p>
 </section>
 
+<section class="encadre">
+  <h2>Ce qui en est sorti</h2>
+  {% if objet.n_cartes_total %}
+  <p class="lede">
+    {{ objet.n_cartes_total }} ligne{{ 's' if objet.n_cartes_total != 1 }}
+    enregistrée{{ 's' if objet.n_cartes_total != 1 }}{% if objet.n_vrac %},
+    dont ~{{ objet.n_vrac }} cartes en vrac{% endif %} —
+    {% if objet.n_cartes_estimees %}
+      {{ objet.cartes_eur|eur }} d'estimations sur
+      {{ objet.n_cartes_estimees }} d'entre elles.
+    {% else %}
+      aucune n'est encore estimée.
+    {% endif %}
+  </p>
+  <p class="note">
+    {# Plan §4.4. This is the sentence that explains why the number in "valeur
+       retenue" above stopped being the shop price the day this box was opened. #}
+    Depuis qu'il est ouvert, cet objet n'est plus valorisé au prix d'un
+    exemplaire scellé&nbsp;: ce n'est plus ce produit-là. Sa valeur est celle
+    des cartes qui en sont sorties, et son coût ne se ventile pas sur elles.
+  </p>
+  {% else %}
+  <p class="note">
+    Rien n'a encore été saisi. Ouvrir un produit et noter ce qu'il a rendu est
+    ce qui permet de répondre à «&nbsp;fallait-il l'ouvrir ou le garder
+    scellé&nbsp;?&nbsp;» avec ses propres données&nbsp;: quatre chases et une
+    ligne de vrac suffisent.
+  </p>
+  {% endif %}
+  <p><a class="bouton" href="/collection/objet/{{ objet.id }}/ouverture">
+    {% if objet.n_cartes_total %}Voir l'ouverture{% else %}Saisir l'ouverture{% endif %}
+  </a></p>
+</section>
+
 {% if vente %}
 <section class="encadre">
   <h2>Vendu</h2>
@@ -240,7 +274,14 @@
          It stays in the list when the object already carries it, so the form
          can be submitted without silently changing anything. #}
       {% for etat in etats %}
-      {% if etat != 'vendu' or objet.state == 'vendu' %}
+      {# "scellé" drops out once cards are recorded, for the same reason
+         "vendu" does when there is no sale: the store refuses both, and a form
+         that offers what it cannot do sends the reader to an error page to
+         learn a rule. Re-sealing a box whose contents are on the table would
+         have the ladder price it as a sealed copy again while those contents
+         are counted too — the box worth 199 € and its own chases worth 240 €. #}
+      {% if (etat != 'vendu' or objet.state == 'vendu')
+            and not (etat == 'scellé' and objet.n_cartes_total) %}
       <option value="{{ etat }}" {% if objet.state == etat %}selected{% endif %}>{{ etat }}</option>
       {% endif %}
       {% endfor %}

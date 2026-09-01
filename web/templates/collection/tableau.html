@@ -64,6 +64,19 @@
     <p class="note">
       Ce qui est sorti du compte, port et frais compris, sur les
       {{ stats.n_objets }} objet{{ 's' if stats.n_objets != 1 }} encore détenus.
+      {% if stats.gradation_eur %}
+        Dont {{ stats.gradation_eur|eur }} de gradation sur des cartes encore
+        détenues&nbsp;: une soumission est de l'argent sorti de la banque pour
+        quelque chose qui est toujours là.
+      {% endif %}
+      {% if stats.n_ouverts %}
+        <br>{{ stats.n_ouverts }} objet{{ 's' if stats.n_ouverts != 1 }}
+        ouvert{{ 's' if stats.n_ouverts != 1 }}
+        {{ 'est valorisé' if stats.n_ouverts == 1 else 'sont valorisés' }} sur
+        les cartes {{ 'qui en est sortie' if stats.n_ouverts == 1 else 'qui en sont sorties' }},
+        pas au prix d'un exemplaire scellé —
+        <a href="/collection/ouvertures">le détail →</a>.
+      {% endif %}
     </p>
   </div>
   <div class="encadre">
@@ -128,7 +141,9 @@
     {% if stats.realisee_eur >= 0 %}+{% endif %}{{ stats.realisee_eur|eur }}
   </p>
   <p>
-    Sur {{ stats.n_vendus }} vente{{ 's' if stats.n_vendus != 1 }},
+    Sur {{ stats.n_vendus }} vente{{ 's' if stats.n_vendus != 1 }}{% if stats.n_cartes_vendues %},
+    dont {{ stats.n_cartes_vendues }} carte{{ 's' if stats.n_cartes_vendues != 1 }}
+    sortie{{ 's' if stats.n_cartes_vendues != 1 }} d'un produit ouvert{% endif %},
     {{ stats.ventes_eur|eur }} encaissés net.
     <a href="/collection/ventes">Le détail →</a>
   </p>
@@ -243,6 +258,7 @@
   <a href="/collection/objets">Tout l'inventaire →</a>
   · <a href="/collection/commandes">Les commandes →</a>
   {% if stats.n_vendus %}· <a href="/collection/ventes">Les ventes →</a>{% endif %}
+  {% if stats.n_ouverts %}· <a href="/collection/ouvertures">Les ouvertures →</a>{% endif %}
   · <a href="/collection/commandes/nouvelle">Enregistrer une commande</a>
 </p>
 {% endif %}
