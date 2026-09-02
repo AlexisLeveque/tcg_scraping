@@ -807,6 +807,11 @@ class OrderLine(NamedTuple):
     language: str | None = None
     state: str = "scellé"
     note: str = ""
+    #: Only :func:`update_order` reads this: the lot an edited line already maps
+    #: to, so a quantity change resizes that lot instead of minting a new one.
+    #: ``None`` on every line :func:`record_order` sees — a fresh order has no
+    #: lots yet — which is why it is last and defaulted.
+    lot_key: str | None = None
 
 
 class OrderResult(NamedTuple):
@@ -1030,6 +1035,280 @@ def delete_order(conn, order_id: int) -> int:
     return removed
 
 
+def update_order(
+    conn,
+    order_id: int,
+    *,
+    placed_on,
+    lines,
+    site=None,
+    shop_label="",
+    external_ref=None,
+    currency="EUR",
+    shipping=0,
+    fees=0,
+    discount=0,
+    total=None,
+    status="reçu",
+    note="",
+    rates=None,
+    now=None,
+) -> OrderResult:
+    """Edit an order in place — header, line prices, and add/remove units.
+
+    The counterpart to :func:`record_order`, and it re-derives the cost of goods
+    the same way: the parts (``shipping``/``fees``/``discount`` or a typed
+    ``total``) are re-allocated across *all* the resulting units, so a corrected
+    postage figure flows onto every item's ``unit_cost``. That deliberately
+    reaches units already **sold** out of the order — their cost basis is a
+    property of the purchase, not an independent fact, so the realised gain
+    :func:`sales` computes moves with it. The edit screen warns when it will.
+
+    Lines carry the ``lot_key`` they already map to; a line without one is new.
+    Resizing a lot **removes unencumbered units first** and refuses only when the
+    requested count would force out a unit that is sold, opened, or hand-valued
+    (:func:`_encumbered`) — the same rule, and the same reasons, as
+    :func:`delete_order`. One transaction, so a refusal half-way leaves the order
+    exactly as it was.
+    """
+    lines = [
+        line if isinstance(line, OrderLine) else OrderLine(**line) for line in lines
+    ]
+    placed_on = _day(placed_on, field="date de commande")
+    currency = (_clean(currency) or fx.BASE).upper()
+    status = _one_of(status, ORDER_STATUSES, field="état", default="reçu")
+
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        order = conn.execute(
+            "SELECT id, items_total FROM orders WHERE id = ?", (order_id,)
+        ).fetchone()
+        if order is None:
+            raise CollectionError(f"commande introuvable : {order_id}")
+        _refuse_dead_status(conn, order_id, status)
+
+        existing: dict[str, list] = {}
+        for row in conn.execute(
+            "SELECT * FROM items WHERE order_id = ? ORDER BY id", (order_id,)
+        ):
+            existing.setdefault(row["lot_key"], []).append(row)
+
+        # What the edit form was prefilled with, read back through the very
+        # function that produced it. Comparing the submission against this is
+        # what tells a field somebody retyped from one they left alone — for the
+        # label just below, and for the prices further down.
+        prefilled = {line["lot_key"]: line for line in order_lines(conn, order_id)}
+        representatives = {key: items[0]["label"] for key, items in existing.items()}
+
+        # Each resulting unit as (kept_item_row_or_None, line, lot_key), in a
+        # deterministic order (submission order, then id within a lot), so the
+        # largest-remainder split below is reproducible and the shares line up
+        # with the same items on a re-save.
+        units: list[tuple[object, OrderLine, str]] = []
+        to_delete: list[int] = []
+        seen_lots: set[str] = set()
+
+        for line in lines:
+            label = _clean(line.label)
+            if not label:
+                # A blank row is an unused line of the form, not a deletion — a
+                # line is removed by its lot vanishing from the submission, and
+                # the form always offers more rows than an order has.
+                continue
+            quantity = int(line.quantity or 0)
+            if quantity < 1:
+                raise CollectionError(f"« {label} » : quantité inférieure à 1")
+            if quantity > MAX_UNITS_PER_LINE:
+                raise CollectionError(
+                    f"« {label} » : {quantity} unités, au-delà de la limite de "
+                    f"{MAX_UNITS_PER_LINE}"
+                )
+            _one_of(
+                line.state, ITEM_STATES, field=f"« {label} » : état", default="scellé"
+            )
+
+            lot_key = line.lot_key or None
+            if lot_key and lot_key in existing:
+                # Two submitted lines naming one lot both resize it from the
+                # same list: the kept units land in ``units`` twice while the
+                # first line's surplus is already queued for deletion, and since
+                # the DELETEs run before the UPDATEs the later writes hit no
+                # rows. The result is an order whose stored total is not the sum
+                # of its units — the one property ``allocate`` exists to
+                # guarantee — broken with no diagnostic at all.
+                if lot_key in seen_lots:
+                    raise CollectionError(
+                        f"« {label} » : deux lignes désignent le même lot"
+                    )
+                seen_lots.add(lot_key)
+                current = existing[lot_key]
+                enc = [it for it in current if _encumbered(conn, it["id"])]
+                free = [it for it in current if not _encumbered(conn, it["id"])]
+                if quantity < len(enc):
+                    raise CollectionError(
+                        f"« {label} » : {len(enc)} unité(s) vendue(s), ouverte(s), "
+                        "estimée(s) ou annotée(s), impossible de descendre en dessous"
+                    )
+                kept_free = min(len(free), quantity - len(enc))
+                kept = enc + free[:kept_free]
+                to_delete.extend(it["id"] for it in free[kept_free:])
+                # Keep in id order so a stable unit gets a stable share.
+                for it in sorted(kept, key=lambda row: row["id"]):
+                    units.append((it, line, lot_key))
+                for _ in range(quantity - len(kept)):
+                    units.append((None, line, lot_key))
+            else:
+                new_lot = secrets.token_hex(6)
+                for _ in range(quantity):
+                    units.append((None, line, new_lot))
+
+        # A lot present before and absent from the submission is a removed line.
+        for lot_key, items in existing.items():
+            if lot_key in seen_lots:
+                continue
+            enc = [it for it in items if _encumbered(conn, it["id"])]
+            if enc:
+                raise CollectionError(
+                    f"« {items[0]['label']} » : {len(enc)} unité(s) vendue(s), "
+                    "ouverte(s), estimée(s) ou annotée(s) ; les retirer d'abord"
+                )
+            to_delete.extend(it["id"] for it in items)
+
+        if not units:
+            raise CollectionError("une commande sans ligne n'a rien à enregistrer")
+
+        # **The prices the form sends back are reconstructed, so re-deriving the
+        # order from them is lossy.** ``order_lines`` inverts the postage
+        # allocation to prefill a unit price, and inverting a cent-rounded split
+        # cannot be exact: measured over 400 random orders carrying postage, 12%
+        # came back with a *different* stored total after a save that changed
+        # nothing at all, and saving repeatedly compounded it. That is a phantom
+        # "écart" on /commandes and a moved cost basis under a sold unit — for
+        # pressing Enregistrer.
+        #
+        # So when nothing about the goods changed — same lots, same units, same
+        # prices to the cent — the stored allocated costs are used as the
+        # allocation *weights* and the stored ``items_total`` is kept. Weights
+        # are all ``allocate`` reads, and they are the same weights it produced
+        # last time, so a no-op save is now exactly idempotent (the floors land
+        # on the stored costs and no remainder is distributed), while correcting
+        # only the postage re-splits the new total across those same weights —
+        # which is the edit this screen exists for. A real change to a line
+        # still recomputes from what was typed.
+        untouched = (
+            not to_delete
+            and all(item is not None for item, _, _ in units)
+            and set(seen_lots) == set(existing)
+            and all(
+                round(line.unit_price or 0, 2) == prefilled[lot]["unit_price"]
+                for _, line, lot in units
+            )
+        )
+        if untouched:
+            weights = [(item["unit_cost"] or 0) for item, _, _ in units]
+            items_total = order["items_total"] or 0
+        else:
+            weights = [line.unit_price for _, line, _ in units]
+            items_total = sum(_cents(line.unit_price) for _, line, _ in units) / 100
+        computed = order_total(items_total, shipping, fees, discount)
+        effective_total = computed if total is None else float(total)
+        shares = allocate(weights, effective_total)
+        total_eur = _eur(effective_total, currency, rates)
+        rate = (total_eur / effective_total) if effective_total else 1.0
+        stamp = _now_iso(now)
+
+        conn.execute(
+            "UPDATE orders SET placed_on = ?, site = ?, shop_label = ?, "
+            "external_ref = ?, currency = ?, items_total = ?, shipping = ?, "
+            "fees = ?, discount = ?, total = ?, total_eur = ?, status = ?, "
+            "note = ? WHERE id = ?",
+            (
+                placed_on,
+                _clean(site) or None,
+                _clean(shop_label),
+                _clean(external_ref) or None,
+                currency,
+                items_total,
+                _cents(shipping) / 100,
+                _cents(fees) / 100,
+                _cents(discount) / 100,
+                effective_total,
+                total_eur,
+                status,
+                _clean(note),
+                order_id,
+            ),
+        )
+        for item_id in to_delete:
+            conn.execute("DELETE FROM items WHERE id = ?", (item_id,))
+
+        item_ids = []
+        for (item, line, lot_key), share in zip(units, shares):
+            share_eur = round(share * rate, 2)
+            if item is None:
+                conn.execute(
+                    "INSERT INTO items (order_id, lot_key, label, canonical_id, "
+                    "listing_id, game, set_code, product_type, language, currency, "
+                    "unit_cost, unit_cost_eur, state, acquired_on, storage, note, "
+                    "created_at) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?)",
+                    (
+                        order_id,
+                        lot_key,
+                        _clean(line.label),
+                        _storable_id(line.canonical_id),
+                        _storable_id(line.listing_id),
+                        _clean(line.game) or None,
+                        _clean(line.set_code) or None,
+                        _clean(line.product_type) or None,
+                        _clean(line.language) or None,
+                        currency,
+                        share,
+                        share_eur,
+                        _clean(line.state) or "scellé",
+                        placed_on,
+                        _clean(line.note),
+                        stamp,
+                    ),
+                )
+                item_ids.append(
+                    conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+                )
+            else:
+                # A kept unit keeps everything a human owns on it — its state,
+                # its group, its classification, its opening — and takes only the
+                # label and the re-derived cost from the edit. Those other
+                # columns are /objet's to change, and re-costing must not reach
+                # them.
+                #
+                # ``label`` is the one they share, so it is written only when
+                # this edit actually changed it. The form prefills one label per
+                # *lot* (``order_lines`` takes the first unit's), so writing it
+                # unconditionally pushed that one string onto every unit and
+                # silently reverted a per-unit rename made on /objet — including
+                # on a save that only corrected the postage. Unchanged here means
+                # the human did not retype it, so the units keep their own.
+                relabel = _clean(line.label) != _clean(representatives[lot_key])
+                conn.execute(
+                    "UPDATE items SET label = ?, currency = ?, unit_cost = ?, "
+                    "unit_cost_eur = ?, acquired_on = ? WHERE id = ?",
+                    (
+                        _clean(line.label) if relabel else item["label"],
+                        currency,
+                        share,
+                        share_eur,
+                        placed_on,
+                        item["id"],
+                    ),
+                )
+                item_ids.append(item["id"])
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise
+    conn.execute("COMMIT")
+    return OrderResult(order_id, tuple(item_ids), effective_total, total_eur)
+
+
 #: What :func:`update_item` will write. Everything else on the row is either a
 #: fact of the purchase (the cost, the order, the lot) or a derived snapshot
 #: (the four classification columns, written by :func:`attach_item`), and a
@@ -1135,6 +1414,54 @@ def _has_sale(conn, item_id: int) -> bool:
             "SELECT 1 FROM sales WHERE item_id = ?", (item_id,)
         ).fetchone()
         is not None
+    )
+
+
+def _has_valuation(conn, item_id: int) -> bool:
+    return (
+        conn.execute(
+            "SELECT 1 FROM valuations WHERE item_id = ?", (item_id,)
+        ).fetchone()
+        is not None
+    )
+
+
+def _encumbered(conn, item_id: int) -> bool:
+    """Whether a unit carries anything :func:`update_order` must not trample.
+
+    The union of the three refusals :func:`delete_order` names one at a time — a
+    sale, opened cards, a hand valuation. Each is a separate judgement or an
+    inflow that cannot be re-derived, so a unit carrying one is never removed as
+    a side effect of resizing the order it came from.
+
+    …and, beyond those three, **anything a human typed onto the unit itself**.
+    A box opened and not yet written up carries no ``cards`` row at all, and is
+    exactly what :func:`openings` counts as entry work outstanding
+    (``n_en_attente``); keying only on the card rows deleted it silently, which
+    is the one outcome this module refuses everywhere else. The same hole
+    covered ``gradé`` (money spent), ``offert``/``perdu`` (it left the
+    collection, and when it left is a fact), and any ``storage`` or ``note``
+    somebody wrote. So a unit is free only while it is *untouched*: the pristine
+    ``scellé`` a unit is born as, with none of :data:`ITEM_EDITABLE`'s other
+    columns filled in. ``label`` is deliberately not among them — it is the one
+    editable column the order form itself owns (see the kept-unit UPDATE).
+    """
+    if (
+        _has_sale(conn, item_id)
+        or _has_cards(conn, item_id)
+        or _has_valuation(conn, item_id)
+    ):
+        return True
+    row = conn.execute(
+        "SELECT state, opened_on, storage, note FROM items WHERE id = ?", (item_id,)
+    ).fetchone()
+    if row is None:
+        return False
+    return bool(
+        (row["state"] or "scellé") != "scellé"
+        or _clean(row["opened_on"])
+        or _clean(row["storage"])
+        or _clean(row["note"])
     )
 
 
@@ -1677,33 +2004,7 @@ def set_order_status(conn, order_id: int, status) -> str:
     status = _one_of(status, ORDER_STATUSES, field="état")
     conn.execute("BEGIN IMMEDIATE")
     try:
-        if status in DEAD_ORDER_STATUSES:
-            sold = conn.execute(
-                "SELECT COUNT(*) FROM sales s "
-                "LEFT JOIN items i ON i.id = s.item_id "
-                "LEFT JOIN cards c ON c.id = s.card_id "
-                "LEFT JOIN items boite ON boite.id = c.item_id "
-                "WHERE COALESCE(i.order_id, boite.order_id) = ?",
-                (order_id,),
-            ).fetchone()[0]
-            if sold:
-                raise CollectionError(
-                    f"cette commande a {sold} objet(s) ou carte(s) vendu(s) : "
-                    "elle ne peut pas être annulée sans effacer ce que ces "
-                    "ventes ont rapporté. Retirer les ventes d'abord si elles "
-                    "n'ont pas eu lieu."
-                )
-            opened = conn.execute(
-                "SELECT COUNT(*) FROM cards c JOIN items i ON i.id = c.item_id "
-                "WHERE i.order_id = ?",
-                (order_id,),
-            ).fetchone()[0]
-            if opened:
-                raise CollectionError(
-                    f"cette commande a {opened} carte(s) enregistrée(s) à "
-                    "l'ouverture : une commande qui n'a rien livré ne peut pas "
-                    "avoir été ouverte. Retirer les cartes d'abord."
-                )
+        _refuse_dead_status(conn, order_id, status)
         changed = conn.execute(
             "UPDATE orders SET status = ? WHERE id = ?", (status, order_id)
         ).rowcount
@@ -1714,6 +2015,45 @@ def set_order_status(conn, order_id: int, status) -> str:
         raise
     conn.execute("COMMIT")
     return status
+
+
+def _refuse_dead_status(conn, order_id: int, status: str) -> None:
+    """Refuse ``annulé``/``remboursé`` on an order that has realised or opened.
+
+    The rule two writers share — :func:`set_order_status` and
+    :func:`update_order` — so "never delivered" and "I sold it / I opened it"
+    cannot both be recorded of one order from either door. A no-op for a live
+    status, and called inside the caller's own transaction rather than opening
+    one of its own.
+    """
+    if status not in DEAD_ORDER_STATUSES:
+        return
+    sold = conn.execute(
+        "SELECT COUNT(*) FROM sales s "
+        "LEFT JOIN items i ON i.id = s.item_id "
+        "LEFT JOIN cards c ON c.id = s.card_id "
+        "LEFT JOIN items boite ON boite.id = c.item_id "
+        "WHERE COALESCE(i.order_id, boite.order_id) = ?",
+        (order_id,),
+    ).fetchone()[0]
+    if sold:
+        raise CollectionError(
+            f"cette commande a {sold} objet(s) ou carte(s) vendu(s) : "
+            "elle ne peut pas être annulée sans effacer ce que ces "
+            "ventes ont rapporté. Retirer les ventes d'abord si elles "
+            "n'ont pas eu lieu."
+        )
+    opened = conn.execute(
+        "SELECT COUNT(*) FROM cards c JOIN items i ON i.id = c.item_id "
+        "WHERE i.order_id = ?",
+        (order_id,),
+    ).fetchone()[0]
+    if opened:
+        raise CollectionError(
+            f"cette commande a {opened} carte(s) enregistrée(s) à "
+            "l'ouverture : une commande qui n'a rien livré ne peut pas "
+            "avoir été ouverte. Retirer les cartes d'abord."
+        )
 
 
 def set_valuation(
@@ -2250,6 +2590,61 @@ def orders(conn):
 def order(conn, order_id: int):
     rows = [row for row in orders(conn) if row["id"] == order_id]
     return rows[0] if rows else None
+
+
+def order_lines(conn, order_id: int) -> list[dict]:
+    """The order's units folded back into editable lines, one per ``lot_key``.
+
+    The inverse of the form :func:`record_order` unfolds: a line's ``quantity``
+    is the lot's unit count, and its ``unit_price`` is reconstructed from the
+    stored ``unit_cost`` (which has the postage folded in) by scaling back by the
+    order's ``items_total / total``. Exact when nothing but the goods was paid;
+    at most a cent out on an order carrying postage, and only for the value the
+    edit form prefills and the human confirms before saving.
+
+    Each line also carries the encumbrance counts the edit screen needs, so it
+    can warn that a re-cost will move a realised gain and refuse to shrink a lot
+    past them. ``n_sold``/``n_opened``/``n_valued`` are the three named
+    refusals; ``n_locked`` is :func:`_encumbered`'s wider union, which also
+    counts a unit whose own human-owned columns have been filled in.
+    """
+    head = conn.execute(
+        "SELECT items_total, total FROM orders WHERE id = ?", (order_id,)
+    ).fetchone()
+    if head is None:
+        return []
+    total = head["total"] or 0
+    scale = ((head["items_total"] or 0) / total) if total else 1.0
+
+    groups: dict[str, list] = {}
+    for row in conn.execute(
+        "SELECT * FROM items WHERE order_id = ? ORDER BY id", (order_id,)
+    ):
+        groups.setdefault(row["lot_key"], []).append(row)
+
+    lines = []
+    for lot_key, items in groups.items():
+        count = len(items)
+        sum_cost = sum((it["unit_cost"] or 0) for it in items)
+        first = items[0]
+        lines.append(
+            {
+                "lot_key": lot_key,
+                "label": first["label"],
+                "unit_price": round(sum_cost / count * scale, 2) if count else 0.0,
+                "quantity": count,
+                "canonical_id": first["canonical_id"],
+                "game": first["game"],
+                "set_code": first["set_code"],
+                "product_type": first["product_type"],
+                "language": first["language"],
+                "n_sold": sum(1 for it in items if _has_sale(conn, it["id"])),
+                "n_opened": sum(1 for it in items if _has_cards(conn, it["id"])),
+                "n_valued": sum(1 for it in items if _has_valuation(conn, it["id"])),
+                "n_locked": sum(1 for it in items if _encumbered(conn, it["id"])),
+            }
+        )
+    return lines
 
 
 def sales(conn, *, item_id=None, card_id=None):

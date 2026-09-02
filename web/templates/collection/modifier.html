@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}Modifier une commande — Ma collection{% endblock %}
+
+{% block content %}
+<p class="fil"><a href="/collection/commandes">← Commandes</a></p>
+<h1>Modifier la commande</h1>
+
+{% if erreur %}<p class="flash flash-non">{{ erreur }}</p>{% endif %}
+
+{% if avertir_realise %}
+<p class="flash flash-non">
+  Cette commande porte des objets vendus&nbsp;: corriger les montants recalcule
+  leur coût de revient, donc la plus-value réalisée bougera. Une unité vendue,
+  ouverte, estimée ou annotée ne peut pas être retirée d'ici.
+</p>
+{% endif %}
+
+<form class="formulaire" method="post" action="/collection/commandes/{{ commande.id }}">
+  <fieldset>
+    <legend>La commande</legend>
+    <label>Date <input type="date" name="placed_on" value="{{ commande.placed_on }}" required></label>
+    <label>Boutique <input type="text" name="shop_label"
+                           value="{{ commande.shop_label or '' }}"
+                           placeholder="Games Avenue, Vinted, une bourse…"></label>
+    <label>Identifiant boutique (facultatif)
+      <input type="text" name="site" value="{{ commande.site or '' }}" placeholder="gamesavenue">
+      <span class="sous">Le nom du scraper, quand c'en est une que le robot suit.</span>
+    </label>
+    <label>Référence <input type="text" name="external_ref"
+                            value="{{ commande.external_ref or '' }}" placeholder="n° de commande"></label>
+    <label>Devise
+      <select name="currency">
+        {% for devise in ['EUR', 'CHF', 'USD'] %}
+        <option value="{{ devise }}" {% if commande.currency == devise %}selected{% endif %}>{{ devise }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>État
+      <select name="status">
+        {% for statut in statuts %}
+        <option value="{{ statut }}" {% if commande.status == statut %}selected{% endif %}>{{ statut }}</option>
+        {% endfor %}
+      </select>
+    </label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Ce qui a été acheté</legend>
+    <p class="note">
+      Une ligne par produit&nbsp;; la quantité est le nombre d'unités physiques.
+      La réduire retire d'abord les unités libres. Videz une ligne pour la
+      supprimer, remplissez une ligne vide pour en ajouter une.
+    </p>
+    <table class="grille">
+      <thead>
+        <tr><th>Intitulé</th><th class="py">Prix unitaire</th><th class="py">Quantité</th></tr>
+      </thead>
+      <tbody>
+        {% for ligne in lignes %}
+        <tr>
+          <td>
+            <input type="text" name="label" aria-label="Intitulé" value="{{ ligne.label }}">
+            <input type="hidden" name="lot_key" value="{{ ligne.lot_key }}">
+            <input type="hidden" name="line_canonical_id" value="{{ ligne.canonical_id or '' }}">
+            <input type="hidden" name="line_game" value="{{ ligne.game or '' }}">
+            <input type="hidden" name="line_set_code" value="{{ ligne.set_code or '' }}">
+            <input type="hidden" name="line_product_type" value="{{ ligne.product_type or '' }}">
+            <input type="hidden" name="line_language" value="{{ ligne.language or '' }}">
+            {% if ligne.n_locked %}
+            <span class="sous">
+              {{ ligne.n_locked }} unité{{ 's' if ligne.n_locked != 1 }} vendue(s),
+              ouverte(s), estimée(s) ou annotée(s)&nbsp;:
+              quantité minimale {{ ligne.n_locked }}.
+            </span>
+            {% endif %}
+          </td>
+          <td class="py"><input type="text" name="unit_price" inputmode="decimal"
+                 aria-label="Prix unitaire" value="{{ ligne.unit_price }}"></td>
+          <td class="py"><input type="number" name="quantity" min="{{ ligne.n_locked or 1 }}"
+                 step="1" aria-label="Quantité" value="{{ ligne.quantity }}"></td>
+        </tr>
+        {% endfor %}
+        {# Spare rows for lines added to the order. Empty lot_key ⇒ a new lot. #}
+        {% for i in range(3) %}
+        <tr>
+          <td>
+            <input type="text" name="label" aria-label="Intitulé" value="">
+            <input type="hidden" name="lot_key" value="">
+            <input type="hidden" name="line_canonical_id" value="">
+            <input type="hidden" name="line_game" value="">
+            <input type="hidden" name="line_set_code" value="">
+            <input type="hidden" name="line_product_type" value="">
+            <input type="hidden" name="line_language" value="">
+          </td>
+          <td class="py"><input type="text" name="unit_price" inputmode="decimal"
+                 aria-label="Prix unitaire" value=""></td>
+          <td class="py"><input type="number" name="quantity" min="1" step="1"
+                 aria-label="Quantité" value="1"></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </fieldset>
+
+  <fieldset>
+    <legend>Ce qui a été payé</legend>
+    <label>Port <input type="text" name="shipping" inputmode="decimal"
+                       value="{{ commande.shipping }}"></label>
+    <label>Frais <input type="text" name="fees" inputmode="decimal"
+                        value="{{ commande.fees }}"></label>
+    <label>Remise <input type="text" name="discount" inputmode="decimal"
+                         value="{{ commande.discount }}"></label>
+    <label>Total débité
+      <input type="text" name="total" inputmode="decimal"
+             value="{{ commande.total }}">
+      <span class="sous">
+        Le chiffre du relevé bancaire, réparti sur les objets. Vidé, il est
+        recalculé&nbsp;; renseigné et différent des parties, l'écart s'affiche
+        sur la liste des commandes. Il n'est rempli ici que s'il diverge déjà
+        des parties&nbsp;: sinon, corriger le port doit refermer l'écart, pas
+        en ouvrir un.
+      </span>
+    </label>
+    <label>Note <input type="text" name="note" value="{{ commande.note or '' }}"></label>
+  </fieldset>
+
+  <button type="submit">Enregistrer</button>
+</form>
+
+<p class="note">
+  Le port et les frais sont répartis sur les objets au prorata de leur prix, et
+  la somme des coûts unitaires tombe <em>exactement</em> sur le total — y compris
+  sur les unités déjà vendues, dont le coût de revient change avec la commande
+  dont elles sont sorties.
+</p>
+{% endblock %}

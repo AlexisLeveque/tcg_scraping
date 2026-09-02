@@ -739,6 +739,293 @@ def test_an_order_carrying_an_estimate_is_not_deleted_from_the_screen(client, db
     assert "estimation" in response.text
 
 
+# --- editing an order --------------------------------------------------------
+
+
+def order_id_of(client):
+    conn = stored(client)
+    try:
+        return store.orders(conn)[0]["id"]
+    finally:
+        conn.close()
+
+
+def editer(client, order_id, lignes=None, **overrides):
+    """Post the edit form the way the prefilled page would submit it.
+
+    Built from :func:`scraper.collection.order_lines` so the payload carries the
+    real ``lot_key`` per line, exactly as ``modifier.html`` renders it — a test
+    that minted its own keys would be testing the minting.
+    """
+    if lignes is None:
+        conn = stored(client)
+        try:
+            lignes = store.order_lines(conn, order_id)
+        finally:
+            conn.close()
+    data = {
+        "placed_on": "2026-08-15",
+        "shop_label": "Games Avenue",
+        "currency": "EUR",
+        "status": "reçu",
+        "shipping": "8,90",
+        "fees": "0",
+        "discount": "0",
+        "total": "",
+        "label": [ligne["label"] for ligne in lignes],
+        "unit_price": [f"{ligne['unit_price']:.2f}" for ligne in lignes],
+        "quantity": [str(ligne["quantity"]) for ligne in lignes],
+        "lot_key": [ligne["lot_key"] for ligne in lignes],
+        "line_canonical_id": [str(ligne["canonical_id"] or "") for ligne in lignes],
+        "line_game": [ligne["game"] or "" for ligne in lignes],
+        "line_set_code": [ligne["set_code"] or "" for ligne in lignes],
+        "line_product_type": [ligne["product_type"] or "" for ligne in lignes],
+        "line_language": [ligne["language"] or "" for ligne in lignes],
+    }
+    data.update(overrides)
+    return client.post(
+        f"/collection/commandes/{order_id}", data=data, follow_redirects=False
+    )
+
+
+def test_the_order_list_offers_an_edit_link(client, db):
+    commander(client, db)
+    order_id = order_id_of(client)
+    assert f"/collection/commandes/{order_id}/modifier" in client.get(
+        "/collection/commandes"
+    ).text
+
+
+def test_the_edit_form_is_prefilled_from_the_order(client, db):
+    commander(client, db)
+    order_id = order_id_of(client)
+    response = client.get(f"/collection/commandes/{order_id}/modifier")
+    assert response.status_code == 200
+    page = response.text
+    assert 'value="Games Avenue"' in page
+    assert 'value="2026-08-15"' in page
+    assert 'value="Display ME05 FR"' in page
+    assert 'value="189.00"' in page
+    assert 'value="8.90"' in page
+    # One row per lot, carrying the key that says which lot it resizes.
+    conn = stored(client)
+    try:
+        lot_keys = [ligne["lot_key"] for ligne in store.order_lines(conn, order_id)]
+    finally:
+        conn.close()
+    assert len(lot_keys) == 2
+    for key in lot_keys:
+        assert f'value="{key}"' in page
+
+
+def test_editing_an_order_round_trips(client, db):
+    """The correction lands, and the parts still sum to the whole exactly."""
+    commander(client, db)
+    order_id = order_id_of(client)
+    response = editer(client, order_id, shipping="12,00", shop_label="Games Avenue SA")
+    assert response.status_code == 303
+    assert response.headers["location"] == "/collection/commandes?message=modifiee"
+
+    conn = stored(client)
+    try:
+        order = store.order(conn, order_id)
+        items = [row for row in store.items(conn) if row["order_id"] == order_id]
+    finally:
+        conn.close()
+    assert order["shop_label"] == "Games Avenue SA"
+    assert order["shipping"] == pytest.approx(12.00)
+    # 189 × 2 + 3.50 + 12.00 of postage, and the allocation is exact.
+    assert order["total"] == pytest.approx(393.50)
+    assert round(sum(row["unit_cost"] for row in items), 2) == pytest.approx(393.50)
+
+
+def test_correcting_the_postage_does_not_open_a_gap(client, db):
+    """A total nobody typed must not become one by being prefilled.
+
+    ``orders.total`` is NOT NULL, so an untyped total is stored as the computed
+    one; prefilling it regardless would re-allocate a corrected postage onto the
+    old total and open the very "écart" the correction closes.
+    """
+    commander(client, db)
+    order_id = order_id_of(client)
+    assert "écart" not in client.get("/collection/commandes").text
+    assert editer(client, order_id, shipping="12,00").status_code == 303
+    assert "écart" not in client.get("/collection/commandes").text
+
+
+def test_a_total_that_diverges_is_kept_in_the_form(client, db):
+    """The other half of that rule: a real bank figure survives the edit."""
+    commander(client, db, total="400,00")
+    order_id = order_id_of(client)
+    assert 'value="400.00"' in client.get(
+        f"/collection/commandes/{order_id}/modifier"
+    ).text
+    assert "écart" in client.get("/collection/commandes").text
+
+
+def test_adding_a_line_from_the_form(client, db):
+    """A filled spare row carries an empty ``lot_key`` and mints a new lot."""
+    commander(client, db)
+    order_id = order_id_of(client)
+    conn = stored(client)
+    try:
+        lignes = store.order_lines(conn, order_id)
+    finally:
+        conn.close()
+    response = editer(
+        client,
+        order_id,
+        lignes,
+        label=[ligne["label"] for ligne in lignes] + ["Classeur"],
+        unit_price=[f"{ligne['unit_price']:.2f}" for ligne in lignes] + ["24.00"],
+        quantity=[str(ligne["quantity"]) for ligne in lignes] + ["1"],
+        lot_key=[ligne["lot_key"] for ligne in lignes] + [""],
+        line_canonical_id=[str(li["canonical_id"] or "") for li in lignes] + [""],
+        line_game=[li["game"] or "" for li in lignes] + [""],
+        line_set_code=[li["set_code"] or "" for li in lignes] + [""],
+        line_product_type=[li["product_type"] or "" for li in lignes] + [""],
+        line_language=[li["language"] or "" for li in lignes] + [""],
+    )
+    assert response.status_code == 303
+    conn = stored(client)
+    try:
+        items = [row for row in store.items(conn) if row["order_id"] == order_id]
+    finally:
+        conn.close()
+    assert len(items) == 4
+    assert "Classeur" in [row["label"] for row in items]
+
+
+def test_the_edit_form_warns_when_a_unit_is_sold(client, db):
+    """The re-cost reaches a sold unit's cost basis, so the realised gain moves."""
+    commander(client, db)
+    order_id = order_id_of(client)
+    page = flat(client.get(f"/collection/commandes/{order_id}/modifier").text)
+    assert "la plus-value réalisée bougera" not in page
+
+    conn = stored(client)
+    try:
+        item_id = [r for r in store.items(conn) if r["cid"]][0]["id"]
+        store.record_sale(
+            conn, item_id=item_id, sold_on="2026-08-28", gross=260,
+            rates={"EUR": 1.0}, now=NOW,
+        )
+    finally:
+        conn.close()
+    page = flat(client.get(f"/collection/commandes/{order_id}/modifier").text)
+    assert "la plus-value réalisée bougera" in page
+    # …and the line says how far its quantity may be reduced.
+    assert "quantité minimale 1" in page
+
+
+def test_a_refused_edit_comes_back_as_an_error(client, db):
+    """A refusal is the store's, rendered as the site's own 400 — not a 500."""
+    commander(client, db)
+    order_id = order_id_of(client)
+    conn = stored(client)
+    try:
+        item_id = [r for r in store.items(conn) if r["cid"]][0]["id"]
+        store.record_sale(
+            conn, item_id=item_id, sold_on="2026-08-28", gross=260,
+            rates={"EUR": 1.0}, now=NOW,
+        )
+        lignes = store.order_lines(conn, order_id)
+    finally:
+        conn.close()
+    # Drop the line the sold unit belongs to: emptying a row is how the form
+    # removes a line, and a line carrying a sale is exactly what must not go.
+    libres = [ligne for ligne in lignes if not ligne["n_locked"]]
+    response = editer(client, order_id, libres)
+    assert response.status_code == 400
+    assert "vendue" in flat(response.text)
+    # …and nothing moved: the whole reconcile is one transaction.
+    conn = stored(client)
+    try:
+        assert len([r for r in store.items(conn) if r["order_id"] == order_id]) == 3
+    finally:
+        conn.close()
+
+
+def test_the_warning_is_about_a_sale_and_not_any_encumbrance(client, db):
+    """It claims the realised gain will move, so it must key on a sale.
+
+    A hand valuation locks the unit against removal — that is ``n_locked``'s
+    job, and the per-line note says so — but no money came in, so the banner
+    would be making a claim the page cannot support.
+    """
+    commander(client, db)
+    order_id = order_id_of(client)
+    conn = stored(client)
+    try:
+        store.set_valuation(
+            conn, scope="item", target_id=store.items(conn)[0]["id"], amount=95,
+            checked_on="2026-08-30", rates={"EUR": 1.0}, now=NOW,
+        )
+    finally:
+        conn.close()
+    page = flat(client.get(f"/collection/commandes/{order_id}/modifier").text)
+    assert "la plus-value réalisée bougera" not in page
+    # …and the line still says the unit cannot be removed.
+    assert "quantité minimale 1" in page
+
+
+def test_a_refused_edit_keeps_what_was_typed(client, db):
+    """The form comes back carrying the submission, not a bare refusal page.
+
+    It arrives prefilled with a whole order, so losing four good corrections to
+    one bad fifth means reading them off the list and retyping them.
+    """
+    commander(client, db)
+    order_id = order_id_of(client)
+    conn = stored(client)
+    try:
+        item_id = [r for r in store.items(conn) if r["cid"]][0]["id"]
+        store.record_sale(
+            conn, item_id=item_id, sold_on="2026-08-28", gross=260,
+            rates={"EUR": 1.0}, now=NOW,
+        )
+        lignes = store.order_lines(conn, order_id)
+    finally:
+        conn.close()
+    response = editer(
+        client,
+        order_id,
+        [ligne for ligne in lignes if not ligne["n_locked"]],
+        shop_label="Games Avenue SA",
+        note="payé en deux fois",
+    )
+    assert response.status_code == 400
+    page = response.text
+    assert "vendue" in flat(page)
+    # The corrections that were fine are still in the fields.
+    assert 'value="Games Avenue SA"' in page
+    assert 'value="payé en deux fois"' in page
+    # …and the form still posts back to the same order.
+    assert f'action="/collection/commandes/{order_id}"' in page
+
+
+def test_an_unreadable_amount_comes_back_to_the_form(client, db):
+    """A price that will not parse is a refusal like any other, not a 500."""
+    commander(client, db)
+    order_id = order_id_of(client)
+    conn = stored(client)
+    try:
+        lignes = store.order_lines(conn, order_id)
+    finally:
+        conn.close()
+    response = editer(
+        client, order_id, lignes,
+        unit_price=["beaucoup"] + [f"{li['unit_price']:.2f}" for li in lignes[1:]],
+    )
+    assert response.status_code == 400
+    # The unparseable string is echoed back rather than crashing the template.
+    assert 'value="beaucoup"' in response.text
+
+
+def test_editing_an_order_that_is_gone(client, db):
+    assert client.get("/collection/commandes/4242/modifier").status_code == 404
+
+
 def test_the_dashboard_says_what_it_left_out(client, db):
     """An object that has left the collection is in no total, and the page says so."""
     commander(client, db)

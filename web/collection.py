@@ -1040,6 +1040,262 @@ async def creer_commande(request: Request):
     return RedirectResponse("/collection/commandes?message=enregistree", 303)
 
 
+def _montant(value) -> str:
+    """A stored amount as the form should show it: two decimals, or blank.
+
+    The route formats and the template echoes, rather than the other way round.
+    A rejected form has to come back carrying **what the human actually typed**,
+    including the "beaucoup" that got it rejected, and a template applying
+    ``%.2f`` to that raises inside the error page.
+    """
+    return "" if value is None else f"{float(value):.2f}"
+
+
+def _lignes_formulaire(lignes) -> list[dict]:
+    """Store lines as the edit form's rows."""
+    return [
+        {
+            "lot_key": ligne["lot_key"],
+            "label": ligne["label"],
+            "unit_price": _montant(ligne["unit_price"]),
+            "quantity": ligne["quantity"],
+            "canonical_id": ligne["canonical_id"],
+            "game": ligne["game"],
+            "set_code": ligne["set_code"],
+            "product_type": ligne["product_type"],
+            "language": ligne["language"],
+            "n_locked": ligne["n_locked"],
+        }
+        for ligne in lignes
+    ]
+
+
+def _total_saisi(commande) -> str:
+    """The total, prefilled *only* when somebody typed it.
+
+    ``orders.total`` is NOT NULL, so a total nobody typed is stored as the
+    computed one and the database cannot tell the two apart — but the list
+    page's own gap can: no gap means the parts already say it. Prefilling
+    regardless turns every computed total into a typed one, so correcting a
+    postage would re-allocate onto the *old* total and open the very "écart"
+    the correction was made to close. Blank ⇒ recomputed, which reproduces the
+    same number when nothing else changed.
+    """
+    ecart = round(
+        store.order_total(
+            commande["items_total"] or 0,
+            commande["shipping"],
+            commande["fees"],
+            commande["discount"],
+        )
+        - (commande["total"] or 0),
+        2,
+    )
+    return _montant(commande["total"]) if ecart else ""
+
+
+def _reafficher(request: Request, order_id: int, form, message: str):
+    """The edit form again, carrying the submission that was just refused.
+
+    Rows come back **as they were typed** — the store refused them, so they are
+    not necessarily parseable, and formatting them here is what would turn a
+    refusal into a 500. The encumbrance counts are re-read from the database by
+    ``lot_key``, since those are facts about the order rather than about the
+    form; a row whose lot is unknown (a new line) simply has none.
+    """
+    conn = _open(request)
+    try:
+        commande = store.order(conn, order_id)
+        stockees = store.order_lines(conn, order_id) if commande else []
+    finally:
+        conn.close()
+    if commande is None:
+        return _introuvable(request, f"commande introuvable : {order_id}")
+
+    verrous = {ligne["lot_key"]: ligne["n_locked"] for ligne in stockees}
+    champs = (
+        ("label", "label"),
+        ("unit_price", "unit_price"),
+        ("quantity", "quantity"),
+        ("lot_key", "lot_key"),
+        ("line_canonical_id", "canonical_id"),
+        ("line_game", "game"),
+        ("line_set_code", "set_code"),
+        ("line_product_type", "product_type"),
+        ("line_language", "language"),
+    )
+    colonnes = {cle: form.getlist(champ) for champ, cle in champs}
+    lignes = []
+    for index, label in enumerate(colonnes["label"]):
+        if not (label or "").strip():
+            continue
+        ligne = {
+            cle: (valeurs[index] if index < len(valeurs) else "")
+            for cle, valeurs in colonnes.items()
+        }
+        ligne["n_locked"] = verrous.get(ligne["lot_key"], 0)
+        lignes.append(ligne)
+
+    return _render(
+        request,
+        "collection/modifier.html",
+        {
+            "commande": {
+                "id": order_id,
+                "placed_on": form.get("placed_on") or "",
+                "shop_label": form.get("shop_label") or "",
+                "site": form.get("site") or "",
+                "external_ref": form.get("external_ref") or "",
+                "currency": form.get("currency") or "EUR",
+                "status": form.get("status") or "reçu",
+                "shipping": form.get("shipping") or "",
+                "fees": form.get("fees") or "",
+                "discount": form.get("discount") or "",
+                "total": form.get("total") or "",
+                "note": form.get("note") or "",
+            },
+            "lignes": lignes,
+            "statuts": store.ORDER_STATUSES,
+            "avertir_realise": any(ligne["n_sold"] for ligne in stockees),
+            "erreur": message,
+        },
+        status=400,
+    )
+
+
+@router.get("/commandes/{order_id}/modifier")
+def modification(request: Request, order_id: int):
+    """The order form, prefilled from the order and its units.
+
+    Reachable from the ``modifier`` link on every row of ``/commandes``, and the
+    answer to a typo in a postage or a total: delete-and-re-enter is refused the
+    moment a unit has been sold, opened or valued, so an order acted on could
+    otherwise never be corrected at all.
+    """
+    conn = _open(request)
+    try:
+        commande = store.order(conn, order_id)
+        lignes = store.order_lines(conn, order_id) if commande else []
+    finally:
+        conn.close()
+    if commande is None:
+        return _introuvable(request, f"commande introuvable : {order_id}")
+    return _render(
+        request,
+        "collection/modifier.html",
+        {
+            "commande": {
+                "id": order_id,
+                "placed_on": commande["placed_on"],
+                "shop_label": commande["shop_label"],
+                "site": commande["site"],
+                "external_ref": commande["external_ref"],
+                "currency": commande["currency"],
+                "status": commande["status"],
+                "shipping": _montant(commande["shipping"] or 0),
+                "fees": _montant(commande["fees"] or 0),
+                "discount": _montant(commande["discount"] or 0),
+                "total": _total_saisi(commande),
+                "note": commande["note"],
+            },
+            "lignes": _lignes_formulaire(lignes),
+            "statuts": store.ORDER_STATUSES,
+            # A re-cost moves the cost basis of anything already sold out of the
+            # order, so the realised gain shifts — say so before it does. Keyed
+            # on the sold count and not on ``n_locked``: that one is the union
+            # with opened and hand-valued units, and warning about money that
+            # came in, on an order where none did, is a claim the page cannot
+            # support. ``n_locked`` stays the per-line minimum-quantity note.
+            "avertir_realise": any(ligne["n_sold"] for ligne in lignes),
+            "erreur": "",
+        },
+    )
+
+
+@router.post("/commandes/{order_id}")
+async def modifier_commande(request: Request, order_id: int):
+    """Save an edited order — header, line prices, and units added or removed.
+
+    Parses the same parallel arrays :func:`creer_commande` does, plus a
+    ``lot_key`` per line: a line carrying one resizes that existing lot, a line
+    without one is new. The rest is :func:`scraper.collection.update_order`.
+    """
+    form = await request.form()
+    labels = form.getlist("label")
+    prices = form.getlist("unit_price")
+    quantities = form.getlist("quantity")
+    lot_keys = form.getlist("lot_key")
+    canonicals = form.getlist("line_canonical_id")
+    games = form.getlist("line_game")
+    sets = form.getlist("line_set_code")
+    types = form.getlist("line_product_type")
+    languages = form.getlist("line_language")
+
+    try:
+        lines = []
+        for index, label in enumerate(labels):
+            if not (label or "").strip():
+                continue
+
+            def pick(values, default=""):
+                return values[index] if index < len(values) else default
+
+            lines.append(
+                store.OrderLine(
+                    label=label,
+                    unit_price=_decimal(pick(prices), field=f"« {label} » : prix"),
+                    quantity=int(_decimal(pick(quantities), field="quantité", default=1)),
+                    canonical_id=pick(canonicals) or None,
+                    game=pick(games) or None,
+                    set_code=pick(sets) or None,
+                    product_type=pick(types) or None,
+                    language=pick(languages) or None,
+                    lot_key=pick(lot_keys) or None,
+                )
+            )
+        if not lines:
+            raise store.CollectionError("aucune ligne remplie")
+
+        total_raw = (form.get("total") or "").strip()
+        conn = _open(request)
+        try:
+            store.update_order(
+                conn,
+                order_id,
+                placed_on=form.get("placed_on") or "",
+                site=form.get("site") or None,
+                shop_label=form.get("shop_label") or "",
+                external_ref=form.get("external_ref") or None,
+                currency=form.get("currency") or "EUR",
+                shipping=_decimal(form.get("shipping"), field="port"),
+                fees=_decimal(form.get("fees"), field="frais"),
+                discount=_decimal(form.get("discount"), field="remise"),
+                total=_decimal(total_raw, field="total") if total_raw else None,
+                status=form.get("status") or "reçu",
+                note=form.get("note") or "",
+                lines=lines,
+                rates=_rates(request),
+            )
+        finally:
+            conn.close()
+    except (store.CollectionError, ValueError) as exc:
+        message = (
+            str(exc)
+            if isinstance(exc, store.CollectionError)
+            else f"formulaire illisible : {exc}"
+        )
+        logger.warning("commande %s refusée à la modification : %s", order_id, message)
+        # Back to the form carrying what was typed, not to a bare refusal page.
+        # This form arrives prefilled with a whole order, so a reader correcting
+        # four fields and tripping one refusal on the fifth would otherwise lose
+        # the other three and have to read them off the list again. That is the
+        # difference from ``creer_commande``, whose form is empty rows.
+        return _reafficher(request, order_id, form, message)
+
+    logger.info("commande %s modifiée", order_id)
+    return RedirectResponse("/collection/commandes?message=modifiee", 303)
+
+
 @router.post("/commandes/{order_id}/supprimer")
 def supprimer_commande(request: Request, order_id: int):
     """Delete a mistyped order. Not a cancellation — see the store's own note."""
