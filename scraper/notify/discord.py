@@ -67,6 +67,7 @@ SITE_NAMES: dict[str, str] = {
     "badaboom": "Badaboom Jeux",
     "blazingtail": "BlazingTail",
     "boostrclub": "BoostrClub",
+    "cardframes": "CardFrames",
     "cardlabtcg": "CardLabTCG",
     "catscollectibles": "Cats Collectibles",
     "curiouspop": "CuriousPop",
@@ -160,6 +161,11 @@ _CODE_FLAGS = {
     "jp": "\U0001f1ef\U0001f1f5",
     "cn": "\U0001f1e8\U0001f1f3",
     "kr": "\U0001f1f0\U0001f1f7",
+    # cardframes is a German shop and sets language="de" on most of its
+    # catalogue; without an entry here _flag short-circuits on the truthy
+    # language and skips the name heuristic too, so every German product
+    # rendered with no flag at all.
+    "de": "\U0001f1e9\U0001f1ea",
 }
 
 

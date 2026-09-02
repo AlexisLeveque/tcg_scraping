@@ -354,6 +354,18 @@
     },
     {
       "game": "one_piece",
+      "code": "PRB03",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "the best vol. 3"
+        ]
+      },
+      "year": 2026
+    },
+    {
+      "game": "one_piece",
       "code": "ST01",
       "code_aliases": [],
       "regional_codes": {},
