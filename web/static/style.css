@@ -19,6 +19,23 @@
   --alerte: #a4471a;
   --rupture: #8a1d2c;
   --rayon: 10px;
+
+  /* Form controls. `--champ` is the field surface, a shade off the card so a
+     box you type in is distinguishable from one you only read; `--survol` and
+     `--actif` are the two press states, and `--anneau` the keyboard focus ring.
+     The chevron is a variable because a data URI cannot read `currentColor`,
+     so the dark theme has to restate it. */
+  --champ: #f7f8fb;
+  --champ-trait: #d2d4de;
+  --survol: #f0f1f6;
+  --actif: #e5e7f0;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%2361636e' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+
+  /* Tells the browser to draw the parts of a control that CSS cannot reach —
+     the <select> popup, the date picker's calendar icon, the scrollbars — in
+     the theme the page is actually using. Without it every dropdown on the
+     dark site opens a white list. */
+  color-scheme: light dark;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -32,6 +49,12 @@
     --ok: #4cc38a;
     --alerte: #e2a25f;
     --rupture: #f08a9b;
+
+    --champ: #22252f;
+    --champ-trait: #3b3f4d;
+    --survol: #2a2e39;
+    --actif: #333846;
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%239a9db0' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   }
 }
 
@@ -52,6 +75,139 @@ a:hover { text-decoration: underline; }
 h1 { font-size: 1.4rem; margin: 0 0 .4rem; }
 h2 { font-size: 1.1rem; margin: 1.6rem 0 .6rem; }
 
+/* --- form controls --------------------------------------------------------
+ *
+ * One vocabulary for every button, field and dropdown, attached to the
+ * *element* rather than to a container class. The sheet carried four of them —
+ * `.filtres`, `.formulaire`, `.bouton`/`.candidats`, and the native browser
+ * default that everything else fell through to — so the same "supprimer"
+ * button was raw OS chrome on /collection/ventes and a bordered pill three
+ * screens away, and the `<select>`s in the review queue were styled by nothing
+ * at all. Styling the element means a control added next month looks right
+ * because it is on the page rather than because someone remembered the class,
+ * which is the shape the auth middleware already uses to decide what is
+ * protected. The container rules below keep only what is genuinely layout.
+ */
+
+button, .bouton, input, select, textarea {
+  font: inherit; font-size: .92rem; line-height: 1.25;
+  border: 1px solid var(--champ-trait); border-radius: 8px;
+  transition: background-color .12s ease, border-color .12s ease,
+              box-shadow .12s ease, color .12s ease;
+}
+
+input, select, textarea {
+  padding: .48rem .6rem;
+  background-color: var(--champ); color: var(--texte);
+  min-width: 0;  /* or a field in a grid cell refuses to shrink below its size */
+}
+input:hover, select:hover, textarea:hover { border-color: var(--doux); }
+input::placeholder { color: var(--doux); opacity: .85; }
+
+/* The native arrow is the one part of a dropdown that cannot be themed, and it
+   is why a row of six selects reads as six different widgets — one shape on
+   Chrome, another on Firefox, a third on iOS. Replaced with our own. */
+select {
+  appearance: none; -webkit-appearance: none;
+  padding-right: 1.9rem; cursor: pointer;
+  background-image: var(--chevron); background-repeat: no-repeat;
+  background-position: right .6rem center; background-size: .7rem;
+}
+
+input[type="checkbox"], input[type="radio"] {
+  accent-color: var(--accent); cursor: pointer;
+  width: 1rem; height: 1rem; padding: 0; vertical-align: -.15rem;
+}
+/* "groupes vides" and friends: the box and its words are one target, so they
+   sit on one baseline with one gap instead of wherever inline layout drops
+   them. Behind :has() because the label carries no class of its own — an old
+   browser drops the rule and gets the inline arrangement it has today. */
+label:has(> input[type="checkbox"]), label:has(> input[type="radio"]) {
+  display: inline-flex; align-items: center; gap: .4rem; font-size: .9rem;
+}
+
+/* A button carries the card surface and an accent, bold label; a field carries
+   the recessed one and the page's own text colour. That contrast is the whole
+   distinction between "press this" and "type here", and it is what the four
+   separate rules had stopped agreeing on. */
+button, .bouton {
+  display: inline-flex; align-items: center; justify-content: center; gap: .35rem;
+  padding: .48rem .85rem;
+  background-color: var(--carte); color: var(--accent);
+  font-weight: 600; text-decoration: none; cursor: pointer;
+}
+/* Every interactive state is guarded with `:not(:disabled)`, and every variant
+   restates the guard so it keeps one class more than this rule. Without it a
+   variant's hover (two classes) outranks the disabled rule (one class, one
+   element) and a disabled button repaints as actionable the moment it is
+   pointed at — and the button that bites is the one carrying a `title` that
+   explains why it is disabled, which is exactly the one a reader hovers on
+   purpose (collection/ouverture.html: "supprimer" while an estimate stands). */
+button:hover:not(:disabled), .bouton:hover:not(:disabled) {
+  background-color: var(--survol); border-color: var(--accent);
+  text-decoration: none;
+}
+button:active:not(:disabled), .bouton:active:not(:disabled) {
+  background-color: var(--actif);
+}
+
+/* Keyboard focus only. A plain `:focus` ring fires on a mouse press too, which
+   is how a form comes to look permanently half-pressed after one click.
+   A real `outline` and not a `box-shadow` ring: the ring is invisible on the
+   controls that have no border for it to sit against — the "groupes vides"
+   checkbox, `.lien`, the topbar's "déconnexion" — and Windows' forced-colors
+   mode drops `box-shadow` altogether, which with `outline: none` would leave
+   every control here with no focus indicator at all. */
+button:focus-visible, .bouton:focus-visible,
+input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 1px;
+  border-color: var(--accent);
+}
+
+/* Disabled is a real state on these screens — /admin/sets greys "Reclassifier"
+   while a pass is running, and a card cannot be deleted while a price stands on
+   it — so it has to read as unavailable rather than merely unresponsive. */
+button:disabled, .bouton:disabled {
+  opacity: .45; cursor: not-allowed;
+  background-color: var(--carte); border-color: var(--champ-trait);
+  color: var(--doux);
+}
+
+/* The one action a form exists for, filled so a screen carrying six buttons
+   still says which one submits the thing you came to do. Its label is `--fond`
+   and not white because the dark theme's accent is a pale blue — white on it is
+   unreadable, the page background is not. */
+.bouton-primaire {
+  background-color: var(--accent); border-color: var(--accent); color: var(--fond);
+}
+.bouton-primaire:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--accent) 84%, var(--texte));
+  border-color: color-mix(in srgb, var(--accent) 84%, var(--texte));
+  color: var(--fond);
+}
+/* Held down. Without its own rule the base `:active` takes the fill back to
+   `--actif` while the label stays `--fond` — near-white on near-white in the
+   light theme, so a primary button's label vanishes for as long as it is
+   pressed, and on iOS it stays painted after the tap. */
+.bouton-primaire:active:not(:disabled) {
+  background-color: color-mix(in srgb, var(--accent) 70%, var(--texte));
+  border-color: color-mix(in srgb, var(--accent) 70%, var(--texte));
+  color: var(--fond);
+}
+
+/* Destructive, and quiet until pointed at: these live inside table rows
+   ("supprimer" a sale, a card, an estimate), where a red button on every line
+   reads as a warning about the data rather than as an action on it. */
+.bouton-danger { color: var(--rupture); }
+.bouton-danger:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--rupture) 10%, var(--carte));
+  border-color: var(--rupture);
+}
+.bouton-danger:active:not(:disabled) {
+  background-color: color-mix(in srgb, var(--rupture) 18%, var(--carte));
+}
+.bouton-petit { padding: .3rem .55rem; font-size: .82rem; }
+
 .topbar {
   display: flex; flex-wrap: wrap; gap: 1rem; align-items: baseline;
   padding: .8rem 1rem; background: var(--carte);
@@ -67,8 +223,12 @@ h2 { font-size: 1.1rem; margin: 1.6rem 0 .6rem; }
    prefetch cannot press it (web/auth.py), not because it wants a button. */
 .moi .deco { display: inline; }
 .moi .deco button {
-  border: 0; background: none; padding: 0; font: inherit; color: var(--accent);
-  cursor: pointer; text-decoration: underline;
+  display: inline; border: 0; background: none; padding: 0; font: inherit;
+  font-weight: 400; color: var(--accent); cursor: pointer;
+  text-decoration: underline;
+}
+.moi .deco button:hover, .moi .deco button:active {
+  background: none; color: var(--texte); text-decoration: underline;
 }
 
 footer { padding: 2rem 1rem; color: var(--doux); font-size: .82rem; }
@@ -89,11 +249,12 @@ footer { padding: 2rem 1rem; color: var(--doux); font-size: .82rem; }
   padding: .8rem; background: var(--carte);
   border: 1px solid var(--trait); border-radius: var(--rayon);
 }
-.filtres input, .filtres select, .filtres button {
-  width: 100%; padding: .5rem; font: inherit; font-size: .9rem;
-  border: 1px solid var(--trait); border-radius: 8px;
-  background: var(--fond); color: var(--texte);
-}
+/* Layout only — how a control looks is settled once, above. The exclusion is
+   load-bearing: /admin/produit/N/rattacher and /collection/objet/N/lier each
+   put a "groupes vides" checkbox in this panel, and a checkbox honours `width`,
+   so the blanket rule stretched it into a full-width rounded slab. */
+.filtres input:not([type="checkbox"]):not([type="radio"]),
+.filtres select, .filtres button { width: 100%; }
 .filtres #q { grid-column: 1 / -1; }
 .filtres .bascule { grid-column: 1 / -1; font-size: .9rem; padding-top: .2rem; }
 .htmx-indicator { opacity: 0; transition: opacity .2s; }
@@ -113,6 +274,21 @@ footer { padding: 2rem 1rem; color: var(--doux); font-size: .82rem; }
              color: var(--doux); font-weight: 600; }
 .grille tbody tr:last-child td { border-bottom: 0; }
 .prix { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }
+
+/* A control inside a data row shares its width with four other columns, so it
+   takes a compact box rather than the roomy one a form page gives it. Without
+   this the restyle widened every `.grille` that carries a control — measured,
+   /collection/commandes grew its table by ~50px and started pushing the page
+   sideways on a window it used to fit. `.correction` still overrides this with
+   its own, tighter numbers. */
+.grille td select, .grille td input, .grille td button, .grille td .bouton {
+  font-size: .85rem; padding-top: .32rem; padding-bottom: .32rem;
+}
+.grille td select { padding-left: .5rem; padding-right: 1.5rem; }
+.grille td input { padding-left: .45rem; padding-right: .45rem; }
+.grille td button, .grille td .bouton {
+  padding-left: .5rem; padding-right: .5rem; font-weight: 500;
+}
 
 /* Below 640px every row becomes its own card and each cell carries its column
    name from data-label, so nothing depends on a header row that is no longer
@@ -204,9 +380,38 @@ code { font-size: .85em; color: var(--doux); }
 .tag-motif { background: var(--alerte); color: var(--carte); }
 
 .grille-relecture td { vertical-align: top; }
-.correction { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
-.correction select { max-width: 15rem; }
-.correction a { font-size: .82rem; }
+/* Two columns rather than a wrapping flex row. The themed selects are wider
+   than the native ones they replace, so wrapping left each row ragged —
+   "extension" alone on one line, "type" alone on the next — and cost the row a
+   fourth line. A grid puts the same control in the same place on every row,
+   which is how a queue 7 780 rows deep is actually scanned. The first column is
+   the wider one because it carries "— langue (supposée français) —": the
+   longest label here, and the guess being corrected, so it has to stay
+   readable. */
+.correction {
+  display: grid; gap: .35rem; align-items: center;
+  grid-template-columns: minmax(14.8rem, 1.35fr) minmax(9.5rem, 1fr);
+}
+/* The minima are load-bearing, not padding: a track that may shrink to zero
+   contributes no min-content width, so the table hands this cell less room than
+   the controls need and the labels clip. That firmness is also why the second
+   column is given up early: two of these tracks are ~24.7rem of hard
+   min-content, and `.grille` is `overflow: hidden` with no scroll wrapper, so
+   any window too narrow for them pushes the whole *page* sideways rather than
+   the table. 1080px is measured and not guessed: a sweep of twelve widths over
+   twelve routes puts the five-column table's last clean fit just above 1000px,
+   so the second column is only ever asked for where it demonstrably fits. */
+@media (max-width: 1080px) {
+  .correction { grid-template-columns: minmax(0, 1fr); }
+}
+.correction select {
+  width: 100%; max-width: none;
+  font-size: .82rem; padding: .32rem 1.5rem .32rem .5rem;
+}
+.correction button {
+  justify-self: start; font-size: .82rem; padding: .32rem .7rem;
+}
+.correction a { font-size: .82rem; justify-self: start; }
 
 .flash { color: var(--ok); font-size: .82rem; white-space: nowrap; }
 .flash-non { color: var(--rupture); }
@@ -220,12 +425,8 @@ code { font-size: .85em; color: var(--doux); }
 }
 .candidat-nom { flex: 1 1 16rem; }
 .candidat-chiffres { color: var(--doux); font-size: .82rem; }
-.bouton, .candidats button, .confirmation button {
-  padding: .3rem .7rem; border: 1px solid var(--trait); border-radius: var(--rayon);
-  background: var(--carte); color: var(--accent); font: inherit; font-size: .88rem;
-  cursor: pointer;
-}
-.confirmation button { border-color: var(--accent); font-weight: 600; }
+/* `.bouton` is the base rule above; a candidate row keeps only its size. */
+.candidats button { padding: .3rem .6rem; font-size: .86rem; }
 
 .colonnes { display: grid; gap: 1rem; grid-template-columns: 1fr 1fr; }
 @media (max-width: 800px) { .colonnes { grid-template-columns: 1fr; } }
@@ -257,12 +458,11 @@ code { font-size: .85em; color: var(--doux); }
 .bandeau-non { border-color: var(--rupture); color: var(--rupture); }
 
 .formulaire { display: grid; gap: .6rem; }
-.formulaire label { display: grid; gap: .2rem; font-size: .88rem; color: var(--doux); }
-.formulaire input, .formulaire select {
-  padding: .5rem; font: inherit; font-size: .92rem; color: var(--texte);
-  border: 1px solid var(--trait); border-radius: 8px; background: var(--fond);
+.formulaire label {
+  display: grid; gap: .2rem; font-size: .88rem; color: var(--doux);
+  max-width: 34rem;  /* past any phone; stops a desktop date field at a metre */
 }
-.formulaire .bouton { justify-self: start; }
+.formulaire button, .formulaire .bouton { justify-self: start; }
 
 /* --- the discovery board (/admin/lignes) ---------------------------------
    One card per candidate rather than one table row: a candidate is judged on
@@ -297,11 +497,17 @@ code { font-size: .85em; color: var(--doux); }
 
 .candidat-ligne form.inline, form.inline { display: inline; }
 .lien {
-  background: none; border: none; padding: 0;
+  display: inline; background: none; border: none; padding: 0;
   color: var(--doux); text-decoration: underline; cursor: pointer;
-  font: inherit; font-size: .9rem;
+  font: inherit; font-size: .9rem; font-weight: 400;
 }
-.lien:hover { color: var(--texte); }
+/* The guard is carried here too, so these stay one class ahead of
+   `button:hover:not(:disabled)` — which would otherwise strip the underline on
+   hover and flash a grey slab on the press, turning a link back into a
+   button at exactly the moment it is being used. */
+.lien:hover:not(:disabled), .lien:active:not(:disabled) {
+  background: none; color: var(--texte); text-decoration: underline;
+}
 
 .formulaire label.case { display: block; }
 .formulaire label.case input { margin-right: .4rem; }

@@ -75,7 +75,7 @@
           <option value="{{ row.product_key_override }}" selected>{{ row.product_key_override }}</option>
         {% endif %}
       </select>
-      <button type="submit">Enregistrer</button>
+      <button class="bouton-primaire" type="submit">Enregistrer</button>
       <a href="/admin/produit/{{ row.id }}/rattacher">Rattacher…</a>
       {# Set by admin/_corrige.html when this row is the *reply* to a write that
          was not enough to retire it: the correction landed, the work has not

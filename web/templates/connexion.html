@@ -62,6 +62,14 @@
       cursor: pointer;
     }
     .bouton:hover { background: #4752c4; }
+    /* The rest of the site rings its controls on keyboard focus (style.css);
+       this page cannot load that sheet, so it restates the one rule it needs —
+       an `outline` and not a `box-shadow`, for the same reason: a shadow is
+       dropped in Windows' forced-colors mode, and this is the one page nobody
+       gets past without pressing something. The ring is the button's own
+       blurple, offset clear of it, so it reads against the white card and the
+       dark one alike without needing a second rule. */
+    .bouton:focus-visible { outline: 2px solid #5865f2; outline-offset: 3px; }
     .bouton-sobre { background: #6b7280; }
     .bouton-sobre:hover { background: #565d69; }
     @media (prefers-color-scheme: dark) {

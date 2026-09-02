@@ -149,7 +149,7 @@
   </p>
   <form method="post" action="/collection/vente/{{ vente.id }}/supprimer">
     <input type="hidden" name="retour" value="/collection/objet/{{ objet.id }}">
-    <button type="submit">Annuler cette vente</button>
+    <button class="bouton-danger" type="submit">Annuler cette vente</button>
   </form>
 </section>
 {% else %}
@@ -175,7 +175,7 @@
     </label>
     <label>Où <input type="text" name="channel" placeholder="vinted, bourse, un ami"></label>
     <label>Note <input type="text" name="note"></label>
-    <button type="submit">Enregistrer la vente</button>
+    <button class="bouton-primaire" type="submit">Enregistrer la vente</button>
   </form>
 </section>
 {% endif %}
@@ -217,7 +217,7 @@
     </label>
     <label>Relevé le <input type="date" name="checked_on" value="{{ aujourdhui }}"></label>
     <label>Lien <input type="url" name="url" placeholder="https://www.cardmarket.com/…"></label>
-    <button type="submit">Enregistrer l'estimation</button>
+    <button class="bouton-primaire" type="submit">Enregistrer l'estimation</button>
   </form>
 </section>
 
@@ -235,7 +235,7 @@
       <td>
         <form method="post" action="/collection/estimation/{{ row.id }}/supprimer" class="inline">
           <input type="hidden" name="retour" value="/collection/objet/{{ objet.id }}">
-          <button type="submit">supprimer</button>
+          <button class="bouton-petit bouton-danger" type="submit">supprimer</button>
         </form>
       </td>
     </tr>
@@ -249,7 +249,7 @@
       <td>
         <form method="post" action="/collection/estimation/{{ row.id }}/supprimer" class="inline">
           <input type="hidden" name="retour" value="/collection/objet/{{ objet.id }}">
-          <button type="submit">supprimer</button>
+          <button class="bouton-petit bouton-danger" type="submit">supprimer</button>
         </form>
       </td>
     </tr>
@@ -291,7 +291,7 @@
   <label>Rangement <input type="text" name="storage" value="{{ objet.storage }}"
                           placeholder="Étagère B, carton 2"></label>
   <label>Note <input type="text" name="note" value="{{ objet.note }}"></label>
-  <button type="submit">Enregistrer</button>
+  <button class="bouton-primaire" type="submit">Enregistrer</button>
 </form>
 <p class="note">
   Le coût de revient ne se modifie pas ici&nbsp;: c'est un fait de la commande.

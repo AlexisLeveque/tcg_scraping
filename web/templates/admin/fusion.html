@@ -86,7 +86,7 @@
 <form method="post" action="/admin/fusion" class="confirmation">
   <input type="hidden" name="garde" value="{{ garde.id }}">
   <input type="hidden" name="absorbe" value="{{ absorbe.id }}">
-  <button type="submit">
+  <button class="bouton-primaire" type="submit">
     Fusionner&nbsp;: {{ absorbe.n_annonces }} annonce{{ 's' if absorbe.n_annonces != 1 }}
     rejoignent le produit {{ garde.id }}
   </button>
