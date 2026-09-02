@@ -112,6 +112,7 @@ SITES: list[str] = [
     "snooop",
     "badaboom",
     "cardlabtcg",
+    "nippontcg",
 ]
 
 # --- what to track ---------------------------------------------------------
