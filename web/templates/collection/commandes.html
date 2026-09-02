@@ -85,10 +85,11 @@
         {% endif %}
       </td>
       <td>
-        <a class="bouton" href="/collection/commandes/{{ commande.id }}/modifier">modifier</a>
+        <a class="bouton bouton-petit"
+           href="/collection/commandes/{{ commande.id }}/modifier">modifier</a>
         <form method="post" action="/collection/commandes/{{ commande.id }}/supprimer"
               class="inline">
-          <button type="submit">supprimer</button>
+          <button class="bouton-petit bouton-danger" type="submit">supprimer</button>
         </form>
       </td>
     </tr>
