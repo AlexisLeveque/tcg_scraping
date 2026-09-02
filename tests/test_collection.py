@@ -2211,3 +2211,392 @@ def test_the_openings_totals_cover_the_same_lines_as_the_verdict(conn):
     assert rapport.n_en_attente == 4
     assert rapport.cout_en_attente_eur == 756.0
     assert juge in {one.item_id for one in rapport.lignes}
+
+
+# --- editing an order (update_order / order_lines) ---------------------------
+
+
+def _edit_lines(conn, order_id):
+    """The submission that reproduces the stored order exactly.
+
+    What the edit form posts back when nothing is touched: one line per lot,
+    carrying its ``lot_key`` so :func:`update_order` resizes it in place.
+    """
+    return [
+        collection.OrderLine(
+            label=line["label"],
+            unit_price=line["unit_price"],
+            quantity=line["quantity"],
+            canonical_id=line["canonical_id"],
+            game=line["game"],
+            set_code=line["set_code"],
+            product_type=line["product_type"],
+            language=line["language"],
+            lot_key=line["lot_key"],
+        )
+        for line in collection.order_lines(conn, order_id)
+    ]
+
+
+def test_editing_shipping_reallocates_cost(conn):
+    oid = an_order(conn).order_id
+    collection.update_order(
+        conn, oid, placed_on="2026-08-15", shop_label="Games Avenue",
+        shipping=20.0, lines=_edit_lines(conn, oid), rates=RATES, now=NOW,
+    )
+    order = collection.order(conn, oid)
+    assert order["items_total"] == 378.0
+    assert order["total"] == 398.0
+    items = collection.items(conn)
+    assert round(sum(i["unit_cost"] for i in items), 2) == 398.0
+
+
+def test_adding_a_line_adds_items(conn):
+    oid = an_order(conn).order_id
+    lines = _edit_lines(conn, oid)
+    lines.append(collection.OrderLine(label="ETB ME05", unit_price=50.0, quantity=1))
+    collection.update_order(
+        conn, oid, placed_on="2026-08-15", shipping=8.90,
+        lines=lines, rates=RATES, now=NOW,
+    )
+    assert len(collection.items(conn)) == 3
+    order = collection.order(conn, oid)
+    assert order["items_total"] == 428.0
+    assert round(sum(i["unit_cost"] for i in collection.items(conn)), 2) == order["total"]
+
+
+def test_reducing_a_free_line_removes_a_unit(conn):
+    oid = an_order(conn).order_id
+    lines = _edit_lines(conn, oid)
+    lines[0] = lines[0]._replace(quantity=1)
+    collection.update_order(
+        conn, oid, placed_on="2026-08-15", shipping=8.90,
+        lines=lines, rates=RATES, now=NOW,
+    )
+    assert len(collection.items(conn)) == 1
+    order = collection.order(conn, oid)
+    assert order["items_total"] == 189.0
+    assert order["total"] == 197.90
+
+
+def test_reducing_keeps_the_encumbered_unit(conn):
+    result = an_order(conn)
+    oid = result.order_id
+    sold_item = result.item_ids[0]
+    collection.record_sale(
+        conn, item_id=sold_item, sold_on="2026-08-28", gross=260,
+        rates=RATES, now=NOW,
+    )
+    lines = _edit_lines(conn, oid)
+    lines[0] = lines[0]._replace(quantity=1)
+    collection.update_order(
+        conn, oid, placed_on="2026-08-15", shipping=8.90,
+        lines=lines, rates=RATES, now=NOW,
+    )
+    items = collection.items(conn)
+    assert len(items) == 1
+    # Free-first: the sold unit is the one that had to stay.
+    assert items[0]["id"] == sold_item
+
+
+def test_cannot_delete_a_line_with_a_sold_unit(conn):
+    result = an_order(conn)
+    oid = result.order_id
+    collection.record_sale(
+        conn, item_id=result.item_ids[0], sold_on="2026-08-28", gross=260,
+        rates=RATES, now=NOW,
+    )
+    # Omit the sold lot entirely, but keep the order non-empty with a new line.
+    lines = [collection.OrderLine(label="Autre", unit_price=10.0, quantity=1)]
+    with pytest.raises(collection.CollectionError, match="vendue"):
+        collection.update_order(
+            conn, oid, placed_on="2026-08-15", lines=lines, rates=RATES, now=NOW,
+        )
+
+
+def test_cannot_remove_an_opened_unit(conn):
+    result = an_order(conn)
+    oid = result.order_id
+    collection.add_card(conn, result.item_ids[0], name="Chase", now=NOW)
+    lines = [collection.OrderLine(label="Autre", unit_price=10.0, quantity=1)]
+    with pytest.raises(collection.CollectionError, match="ouverte"):
+        collection.update_order(
+            conn, oid, placed_on="2026-08-15", lines=lines, rates=RATES, now=NOW,
+        )
+
+
+def test_cannot_shrink_below_valued_units(conn):
+    result = an_order(conn)
+    oid = result.order_id
+    for item_id in result.item_ids:
+        collection.set_valuation(
+            conn, scope="item", target_id=item_id, amount=95,
+            checked_on="2026-08-30", rates=RATES, now=NOW,
+        )
+    lines = _edit_lines(conn, oid)
+    lines[0] = lines[0]._replace(quantity=1)
+    with pytest.raises(collection.CollectionError, match="estimée"):
+        collection.update_order(
+            conn, oid, placed_on="2026-08-15", shipping=8.90,
+            lines=lines, rates=RATES, now=NOW,
+        )
+
+
+def test_cannot_cancel_an_order_with_a_sale_via_update(conn):
+    """The dead-status guard is the one :func:`set_order_status` uses."""
+    result = an_order(conn)
+    oid = result.order_id
+    collection.record_sale(
+        conn, item_id=result.item_ids[0], sold_on="2026-08-28", gross=260,
+        rates=RATES, now=NOW,
+    )
+    with pytest.raises(collection.CollectionError, match="annulée"):
+        collection.update_order(
+            conn, oid, placed_on="2026-08-15", shipping=8.90, status="annulé",
+            lines=_edit_lines(conn, oid), rates=RATES, now=NOW,
+        )
+
+
+def test_editing_to_chf_recomputes_eur(conn):
+    oid = an_order(conn).order_id
+    collection.update_order(
+        conn, oid, placed_on="2026-08-15", shipping=8.90, currency="CHF",
+        lines=_edit_lines(conn, oid), rates=RATES, now=NOW,
+    )
+    order = collection.order(conn, oid)
+    assert order["currency"] == "CHF"
+    assert order["total"] == 386.90
+    # ``_eur`` stores a rounded cent, not the raw product: this is money, and a
+    # third decimal on a total is a figure no bank statement can be checked against.
+    assert order["total_eur"] == pytest.approx(round(386.90 * 1.06, 2))
+
+
+def test_editing_to_an_unconvertible_currency_is_refused(conn):
+    oid = an_order(conn).order_id
+    with pytest.raises(collection.CollectionError, match="taux de change"):
+        collection.update_order(
+            conn, oid, placed_on="2026-08-15", shipping=8.90, currency="GBP",
+            lines=_edit_lines(conn, oid), rates=RATES, now=NOW,
+        )
+
+
+def test_editing_to_no_lines_is_refused(conn):
+    oid = an_order(conn).order_id
+    with pytest.raises(collection.CollectionError, match="sans ligne"):
+        collection.update_order(
+            conn, oid, placed_on="2026-08-15", lines=[], rates=RATES, now=NOW,
+        )
+
+
+def test_a_refused_edit_changes_nothing(conn):
+    result = an_order(conn)
+    oid = result.order_id
+    collection.add_card(conn, result.item_ids[0], name="Chase", now=NOW)
+    before_items = [dict(i) for i in collection.items(conn)]
+    before_order = dict(collection.order(conn, oid))
+    lines = [collection.OrderLine(label="Autre", unit_price=999.0, quantity=1)]
+    with pytest.raises(collection.CollectionError):
+        collection.update_order(
+            conn, oid, placed_on="2027-01-01", shop_label="X", shipping=99.0,
+            lines=lines, rates=RATES, now=NOW,
+        )
+    assert [dict(i) for i in collection.items(conn)] == before_items
+    assert dict(collection.order(conn, oid)) == before_order
+
+
+def test_order_lines_reconstructs_prices_and_counts(conn):
+    result = an_order(conn)
+    oid = result.order_id
+    collection.record_sale(
+        conn, item_id=result.item_ids[0], sold_on="2026-08-28", gross=260,
+        rates=RATES, now=NOW,
+    )
+    lines = collection.order_lines(conn, oid)
+    assert len(lines) == 1
+    line = lines[0]
+    assert line["quantity"] == 2
+    assert line["unit_price"] == 189.0
+    assert line["n_sold"] == 1
+    assert line["n_locked"] == 1
+
+
+def test_order_lines_reconstructs_exactly_without_postage(conn):
+    result = collection.record_order(
+        conn, placed_on="2026-08-15", shipping=0, rates=RATES, now=NOW,
+        lines=[{"label": "A", "unit_price": 24.99, "quantity": 3}],
+    )
+    line = collection.order_lines(conn, result.order_id)[0]
+    assert line["unit_price"] == 24.99
+    assert line["quantity"] == 3
+
+
+def test_a_no_op_save_changes_nothing(conn):
+    """Opening the form and pressing Enregistrer must be a true no-op.
+
+    The prefilled prices are *reconstructed* from the allocated costs, so
+    re-deriving the order from them used to move the stored total by a cent or
+    two on any order carrying postage — a phantom "écart" and a moved cost basis
+    for a save that changed nothing.
+    """
+    result = an_order(conn, shipping=8.90, total=None)
+    order_id = result.order_id
+    before = dict(collection.order(conn, order_id))
+    couts_avant = [row["unit_cost"] for row in collection.items(conn)]
+
+    for _ in range(6):
+        collection.update_order(
+            conn, order_id, placed_on="2026-08-15", shipping=8.90,
+            lines=_edit_lines(conn, order_id), rates=RATES, now=NOW,
+        )
+
+    after = dict(collection.order(conn, order_id))
+    for champ in ("items_total", "total", "total_eur"):
+        assert after[champ] == before[champ], champ
+    assert [row["unit_cost"] for row in collection.items(conn)] == couts_avant
+
+
+@pytest.mark.parametrize("prix, port", [
+    (116.19, 7.50), (101.70, 4.99), (24.99, 12.34), (189.00, 8.90),
+])
+def test_prices_survive_a_round_trip(conn, prix, port):
+    """The reconstruction the form prefills must come back as it went in."""
+    result = collection.record_order(
+        conn, placed_on="2026-08-15", shipping=port, rates=RATES, now=NOW,
+        lines=[{"label": "A", "unit_price": prix, "quantity": 3}],
+    )
+    before = collection.order(conn, result.order_id)["total"]
+    collection.update_order(
+        conn, result.order_id, placed_on="2026-08-15", shipping=port,
+        lines=_edit_lines(conn, result.order_id), rates=RATES, now=NOW,
+    )
+    assert collection.order(conn, result.order_id)["total"] == before
+
+
+def test_correcting_only_the_postage_re_splits_exactly(conn):
+    """The edit this screen exists for: the parts still sum to the whole."""
+    result = an_order(conn, shipping=8.90)
+    collection.update_order(
+        conn, result.order_id, placed_on="2026-08-15", shipping=20.00,
+        lines=_edit_lines(conn, result.order_id), rates=RATES, now=NOW,
+    )
+    order = collection.order(conn, result.order_id)
+    items = collection.items(conn)
+    assert order["items_total"] == pytest.approx(378.00)
+    assert order["total"] == pytest.approx(398.00)
+    assert round(sum(row["unit_cost"] for row in items), 2) == pytest.approx(398.00)
+
+
+def test_an_opened_unit_with_no_cards_yet_is_not_removed(conn):
+    """The hole ``_has_cards`` alone left: opened, not yet written up.
+
+    :func:`openings` counts exactly this as entry work outstanding, so deleting
+    it as a side effect of resizing the order destroys the one thing the box was
+    opened for — silently, which is what this module refuses everywhere else.
+    """
+    result = an_order(conn)
+    for item_id in result.item_ids:
+        collection.update_item(conn, item_id, state="ouvert", opened_on="2026-08-20")
+    assert len(collection.openings(conn, today=NOW.date()).lignes) == 2
+    lines = _edit_lines(conn, result.order_id)
+    with pytest.raises(collection.CollectionError, match="ouverte"):
+        collection.update_order(
+            conn, result.order_id, placed_on="2026-08-15", shipping=8.90,
+            lines=[line._replace(quantity=1) for line in lines],
+            rates=RATES, now=NOW,
+        )
+    assert len(collection.items(conn)) == 2
+    assert len(collection.openings(conn, today=NOW.date()).lignes) == 2
+
+
+def test_the_opened_unit_is_the_one_kept(conn):
+    """Free-first, so a reduction that *can* be satisfied takes the untouched unit.
+
+    The reviewer's own case: one of two displays opened, quantity dropped to 1.
+    Nothing is refused — and what survives is the opened one.
+    """
+    result = an_order(conn)
+    opened, free = result.item_ids
+    collection.update_item(conn, opened, state="ouvert", opened_on="2026-08-20")
+    lines = _edit_lines(conn, result.order_id)
+    collection.update_order(
+        conn, result.order_id, placed_on="2026-08-15", shipping=8.90,
+        lines=[line._replace(quantity=1) for line in lines], rates=RATES, now=NOW,
+    )
+    assert [row["id"] for row in collection.items(conn)] == [opened]
+    assert len(collection.openings(conn, today=NOW.date()).lignes) == 1
+
+
+@pytest.mark.parametrize("champ, valeur", [
+    ("storage", "classeur B"),
+    ("note", "coin abîmé"),
+    ("state", "offert"),
+])
+def test_a_unit_a_human_wrote_on_is_not_removed(conn, champ, valeur):
+    """Anything typed onto the unit is a judgement the order form cannot undo."""
+    result = an_order(conn)
+    for item_id in result.item_ids:
+        collection.update_item(conn, item_id, **{champ: valeur})
+    lines = _edit_lines(conn, result.order_id)
+    with pytest.raises(collection.CollectionError, match="annotée"):
+        collection.update_order(
+            conn, result.order_id, placed_on="2026-08-15", shipping=8.90,
+            lines=[line._replace(quantity=1) for line in lines],
+            rates=RATES, now=NOW,
+        )
+    assert len(collection.items(conn)) == 2
+
+
+def test_an_untouched_unit_is_still_free_to_remove(conn):
+    """The other half: the widened guard must not freeze an ordinary order."""
+    result = an_order(conn)
+    lines = _edit_lines(conn, result.order_id)
+    collection.update_order(
+        conn, result.order_id, placed_on="2026-08-15", shipping=8.90,
+        lines=[line._replace(quantity=1) for line in lines], rates=RATES, now=NOW,
+    )
+    assert len(collection.items(conn)) == 1
+
+
+def test_two_lines_naming_one_lot_are_refused(conn):
+    """Both would resize the same lot, and the parts would stop summing to the whole."""
+    result = an_order(conn)
+    line = _edit_lines(conn, result.order_id)[0]
+    with pytest.raises(collection.CollectionError, match="même lot"):
+        collection.update_order(
+            conn, result.order_id, placed_on="2026-08-15", shipping=8.90,
+            lines=[line._replace(quantity=1), line._replace(quantity=3)],
+            rates=RATES, now=NOW,
+        )
+    order = collection.order(conn, result.order_id)
+    items = collection.items(conn)
+    assert len(items) == 2
+    assert round(sum(row["unit_cost"] for row in items), 2) == order["total"]
+
+
+def test_a_per_unit_rename_survives_an_order_edit(conn):
+    """``label`` is prefilled once per *lot*, so writing it back must be opt-in.
+
+    A unit renamed on /objet would otherwise be silently reverted by a save that
+    only corrected the postage.
+    """
+    result = an_order(conn)
+    collection.update_item(conn, result.item_ids[0], label="Display ME05 FR (abîmé)")
+    collection.update_order(
+        conn, result.order_id, placed_on="2026-08-15", shipping=12.00,
+        lines=_edit_lines(conn, result.order_id), rates=RATES, now=NOW,
+    )
+    labels = sorted(row["label"] for row in collection.items(conn))
+    assert labels == ["Display ME05 FR", "Display ME05 FR (abîmé)"]
+
+
+def test_retyping_the_line_label_still_renames_every_unit(conn):
+    """…and the opt-in fires when the human actually changed the field."""
+    result = an_order(conn)
+    collection.update_item(conn, result.item_ids[0], label="Display ME05 FR (abîmé)")
+    lines = _edit_lines(conn, result.order_id)
+    collection.update_order(
+        conn, result.order_id, placed_on="2026-08-15", shipping=8.90,
+        lines=[line._replace(label="Display ME05 JP") for line in lines],
+        rates=RATES, now=NOW,
+    )
+    assert {row["label"] for row in collection.items(conn)} == {"Display ME05 JP"}
