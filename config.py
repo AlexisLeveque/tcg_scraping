@@ -113,6 +113,7 @@ SITES: list[str] = [
     "badaboom",
     "cardlabtcg",
     "cardframes",
+    "lerepaireducollectionneur",
     "nippontcg",
 ]
 

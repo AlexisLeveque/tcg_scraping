@@ -1,0 +1,2696 @@
+{
+  "products": [
+    {
+      "id": 14890708074844,
+      "title": "1 MINI TINS FABLE NÉBULEUSE EV6.5",
+      "handle": "1-mini-tins-fable-nebuleuse-ev6-5",
+      "body_html": "<p>1 mini tins illustration aléatoire comprenant 2 booster de la série française fable nébuleuse EV 6.5</p>",
+      "published_at": "2025-06-22T19:42:18+02:00",
+      "created_at": "2025-02-17T11:18:59+01:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 53988321526108,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": false,
+          "price": "14.90",
+          "grams": 250,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 14890708074844,
+          "created_at": "2025-02-17T11:18:59+01:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 75087375696220,
+          "created_at": "2025-05-07T17:04:48+02:00",
+          "position": 1,
+          "updated_at": "2025-06-16T11:22:50+02:00",
+          "product_id": 14890708074844,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/1-mini-tins-fable-nebuleuse-ev65-561489.png?v=1750065770",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15170237989212,
+      "title": "BLISTER PLASTIQUE POKÉMON ÉTINCELLES DÉFERLANTES (EV08)",
+      "handle": "booster-pokemon-etincelles-deferlantes-ev08",
+      "body_html": "<div class=\"product__description rte quick-add-hidden\">\n<p>Booster à l’unité de l’extension étincelles déferlantes (ev8) du bloc écarlate et violet  </p>\n<p>Ce booster contient 10 cartes </p>\n<p>Illustration aléatoire  </p>\n</div>\n<p> </p>",
+      "published_at": "2025-08-18T18:00:57+02:00",
+      "created_at": "2025-08-10T15:09:49+02:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 55214678016348,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "0820650559198",
+          "requires_shipping": true,
+          "taxable": false,
+          "featured_image": null,
+          "available": true,
+          "price": "10.00",
+          "grams": 50,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 15170237989212,
+          "created_at": "2025-08-10T15:09:49+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 78485505343836,
+          "created_at": "2025-10-23T17:30:27+02:00",
+          "position": 1,
+          "updated_at": "2025-10-24T03:33:27+02:00",
+          "product_id": 15170237989212,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-booster-pokemon-etincelles-deferlantes-ev08-lerepaireducollectionneur-5817535.png?v=1761269607",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15067472232796,
+      "title": "BOOSTER BLISTER POKÉMON ÉVOLUTION À PALDÉA (EV2)",
+      "handle": "booster-blister-pokemon-evolution-a-paldea-ev2",
+      "body_html": "<p>Blister contenant 1 booster de la série français évolution à paldea </p>\n<p>Illustration aléatoire </p>",
+      "published_at": "2025-06-25T21:02:59+02:00",
+      "created_at": "2025-06-22T19:59:28+02:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 54896610378076,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": false,
+          "price": "7.90",
+          "grams": 100,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 15067472232796,
+          "created_at": "2025-07-04T17:20:03+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 76288204964188,
+          "created_at": "2025-06-22T20:04:02+02:00",
+          "position": 1,
+          "updated_at": "2025-06-23T11:22:37+02:00",
+          "product_id": 15067472232796,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/booster-blister-pokemon-evolution-a-paldea-ev2-268821.png?v=1750670557",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 14999046783324,
+      "title": "BOOSTER POKÉMON 151 (EV3.5) FR",
+      "handle": "booster-pokemon-151-ev3-5-fr",
+      "body_html": "<ul>\n<li>Booster sortie de coffret eaux florissantes de la série française 151 </li>\n</ul>",
+      "published_at": "2025-10-09T18:11:59+02:00",
+      "created_at": "2025-05-10T20:31:15+02:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 54493473309020,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": false,
+          "featured_image": null,
+          "available": false,
+          "price": "15.90",
+          "grams": 25,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 14999046783324,
+          "created_at": "2025-05-10T20:31:15+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 75157845147996,
+          "created_at": "2025-05-10T20:34:54+02:00",
+          "position": 1,
+          "updated_at": "2025-06-16T11:22:59+02:00",
+          "product_id": 14999046783324,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/booster-pokemon-151-ev35-fr-883688.png?v=1750065779",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15178570236252,
+      "title": "BOOSTER POKÉMON ASTRES RADIEUX (EB10)",
+      "handle": "booster-pokemon-astres-radieux-eb10",
+      "body_html": "<p>Booster à l’unité sortie de display de l’extension astres radieux du bloc épée et bouclier </p>\n<p>Ce booster contient 10 cartes </p>\n<p>Illustration aléatoire  </p>",
+      "published_at": "2025-08-20T12:26:38+02:00",
+      "created_at": "2025-08-18T22:21:51+02:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 55278778057052,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": false,
+          "featured_image": null,
+          "available": false,
+          "price": "9.00",
+          "grams": 25,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 15178570236252,
+          "created_at": "2025-08-18T22:27:08+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 77425824596316,
+          "created_at": "2025-08-18T22:23:39+02:00",
+          "position": 1,
+          "updated_at": "2025-08-19T22:12:47+02:00",
+          "product_id": 15178570236252,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-booster-pokemon-astres-radieux-eb10-lerepaireducollectionneur-6637038.png?v=1755634367",
+          "width": 1200,
+          "height": 1200
+        },
+        {
+          "id": 77425831641436,
+          "created_at": "2025-08-18T22:25:16+02:00",
+          "position": 2,
+          "updated_at": "2025-08-19T22:12:45+02:00",
+          "product_id": 15178570236252,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-booster-pokemon-astres-radieux-eb10-lerepaireducollectionneur-6457642.png?v=1755634365",
+          "width": 1200,
+          "height": 1200
+        },
+        {
+          "id": 77425831608668,
+          "created_at": "2025-08-18T22:25:16+02:00",
+          "position": 3,
+          "updated_at": "2025-08-19T22:12:46+02:00",
+          "product_id": 15178570236252,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-booster-pokemon-astres-radieux-eb10-lerepaireducollectionneur-9980041.png?v=1755634366",
+          "width": 1200,
+          "height": 1200
+        },
+        {
+          "id": 77425831575900,
+          "created_at": "2025-08-18T22:25:16+02:00",
+          "position": 4,
+          "updated_at": "2025-08-19T22:12:47+02:00",
+          "product_id": 15178570236252,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-booster-pokemon-astres-radieux-eb10-lerepaireducollectionneur-1548596.png?v=1755634367",
+          "width": 1200,
+          "height": 1200
+        },
+        {
+          "id": 77425831543132,
+          "created_at": "2025-08-18T22:25:16+02:00",
+          "position": 5,
+          "updated_at": "2025-08-19T22:12:47+02:00",
+          "product_id": 15178570236252,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-booster-pokemon-astres-radieux-eb10-lerepaireducollectionneur-3356533.png?v=1755634367",
+          "width": 1200,
+          "height": 1200
+        },
+        {
+          "id": 77425831510364,
+          "created_at": "2025-08-18T22:25:16+02:00",
+          "position": 6,
+          "updated_at": "2025-08-19T22:12:45+02:00",
+          "product_id": 15178570236252,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-booster-pokemon-astres-radieux-eb10-lerepaireducollectionneur-3138271.png?v=1755634365",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 14995885228380,
+      "title": "BOOSTER POKÉMON AVENTURES ENSEMBLE (EV9)",
+      "handle": "booster-blister-pokemon-aventures-ensemble-ev9",
+      "body_html": "<p>Booster sortie de display</p>\n<p>Illustration aléatoire </p>\n<p>4 booster = art set</p>",
+      "published_at": "2025-05-07T17:01:49+02:00",
+      "created_at": "2025-05-07T17:01:49+02:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 54477573783900,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "",
+          "requires_shipping": true,
+          "taxable": false,
+          "featured_image": null,
+          "available": true,
+          "price": "7.50",
+          "grams": 50,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 14995885228380,
+          "created_at": "2025-05-07T17:01:50+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 77694184948060,
+          "created_at": "2025-09-06T18:16:57+02:00",
+          "position": 1,
+          "updated_at": "2025-09-07T06:41:49+02:00",
+          "product_id": 14995885228380,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-booster-pokemon-aventures-ensemble-ev9-lerepaireducollectionneur-1749699.png?v=1757220109",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15400473952604,
+      "title": "Booster Pokémon Flammes Fantasmagoriques (ME02)",
+      "handle": "booster-pokemon-flammes-fantasmagoriques-me02",
+      "body_html": "<p>Booster sortie de display</p>\n<p>Illustration aléatoire </p>",
+      "published_at": "2026-01-22T18:23:29+01:00",
+      "created_at": "2026-01-22T18:23:29+01:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 56536144249180,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": false,
+          "featured_image": null,
+          "available": false,
+          "price": "7.50",
+          "grams": 25,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 15400473952604,
+          "created_at": "2026-01-22T18:23:29+01:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 79923646923100,
+          "created_at": "2026-01-22T18:23:17+01:00",
+          "position": 1,
+          "updated_at": "2026-01-22T22:22:14+01:00",
+          "product_id": 15400473952604,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-booster-pokemon-flammes-fantasmagoriques-me02-lerepaireducollectionneur-8047880.png?v=1769116934",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15167868600668,
+      "title": "BOOSTER POKÉMON ORIGINE PERDUE (EB11)",
+      "handle": "booster-pokemon-origine-perdue-eb11",
+      "body_html": "<p>Booster à l’unité sortie de display de l’extension origine perdue du bloc épée et bouclier </p>\n<p>Ce booster contient 10 cartes </p>\n<p>Illustration aléatoire  </p>",
+      "published_at": "2025-08-16T20:35:58+02:00",
+      "created_at": "2025-08-07T21:26:28+02:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 55202331033948,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": false,
+          "featured_image": null,
+          "available": false,
+          "price": "12.00",
+          "grams": 250,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 15167868600668,
+          "created_at": "2025-08-07T21:28:28+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 77257349398876,
+          "created_at": "2025-08-07T21:27:50+02:00",
+          "position": 1,
+          "updated_at": "2025-08-08T09:59:13+02:00",
+          "product_id": 15167868600668,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-booster-pokemon-origine-perdue-eb11-lerepaireducollectionneur-4991645.png?v=1754639953",
+          "width": 1200,
+          "height": 1200
+        },
+        {
+          "id": 77257349366108,
+          "created_at": "2025-08-07T21:27:50+02:00",
+          "position": 2,
+          "updated_at": "2025-08-08T09:59:13+02:00",
+          "product_id": 15167868600668,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-booster-pokemon-origine-perdue-eb11-lerepaireducollectionneur-8475972.png?v=1754639953",
+          "width": 1200,
+          "height": 1200
+        },
+        {
+          "id": 77257349333340,
+          "created_at": "2025-08-07T21:27:50+02:00",
+          "position": 3,
+          "updated_at": "2025-08-08T09:59:11+02:00",
+          "product_id": 15167868600668,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-booster-pokemon-origine-perdue-eb11-lerepaireducollectionneur-6226036.png?v=1754639951",
+          "width": 1200,
+          "height": 1200
+        },
+        {
+          "id": 77257349300572,
+          "created_at": "2025-08-07T21:27:50+02:00",
+          "position": 4,
+          "updated_at": "2025-08-08T09:59:13+02:00",
+          "product_id": 15167868600668,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-booster-pokemon-origine-perdue-eb11-lerepaireducollectionneur-4867358.png?v=1754639953",
+          "width": 1200,
+          "height": 1200
+        },
+        {
+          "id": 77257349267804,
+          "created_at": "2025-08-07T21:27:50+02:00",
+          "position": 5,
+          "updated_at": "2025-08-08T09:59:09+02:00",
+          "product_id": 15167868600668,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-booster-pokemon-origine-perdue-eb11-lerepaireducollectionneur-3213374.png?v=1754639949",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15031865901404,
+      "title": "BOOSTER POKÉMON RIVALITÉS DESTINÉES (ev10) FR",
+      "handle": "booster-pokemon-rivalites-destinees-ev10-fr",
+      "body_html": "<p>Booster ev10 rivalités destinées sortie de display </p>\n<p> Illustration aléatoire </p>",
+      "published_at": "2025-09-04T19:18:11+02:00",
+      "created_at": "2025-05-27T20:37:13+02:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 54622012277084,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": false,
+          "featured_image": null,
+          "available": false,
+          "price": "8.50",
+          "grams": 50,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 15031865901404,
+          "created_at": "2025-05-27T20:37:13+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 75667880345948,
+          "created_at": "2025-05-27T20:38:16+02:00",
+          "position": 1,
+          "updated_at": "2025-06-16T11:22:50+02:00",
+          "product_id": 15031865901404,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/booster-pokemon-rivalites-destinees-ev10-fr-484691.png?v=1750065770",
+          "width": 1200,
+          "height": 1200
+        },
+        {
+          "id": 75667880214876,
+          "created_at": "2025-05-27T20:38:16+02:00",
+          "position": 2,
+          "updated_at": "2025-06-16T11:22:50+02:00",
+          "product_id": 15031865901404,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/booster-pokemon-rivalites-destinees-ev10-fr-710401.png?v=1750065770",
+          "width": 1200,
+          "height": 1200
+        },
+        {
+          "id": 75667880247644,
+          "created_at": "2025-05-27T20:38:16+02:00",
+          "position": 3,
+          "updated_at": "2025-06-16T11:22:50+02:00",
+          "product_id": 15031865901404,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/booster-pokemon-rivalites-destinees-ev10-fr-268707.png?v=1750065770",
+          "width": 1200,
+          "height": 1200
+        },
+        {
+          "id": 75667879985500,
+          "created_at": "2025-05-27T20:38:16+02:00",
+          "position": 4,
+          "updated_at": "2025-06-16T11:22:53+02:00",
+          "product_id": 15031865901404,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/booster-pokemon-rivalites-destinees-ev10-fr-335279.png?v=1750065773",
+          "width": 1200,
+          "height": 1200
+        },
+        {
+          "id": 75667880280412,
+          "created_at": "2025-05-27T20:38:16+02:00",
+          "position": 5,
+          "updated_at": "2025-06-16T11:22:50+02:00",
+          "product_id": 15031865901404,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/booster-pokemon-rivalites-destinees-ev10-fr-240026.png?v=1750065770",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15167884132700,
+      "title": "BOOSTER POKÉMON TEMPÊTE ARGENTÉE (EB12)",
+      "handle": "booster-pokemon-tempete-argentee-eb12",
+      "body_html": "<p>Booster à l’unité sortie de display de l’extension origine perdue du bloc épée et bouclier </p>\n<p>Ce booster contient 10 cartes </p>\n<p>Illustration aléatoire  </p>",
+      "published_at": "2025-08-16T20:36:09+02:00",
+      "created_at": "2025-08-07T23:16:29+02:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 55202551791964,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": false,
+          "featured_image": null,
+          "available": false,
+          "price": "12.00",
+          "grams": 25,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 15167884132700,
+          "created_at": "2025-08-07T23:18:48+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 77258588258652,
+          "created_at": "2025-08-07T23:23:25+02:00",
+          "position": 1,
+          "updated_at": "2025-08-08T09:59:08+02:00",
+          "product_id": 15167884132700,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-booster-pokemon-tempete-argentee-eb12-lerepaireducollectionneur-1682762.png?v=1754639948",
+          "width": 1200,
+          "height": 1200
+        },
+        {
+          "id": 77258551656796,
+          "created_at": "2025-08-07T23:20:51+02:00",
+          "position": 2,
+          "updated_at": "2025-08-08T09:59:09+02:00",
+          "product_id": 15167884132700,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-booster-pokemon-tempete-argentee-eb12-lerepaireducollectionneur-7148159.png?v=1754639949",
+          "width": 1200,
+          "height": 1200
+        },
+        {
+          "id": 77258551624028,
+          "created_at": "2025-08-07T23:20:51+02:00",
+          "position": 3,
+          "updated_at": "2025-08-08T09:59:06+02:00",
+          "product_id": 15167884132700,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-booster-pokemon-tempete-argentee-eb12-lerepaireducollectionneur-2540549.png?v=1754639946",
+          "width": 1200,
+          "height": 1200
+        },
+        {
+          "id": 77258551591260,
+          "created_at": "2025-08-07T23:20:51+02:00",
+          "position": 4,
+          "updated_at": "2025-08-08T09:59:08+02:00",
+          "product_id": 15167884132700,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-booster-pokemon-tempete-argentee-eb12-lerepaireducollectionneur-3482618.png?v=1754639948",
+          "width": 1200,
+          "height": 1200
+        },
+        {
+          "id": 77258551558492,
+          "created_at": "2025-08-07T23:20:51+02:00",
+          "position": 5,
+          "updated_at": "2025-08-08T09:59:08+02:00",
+          "product_id": 15167884132700,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-booster-pokemon-tempete-argentee-eb12-lerepaireducollectionneur-5961189.png?v=1754639948",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15071716737372,
+      "title": "BOOSTER XY ORIGINES ANTIQUES",
+      "handle": "booster-xy-origine-antique",
+      "body_html": "<p>Booster sortie de display contenant 10 cartes de la série origines antiques</p>\n<p>Illustration au choix </p>",
+      "published_at": "2025-07-17T12:15:35+02:00",
+      "created_at": "2025-06-26T12:21:24+02:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 54838074343772,
+          "title": "Groudon",
+          "option1": "Groudon",
+          "option2": null,
+          "option3": null,
+          "sku": "",
+          "requires_shipping": true,
+          "taxable": false,
+          "featured_image": {
+            "id": 76358900875612,
+            "product_id": 15071716737372,
+            "position": 2,
+            "created_at": "2025-06-26T12:24:22+02:00",
+            "updated_at": "2025-06-26T13:00:16+02:00",
+            "alt": "pokémon - BOOSTER XY ORIGINE ANTIQUE - item FR acheter des produits pokémon chez le repaire du collectionneur",
+            "width": 1200,
+            "height": 1200,
+            "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/booster-xy-origine-antique-423295.png?v=1750935616",
+            "variant_ids": [
+              54838074343772
+            ]
+          },
+          "available": false,
+          "price": "139.90",
+          "grams": 0,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 15071716737372,
+          "created_at": "2025-06-26T12:32:16+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        },
+        {
+          "id": 54838074376540,
+          "title": "Rayquaza",
+          "option1": "Rayquaza",
+          "option2": null,
+          "option3": null,
+          "sku": "",
+          "requires_shipping": true,
+          "taxable": false,
+          "featured_image": {
+            "id": 76358901432668,
+            "product_id": 15071716737372,
+            "position": 3,
+            "created_at": "2025-06-26T12:24:22+02:00",
+            "updated_at": "2025-06-26T13:00:16+02:00",
+            "alt": "pokémon - BOOSTER XY ORIGINE ANTIQUE - item FR acheter des produits pokémon chez le repaire du collectionneur",
+            "width": 1200,
+            "height": 1200,
+            "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/booster-xy-origine-antique-623568.png?v=1750935616",
+            "variant_ids": [
+              54838074376540
+            ]
+          },
+          "available": false,
+          "price": "139.90",
+          "grams": 0,
+          "compare_at_price": null,
+          "position": 2,
+          "product_id": 15071716737372,
+          "created_at": "2025-06-26T12:32:16+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        },
+        {
+          "id": 54838074409308,
+          "title": "Tyranocif",
+          "option1": "Tyranocif",
+          "option2": null,
+          "option3": null,
+          "sku": "",
+          "requires_shipping": true,
+          "taxable": false,
+          "featured_image": {
+            "id": 76358901268828,
+            "product_id": 15071716737372,
+            "position": 5,
+            "created_at": "2025-06-26T12:24:22+02:00",
+            "updated_at": "2025-06-26T13:00:16+02:00",
+            "alt": "pokémon - BOOSTER XY ORIGINE ANTIQUE - item FR acheter des produits pokémon chez le repaire du collectionneur",
+            "width": 1200,
+            "height": 1200,
+            "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/booster-xy-origine-antique-551108.png?v=1750935616",
+            "variant_ids": [
+              54838074409308
+            ]
+          },
+          "available": true,
+          "price": "139.90",
+          "grams": 0,
+          "compare_at_price": null,
+          "position": 3,
+          "product_id": 15071716737372,
+          "created_at": "2025-06-26T12:32:16+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        },
+        {
+          "id": 54838074442076,
+          "title": "Hoopa",
+          "option1": "Hoopa",
+          "option2": null,
+          "option3": null,
+          "sku": "",
+          "requires_shipping": true,
+          "taxable": false,
+          "featured_image": {
+            "id": 76358900810076,
+            "product_id": 15071716737372,
+            "position": 4,
+            "created_at": "2025-06-26T12:24:22+02:00",
+            "updated_at": "2025-06-26T13:00:16+02:00",
+            "alt": "pokémon - BOOSTER XY ORIGINE ANTIQUE - item FR acheter des produits pokémon chez le repaire du collectionneur",
+            "width": 1200,
+            "height": 1200,
+            "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/booster-xy-origine-antique-126843.png?v=1750935616",
+            "variant_ids": [
+              54838074442076
+            ]
+          },
+          "available": true,
+          "price": "139.90",
+          "grams": 0,
+          "compare_at_price": null,
+          "position": 4,
+          "product_id": 15071716737372,
+          "created_at": "2025-06-26T12:32:16+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 76359610040668,
+          "created_at": "2025-06-26T12:59:52+02:00",
+          "position": 1,
+          "updated_at": "2025-06-27T14:37:01+02:00",
+          "product_id": 15071716737372,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/booster-xy-origine-antique-566756.png?v=1751027821",
+          "width": 1200,
+          "height": 1200
+        },
+        {
+          "id": 76358900875612,
+          "created_at": "2025-06-26T12:24:22+02:00",
+          "position": 2,
+          "updated_at": "2025-06-26T13:00:16+02:00",
+          "product_id": 15071716737372,
+          "variant_ids": [
+            54838074343772
+          ],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/booster-xy-origine-antique-423295.png?v=1750935616",
+          "width": 1200,
+          "height": 1200
+        },
+        {
+          "id": 76358901432668,
+          "created_at": "2025-06-26T12:24:22+02:00",
+          "position": 3,
+          "updated_at": "2025-06-26T13:00:16+02:00",
+          "product_id": 15071716737372,
+          "variant_ids": [
+            54838074376540
+          ],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/booster-xy-origine-antique-623568.png?v=1750935616",
+          "width": 1200,
+          "height": 1200
+        },
+        {
+          "id": 76358900810076,
+          "created_at": "2025-06-26T12:24:22+02:00",
+          "position": 4,
+          "updated_at": "2025-06-26T13:00:16+02:00",
+          "product_id": 15071716737372,
+          "variant_ids": [
+            54838074442076
+          ],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/booster-xy-origine-antique-126843.png?v=1750935616",
+          "width": 1200,
+          "height": 1200
+        },
+        {
+          "id": 76358901268828,
+          "created_at": "2025-06-26T12:24:22+02:00",
+          "position": 5,
+          "updated_at": "2025-06-26T13:00:16+02:00",
+          "product_id": 15071716737372,
+          "variant_ids": [
+            54838074409308
+          ],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/booster-xy-origine-antique-551108.png?v=1750935616",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Illustration",
+          "position": 1,
+          "values": [
+            "Groudon",
+            "Rayquaza",
+            "Tyranocif",
+            "Hoopa"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 14995883753820,
+      "title": "BUNDLE POKÉMON COURONNE STELLAIRE EV7",
+      "handle": "bundle-pokemon-couronne-stellaire-ev7",
+      "body_html": "<p>Contient : </p>\n<ul>\n<li>6 booster de la série Pokémon couronne stellaire </li>\n</ul>",
+      "published_at": "2025-05-07T17:00:06+02:00",
+      "created_at": "2025-05-07T17:00:06+02:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 54477562478940,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": false,
+          "price": "59.90",
+          "grams": 500,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 14995883753820,
+          "created_at": "2025-05-07T17:00:07+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 75087245705564,
+          "created_at": "2025-05-07T16:58:42+02:00",
+          "position": 1,
+          "updated_at": "2025-06-16T11:23:00+02:00",
+          "product_id": 14995883753820,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/bundle-pokemon-couronne-stellaire-ev7-670354.png?v=1750065780",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 14781577134428,
+      "title": "COFFRET DESTINÉE RADIEUSE PIKACHU",
+      "handle": "coffret-destinee-radieuse-pikachu",
+      "body_html": "<p>Contenu du coffret :</p>\n<ul>\n<li>1 carte pikachu V</li>\n<li>1 carte jumbo pikachu V</li>\n<li>4 booster destinée radieuse </li>\n</ul>",
+      "published_at": "2025-07-19T08:25:21+02:00",
+      "created_at": "2024-11-23T15:47:26+01:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 53507877372252,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": false,
+          "price": "49.90",
+          "grams": 500,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 14781577134428,
+          "created_at": "2024-11-23T15:47:26+01:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 73136116400476,
+          "created_at": "2025-02-06T11:50:04+01:00",
+          "position": 1,
+          "updated_at": "2025-07-19T13:46:36+02:00",
+          "product_id": 14781577134428,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-coffret-destinee-radieuse-pikachu-lerepaireducollectionneur-2071628.png?v=1752925596",
+          "width": 1200,
+          "height": 1200
+        },
+        {
+          "id": 73136097132892,
+          "created_at": "2025-02-06T11:47:35+01:00",
+          "position": 2,
+          "updated_at": "2025-07-19T13:46:35+02:00",
+          "product_id": 14781577134428,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-coffret-destinee-radieuse-pikachu-lerepaireducollectionneur-1821902.png?v=1752925595",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15319042916700,
+      "title": "COFFRET POKÉMON 151 EAUX FLORISSANTES",
+      "handle": "coffret-pokemon-151-eaux-florissantes-copie",
+      "body_html": "<p>Coffrets contenant :</p>\n<ul>\n<li>12 booster de la série français Pokémon 151</li>\n<li>4 cartes promo </li>\n<li>1 carte promo jumbo </li>\n</ul>",
+      "published_at": "2025-11-26T17:46:27+01:00",
+      "created_at": "2025-11-26T17:46:27+01:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 56074033955164,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": false,
+          "featured_image": null,
+          "available": false,
+          "price": "179.90",
+          "grams": 2000,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 15319042916700,
+          "created_at": "2025-11-26T17:46:27+01:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 75087047164252,
+          "created_at": "2025-05-07T16:47:30+02:00",
+          "position": 1,
+          "updated_at": "2025-06-16T11:22:51+02:00",
+          "product_id": 15319042916700,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/coffret-pokemon-151-eaux-florissantes-645319.png?v=1750065771",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15178623451484,
+      "title": "COFFRET POKÉMON ALAKAZAM 151 (EV3.5)",
+      "handle": "coffret-pokemon-alakazam-151-ev3-5",
+      "body_html": "<p>Contenu du coffret :</p>\n<ul>\n<li>1 carte alakazam ex</li>\n<li>1 carte abra</li>\n<li>1 carte kadabra</li>\n<li>4 booster 151  </li>\n</ul>",
+      "published_at": "2025-08-26T19:58:09+02:00",
+      "created_at": "2025-08-19T00:17:00+02:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 55279144862044,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": false,
+          "featured_image": null,
+          "available": false,
+          "price": "65.00",
+          "grams": 500,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 15178623451484,
+          "created_at": "2025-08-19T00:17:00+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 77426790433116,
+          "created_at": "2025-08-19T00:24:26+02:00",
+          "position": 1,
+          "updated_at": "2025-08-19T22:12:36+02:00",
+          "product_id": 15178623451484,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-coffret-pokemon-alakazam-151-ev35-lerepaireducollectionneur-9160442.png?v=1755634356",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15188253180252,
+      "title": "COFFRET POKÉMON CARCHACROK EX DE CYNTHIA",
+      "handle": "coffret-pokemon-carchacrok-ex-de-cynthia",
+      "body_html": "<p>Coffret premium carchacrok de Cynthia contenant : </p>\n<ul>\n<li>6 booster ( 2 astres radieux, 1 origine perdue, 2 rivalités destinée, 1 étincelles déferlantes)</li>\n<li>1 carte promo brillante Carchacrok ex de Cynthia</li>\n<li>1 carte brillante de Griknot de Cynthia et Carmache de Cynthia</li>\n<li>1 page de figurines sur pied en acrylique</li>\n<li>1 arrière-plan recto verso pour les figurines</li>\n<li>1 autocollant Cynthia et Carchacrok</li>\n</ul>",
+      "published_at": "2025-08-29T16:29:26+02:00",
+      "created_at": "2025-08-26T19:53:26+02:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 55331997090140,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": false,
+          "price": "69.90",
+          "grams": 500,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 15188253180252,
+          "created_at": "2025-08-26T19:53:26+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 77534566515036,
+          "created_at": "2025-08-26T19:54:05+02:00",
+          "position": 1,
+          "updated_at": "2025-08-27T17:33:45+02:00",
+          "product_id": 15188253180252,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-coffret-pokemon-carchacrok-ex-de-cynthia-lerepaireducollectionneur-3861401.png?v=1756308825",
+          "width": 1200,
+          "height": 1200
+        },
+        {
+          "id": 77534566482268,
+          "created_at": "2025-08-26T19:54:05+02:00",
+          "position": 2,
+          "updated_at": "2025-08-27T17:33:45+02:00",
+          "product_id": 15188253180252,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-coffret-pokemon-carchacrok-ex-de-cynthia-lerepaireducollectionneur-4354040.png?v=1756308825",
+          "width": 1200,
+          "height": 1200
+        },
+        {
+          "id": 77534566449500,
+          "created_at": "2025-08-26T19:54:05+02:00",
+          "position": 3,
+          "updated_at": "2025-08-27T17:33:44+02:00",
+          "product_id": 15188253180252,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-coffret-pokemon-carchacrok-ex-de-cynthia-lerepaireducollectionneur-7803899.png?v=1756308824",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15188357939548,
+      "title": "COFFRET POKÉMON COLLECTION POSTER (ev10.5)",
+      "handle": "coffret-pokemon-collection-poster-ev10-5",
+      "body_html": "<p>Coffret contenant : </p>\n<ul>\n<li>1 carte promo vipélierre</li>\n<li>1 carte promo gruikui</li>\n<li>1 carte promo moustillon</li>\n<li>1 poster ev10.5</li>\n<li>2 booster flamme blanche ev10.5</li>\n<li>2 booster foudre noir ev10.5 </li>\n</ul>",
+      "published_at": "2025-08-27T13:07:31+02:00",
+      "created_at": "2025-08-27T00:20:57+02:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 55332761043292,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": false,
+          "price": "34.00",
+          "grams": 500,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 15188357939548,
+          "created_at": "2025-08-27T00:20:57+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 77536653214044,
+          "created_at": "2025-08-27T00:24:10+02:00",
+          "position": 1,
+          "updated_at": "2025-08-27T17:33:40+02:00",
+          "product_id": 15188357939548,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-coffret-pokemon-collection-poster-ev105-lerepaireducollectionneur-6520406.png?v=1756308820",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15100933570908,
+      "title": "COFFRET POKÉMON DRACAUFEU EX",
+      "handle": "coffret-pokemon-dracaufeu-ex",
+      "body_html": "<p>Coffret contenant </p>\n<ul>\n<li>3 cartes promo </li>\n<li>1 carte jumbo dracaufeu EX lenticulaire </li>\n<li>2 x Boosters Aventures Ensemble (EV09)</li>\n<li>1 x Booster Faille Paradoxe (EV04)</li>\n<li>1 x Booster Forces Temporelles (EV05)</li>\n<li>1 x Booster Mascarade Crépusculaire (EV06)</li>\n</ul>",
+      "published_at": "2025-07-18T19:01:51+02:00",
+      "created_at": "2025-07-09T11:12:27+02:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 54943122522460,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": false,
+          "price": "39.90",
+          "grams": 500,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 15100933570908,
+          "created_at": "2025-07-09T11:12:28+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 76617656762716,
+          "created_at": "2025-07-09T11:10:34+02:00",
+          "position": 1,
+          "updated_at": "2025-07-10T09:33:02+02:00",
+          "product_id": 15100933570908,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/coffret-pokemon-dracaufeu-ex-9703507.png?v=1752132782",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 14867478839644,
+      "title": "COFFRET POKÉMON FABLE NÉBULEUSE 4.5 SCALPEREUR",
+      "handle": "coffret-pokemon-fable-nebuleuse-4-5-scalpereur",
+      "body_html": "<p><strong>Contenu :</strong></p>\n<p>- 1 carte promo scalpereur</p>\n<p>- 1 carte scalproie </p>\n<p>- 1 carte scalpion</p>\n<p>- 4 booster flammes obsidiennes </p>",
+      "published_at": "2025-01-30T12:58:46+01:00",
+      "created_at": "2025-01-30T12:50:47+01:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 53886872060252,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": false,
+          "price": "24.90",
+          "grams": 500,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 14867478839644,
+          "created_at": "2025-01-30T12:50:47+01:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 73136620437852,
+          "created_at": "2025-02-06T12:11:44+01:00",
+          "position": 1,
+          "updated_at": "2025-06-16T11:25:08+02:00",
+          "product_id": 14867478839644,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/coffret-pokemon-fable-nebuleuse-45-scalpereur-789698.png?v=1750065908",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15067468890460,
+      "title": "COFFRET POKÉMON FRANÇAIS AMPHNOBI EX EV6.5",
+      "handle": "coffret-pokemon-francais-amphnobi-ex-ev6-5",
+      "body_html": "<p>Coffret contenant : </p>\n<ul>\n<li>5 Boosters de l'extension Fable Nébuleuse (EV6.5)</li>\n<li>3 carte promo Amphinobi Ex, Grepousse, et croâporal</li>\n</ul>",
+      "published_at": "2025-06-22T19:51:56+02:00",
+      "created_at": "2025-06-22T19:48:17+02:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 54806115647836,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": false,
+          "price": "42.90",
+          "grams": 500,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 15067468890460,
+          "created_at": "2025-06-22T19:48:17+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 76288146538844,
+          "created_at": "2025-06-22T19:51:30+02:00",
+          "position": 1,
+          "updated_at": "2025-06-23T11:22:35+02:00",
+          "product_id": 15067468890460,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/coffret-pokemon-francais-amphnobi-ex-ev65-744506.png?v=1750670555",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15067467284828,
+      "title": "COFFRET POKÉMON FRANÇAIS HYPOROI EX EV 6.5",
+      "handle": "coffret-pokemon-francais-hyporoi-ex-ev-6-5",
+      "body_html": "<p>Coffret contenant : </p>\n<ul>\n<li>5 Boosters de l'extension Fable Nébuleuse (EV6.5)</li>\n<li>3 carte promo Hyporoi Ex, Hypotrempe, et Hypocean</li>\n</ul>",
+      "published_at": "2025-06-22T19:48:02+02:00",
+      "created_at": "2025-06-22T19:42:50+02:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 54806091039068,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": false,
+          "price": "42.90",
+          "grams": 500,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 15067467284828,
+          "created_at": "2025-06-22T19:42:50+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 76288121799004,
+          "created_at": "2025-06-22T19:47:23+02:00",
+          "position": 1,
+          "updated_at": "2025-06-23T11:22:36+02:00",
+          "product_id": 15067467284828,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/coffret-pokemon-francais-hyporoi-ex-ev-65-334058.png?v=1750670556",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15087354085724,
+      "title": "COFFRET POKÉMON SUCREINE EX",
+      "handle": "coffret-pokemon-sucreine-ex",
+      "body_html": "<p> Coffret contenant : <meta charset=\"UTF-8\"></p>\n<ul>\n<li>1 carte Téracristal Sucreine-ex de l'extension Faille Paradoxe</li>\n<li>1 carte Candine + 1 carte Croquine de l'extension Flammes Obsidiennes</li>\n<li>6 booster : 2 Mascarade Crépusculaire, 2 Forces Temporelles, 2 Flammes Obsidiennes</li>\n<li>1 protecteur de carte magnétique + socle</li>\n<li>65 protèges-cartes <br>\n</li>\n</ul>",
+      "published_at": "2025-07-05T10:37:36+02:00",
+      "created_at": "2025-07-05T10:37:36+02:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 54901578531164,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": false,
+          "price": "49.00",
+          "grams": 500,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 15087354085724,
+          "created_at": "2025-07-05T10:37:36+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 76534735208796,
+          "created_at": "2025-07-05T10:35:13+02:00",
+          "position": 1,
+          "updated_at": "2025-07-05T11:28:18+02:00",
+          "product_id": 15087354085724,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/coffret-pokemon-sucreine-ex-2002363.png?v=1751707698",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15188357349724,
+      "title": "COFFRET POKÉMON VICTINI (ev10.5)",
+      "handle": "coffret-pokemon-victini-ev10-5",
+      "body_html": "<p>Coffret contenant : </p>\n<ul>\n<li>1 carte promo AR vicitni</li>\n<li>1 carte promo AR géante victini</li>\n<li>1 carte pokeball victini</li>\n<li>2 booster flamme blanche ev10.5</li>\n<li>2 booster foudre noir ev10.5 </li>\n</ul>",
+      "published_at": "2025-08-27T13:07:47+02:00",
+      "created_at": "2025-08-27T00:15:22+02:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 55332747641180,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": false,
+          "price": "32.90",
+          "grams": 500,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 15188357349724,
+          "created_at": "2025-08-27T00:15:22+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 77536630931804,
+          "created_at": "2025-08-27T00:20:37+02:00",
+          "position": 1,
+          "updated_at": "2025-08-27T17:33:37+02:00",
+          "product_id": 15188357349724,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-coffret-pokemon-victini-ev105-lerepaireducollectionneur-5022590.png?v=1756308817",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15202335424860,
+      "title": "COFFRET SPC ÉVOLUTIONS PRISMATIQUES",
+      "handle": "coffret-spc-evolutions-prismatiques",
+      "body_html": "<p>Coffret super premium collection contenant : </p>\n<ul>\n<li>1 carte promo brillante entièrement illustrée d’Évoli-ex sous la forme Pokémon-ex Téracristal Stellaire.</li>\n<li>1 deck de rangement tout doux à l’effigie du Pokémon Évoli.</li>\n<li>1 tapis de jeu (playmat) aux couleurs d’Évoli et de ses Évolutions.</li>\n<li>65 protèges-cartes pour protéger vos cartes.</li>\n<li>15 boosters du JCC Pokémon EV8.5 Évolutions Prismatiques.</li>\n</ul>",
+      "published_at": "2025-09-26T21:49:45+02:00",
+      "created_at": "2025-09-06T18:10:26+02:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 55422705860956,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": false,
+          "featured_image": null,
+          "available": false,
+          "price": "185.00",
+          "grams": 2000,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 15202335424860,
+          "created_at": "2025-09-06T18:10:27+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 77694113710428,
+          "created_at": "2025-09-06T18:11:06+02:00",
+          "position": 1,
+          "updated_at": "2025-09-07T06:39:56+02:00",
+          "product_id": 15202335424860,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-coffret-spc-evolutions-prismatiques-lerepaireducollectionneur-7987459.png?v=1757219996",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15196064219484,
+      "title": "COFFRET STRATÉGIE DE COMBAT ÉVOLUTION À PALDEA (ev2)",
+      "handle": "coffret-strategie-de-combat-evolution-a-paldea-ev2",
+      "body_html": "<p>Coffret contenant : </p>\n<p><br>- 2 Kit AP contenant dans chaque 1 decks de 40 cartes, 4 boosters et 2 cartes promo brillante<br>- 3 boosters Evolution à Paldéa en plus des 8 booster pour un total de 11 booster <br>- 121 cartes Énergie de base<br>- 6 dés marqueurs de dégâts<br>- 1 dé lancer de pièce compétitif<br>- 2 marqueurs d’État</p>",
+      "published_at": "2025-09-01T15:42:25+02:00",
+      "created_at": "2025-09-01T15:38:27+02:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 55373586923868,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": false,
+          "price": "79.90",
+          "grams": 1000,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 15196064219484,
+          "created_at": "2025-09-01T15:38:27+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 77615484404060,
+          "created_at": "2025-09-01T15:39:04+02:00",
+          "position": 1,
+          "updated_at": "2025-09-02T11:34:18+02:00",
+          "product_id": 15196064219484,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-coffret-strategie-de-combat-evolution-a-paldea-ev2-lerepaireducollectionneur-4008130.png?v=1756805658",
+          "width": 1200,
+          "height": 1200
+        },
+        {
+          "id": 77615484371292,
+          "created_at": "2025-09-01T15:39:04+02:00",
+          "position": 2,
+          "updated_at": "2025-09-02T11:34:18+02:00",
+          "product_id": 15196064219484,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-coffret-strategie-de-combat-evolution-a-paldea-ev2-lerepaireducollectionneur-6785263.png?v=1756805658",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15189339963740,
+      "title": "COFFRET SURPRISE POKÉMON ÉVOLUTION PRISMATIQUE (ev8.5)",
+      "handle": "coffret-surprise-pokemon-evolution-prismatique-ev8-5",
+      "body_html": "<p>Contenu du coffret : </p>\n<ul>\n<li>1 carte promo stamp sous blister aléatoire parmi 9 illustration : Évoli ex, Aquali ex, Voltali ex, Pyroli ex, Mentali ex, Noctali ex, Phyllali ex, Givrali ex ou Nymphalli ex</li>\n<li>4 boosters EV 8.5 Évolutions Prismatiques</li>\n<li>1 boite de rangement avec 4 séparateurs</li>\n</ul>",
+      "published_at": "2025-08-27T20:38:28+02:00",
+      "created_at": "2025-08-27T20:36:02+02:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 55338975854940,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": false,
+          "price": "55.00",
+          "grams": 500,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 15189339963740,
+          "created_at": "2025-08-27T20:36:02+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 77552421765468,
+          "created_at": "2025-08-27T20:37:51+02:00",
+          "position": 1,
+          "updated_at": "2025-08-28T16:27:11+02:00",
+          "product_id": 15189339963740,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-coffret-surprise-pokemon-evolution-prismatique-ev85-lerepaireducollectionneur-6917786.png?v=1756391231",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15400474837340,
+      "title": "Display Pokémon Flammes Fantasmagoriques (ME02)",
+      "handle": "display-pokemon-flammes-fantasmagoriques-me02",
+      "body_html": "<p>Display contenant 36 booster de la série pokémon Flammes Fantasmagoriques (ME02)</p>\n<p>Sortie de case </p>",
+      "published_at": "2026-01-22T18:25:59+01:00",
+      "created_at": "2026-01-22T18:25:59+01:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 56536150966620,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": false,
+          "featured_image": null,
+          "available": false,
+          "price": "249.90",
+          "grams": 1000,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 15400474837340,
+          "created_at": "2026-01-22T18:25:59+01:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 79923673268572,
+          "created_at": "2026-01-22T18:25:24+01:00",
+          "position": 1,
+          "updated_at": "2026-01-22T22:22:14+01:00",
+          "product_id": 15400474837340,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-display-pokemon-flammes-fantasmagoriques-me02-lerepaireducollectionneur-8741407.png?v=1769116934",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 14995890045276,
+      "title": "DUO PACK POKÉMON MARS 2025",
+      "handle": "duo-pack-pokemon-mars-2025",
+      "body_html": "<p>Contient : </p>\n<ul>\n<li>1 carte promo </li>\n<li>1 booster écarlate et violet de base EV1</li>\n<li>1 booster stars étincelantes EB9</li>\n</ul>\n<p> </p>",
+      "published_at": "2025-05-23T13:54:47+02:00",
+      "created_at": "2025-05-07T17:06:49+02:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 54477627359580,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": false,
+          "price": "15.90",
+          "grams": 500,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 14995890045276,
+          "created_at": "2025-05-07T17:06:50+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 75087386083676,
+          "created_at": "2025-05-07T17:05:41+02:00",
+          "position": 1,
+          "updated_at": "2025-06-16T11:23:03+02:00",
+          "product_id": 14995890045276,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/duo-pack-pokemon-mars-2025-190660.png?v=1750065783",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15202018066780,
+      "title": "ETB POKÉMON 151 (EV 3.5)",
+      "handle": "etb-pokemon-151-ev-3-5",
+      "body_html": "<ul>\n<li><span>9 Boosters Pokémon Écarlate et Violet : 151</span></li>\n<li>1 Carte promo ronflex sous blister </li>\n<li>65 Protège-cartes illustrées</li>\n<li>6 Dés marqueurs de dégâts</li>\n<li>2 Marqueurs d’états spéciaux</li>\n<li>1 Dé lancer de pièce autorisé en compétition</li>\n<li>1 Guide de jeu</li>\n<li>1 Livret de règles du JCC Pokémon</li>\n<li>45 cartes Énergie du JCC Pokémon</li>\n<li>1 Coffret de collection avec 4 séparateurs</li>\n<li>1 carte à code pour le JCC Pokémon Live</li>\n</ul>\n<p>Vendu avec protection semi rigide phoenix shield</p>",
+      "published_at": "2025-09-06T11:03:36+02:00",
+      "created_at": "2025-09-06T10:59:48+02:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 55420846735708,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": false,
+          "featured_image": null,
+          "available": false,
+          "price": "450.00",
+          "grams": 1500,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 15202018066780,
+          "created_at": "2025-09-06T10:59:48+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 77688568709468,
+          "created_at": "2025-09-06T11:02:57+02:00",
+          "position": 1,
+          "updated_at": "2025-09-07T06:39:57+02:00",
+          "product_id": 15202018066780,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-etb-pokemon-151-ev-35-lerepaireducollectionneur-3769872.png?v=1757219997",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 14867544506716,
+      "title": "ETB POKÉMON COURONNE STELLAIRE EV7",
+      "handle": "etb-pokemon-couronne-stellaire-ev7",
+      "body_html": "<p>Contient : </p>\n<ul>\n<li><span>9 Boosters Pokémon Écarlate et Violet : Couronne Stellaire</span></li>\n<li>1 Carte promo brillante</li>\n<li>65 Protège-cartes illustrées</li>\n<li>6 Dés marqueurs de dégâts</li>\n<li>2 Marqueurs d’états spéciaux</li>\n<li>1 Dé lancer de pièce autorisé en compétition</li>\n<li>1 Guide de jeu</li>\n<li>1 Livret de règles du JCC Pokémon</li>\n<li>45 cartes Énergie du JCC Pokémon</li>\n<li>1 Coffret de collection avec 4 séparateurs</li>\n<li>1 carte à code pour le JCC Pokémon Live</li>\n</ul>",
+      "published_at": "2025-05-23T13:57:18+02:00",
+      "created_at": "2025-01-30T12:59:05+01:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 53886958076252,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": false,
+          "price": "89.90",
+          "grams": 800,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 14867544506716,
+          "created_at": "2025-01-30T12:59:05+01:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 73136621224284,
+          "created_at": "2025-02-06T12:11:46+01:00",
+          "position": 1,
+          "updated_at": "2025-06-16T11:25:08+02:00",
+          "product_id": 14867544506716,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/etb-pokemon-couronne-stellaire-ev7-316952.png?v=1750065908",
+          "width": 1200,
+          "height": 1200
+        },
+        {
+          "id": 73136619422044,
+          "created_at": "2025-02-06T12:11:41+01:00",
+          "position": 2,
+          "updated_at": "2025-06-16T11:26:31+02:00",
+          "product_id": 14867544506716,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/etb-pokemon-couronne-stellaire-ev7-746352.png?v=1750065991",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 14995862094172,
+      "title": "ETB POKÉMON ÉVOLUTIONS PRISMATIQUES EV 8.5",
+      "handle": "etb-pokemon-evolutions-prismatiques-ev8-5",
+      "body_html": "<ul>\n<li><span>9 Boosters Pokémon Écarlate et Violet : Évolutions Prismatiques</span></li>\n<li>1 Carte promo brillante</li>\n<li>65 Protège-cartes illustrées</li>\n<li>6 Dés marqueurs de dégâts</li>\n<li>2 Marqueurs d’états spéciaux</li>\n<li>1 Dé lancer de pièce autorisé en compétition</li>\n<li>1 Guide de jeu</li>\n<li>1 Livret de règles du JCC Pokémon</li>\n<li>45 cartes Énergie du JCC Pokémon</li>\n<li>1 Coffret de collection avec 4 séparateurs</li>\n<li>1 carte à code pour le JCC Pokémon Live</li>\n</ul>",
+      "published_at": "2025-09-10T14:50:14+02:00",
+      "created_at": "2025-05-07T16:33:38+02:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 54477410730332,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "",
+          "requires_shipping": true,
+          "taxable": false,
+          "featured_image": null,
+          "available": false,
+          "price": "109.00",
+          "grams": 1000,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 14995862094172,
+          "created_at": "2025-05-07T16:33:40+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 75086820082012,
+          "created_at": "2025-05-07T16:33:28+02:00",
+          "position": 1,
+          "updated_at": "2025-06-16T11:22:48+02:00",
+          "product_id": 14995862094172,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/etb-pokemon-evolutions-prismatiques-ev85-390968.png?v=1750065768",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 14868281000284,
+      "title": "ETB POKÉMON FABLE NÉBULEUSE EV 6.5",
+      "handle": "etb-pokemon-fable-nebuleuse-ev-6-5",
+      "body_html": "<p>Contient : </p>\n<ul>\n<li><span>9 Boosters Pokémon Écarlate et Violet : fable nébuleuse</span></li>\n<li>1 Carte promo brillante</li>\n<li>65 Protège-cartes illustrées</li>\n<li>6 Dés marqueurs de dégâts</li>\n<li>2 Marqueurs d’états spéciaux</li>\n<li>1 Dé lancer de pièce autorisé en compétition</li>\n<li>1 Guide de jeu</li>\n<li>1 Livret de règles du JCC Pokémon</li>\n<li>45 cartes Énergie du JCC Pokémon</li>\n<li>1 Coffret de collection avec 4 séparateurs</li>\n<li>1 carte à code pour le JCC Pokémon Live</li>\n</ul>\n<p>VENDU AVEC PROTECTION SEMI RIGIDE</p>",
+      "published_at": "2025-07-15T10:09:20+02:00",
+      "created_at": "2025-01-30T14:53:15+01:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 53888123732316,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": false,
+          "price": "89.90",
+          "grams": 800,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 14868281000284,
+          "created_at": "2025-01-30T14:53:15+01:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 73136618537308,
+          "created_at": "2025-02-06T12:11:38+01:00",
+          "position": 1,
+          "updated_at": "2025-06-16T11:24:05+02:00",
+          "product_id": 14868281000284,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/etb-pokemon-fable-nebuleuse-ev-65-991552.png?v=1750065845",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15118347895132,
+      "title": "ETB POKÉMON FLAMME BLANCHE EV 10.5",
+      "handle": "etb-pokemon-flamme-blanche-ev-10-5",
+      "body_html": "<ul>\n<li><span>9 Boosters Pokémon Écarlate et Violet : Flamme blanche</span></li>\n<li>1 Carte promo brillante</li>\n<li>65 Protège-cartes illustrées</li>\n<li>6 Dés marqueurs de dégâts</li>\n<li>2 Marqueurs d’états spéciaux</li>\n<li>1 Dé lancer de pièce autorisé en compétition</li>\n<li>1 Guide de jeu</li>\n<li>1 Livret de règles du JCC Pokémon</li>\n<li>45 cartes Énergie du JCC Pokémon</li>\n<li>1 Coffret de collection avec 4 séparateurs</li>\n<li>1 carte à code pour le JCC Pokémon Live</li>\n</ul>",
+      "published_at": "2025-10-05T22:54:14+02:00",
+      "created_at": "2025-07-15T12:41:05+02:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 55004688580956,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "0196214113626",
+          "requires_shipping": true,
+          "taxable": false,
+          "featured_image": null,
+          "available": false,
+          "price": "79.90",
+          "grams": 1000,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 15118347895132,
+          "created_at": "2025-07-15T12:41:05+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 76725724774748,
+          "created_at": "2025-07-15T12:39:29+02:00",
+          "position": 1,
+          "updated_at": "2025-07-15T17:37:42+02:00",
+          "product_id": 15118347895132,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-etb-pokemon-flamme-blanche-ev-105-lerepaireducollectionneur-8194950.png?v=1752593862",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15118348124508,
+      "title": "ETB POKÉMON FOUDRE NOIR EV 10.5",
+      "handle": "etb-pokemon-foudre-noir-ev-10-5",
+      "body_html": "<ul>\n<li><span>9 Boosters Pokémon Écarlate et Violet : Foudre noir</span></li>\n<li>1 Carte promo brillante</li>\n<li>65 Protège-cartes illustrées</li>\n<li>6 Dés marqueurs de dégâts</li>\n<li>2 Marqueurs d’états spéciaux</li>\n<li>1 Dé lancer de pièce autorisé en compétition</li>\n<li>1 Guide de jeu</li>\n<li>1 Livret de règles du JCC Pokémon</li>\n<li>45 cartes Énergie du JCC Pokémon</li>\n<li>1 Coffret de collection avec 4 séparateurs</li>\n<li>1 carte à code pour le JCC Pokémon Live</li>\n</ul>",
+      "published_at": "2025-10-05T22:54:30+02:00",
+      "created_at": "2025-07-15T12:41:08+02:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 55004689006940,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": false,
+          "featured_image": null,
+          "available": false,
+          "price": "79.90",
+          "grams": 1000,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 15118348124508,
+          "created_at": "2025-07-15T12:41:09+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 76725723300188,
+          "created_at": "2025-07-15T12:39:26+02:00",
+          "position": 1,
+          "updated_at": "2025-07-15T17:37:46+02:00",
+          "product_id": 15118348124508,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-etb-pokemon-foudre-noir-ev-105-lerepaireducollectionneur-8457768.png?v=1752593866",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15202020163932,
+      "title": "Etb Pokémon Rivalités Destinées (EV10)",
+      "handle": "etb-pokemon-rivalites-destinees-ev10",
+      "body_html": "<ul>\n<li><span>9 Boosters Pokémon Écarlate et Violet : rivalités destinées</span></li>\n<li>1 Carte promo brillante</li>\n<li>65 Protège-cartes illustrées</li>\n<li>6 Dés marqueurs de dégâts</li>\n<li>2 Marqueurs d’états spéciaux</li>\n<li>1 Dé lancer de pièce autorisé en compétition</li>\n<li>1 Guide de jeu</li>\n<li>1 Livret de règles du JCC Pokémon</li>\n<li>45 cartes Énergie du JCC Pokémon</li>\n<li>1 Coffret de collection avec 4 séparateurs</li>\n<li>1 carte à code pour le JCC Pokémon Live</li>\n</ul>",
+      "published_at": "2026-05-15T19:20:34+02:00",
+      "created_at": "2025-09-06T11:05:17+02:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 57645074809180,
+          "title": "Scellage abîmé pour ouverture",
+          "option1": "Scellage abîmé pour ouverture",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": false,
+          "price": "149.90",
+          "grams": 1500,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 15202020163932,
+          "created_at": "2026-05-13T22:17:52+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        },
+        {
+          "id": 57645074841948,
+          "title": "Scellage parfait pour collection",
+          "option1": "Scellage parfait pour collection",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": false,
+          "featured_image": null,
+          "available": false,
+          "price": "179.90",
+          "grams": 1500,
+          "compare_at_price": null,
+          "position": 2,
+          "product_id": 15202020163932,
+          "created_at": "2026-05-13T22:17:52+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 77688597610844,
+          "created_at": "2025-09-06T11:07:21+02:00",
+          "position": 1,
+          "updated_at": "2025-09-07T06:39:56+02:00",
+          "product_id": 15202020163932,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-etb-pokemon-rivalites-destinees-ev10-petit-defaut-scellage-lerepaireducollectionneur-2134670.png?v=1757219996",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Variante",
+          "position": 1,
+          "values": [
+            "Scellage abîmé pour ouverture",
+            "Scellage parfait pour collection"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15193556648284,
+      "title": "POKÉBOX POKÉMON DESTINÉE DE PALDEA DRACAUFEU (ev4.5)",
+      "handle": "pokebox-pokemon-destinee-de-paldea-dracaufeu-ev4-5",
+      "body_html": "<p>Pokébox destinée de paldea illustration dracaufeu contenant :</p>\n<ul>\n<li>4 Boosters de l’extension EV4.5 destinée de paldea en français.</li>\n<li>Une carte promo Dracaufeu shiny</li>\n</ul>",
+      "published_at": "2025-08-30T13:23:43+02:00",
+      "created_at": "2025-08-30T13:20:55+02:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 55359737823580,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": false,
+          "featured_image": null,
+          "available": false,
+          "price": "59.90",
+          "grams": 500,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 15193556648284,
+          "created_at": "2025-08-30T13:20:55+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 77593820561756,
+          "created_at": "2025-08-30T13:23:35+02:00",
+          "position": 1,
+          "updated_at": "2025-08-31T13:31:09+02:00",
+          "product_id": 15193556648284,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-pokebox-pokemon-destinee-de-paldea-dracaufeu-ev45-lerepaireducollectionneur-4033050.png?v=1756639869",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15204943331676,
+      "title": "POKÉBOX POKÉMON GO PIKACHU (EB10.5) le",
+      "handle": "pokebox-pokemon-go-pikachu-eb10-5",
+      "body_html": "<p>Pokébox pokémon go illustration pikachu contenant :</p>\n<ul>\n<li>4 Boosters de l’extension EB10.5 pokémon go en français.</li>\n<li>Une carte promo pikachu </li>\n<li>Micro défaut de scellage </li>\n</ul>",
+      "published_at": "2025-09-10T13:46:25+02:00",
+      "created_at": "2025-09-09T12:24:34+02:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 55442123293020,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": false,
+          "featured_image": null,
+          "available": false,
+          "price": "39.90",
+          "grams": 500,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 15204943331676,
+          "created_at": "2025-09-09T12:24:35+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 77725379690844,
+          "created_at": "2025-09-09T12:22:54+02:00",
+          "position": 1,
+          "updated_at": "2025-09-10T03:43:17+02:00",
+          "product_id": 15204943331676,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/pokemon-pokebox-pokemon-go-pikachu-eb105-lerepaireducollectionneur-6017168.png?v=1757468597",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 14995892502876,
+      "title": "TRIPACK POKÉMON ORIGINE PERDUE EB11",
+      "handle": "tripack-pokemon-origine-perdue-eb11",
+      "body_html": "<p>Contient 3 booster de la sérié Pokémon origine perdue EB11</p>",
+      "published_at": "2025-05-07T17:09:58+02:00",
+      "created_at": "2025-05-07T17:09:58+02:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 54477643153756,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": false,
+          "price": "39.90",
+          "grams": 200,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 14995892502876,
+          "created_at": "2025-05-07T17:09:59+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 75087441953116,
+          "created_at": "2025-05-07T17:09:42+02:00",
+          "position": 1,
+          "updated_at": "2025-06-16T11:23:02+02:00",
+          "product_id": 14995892502876,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/tripack-pokemon-origine-perdue-eb11-557203.png?v=1750065782",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 14995894272348,
+      "title": "TRIPACK POKÉMON TEMPÊTE ARGENTÉE EB12",
+      "handle": "tripack-pokemon-tempete-argentee-eb12",
+      "body_html": "<p>Contient 3 booster de la sérié Pokémon tempête argentée EB12</p>",
+      "published_at": "2025-05-07T17:11:34+02:00",
+      "created_at": "2025-05-07T17:11:34+02:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 54477656097116,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": false,
+          "price": "39.90",
+          "grams": 200,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 14995894272348,
+          "created_at": "2025-05-07T17:11:36+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 75087465709916,
+          "created_at": "2025-05-07T17:11:24+02:00",
+          "position": 1,
+          "updated_at": "2025-06-16T11:23:08+02:00",
+          "product_id": 14995894272348,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/tripack-pokemon-tempete-argentee-eb12-110698.png?v=1750065788",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 14995881361756,
+      "title": "VALISETTE POKÉMON DRACAUFEU",
+      "handle": "valisette-pokemon-dracaufeu",
+      "body_html": "<p>Contient : </p>\n<meta charset=\"UTF-8\">\n<ul>\n<li>2 boosters Flammes obsidiennes</li>\n<li>2 boosters Faille paradoxe</li>\n<li>2 boosters Evolution à Paldéa</li>\n<li>3 cartes holographiques de MIASCARADE, FLAMIGATOR et PALMAVAL</li>\n<li>Feuilles d'autocollantes colorés</li>\n<li>1 Mini portfolio </li>\n<li>1 Jeton collector Pokémon</li>\n<li>1 carte à code pour le jeu Pokémon en ligne</li>\n</ul>\n<p>DEFAUT DE SCELLAGE SUR LE BAS DE LA VALISETTE</p>",
+      "published_at": "2025-05-07T16:57:45+02:00",
+      "created_at": "2025-05-07T16:57:45+02:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 54477543178588,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "",
+          "requires_shipping": true,
+          "taxable": false,
+          "featured_image": null,
+          "available": false,
+          "price": "54.90",
+          "grams": 500,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 14995881361756,
+          "created_at": "2025-05-07T16:57:46+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 75087219655004,
+          "created_at": "2025-05-07T16:57:38+02:00",
+          "position": 1,
+          "updated_at": "2025-06-16T11:23:02+02:00",
+          "product_id": 14995881361756,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/valisette-pokemon-dracaufeu-108286.png?v=1750065782",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15067476394332,
+      "title": "VALISETTE POKÉMON ÉPINE DE FER / GARDE DE FER 2024",
+      "handle": "valisette-pokemon-epine-de-fer-garde-de-fer-2024",
+      "body_html": "<p>Valisette Pokémon français contenant : </p>\n<div>• 2 cartes de Hurle-Queue et Garde-de-Fer</div>\n<div>• 6 boosters Pokémon ( 1 origine perdu, 1 flammes obsidiennes, 2 forces temporelles, 2 mascarade crépusculaire)</div>\n<div>• 2 pièces Pokémon <span>représentant Hurle-Queue et Garde-de-Fer</span>\n</div>\n<div>• 1 mini portfolio</div>\n<div>• 4 feuilles d'autocollants</div>",
+      "published_at": "2025-06-22T20:17:35+02:00",
+      "created_at": "2025-06-22T20:13:53+02:00",
+      "updated_at": "2026-09-03T21:49:22+02:00",
+      "vendor": "Lerepaireducollectionneur",
+      "product_type": "item FR",
+      "tags": [],
+      "variants": [
+        {
+          "id": 54806243967324,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": null,
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": false,
+          "price": "39.90",
+          "grams": 500,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 15067476394332,
+          "created_at": "2025-06-22T20:13:53+02:00",
+          "updated_at": "2026-09-03T21:49:22+02:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 76288304972124,
+          "created_at": "2025-06-22T20:17:11+02:00",
+          "position": 1,
+          "updated_at": "2025-06-23T11:22:42+02:00",
+          "product_id": 15067476394332,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/valisette-pokemon-epine-de-fer-garde-de-fer-2024-824248.png?v=1750670562",
+          "width": 1200,
+          "height": 1200
+        },
+        {
+          "id": 76288305004892,
+          "created_at": "2025-06-22T20:17:11+02:00",
+          "position": 2,
+          "updated_at": "2025-06-23T11:22:39+02:00",
+          "product_id": 15067476394332,
+          "variant_ids": [],
+          "src": "https://cdn.shopify.com/s/files/1/0821/1044/7964/files/valisette-pokemon-epine-de-fer-garde-de-fer-2024-100244.png?v=1750670559",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    }
+  ]
+}
