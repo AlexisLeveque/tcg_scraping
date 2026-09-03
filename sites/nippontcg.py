@@ -15,6 +15,8 @@ Spéciales", "Displays Japonais", "Précommandes"), never the game.
 
 from __future__ import annotations
 
+import html
+import json
 import logging
 import re
 from collections.abc import Iterable
@@ -60,12 +62,13 @@ class NipponTCG(BaseScraper):
             yield from self._scrape_listing(list_url)
 
     def _scrape_listing(self, list_url: str) -> Iterable[Product]:
-        html = self.get(f"{list_url}?q=1&resultsPerPage={self._PAGE_SIZE}")
-        soup = self.soup(html)
+        body = self.get(f"{list_url}?q=1&resultsPerPage={self._PAGE_SIZE}")
+        soup = self.soup(body)
         blocks = soup.select("article.js-product-miniature")
+        full_names = self._full_names(soup)
         seen_ids = set()
         for block in blocks:
-            product = self._parse_block(block)
+            product = self._parse_block(block, full_names)
             if product is not None:
                 seen_ids.add(product.id)
                 yield product
@@ -86,23 +89,33 @@ class NipponTCG(BaseScraper):
         # live that the two compose: `?q=1&resultsPerPage=36&page=2|3` on
         # /one-piece returns 36 + 36 + 13 = 85, the full catalogue, no overlap.
         # An exhausted page answers 200 with zero product blocks (verified
-        # live: /one-piece pages 4 and 5 past its 3 real pages), which is what
-        # ends this loop. MAX_PAGES is the belt-and-braces bound the platform
-        # helpers all carry, so an endpoint that started ignoring `page=` and
-        # re-served page 1 forever could not spin requests 288 times a day.
+        # live: /one-piece pages 4 and 5 past its 3 real pages), which is one
+        # way this loop ends. The other is the one that actually bounds the
+        # *day*: a page that contributes no id we haven't already seen. An
+        # endpoint that started ignoring `page=` and re-served page 1 forever
+        # would answer 200-with-blocks every time, so the empty-page check
+        # alone would spend the full MAX_PAGES on every one of the ~288 daily
+        # runs (~10.9k requests/day against a small shared host — the shape of
+        # cadence that got philibert IP-blocked twice). Zero *new* ids means
+        # the listing is telling us nothing further, whatever it served.
         for page in range(start_page, MAX_PAGES + 1):
-            html = self.get(
+            body = self.get(
                 f"{list_url}?q=1&resultsPerPage={self._PAGE_SIZE}&page={page}"
             )
-            soup = self.soup(html)
+            soup = self.soup(body)
             blocks = soup.select("article.js-product-miniature")
             if not blocks:
                 return
+            full_names = self._full_names(soup)
+            fresh = 0
             for block in blocks:
-                product = self._parse_block(block)
+                product = self._parse_block(block, full_names)
                 if product is not None and product.id not in seen_ids:
                     seen_ids.add(product.id)
+                    fresh += 1
                     yield product
+            if not fresh:
+                return
         logger.warning(
             "[%s] %s hit the %d-page cap; results may be truncated",
             self.name, list_url, MAX_PAGES,
@@ -116,14 +129,55 @@ class NipponTCG(BaseScraper):
         m = SHOWING_RE.search(showing.get_text(strip=True))
         return int(m.group(1)) if m else None
 
-    def _parse_block(self, block) -> Product | None:
+    def _full_names(self, soup) -> dict[str, str]:
+        """Map product URL -> full product name, from the page's JSON-LD.
+
+        The IQIT theme truncates ``h2.product-title a`` at ~80-90 characters
+        and appends an ellipsis — 34 of the 206 products in the two fixtures,
+        7 of which lose their trailing language tag ("Japonais", "Chinois").
+        That tag is what :func:`scraper.filters.is_french_product` reads, so
+        without this a Japanese import reads as French and reaches the
+        French-only curated deal channel (measured: id 232, a JP One Piece
+        display, did exactly that). The same response already embeds a
+        schema.org ``ItemList`` carrying every untruncated name, so recovering
+        them costs no extra request.
+
+        Unlike blazingtail's equivalent these names arrive HTML-escaped
+        (``Kami&#039;s Island``), hence the unescape — an escaped entity would
+        otherwise reach the Discord card and the price history verbatim.
+        """
+        names: dict[str, str] = {}
+        for script in soup.select('script[type="application/ld+json"]'):
+            try:
+                data = json.loads(script.string or "")
+            except (ValueError, TypeError):
+                continue  # unrelated/malformed block — never break the run
+            if not isinstance(data, dict) or data.get("@type") != "ItemList":
+                continue
+            for item in data.get("itemListElement") or []:
+                if not isinstance(item, dict):
+                    continue
+                url, name = item.get("url"), item.get("name")
+                if url and name:
+                    names[self.absolute(url)] = html.unescape(name).strip()
+        if not names:
+            logger.warning(
+                "[%s] no JSON-LD ItemList found; names may be truncated", self.name
+            )
+        return names
+
+    def _parse_block(self, block, full_names: dict[str, str] | None = None) -> Product | None:
         product_id = block.get("data-id-product")
         title_tag = block.select_one("h2.product-title a")
         if not product_id or not title_tag:
             return None
 
-        name = title_tag.get_text(strip=True)
         href = title_tag.get("href", "")
+        # Prefer the untruncated JSON-LD name; fall back to the (possibly
+        # truncated) grid title if the ItemList is missing or omits this one.
+        name = (full_names or {}).get(self.absolute(href)) or title_tag.get_text(
+            strip=True
+        )
 
         price_tag = block.select_one("span.product-price")
         price = price_tag.get_text(strip=True) if price_tag else None

@@ -1,7 +1,8 @@
+import re
 from pathlib import Path
 
 from scraper.models import Availability
-from sites.nippontcg import NipponTCG
+from sites.nippontcg import MAX_PAGES, NipponTCG
 
 FIXTURE_COFFRETS = Path(__file__).resolve().parent.parent / "fixtures" / "nippontcg.html"
 FIXTURE_DISPLAYS = (
@@ -10,12 +11,19 @@ FIXTURE_DISPLAYS = (
 
 
 def _parse_fixture(path: Path):
+    """Parse a fixture the way ``fetch`` does — JSON-LD names included.
+
+    The grid titles are truncated, so parsing without ``_full_names`` exercises
+    only the fallback path and would let a regression in the JSON-LD recovery
+    through unnoticed.
+    """
     scraper = NipponTCG(http=None)  # _parse_block doesn't touch the network
     soup = scraper.soup(path.read_text(encoding="utf-8"))
+    full_names = scraper._full_names(soup)
     return [
         p
         for block in soup.select("article.js-product-miniature")
-        if (p := scraper._parse_block(block)) is not None
+        if (p := scraper._parse_block(block, full_names)) is not None
     ]
 
 
@@ -162,28 +170,127 @@ def test_every_request_carries_the_mandatory_q_param():
         assert "resultsPerPage=300" in url, f"missing the page size: {url}"
 
 
-def test_pagination_fallback_carries_page_size_and_is_bounded():
-    """The growth fallback must keep `resultsPerPage`, and must terminate.
+def _armed_first_page() -> str:
+    """The coffrets listing, with its own counter claiming more than it served.
 
-    Without the page size the site falls back to ~12 per page, so covering a
-    grown catalogue would cost ~34 requests a run instead of one or two. The
-    empty page ends the walk; MAX_PAGES bounds it if the endpoint ever stopped
-    honouring `page=`.
+    That mismatch is what arms the growth fallback.
     """
-    # A listing whose own counter claims more products than the page returned,
-    # which is what arms the fallback.
-    first = FIXTURE_COFFRETS.read_text(encoding="utf-8").replace(
+    return FIXTURE_COFFRETS.read_text(encoding="utf-8").replace(
         "de 115 article", "de 400 article"
     )
-    http = _RecordingHttp([first, FIXTURE_DISPLAYS.read_text(encoding="utf-8"), ""])
+
+
+def _single_listing(http) -> NipponTCG:
     scraper = NipponTCG(http=http)
     scraper._list_urls = [scraper._list_urls[0]]
+    return scraper
 
-    products = list(scraper.fetch())
 
-    # page 1, then one fallback page that still had products, then an empty one.
-    assert len(http.urls) == 3
+def test_pagination_fallback_carries_page_size():
+    """The growth fallback must keep `resultsPerPage` on every page.
+
+    Without it the site falls back to ~12 per page, so covering a grown
+    catalogue would cost ~34 requests a run instead of one or two — at 288
+    runs/day that is what this parameter is worth.
+    """
+    http = _RecordingHttp(
+        [_armed_first_page(), FIXTURE_DISPLAYS.read_text(encoding="utf-8"), ""]
+    )
+    products = list(_single_listing(http).fetch())
+
+    assert len(http.urls) == 3  # page 1, a fallback page with products, an empty one
     assert "page=2" in http.urls[1] and "resultsPerPage=300" in http.urls[1]
     assert "page=3" in http.urls[2]
-    # The fallback page re-served ids already seen, so nothing is duplicated.
     assert len({p.id for p in products}) == len(products)
+
+
+def test_pagination_stops_when_a_page_contributes_no_new_ids():
+    """A listing that re-serves rows we already have ends the walk.
+
+    The empty-page check alone does not bound this: an endpoint that stopped
+    honouring `page=` and re-served page 1 forever answers 200-with-products
+    every time, which would spend the full MAX_PAGES on each of the ~288 daily
+    runs. This feeds exactly that — the *same* body for every page.
+    """
+    body = _armed_first_page()
+    http = _RecordingHttp([body, body, body, body])
+    products = list(_single_listing(http).fetch())
+
+    # Page 1, then one fallback page whose ids were all already seen. The stub
+    # still has bodies left, so stopping here is the dedup check, not exhaustion.
+    assert len(http.urls) == 2
+    assert http.bodies, "the walk stopped because the stub ran out, not on its own"
+    assert len(products) == 115
+    assert len({p.id for p in products}) == 115
+
+
+def test_pagination_is_bounded_by_max_pages():
+    """An endpoint serving fresh ids forever still stops at MAX_PAGES."""
+
+    class _EndlessHttp:
+        """Serves the armed listing with page-unique product ids, forever."""
+
+        def __init__(self):
+            self.urls = []
+            self._body = _armed_first_page()
+
+        def get_text(self, url, **kwargs):
+            self.urls.append(url)
+            n = len(self.urls)
+            return re.sub(
+                r'data-id-product="(\d+)"',
+                lambda m: f'data-id-product="{n}_{m.group(1)}"',
+                self._body,
+            )
+
+    http = _EndlessHttp()
+    products = list(_single_listing(http).fetch())
+
+    # Page 1 plus pages 2..MAX_PAGES — never unbounded.
+    assert len(http.urls) == MAX_PAGES
+    assert len(products) == 115 * MAX_PAGES
+    assert len({p.id for p in products}) == len(products)
+
+
+def test_titles_are_never_truncated():
+    """No product name may reach the core with the theme's ellipsis on it.
+
+    The grid truncates at ~80-90 chars, which drops the trailing language tag
+    that `filters.is_french_product` reads — a Japanese import would then reach
+    the French-only curated deal channel.
+    """
+    products = _parse_fixture(FIXTURE_COFFRETS) + _parse_fixture(FIXTURE_DISPLAYS)
+    assert len(products) == 206
+
+    truncated = [p.name for p in products if p.name.rstrip().endswith(("...", "…"))]
+    assert not truncated, f"{len(truncated)} truncated names: {truncated[:3]}"
+
+
+def test_json_ld_restores_the_dropped_language_tag():
+    """Id 232's grid title loses "Japonais"; the JSON-LD name keeps it.
+
+    Also the one place the entity unescaping shows: the JSON-LD spells the
+    apostrophe `&#039;`, which must not reach a Discord card verbatim.
+    """
+    p = next(p for p in _parse_fixture(FIXTURE_DISPLAYS) if p.id == "232")
+    assert p.name == (
+        "Adventure On the Island of the Gods (Kami's Island) (OP-15) – "
+        "Display One Piece Japonais Scellé (Booster Box Officielle)"
+    )
+    assert "&#039;" not in p.name
+
+
+def test_grid_title_is_used_when_the_json_ld_is_missing():
+    """A page without an ItemList still yields products, just truncated ones."""
+    scraper = NipponTCG(http=None)
+    soup = scraper.soup(FIXTURE_DISPLAYS.read_text(encoding="utf-8"))
+    for script in soup.select('script[type="application/ld+json"]'):
+        script.decompose()
+
+    assert scraper._full_names(soup) == {}
+    products = [
+        p
+        for block in soup.select("article.js-product-miniature")
+        if (p := scraper._parse_block(block, {})) is not None
+    ]
+    assert len(products) == 91
