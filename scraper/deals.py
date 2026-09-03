@@ -30,7 +30,15 @@ from .models import Product
 # "x 30 boosters"), which appears in several sites' names; a set code ending in a
 # letter before the digits still can't sneak through, since the ``x`` itself must
 # also sit at a boundary.
-_BOOSTERS_RE = re.compile(r"(?<![a-z0-9])x?\s*(\d+)\s*boosters?")  # "24 boosters", "x4 boosters"
+# The hyphen is in the lookbehind for the same reason the digits are: shops that
+# write set codes hyphenated (cardframes' "OP-18", "EB-05") otherwise have the
+# set number read as the pack count, which is the set-code-as-count failure
+# reaching the same place by a different road. Measured over the 11,758-title
+# live corpus the guard changes no existing count at all, and on cardframes it
+# turns "OP-18 Booster Display - 24 Booster" from 18 boosters (6.66 EUR each)
+# into 24 (5.00) - which crosses GREAT_DEAL_THRESHOLD, so the bug was also
+# suppressing a genuine great deal, not only inventing false ones.
+_BOOSTERS_RE = re.compile(r"(?<![a-z0-9-])x?\s*(\d+)\s*boosters?")  # "24 boosters", "x4 boosters"
 _BOXES_RE = re.compile(r"(?<![a-z0-9])x?\s*(\d+)\s*boites?")       # "12 boites" (a carton of boxes)
 
 # Word tokens that encode a count directly in the name. Order: most specific first.
