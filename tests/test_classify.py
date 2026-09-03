@@ -889,3 +889,27 @@ def test_migration_two_creates_the_override_columns(tmp_path, monkeypatch):
     with history.connect(path) as conn:
         columns = {row[1] for row in conn.execute("PRAGMA table_info(products)")}
     assert set(history._OVERRIDE_COLUMNS) <= columns
+
+
+def test_prb03_is_its_own_set_not_prb01(index):
+    """A missing registry entry is not a NULL — it is a wrong answer.
+
+    ``PRB03`` was absent, so "PRB-03 The Best Premium Booster" fell through to
+    name matching and hit PRB01's alias "the best" at medium confidence. Type
+    ``booster``, ``is_lot`` 0 and an observed ``jp`` all pass the canonical
+    gate, so a PRB-03 booster was auto-grouped onto PRB01's price board — a
+    wrong code producing a wrong price comparison, the one outcome the set
+    index exists to avoid. The volumes must stay distinguishable in both
+    directions: "the best" alone is still PRB01.
+    """
+    assert _classify(
+        index,
+        "One Piece TCG PRB-03 The Best Premium Booster Japanisch (JAP)",
+        game="one_piece",
+    ).set_code == "PRB03"
+    assert _classify(
+        index, "One Piece TCG PRB-01 The Best Premium Booster", game="one_piece"
+    ).set_code == "PRB01"
+    assert _classify(
+        index, "One Piece The Best Vol. 2", game="one_piece"
+    ).set_code == "PRB02"

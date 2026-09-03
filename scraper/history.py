@@ -1721,10 +1721,26 @@ def _lines_registry(override, config):
 #: between a mistake and someone noticing it.
 BACKUP_KEEP_DAYS = 30
 
-#: ``history-YYYY-MM-DD.db``. The date is in the *name* rather than left to the
-#: file's mtime so that pruning reads what a backup **is** instead of when it was
-#: last touched — a restore that copies a file around must not make it look young.
-_BACKUP_RE = re.compile(r"^history-(\d{4}-\d{2}-\d{2})\.db$")
+#: The default name stem. A second database backs up through this same function
+#: under its own stem (``scraper/collection.py``), which is why every name below
+#: is built from a parameter rather than written out: the three things this
+#: function gets right — the online-backup API, the read-only source, the
+#: verify-then-rename — are exactly the three a copy-pasted second copy would
+#: eventually get wrong in only one of them.
+BACKUP_PREFIX = "history"
+
+
+def _backup_re(prefix: str) -> re.Pattern:
+    """``<prefix>-YYYY-MM-DD.db``.
+
+    The date is in the *name* rather than left to the file's mtime so that
+    pruning reads what a backup **is** instead of when it was last touched — a
+    restore that copies a file around must not make it look young. The prefix is
+    escaped because it names a file: it is a caller's constant today, and a
+    pruner whose pattern can be widened by its own argument is not one to leave
+    lying around beside an ``unlink``.
+    """
+    return re.compile(rf"^{re.escape(prefix)}-(\d{{4}}-\d{{2}}-\d{{2}})\.db$")
 
 
 class BackupResult(NamedTuple):
@@ -1741,6 +1757,7 @@ def backup(
     *,
     keep_days: int = BACKUP_KEEP_DAYS,
     today: str | None = None,
+    prefix: str = BACKUP_PREFIX,
 ) -> BackupResult:
     """Write a consistent copy of *db* into *dest_dir* and prune old ones.
 
@@ -1774,13 +1791,13 @@ def backup(
     # overwrites yesterday's copy, quietly costing a day of retention.
     day = today or datetime.now().date().isoformat()
     dest_dir.mkdir(parents=True, exist_ok=True)
-    final = dest_dir / f"history-{day}.db"
+    final = dest_dir / f"{prefix}-{day}.db"
     # The temp name carries the pid, so two invocations on the same day cannot
     # unlink each other's half-written copy out from under an open descriptor —
     # which a date-only name did, killing the *first* run with a bewildering
     # FileNotFoundError at the rename even though nothing was actually wrong.
-    tmp = dest_dir / f".history-{day}.{os.getpid()}.db.tmp"
-    _sweep_stale_temps(dest_dir)
+    tmp = dest_dir / f".{prefix}-{day}.{os.getpid()}.db.tmp"
+    _sweep_stale_temps(dest_dir, prefix=prefix)
 
     try:
         # as_uri() percent-encodes, for the reason web.db spells out: a bare "?"
@@ -1823,10 +1840,16 @@ def backup(
     # turn that into a traceback. A root-owned leftover from a restore, or a
     # read-only mount, would otherwise have cron report a successful backup as
     # a failure and an operator go looking for a copy sitting right there.
-    return BackupResult(final, final.stat().st_size, _prune_backups(dest_dir, keep_days, day))
+    return BackupResult(
+        final,
+        final.stat().st_size,
+        _prune_backups(dest_dir, keep_days, day, prefix=prefix),
+    )
 
 
-def _sweep_stale_temps(dest_dir: Path, *, older_than_hours: int = 6) -> None:
+def _sweep_stale_temps(
+    dest_dir: Path, *, older_than_hours: int = 6, prefix: str = BACKUP_PREFIX
+) -> None:
     """Remove half-written copies no live invocation can still own.
 
     ``backup`` unlinks its own temp on any exception, so the only way one
@@ -1837,7 +1860,7 @@ def _sweep_stale_temps(dest_dir: Path, *, older_than_hours: int = 6) -> None:
     seconds old (7 MiB copies take well under a second), never hours.
     """
     cutoff = time.time() - older_than_hours * 3600
-    for path in dest_dir.glob(".history-*.db.tmp"):
+    for path in dest_dir.glob(f".{prefix}-*.db.tmp"):
         try:
             if path.stat().st_mtime < cutoff:
                 path.unlink()
@@ -1845,7 +1868,9 @@ def _sweep_stale_temps(dest_dir: Path, *, older_than_hours: int = 6) -> None:
             continue
 
 
-def _prune_backups(dest_dir: Path, keep_days: int, today: str) -> tuple[Path, ...]:
+def _prune_backups(
+    dest_dir: Path, keep_days: int, today: str, *, prefix: str = BACKUP_PREFIX
+) -> tuple[Path, ...]:
     """Delete dated backups older than *keep_days*, oldest first.
 
     Two refusals, both in the safe direction. A file whose name this does not
@@ -1861,14 +1886,21 @@ def _prune_backups(dest_dir: Path, keep_days: int, today: str) -> tuple[Path, ..
     the flag reads like. It used to short-circuit into "retain everything for
     ever" — the exact opposite — and unbounded growth of multi-MB files is not
     something anyone notices until the disk fills.
+
+    ``prefix`` is the second reason the unrecognised-name refusal matters rather
+    than merely being tidy: ``backups/`` holds two databases' copies side by
+    side (``history-…`` and ``collection-…``), and each pruner must be blind to
+    the other's files. They keep different retentions for different reasons —
+    the price history regenerates, a collection does not.
     """
     cutoff = (
         datetime.fromisoformat(today).replace(tzinfo=timezone.utc)
         - timedelta(days=keep_days)
     ).date().isoformat()
     pruned = []
-    for path in sorted(dest_dir.glob("history-*.db")):
-        match = _BACKUP_RE.match(path.name)
+    pattern = _backup_re(prefix)
+    for path in sorted(dest_dir.glob(f"{prefix}-*.db")):
+        match = pattern.match(path.name)
         if not match or match.group(1) >= cutoff or match.group(1) == today:
             continue
         try:

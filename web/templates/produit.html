@@ -1,10 +1,19 @@
 {% extends "base.html" %}
+{% from "_image.html" import image_produit %}
 {% block title %}{{ nom_produit(produit) }} — Prix TCG{% endblock %}
 
 {% block content %}
 <p class="fil"><a href="/">← Produits</a></p>
 
 {% set nom = nom_produit(produit) %}
+{# The photo leads, because the first question about a group of 28 listings is
+   "is this actually the thing I mean?" — and the identity tags below answer it
+   in slugs. One member's photograph is a correct photograph of all of them by
+   the definition of the group, so a picture that does not match the shop
+   thumbnails further down is this page saying the grouping is wrong. #}
+<div class="entete-produit">
+  {{ image_produit(photo, alt=nom, classe="photo", largeur=HERO_WIDTH) }}
+  <div>
 <h1>{{ nom }}</h1>
 {# The stored identity string, shown only when translating the type slug changed
    it — it is the text Phase 5's merge screen matches on, so it is worth being
@@ -24,6 +33,12 @@
   <span class="tag">{{ produit.language|langue }}</span>
   <span class="tag">{{ n_sites }} boutique{{ 's' if n_sites != 1 }}</span>
 </p>
+{% if admin_actif(request) %}
+<p><a class="bouton" href="/collection/commandes/nouvelle?canonical_id={{ produit.id }}">
+   Ajouter à ma collection</a></p>
+{% endif %}
+  </div>
+</div>
 
 {% if plus_bas %}
 <section class="encadre">
@@ -52,11 +67,17 @@
 {% endif %}
 <table class="grille">
   <thead>
-    <tr><th>Boutique</th><th>Prix</th><th>Dispo</th><th>Prix vu le</th><th>Annonce vue le</th><th>Liens</th></tr>
+    <tr><th class="col-image"><span class="sr">Photo</span></th>
+        <th>Boutique</th><th>Prix</th><th>Dispo</th><th>Prix vu le</th><th>Annonce vue le</th><th>Liens</th></tr>
   </thead>
   <tbody>
   {% for m in membres %}
     <tr>
+      {# Each shop's own photograph, which is the cheapest audit this page can
+         run: these are all meant to be the same product, so the odd one out is
+         either a mis-grouped listing or a shop that illustrated its page with
+         the wrong box. #}
+      <td class="col-image" data-label="">{{ image_produit(m.image_url) }}</td>
       <td data-label="Boutique">{{ m.site }}</td>
       <td data-label="Prix" class="prix">{{ m|prix }}</td>
       <td data-label="Dispo">

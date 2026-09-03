@@ -14,10 +14,13 @@
       <a href="/">Produits</a>
       <a href="/?non_classes=1">Non classés</a>
       <a href="/boutiques">Boutiques</a>
-      {# Only where the screens exist. On fly.io the database is a mirror the
-         box overwrites, so the review router is not mounted at all and these
-         would be three links to a 404 (web/app.py, docs/web.md). #}
-      {% if admin_actif %}
+      {# Only where the screens exist, and only for someone who may use them.
+         On a mirror host the review router is not mounted at all and these
+         would be three links to a 404; on the box, a member of the server who
+         is not in WEB_ADMIN_DISCORD_IDS may read but not write, and these
+         would be three links to a 403 (web/app.py, web/auth.py, docs/web.md). #}
+      {% if admin_actif(request) %}
+      <a href="/collection">Ma collection</a>
       <a href="/admin/verifier">Relecture</a>
       <a href="/admin/sets">Extensions</a>
       <a href="/admin/lignes">Lignes</a>
@@ -45,6 +48,25 @@
        les prix sont comparés en euros au taux BCE du jour de l'observation.</p>
   </footer>
   <script src="/static/htmx.min.js" defer></script>
+  {# A photograph the shop refuses to serve must draw the empty frame, not the
+     browser's broken-image icon. It happens for reasons no query can predict: a
+     shop that deletes its media, and — measured on ludiworld — a bot rule that
+     answers 403 text/html to a browser while serving curl a 200 from the same
+     address. One capturing listener rather than an ``onerror`` on every tag,
+     because image errors do not bubble and there are up to a hundred tiles on a
+     page. Without JavaScript the broken icon is what it always was, so this can
+     only improve on it. #}
+  <script>
+    document.addEventListener("error", function (event) {
+      var el = event.target;
+      if (!el || el.tagName !== "IMG") return;
+      if (!el.classList.contains("vignette") && !el.classList.contains("photo")) return;
+      var vide = document.createElement("span");
+      vide.className = el.className + " vignette-vide";
+      vide.setAttribute("aria-hidden", "true");
+      el.replaceWith(vide);
+    }, true);
+  </script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

@@ -47,7 +47,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from scraper import classify, history, models
-from web import queries
+from web import images, queries
 from web.app import create_app
 
 #: The instant the whole fixture — and the whole application under test — is
@@ -115,7 +115,10 @@ def db(tmp_path):
     # --- group A: one display, four shops, four different situations --------
     ids["alpha_me05"] = _add_product(
         conn, site="alpha", site_product_id="me05", name="Display ME05 FR",
-        url="https://alpha.test/me05", **display,
+        url="https://alpha.test/me05",
+        # The lowest id in the group and *not* the photo the board shows: its
+        # host cannot be asked for a thumbnail, and beta's Shopify one can.
+        image_url="https://alpha.test/img/me05.jpg", **display,
     )
     _observe(conn, ids["alpha_me05"], at=iso(-48), amount=210.0,
              currency="EUR", eur=210.0, raw="210,00 €")
@@ -127,7 +130,9 @@ def db(tmp_path):
     # instead of drawing the price forward.
     ids["beta_me05"] = _add_product(
         conn, site="beta", site_product_id="me05", name="ME05 Display Nuit Noire",
-        url="https://beta.test/me05", last_seen_at=iso(-5), **display,
+        url="https://beta.test/me05", last_seen_at=iso(-5),
+        # Resizable, so this is the group's photograph despite a higher id.
+        image_url="https://cdn.shopify.com/s/files/1/1/beta.png?v=7", **display,
     )
     _observe(conn, ids["beta_me05"], at=iso(-5), amount=190.0, currency="EUR",
              eur=190.0, raw="190,00 €", availability="preorder")
@@ -138,7 +143,8 @@ def db(tmp_path):
     # current observation carries at all.
     ids["gamma_me05"] = _add_product(
         conn, site="gamma", site_product_id="me05", name="Display ME05 lot_2",
-        url="https://gamma.test/me05", **display,
+        url="https://gamma.test/me05",
+        image_url="https://gamma.test/img/me05.jpg", **display,
     )
     _observe(conn, ids["gamma_me05"], at=iso(-30), amount=150.0, currency="EUR",
              eur=150.0, raw="150,00 €")
@@ -215,6 +221,7 @@ def db(tmp_path):
     ids["coffret"] = _add_product(
         conn, site="alpha", site_product_id="coffret",
         name="Coffret surprise Pokémon 100% VF", url="https://alpha.test/coffret",
+        image_url="https://cdn.shopify.com/s/files/1/1/coffret.png?v=3",
         product_type="coffret", cls_language="fr",
     )
     _observe(conn, ids["coffret"], at=iso(-3), amount=30.0, currency="EUR",
@@ -1922,3 +1929,221 @@ def test_the_reader_waits_for_a_checkpoint_instead_of_failing(db):
     finally:
         conn.close()
     assert timeout == webdb.BUSY_TIMEOUT_MS
+
+
+# --- product photographs reach the page --------------------------------------
+#
+# The rules themselves are unit-tested in ``tests/test_web_images.py``; what is
+# asserted here is that they survive the templates. Every one of these failed at
+# least once while this was being written, and each failure is invisible in a
+# passing suite: an image is either there or it is not, and nobody notices a
+# missing ``loading="lazy"`` until a phone downloads a hundred originals.
+
+
+def _images(html: str):
+    """Every ``<img>`` on the page, as ``(class, src)``."""
+    return re.findall(r'<img class="([^"]*)" src="([^"]+)"', html)
+
+
+def test_the_board_shows_one_photo_per_group(client, db):
+    page = client.get("/").text
+    srcs = [src for _, src in _images(page)]
+    assert any("beta.png" in src for src in srcs), \
+        "group A's photograph is missing from the board"
+
+
+def test_the_board_prefers_the_resizable_member_not_the_earliest(client, db):
+    """alpha is the group's earliest listing and beta is its Shopify one.
+
+    Live, taking the earliest regardless weighed 21.4 MB a page against 7.7 MB
+    — and both photographs are of the same product, which is the only reason
+    this choice is free to be made on weight at all.
+    """
+    srcs = [src for _, src in _images(client.get("/").text)]
+    assert any("beta.png" in src for src in srcs)
+    assert not any("alpha.test/img/me05" in src for src in srcs)
+
+
+def test_the_boards_photo_does_not_follow_the_filters(client, db):
+    """``?site=…`` narrows which listings a group is *priced* from. If it
+    narrowed the photograph too, one product would wear different pictures
+    depending on how the reader arrived at it."""
+    plain = [src for _, src in _images(client.get("/").text)]
+    filtered = [src for _, src in _images(client.get("/?site=alpha").text)]
+    beta = [s for s in plain if "beta.png" in s]
+    assert beta and beta == [s for s in filtered if "beta.png" in s]
+
+
+def test_shopify_photos_are_asked_for_a_width(client, db):
+    srcs = [src for _, src in _images(client.get("/").text)]
+    shopify = [s for s in srcs if "cdn.shopify.com" in s]
+    assert shopify, "the fixture's Shopify photographs did not render"
+    assert all("width=240" in s for s in shopify)
+
+
+def test_every_photo_is_lazy_and_sends_no_referrer(client, db):
+    """The reader's browser goes out to 36 retailer hosts to draw these. It
+    tells none of them which page it was on, and it fetches none of them until
+    they are scrolled to."""
+    for path in ("/", "/?non_classes=1", f"/p/{db.canonicals['alpha_me05']}"):
+        page = client.get(path).text
+        for tag in re.findall(r"<img [^>]+>", page):
+            assert 'loading="lazy"' in tag, (path, tag)
+            assert 'referrerpolicy="no-referrer"' in tag, (path, tag)
+            assert 'decoding="async"' in tag, (path, tag)
+
+
+def test_a_group_with_no_photo_at_all_keeps_its_cell(client, db):
+    """Group B (OP16) has no member with a photograph — 9% of listings have
+    none. An empty frame and not an absent cell: a row that loses its first
+    column takes the grid's alignment with it."""
+    page = client.get("/").text
+    assert "vignette-vide" in page
+    assert page.count("<td") == page.count("</td>")
+
+
+def test_the_singleton_board_shows_the_listings_own_photo(client, db):
+    """No pick to make here — a singleton *is* its own listing, and its photo
+    is on the row the board query already returned."""
+    srcs = [src for _, src in _images(client.get("/?non_classes=1").text)]
+    assert any("coffret.png" in src and "width=240" in src for src in srcs)
+
+
+def test_the_detail_page_leads_with_the_groups_photo(client, db):
+    """…at the hero width, and with the product's name as its alt text: here
+    the photograph is the page's subject rather than a garnish beside a link."""
+    page = client.get(f"/p/{db.canonicals['alpha_me05']}").text
+    hero = [(cls, src) for cls, src in _images(page) if "photo" in cls.split()]
+    assert len(hero) == 1
+    assert "beta.png" in hero[0][1]
+    assert f"width={images.HERO_WIDTH}" in hero[0][1]
+    assert re.search(r'<img class="photo"[^>]*alt="[^"]+"', page)
+
+
+def test_the_detail_page_shows_each_shops_own_photo(client, db):
+    """The cheapest audit this page can run: these are all meant to be the same
+    product, so the odd tile out is either a mis-grouped listing or a shop that
+    illustrated its page with the wrong box."""
+    page = client.get(f"/p/{db.canonicals['alpha_me05']}").text
+    srcs = [src for _, src in _images(page)]
+    assert any("alpha.test/img/me05" in s for s in srcs)
+    assert any("gamma.test/img/me05" in s for s in srcs)
+    # suisse and epsilon have no photograph; their cells are still there.
+    assert page.count("vignette-vide") >= 2
+
+
+def test_a_listing_served_over_http_draws_the_empty_frame(client, db, tmp_path):
+    """Mixed content: the public site is https, so an http photograph is
+    blocked by the browser and draws a broken tile. The empty frame is the
+    honest answer, and it is decided in ``web.images`` rather than per template."""
+    import sqlite3
+
+    conn = sqlite3.connect(db.path)
+    conn.execute(
+        "UPDATE products SET image_url = ? WHERE id = ?",
+        ("http://alpha.test/img/coffret.jpg", db.ids["coffret"]),
+    )
+    conn.commit()
+    conn.close()
+    srcs = [src for _, src in _images(client.get("/?non_classes=1").text)]
+    assert not any(src.startswith("http://") for src in srcs)
+
+
+def test_the_photo_column_carries_no_mobile_label(client, db):
+    """Below 640px each cell prints its column name from ``data-label``. The
+    photo column has none to print, so it declares an empty one — which is the
+    existing rule the stylesheet already hides."""
+    page = client.get("/").text
+    assert '<td class="col-image" data-label="">' in page
+
+
+# --- group_thumbnails: which listings a group's photo may come from ----------
+
+
+def test_group_thumbnails_answers_per_group(db):
+    conn = _conn(db)
+    try:
+        out = queries.group_thumbnails(
+            conn, [db.canonicals["alpha_me05"], db.canonicals["alpha_op16"]]
+        )
+    finally:
+        conn.close()
+    assert "beta.png" in out[db.canonicals["alpha_me05"]]
+    # OP16's only member has no photograph, so the group is simply absent —
+    # the template renders the empty frame from a missing key.
+    assert db.canonicals["alpha_op16"] not in out
+
+
+def test_group_thumbnails_of_nothing_asks_nothing(db):
+    conn = _conn(db)
+    try:
+        assert queries.group_thumbnails(conn, []) == {}
+    finally:
+        conn.close()
+
+
+def test_group_thumbnails_follows_the_tombstone_chain(db):
+    """A listing that arrives carrying a merged-away key still belongs to the
+    keeper — that is the whole contract of ``merged_into``, and a photo lookup
+    that stopped at ``canonical_id`` would drop it. Here it is the *only*
+    member with a photograph, so the keeper has one or it has none.
+    """
+    import sqlite3
+
+    conn = sqlite3.connect(db.path)
+    conn.execute(
+        "INSERT INTO products (site, site_product_id, name, url, game, "
+        "canonical_id, image_url, first_seen_at, last_seen_at) "
+        "VALUES ('zeta', 'ev01', 'ETB EV01', 'https://zeta.test/ev01', "
+        "'pokemon', ?, 'https://zeta.test/img/ev01.jpg', ?, ?)",
+        (db.merge_drop, iso(-72), iso()),
+    )
+    conn.commit()
+    conn.close()
+
+    conn = _conn(db)
+    try:
+        out = queries.group_thumbnails(conn, [db.merge_keep])
+    finally:
+        conn.close()
+    assert out[db.merge_keep] == "https://zeta.test/img/ev01.jpg"
+
+
+def test_group_thumbnails_ignores_an_empty_string(db):
+    """``image_url`` is NULL for a listing whose scraper found no photo, but a
+    plugin that yields ``""`` writes an empty string, and ``<img src="">``
+    re-requests the page itself."""
+    import sqlite3
+
+    conn = sqlite3.connect(db.path)
+    conn.execute("UPDATE products SET image_url = '' WHERE id = ?",
+                 (db.ids["beta_me05"],))
+    conn.commit()
+    conn.close()
+
+    conn = _conn(db)
+    try:
+        out = queries.group_thumbnails(conn, [db.canonicals["alpha_me05"]])
+    finally:
+        conn.close()
+    # Falls back to alpha's — not to the empty string, and not to nothing.
+    assert out[db.canonicals["alpha_me05"]] == "https://alpha.test/img/me05.jpg"
+
+
+def test_a_refused_photo_falls_back_to_the_empty_frame(client, db):
+    """Some shops refuse to serve their photographs to a page that is not
+    theirs. Measured: ``ludiworld`` answers **403 text/html** to a browser while
+    serving the same URL to curl with a 200, and Chrome then blocks it (ORB) —
+    17 of 33 tiles on one live review page. Nothing in the database can predict
+    that, so the page has to handle it at render time.
+
+    A document-level listener in ``base.html`` and not an ``onerror`` per tag:
+    image errors do not bubble (hence the capture phase), there are up to a
+    hundred tiles on a board, and a listener on the document also covers the
+    rows HTMX swaps in afterwards, which a per-page hook would not.
+    """
+    page = client.get("/").text
+    assert 'document.addEventListener("error"' in page
+    assert "vignette-vide" in page.split("<script>")[-1], \
+        "the fallback must produce the same empty frame the server renders"
+    assert '}, true);' in page, "image errors do not bubble; the listener captures"

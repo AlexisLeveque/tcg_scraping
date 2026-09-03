@@ -110,7 +110,7 @@ Two layers — keep them separate.
     **in parallel** (`config.MAX_CONCURRENT_SITES` threads) — see "Parallel runs" below.
   - `cli.py` — argparse entrypoint (see Commands).
 - **`web/` — the read-only price-insight website** (bar the quarantined `/admin`
-  screens, which are the only thing that writes). Not part of a scrape: a cron run
+  and `/collection` screens, which are the only things that write). Not part of a scrape: a cron run
   imports none of it, and it imports `scraper.history` / `scraper.classify` /
   `scraper.products` only to reuse `effective`, `resolve_canonical` and the two
   registries. See "The website"
@@ -504,7 +504,8 @@ trusting a number off this table — none of it is the grouping key being wrong:
 ## The website (`web/`) — reading the history back
 
 The fleet alerts; `web/` is where the record is *read*. FastAPI + Jinja2 + HTMX over
-`state/history.db`, on the box at **:8321** (`python -m web`), for a phone on the LAN.
+`state/history.db`, on the box at **:8321** (`python -m web`), read from a phone —
+over the public funnel URL since 2026-09-01, where it used to be the LAN.
 Routes, filters, the systemd **user** unit, vendored assets, measured timings, the
 backup command and the redeploy watcher: **`docs/web.md`**. Only what constrains a
 change is here.
@@ -523,28 +524,27 @@ change is here.
   `dismissed_lines` — and `state/` is gitignored, so nothing else on the box or in git
   has it. `python -m scraper.history --backup` is the copy (SQLite's backup API, never
   `cp`: WAL means a plain copy can be torn); a nightly cron line is in `docs/web.md`.
-- **The site runs in two places and only one of them may write.** On the box, over the
-  live database, with `/admin`. On **fly.io** (`Dockerfile`, `fly.toml`,
-  `scripts/deploy-to-fly.sh`), over a daily **mirror** — so
-  `WEB_ADMIN_ENABLED=0` there and `web/app.py` does not mount the router at all: the
-  screens answer 404 (they genuinely do not exist on that host) and the nav drops its
-  links. A correction written against a mirror is destroyed by the next deploy,
-  silently, which is the one failure mode here that costs data. **Curate on the box,
-  read anywhere.** The *fleet* stays on the box too, and that is not a preference:
+- **The site runs in one place, and it is the box.** Over the live database, with
+  `/admin`, published to the public internet by a **Tailscale Funnel**
+  (`https://prix.taile65c14.ts.net` → `127.0.0.1:8321`). It ran on fly.io as well
+  until 2026-09-01, over a mirror rebuilt nightly and with the review screens off;
+  that host is retired and `Dockerfile`, `fly.toml`, `.dockerignore` and
+  `scripts/deploy-to-fly.sh` are gone with it. Consequences worth knowing: there is
+  no mirror, so nothing is 24 h stale and the 48 h "périmée" badge means what it
+  says; the app is spoken to in plain http on the loopback, so `WEB_BASE_URL` (not
+  `request.url.scheme`) is what builds the OAuth redirect URI and marks the cookie
+  `Secure`; and **nothing watches the box now** — fly.io was the second host, so
+  `/sante` wants an external monitor. The *fleet* was always going to stay here:
   a datacentre IP is how `philibert` and all 22 Shopify stores got blocked
-  (`docs/parallelism-and-throttling.md`).
-- **The mirror is baked into the image, and that is what lets the machine sleep.**
-  It is 7 MB, read-only and replaced wholesale, so it is not state: a cron line at
-  04:00 stages a fresh `--backup` copy (never `cp` — WAL means a plain copy can be
-  torn) into gitignored `deploy/` and runs `flyctl deploy`. A stateless machine can
-  `auto_stop_machines = "suspend"` with `min_machines_running = 0`, which is the whole
-  cost of this deployment; the previous SFTP-onto-a-volume sync needed a machine
-  running around the clock to receive it. Two consequences to know: a bare
-  `flyctl deploy` **fails** at `COPY deploy/history.db` (staging is the script's job,
-  and a release that builds clean but serves 503s is worse), and every row on fly.io
-  is up to 24 h older than reality — which shifts the 48 h "périmée" badge and
-  `/boutiques`' comparison window, nothing else. Full arrangement: `docs/web.md` →
-  *Deploying the site*.
+  (`docs/parallelism-and-throttling.md`). Full arrangement, including the two ways
+  the switch looks like it worked when it has not: `docs/web.md` →
+  *Hosting it on the public internet*.
+- **`WEB_ADMIN_ENABLED` and `HISTORY_DB_PATH` are now set by nothing, and stay.**
+  They were fly.io's. `WEB_ADMIN_ENABLED=0` leaves the review router unmounted, so
+  `/admin` is a **404** and not a 403 — the one silent-data-loss guard in the
+  project (a correction written against a copy of the database is destroyed by the
+  next refresh), and what keeps those two status codes answering different
+  questions. Unset is *on*.
 
 - **The pages cannot write, and every way they can fail is a 503.** Connections are
   `file:…?mode=ro` (`web/db.py`), so a stray `UPDATE` raises instead of touching a
@@ -568,6 +568,38 @@ change is here.
   nobody can pay. "Orderable" is **one** vocabulary with four consumers
   (`queries.ORDERABLE`, derived from `models.ORDERABLE`); widening a single copy is
   exactly how 199 € becomes 195,90 €.
+- **Product photographs are hotlinked from the retailers, and nothing is cached.**
+  The fleet has always recorded `Product.image_url` (91% of listings; 772 of 809
+  groups have one) and until 2026-08-30 nothing read it. Not caching was the fly.io
+  mirror's doing — a thumbnail cache is a few hundred megabytes that would have had
+  to be baked into a 7 MB image replaced nightly — and with that host retired the
+  case is thinner: nothing is fetched, so nothing goes stale, and no reader has
+  asked. The one argument the other way is now `ludiworld`'s browser-only 403 below,
+  which only a cache would fix.
+  Every `<img>` comes from one macro (`web/templates/_image.html`) so `loading="lazy"`,
+  `referrerpolicy="no-referrer"` and the fixed `object-fit: contain` box cannot drift
+  apart; `contain` and never `cover`, since cropping a display's box and a sealed
+  booster to the same square is how two products come to look alike. Shops serve
+  **originals** (one live Shopify photo is 2.5 MB against a 100-tile board), so
+  `web/images.py` asks Shopify's CDN for a `width=` — 62% of stored URLs, 2.5 MB → 92 KB
+  — and rewrites **nothing else**: WooCommerce's `-300x300` variant was verified working
+  on one shop and exists only where the theme registered that size, so it is a guess that
+  404s into a broken tile. Only the provable case, the same line the orderability gate
+  draws. Which of a group's ~9 photographs is shown is `images.pick`: a resizable member
+  first (21.4 MB a page → 7.7 MB, median 160 → 15 KB), then the lowest `products.id` —
+  deterministic, so the picture moves only when the membership does, never when a price
+  does. Choosing on weight is safe because grouping *asserts* these are one product, so
+  any member's photo is correct — **and that is what makes a tile which does not match
+  its neighbours the first visible tell of a wrong group**, the `coffret`/`case` identity
+  failure that until now could only be inferred from a price spread. `/admin/verifier`
+  is where that pays: telling a mini-tin from a display from a carton of displays is the
+  judgement that screen collects. **A shop can refuse, and the page survives it**: measured,
+  `ludiworld` answers a browser 403 text/html on the same URL curl gets a 200 for (Chrome
+  then blocks it as an opaque response — 17 of 33 tiles on one queue page), independent of
+  the referrer policy and of the burst, so a refused tile falls back to the same empty frame
+  a missing one draws, via one capturing listener in `base.html` (image errors do not bubble,
+  and the document-level hook also covers HTMX-swapped rows). Full rationale, measurements
+  and the CDN warm-up artefact: `docs/web.md` → *Product photographs*.
 - **Change-only recording shapes every "current" figure**, so staleness keys on
   `products.last_seen_at` (> 48h — `philibert` runs weekdays 08–18h) and never on
   `observed_at`, with the clock **injected** (`create_app(config, clock=…)`) so no test
@@ -584,8 +616,9 @@ change is here.
   matching when a route moves; one that *removes* it for four named paths cannot.
   `/static` is gated with everything else, which is why `connexion.html` carries its
   own CSS. Unconfigured (no `WEB_DISCORD_CLIENT_ID`) the app is the open LAN site it
-  always was — and `WEB_REQUIRE_AUTH=1` turns that state into a refusal to start, which
-  is the only thing standing between a forgotten fly.io secret and a public database.
+  always was — and `WEB_REQUIRE_AUTH=1` turns that state into a refusal to start, which,
+  now that the box itself is the public host, is the only thing standing between a
+  mistyped `.env` and a published price database.
   The Discord *server* is the user list: no user table, no invite list, and a member
   removed there loses access within `WEB_SESSION_MAX_AGE_HOURS` (membership is
   re-checked by expiry, never polled per request). Full rationale and the setup steps:
@@ -594,7 +627,28 @@ change is here.
   `/admin` (`web/admin.py`) is an `APIRouter` built with
   `dependencies=[Depends(admin_guard)]` — now a real check that names the Discord
   account (`Admin(name=…, source="discord")`), and the *second* one on the path, since
-  the gate already refused an anonymous caller. It takes its own read-write connection
+  the gate already refused an anonymous caller. **The two rungs are different
+  questions**: guild membership is permission to *read*, `WEB_ADMIN_DISCORD_IDS` is
+  permission to *write*. A member outside that allowlist reads the site and gets 403 on
+  `/admin` — 403 and not 404, which stays reserved for a host where the router is not
+  mounted at all, so the two knobs are distinguishable from the answer. Empty ⇒ every
+  member may write (the LAN arrangement, untouched), but empty **with**
+  `WEB_REQUIRE_AUTH=1` and the screens mounted is `AuthMisconfigured` at startup: the
+  precondition the hosting switch (`docs/hosting-plan.md` §2) had to land before the box
+  itself becomes the public host. Keyed on the Discord id, never the handle — an
+  allowlist a rename can join is not one — and `admin_actif` is a function of the
+  request for the matching reason: the nav must not offer links that answer 403.
+  Two details the first cut got wrong and that generalise. The refusal is
+  rendered as the site's **own page** (`interdit.html`) by an app-wide
+  `HTTPException` handler, JSON only under `API_PREFIX` — a bookmark to
+  `/admin/verifier` is exactly how a reader meets this, and FastAPI's default
+  `{"detail": …}` is neither French nor navigable, the same complaint that put
+  `_bad_request` there. And `can_write` (what `admin_actif` calls) shares
+  `_authorise_write` with the guard but asks for its **quiet** form: logged from
+  the shared core, one read-only member browsing filed three "écriture refusée"
+  lines per view of `/boutiques` and one everywhere else, so the line that exists
+  to say *somebody tried to write* meant *somebody looked at a page*.
+  It takes its own read-write connection
   (`web/db.py:connect_write`, which is `history.connect` plus a row factory, and which
   refuses to *create* a missing file), one short transaction per POST. **Every mutation
   is a function in `scraper/history.py`** — `set_overrides`, `attach_canonical`, the
@@ -747,6 +801,147 @@ change is here.
   **"non classés"** board — with dropdowns from *its own* population, since
   `coffret`/`single`/`accessory`/`other` are the types that keep a row out of
   `canonical_products`.
+
+## The collection (`scraper/collection.py` + `/collection`)
+
+The fleet answers "what is for sale and at what price"; this answers **what was bought,
+where the money went, what is still sealed, what came out of the ones that were
+opened, and what it is worth**. Phases A, B and C of `docs/collection-plan.md`, landed
+2026-09-01. Operating note, the ladder in full, and
+the backup: **`docs/collection.md`**. Only what constrains a change is here.
+
+- **It is a second database, `state/collection.db`, and it is the one file in the
+  project that does not regenerate.** `--backfill` re-seeds the price history from
+  `state/*.json` and `--reclassify`/`--remap` rewrite whole columns of it; there is no
+  equivalent here, because every row is a fact somebody typed about their own money.
+  Hence a retention of **365 days** against `history.db`'s 30, and hence the copy off
+  the box, which is a manual arrangement rather than code and is the backup that
+  matters. `python -m scraper.collection --backup` is `history.backup` under another
+  name stem; the two pruners share `backups/` and are blind to each other's files.
+- **Prices are read across a read-only ATTACH.** `collection.connect(…,
+  history_db=…)` attaches `history.db` as `h` with `?mode=ro`, so the valuation ladder
+  is one statement spanning both files *and* the screens are structurally unable to
+  write a price — measured, SQLite 3.40.1: `UPDATE h.…` answers "attempt to write a
+  readonly database". The cost is that foreign keys do not cross databases, so
+  `items.canonical_id` is unconstrained and resolved through the tombstone chain on
+  every read, which every existing read already does anyway.
+- **One row per physical unit; there is no `quantity` column.** Four displays bought
+  together diverge — one opened, one sold, two kept — and every design that starts with
+  a count ends up implementing a split. The form takes a quantity and unfolds it into
+  rows sharing a `lot_key`. The four classification columns are **denormalised onto the
+  item** at attach time, so an unattached object stays filterable and a `--remap` can
+  never rewrite an accounting row.
+- **`unit_cost` includes the postage, and the parts sum to the whole exactly.** Worked
+  in integer cents with a largest-remainder pass: what is being divided appeared on a
+  bank statement. Without the allocation, "this display cost me 189 €" is wrong by the
+  eight euros of postage, always in the flattering direction. A typed total that
+  disagrees with items+port+frais−remise **wins** (it is what the bank saw) and the gap
+  is shown rather than absorbed.
+- **The value of an object is a ladder, and the rung is never dropped on the way to a
+  template.** Item estimate → *the cards it produced* → group estimate → market floor →
+  purchase price, all but the last two only while `VALUATION_FRESH` (30 days) old at
+  most. A stale rung is
+  **unavailable, not a floor the walk stops at**: skipping to a fresh group estimate
+  beats falling to a shop price, which is both further from the truth and a
+  *replacement* cost rather than a resale one (`RUNG_MEANING`). Hence two dates on a
+  `Value` and not one — `checked_on` is when the figure that won was taken, `stale_on`
+  when one that expired was, and they are different rows precisely when the skip
+  happened. The dashboard prints three figures and never blends the last two — a total
+  of shop prices called "the value of my collection" flatters the portfolio
+  systematically, and printing what a total is made of is `/boutiques`' sample-size rule
+  applied to money. All three count only `HELD_STATES`: an object sold or given away is
+  not owned, and what the sale brought back is phase B's question.
+- **Everything that reads a `canonical_id` here resolves the tombstone chain, valuations
+  included.** `set_valuation` resolves at write time, so the row keeps the head of the
+  day; the ladder and the object page resolve again at read time, because otherwise a
+  later `/admin/fusion` silently drops every hand-entered price on the absorbed side —
+  the total moves on its own and the figure is no longer even deletable. Same rule as
+  "observations never move": a merge rewrites no history.
+- **The market floor is `/p/{id}`'s "prix mini", derived from `models.ORDERABLE` and
+  never restated.** Widening one copy of that vocabulary is exactly how the collection
+  comes to say a display is worth 195,90 € while the product page says 199,00 €.
+- **Once a box is opened, the two sealed rungs stop applying** (plan §4.4). Both price a
+  *sealed* copy, and an opened display is not that product any more — so it is worth
+  what came out of it, and failing that what it cost, badged as unvalued. Holding it at
+  the sealed price makes opening free on the dashboard, which makes the whole "ouvrir ou
+  garder scellé ?" report meaningless. Symmetrically, **the cost of a container never
+  spreads over its cards**: the box stays the unit of cost, the cards are its product,
+  and the 189 € is answered for on the box — netting it against a card's sale as well
+  would spend it twice.
+- **The bulk line is what decides whether this is used for three years or three weeks.**
+  Nobody types 200 commons after every display; everybody types the four chases and "le
+  reste : ~190 cartes, 8 €". It is a `cards` row with `is_bulk`, and it is the **only**
+  thing here carrying a `quantity` — a notable card diverges the way a display does
+  (graded, sold, kept), so it is one row apiece, which is `items`' no-quantity rule one
+  level down. One bulk line per item, by unique index: "the rest" admits one answer, and
+  two remainders add up silently.
+- **A card price is a `valuations` row (`scope='card'`), never a column on `cards`.**
+  One freshness window, one "périmée" badge, one re-check queue — a second price column
+  means a second freshness rule, and two of those only ever drift apart. No scraper
+  prices singles (`japondemande` excludes them), so this is 100% manual by design
+  (§4.5/§4.7) and the schema's job is just to keep a Cardmarket link and a date.
+- **Freshness is one rule with two consumers.** `collection.fresh_cutoff` is applied in
+  Python for the item and group rungs and bound into `_CARDS_CTE` as `:seuil` for the
+  cards rung, which is an aggregate and cannot be folded per row without handing every
+  caller of `choose_value` an argument they could forget — and forgetting it prices an
+  opened display as a sealed one. A test sweeps dates through both, the way the canonical
+  CTE is checked against `history.resolve_canonical`.
+- **Grading is money, and it is spent once.** `grade`/`grading_cost` on the card (§4.9):
+  in `investi` while the card is held, out of it and netted inside that card's own sale
+  once sold — the same journey a display's purchase price makes.
+- **A sale and the state it implies are written by one transaction.** `record_sale`
+  marks the object `vendu` itself, and `vendu` is not offered in the edit form's state
+  list: an object carrying a sale and a state of `scellé` would be counted as owned
+  *and* as realised. `state_before` rides on the sale so an undo restores what the
+  object actually was rather than re-sealing every display that was opened before it
+  sold. One sale per unit, enforced by a UNIQUE index — an `items` row is one physical
+  object. The guard is **symmetric**: `vendu` cannot be set without a sale, and cannot
+  be left while one stands, or the unit sits in the held totals and the realised ones
+  at the same time.
+- **`engagé` / `attendu` / `dépensé` are three questions and not a partition**, and
+  they overlap deliberately: an order paid for and not delivered is both spent and
+  awaited. This project exists because pre-orders are placed months before they ship and
+  most French shops charge at dispatch, so folding them into one "spent" makes the
+  dashboard disagree with a bank statement for a quarter. `annulé`/`remboursé` are in
+  none of the three **and their items are not owned** — nothing arrived; the order stays
+  in the history badged "hors totaux", because cancelling is a fact and deleting is for
+  a typo. An order with a sale on it refuses to be deleted **or cancelled**: "never
+  delivered" and "I sold it" cannot both be true, and the realistic route there is a
+  partial refund on an order-wide status, so it refuses rather than picking. That
+  refusal is what lets the realised figure and `/collection/ventes` be one population
+  with no status filter between them.
+- **Realised gain and latent gain are never one number.** One is money that came in
+  (`sales.net_eur` less the cost of those objects, and the net subtracts the platform
+  fee and the postage *the seller* paid); the other is an estimate about what is still
+  on the shelf. `latente_eur` is a property derived from the two figures printed beside
+  it, so it cannot drift from them. An opening's report splits the same way, and its
+  `gain` is exactly that box's contribution to each — asserted by a test, because it is
+  what makes the two screens describe one collection.
+- **`portfolio`'s realised figure *is* `sales(conn)`** — literally the rows
+  `/collection/ventes` renders. Phase B's review caught the two disagreeing once and the
+  fix was to delete the filter between them; reading the same function makes it
+  structural rather than a property two pieces of code have to keep agreeing on, and it
+  brought card sales in for free. A sale is one item **or** one card, never both, by
+  CHECK and by two partial unique indexes.
+- **A verdict counts only what it can judge — and so do the totals printed above it.**
+  `/collection/ouvertures` scores openings carrying at least one price and says how many
+  that is; a box opened and never written up returns 0 € and would read as the worst
+  purchase ever made. `/boutiques`' sample-size rule, on the screen whose whole purpose
+  is a verdict. The headline sums the same population, which took a review to get right:
+  summing every row put a large loss directly above the sentence explaining why such a
+  row must not be judged, and it got worse with every opening entered. What the un-typed
+  ones cost is printed separately — entry work outstanding, not money that never left.
+- **A refusal must have a way out on the screen that raises it.** `delete_card` refuses
+  while a hand-entered price stands, and no page listed card valuations — so a mistyped
+  card that had been estimated once could never be deleted at all. Every guard in this
+  module needs the undo it names to be reachable from the page that hits it.
+- **Same gate, same guard as `/admin`.** One `APIRouter` with
+  `dependencies=[Depends(admin_guard)]`, mounted only when `WEB_ADMIN_ENABLED` — plan
+  §6, for a sharper reason than the review screens have: a host reading a *copy* of the
+  database has no business rendering a purchase record, nor could it usefully write
+  one. Every mutation is a function in `scraper/collection.py`, never inline SQL in a
+  route, and a POST's FX conversion reads the `state/.fx.json` cache with a `fetch` that
+  always raises — a form handler must not make an HTTPS call.
 
 ## Curated deal channels & watchlist
 

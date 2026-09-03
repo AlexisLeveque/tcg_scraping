@@ -23,14 +23,16 @@ silently:
 
 from __future__ import annotations
 
+import logging
 from types import SimpleNamespace
 from urllib.parse import parse_qs, urlparse
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from scraper import history
-from web import auth
+from web import API_PREFIX, auth
 from web.app import create_app
 
 CLIENT_ID = "111222333444555666"
@@ -506,9 +508,9 @@ def test_cookie_non_secure_en_http(db, tmp_path):
 def test_redirect_uri_suit_les_en_tetes_de_proxy(db, tmp_path):
     """Without WEB_BASE_URL, trust the forwarded scheme rather than the socket.
 
-    Behind fly.io's proxy the app is spoken to in plain http; using
-    ``request.url.scheme`` would register an ``http://`` redirect URI that
-    Discord refuses, and the failure would only ever appear in production.
+    TLS terminates at the proxy — the Tailscale Funnel speaks plain http to
+    127.0.0.1 — so ``request.url.scheme`` would register an ``http://`` redirect
+    URI that Discord refuses, and the failure would only appear in production.
     """
     app = build(db, tmp_path, WEB_BASE_URL=None)
     app.state.oauth = FakeOAuth()
@@ -686,6 +688,276 @@ def test_message_de_configuration_ne_designe_pas_le_serveur(db):
             )
         )
     assert "WEB_DISCORD_GUILD_ID" not in str(raised.value)
+
+
+# --- who may write ----------------------------------------------------------
+#
+# The second rung. Membership of the server is permission to *read*; these
+# assert that it stopped being permission to write, and that the day it did, the
+# LAN arrangement and every other test in this suite were left alone.
+
+
+def test_un_membre_de_la_liste_peut_ecrire(db, tmp_path):
+    app = build(db, tmp_path, WEB_ADMIN_DISCORD_IDS=("42", "7"))
+    client = TestClient(app, base_url="https://testserver", follow_redirects=False)
+    connecte(client, viewer=auth.Viewer(id="42", handle="Alexis"))
+    assert client.get("/admin/verifier").status_code == 200
+
+
+def test_un_membre_hors_liste_lit_mais_n_ecrit_pas(db, tmp_path):
+    """The whole point: 403 on the screens, 200 on the site.
+
+    A 403 rather than a 404 because the screens do exist here — the 404 is
+    reserved for a host where the router is genuinely not mounted, and telling
+    the two apart is how the operator knows which knob is wrong.
+    """
+    app = build(db, tmp_path, WEB_ADMIN_DISCORD_IDS=("42",))
+    client = TestClient(
+        app,
+        base_url="https://testserver",
+        follow_redirects=False,
+        raise_server_exceptions=False,
+    )
+    connecte(client, viewer=auth.Viewer(id="99", handle="Nami"))
+    assert client.get("/").status_code == 200
+    assert client.get("/admin/verifier").status_code == 403
+    assert client.post("/admin/produit/1", data={}).status_code == 403
+
+
+def test_une_liste_vide_laisse_ecrire_tout_le_serveur(db, tmp_path):
+    """The default, unchanged — and what every other web test stands on."""
+    app = build(db, tmp_path)
+    client = TestClient(app, base_url="https://testserver", follow_redirects=False)
+    connecte(client, viewer=auth.Viewer(id="99", handle="Nami"))
+    assert client.get("/admin/verifier").status_code == 200
+
+
+def test_la_liste_porte_sur_l_identifiant_pas_sur_le_pseudo(db, tmp_path):
+    """A handle is whatever its owner last chose.
+
+    An allowlist keyed on one is an allowlist anybody can join by renaming
+    themselves, so the id is the key and the handle is never consulted — here
+    the handle *is* an allowed id and must not open anything.
+    """
+    app = build(db, tmp_path, WEB_ADMIN_DISCORD_IDS=("42",))
+    client = TestClient(
+        app,
+        base_url="https://testserver",
+        follow_redirects=False,
+        raise_server_exceptions=False,
+    )
+    connecte(client, viewer=auth.Viewer(id="99", handle="42"))
+    assert client.get("/admin/verifier").status_code == 403
+
+
+def test_la_navigation_n_offre_pas_ce_qui_repondrait_403(db, tmp_path):
+    """Otherwise the reader is shown three links that all fail.
+
+    ``admin_actif`` is a function of the request for this reason; a boolean
+    global cannot answer it, since whether the screens exist and whether *this*
+    reader may use them are two different questions.
+    """
+    app = build(db, tmp_path, WEB_ADMIN_DISCORD_IDS=("42",))
+
+    def nav(viewer):
+        # A fresh client per reader: ``connecte`` walks the real flow, and
+        # ``/connexion?demarrer=1`` on a client that already has a session
+        # short-circuits to a redirect rather than minting a new ``state``.
+        client = TestClient(
+            app, base_url="https://testserver", follow_redirects=False
+        )
+        connecte(client, viewer=viewer)
+        return client.get("/").text
+
+    assert "/admin/verifier" not in nav(auth.Viewer(id="99", handle="Nami"))
+    assert "/admin/verifier" in nav(auth.Viewer(id="42", handle="Alexis"))
+
+
+def test_admin_guard_refuse_un_compte_hors_liste():
+    """Unit-level, so the two status codes stay distinguishable.
+
+    401 means nobody is signed in; 403 means somebody is and it is not enough.
+    Collapsing them would send a curator whose account is simply not on the list
+    round the login flow for ever, arriving back at the same refusal.
+    """
+    app = SimpleNamespace(state=SimpleNamespace(auth=auth.Settings(
+        client_id="x", client_secret="y", guild_id=GUILD,
+        admin_ids=frozenset({"42"}),
+    )))
+    request = SimpleNamespace(
+        app=app,
+        session={auth.SESSION_KEY: {"id": "99", "handle": "Nami", "at": 10**10}},
+    )
+    with pytest.raises(Exception) as raised:
+        auth.admin_guard(request)
+    assert getattr(raised.value, "status_code", None) == 403
+
+
+def test_lire_une_page_ne_journalise_pas_un_refus_d_ecriture(db, tmp_path, caplog):
+    """"écriture refusée" must mean somebody tried to write.
+
+    ``can_write`` is bound as a Jinja global, so it runs on every render — three
+    times on ``/boutiques``, once everywhere else, the 404 page included. Logged
+    from the shared core, one read-only reader browsing the site would file more
+    refusals per minute than a real write attempt files in a month, and the line
+    would stop being worth reading.
+    """
+    app = build(db, tmp_path, WEB_ADMIN_DISCORD_IDS=("42",))
+    client = TestClient(
+        app,
+        base_url="https://testserver",
+        follow_redirects=False,
+        raise_server_exceptions=False,
+    )
+    connecte(client, viewer=auth.Viewer(id="99", handle="Nami"))
+
+    def refus():
+        return [r for r in caplog.records if "écriture refusée" in r.getMessage()]
+
+    with caplog.at_level(logging.INFO, logger="web.auth"):
+        client.get("/")
+        client.get("/boutiques")
+        assert refus() == []
+        assert client.get("/admin/verifier").status_code == 403
+        assert len(refus()) == 1
+
+
+def test_un_refus_rend_une_page_et_pas_du_json(db, tmp_path):
+    """A refusal a human reads is HTML; one a program reads stays JSON.
+
+    FastAPI's default answer to an ``HTTPException`` is ``{"detail": …}``, which
+    on a phone is a raw blob in the wrong language — the same complaint that put
+    :func:`web.app._bad_request` there. Under ``/api/`` the opposite holds, and
+    for the reason already written down: a documented endpoint whose content
+    type depends on *which* kind of wrong the request was is a ``.json()`` parse
+    error at the other end.
+    """
+    app = build(db, tmp_path, WEB_ADMIN_DISCORD_IDS=("42",))
+
+    # A route that refuses, on the machine side of the prefix. There is no
+    # admin endpoint under ``/api/`` today, and asserting the branch through a
+    # real one the day somebody adds it is how it goes untested until then.
+    @app.get(f"{API_PREFIX}refus-de-test")
+    def _refus_api():
+        raise HTTPException(status_code=403, detail="non")
+
+    client = TestClient(
+        app,
+        base_url="https://testserver",
+        follow_redirects=False,
+        raise_server_exceptions=False,
+    )
+    connecte(client, viewer=auth.Viewer(id="99", handle="Nami"))
+
+    page = client.get("/admin/verifier")
+    assert page.status_code == 403
+    assert page.headers["content-type"].startswith("text/html")
+    assert "Accès refusé" in page.text
+
+    machine = client.get("/api/refus-de-test")
+    assert machine.status_code == 403
+    assert machine.json() == {"detail": "non"}
+
+
+def test_une_liste_sans_authentification_previent(caplog):
+    """Set but inert is the state nothing else would have mentioned.
+
+    With no Discord sign-in there is no id to compare against, so ``admin_guard``
+    returns ``LOCAL`` before it reads the allowlist and every caller may write.
+    An operator who set the allowlist and typo'd the client id has configured a
+    restriction that does nothing, and the symptom is silence.
+    """
+    app = SimpleNamespace(state=SimpleNamespace())
+    with caplog.at_level(logging.WARNING, logger="web.auth"):
+        auth.install(app, auth.Settings(admin_ids=frozenset({"42"})))
+    assert any(
+        "WEB_ADMIN_DISCORD_IDS est ignoré" in r.getMessage() for r in caplog.records
+    )
+
+
+def test_sans_liste_la_boite_en_lan_ne_previent_de_rien(caplog):
+    """The other half: the ordinary LAN box gains no new noise."""
+    app = SimpleNamespace(state=SimpleNamespace())
+    with caplog.at_level(logging.WARNING, logger="web.auth"):
+        auth.install(app, auth.Settings())
+    assert not any(
+        "WEB_ADMIN_DISCORD_IDS" in r.getMessage() for r in caplog.records
+    )
+
+
+@pytest.mark.parametrize(
+    "brut, attendu",
+    [
+        ("42,7", {"42", "7"}),
+        (" 42 , 7 ,", {"42", "7"}),
+        ("42", {"42"}),
+        (("42", "7"), {"42", "7"}),
+        ("", set()),
+        ("  ", set()),
+        (None, set()),
+    ],
+)
+def test_la_liste_se_lit_en_chaine_comme_en_tuple(brut, attendu):
+    """A bare string is one id, never one id per character.
+
+    ``config.py`` splits the env var into a tuple, but a test — and a hand-edited
+    settings object — writes the string, and ``frozenset("42")`` is ``{"4",
+    "2"}``: an allowlist that admits user 4 and user 2 and refuses user 42.
+    """
+    settings = auth.from_config(SimpleNamespace(WEB_ADMIN_DISCORD_IDS=brut))
+    assert settings.admin_ids == attendu
+
+
+def test_require_auth_avec_les_ecrans_montes_et_liste_vide_refuse_de_demarrer(
+    db, tmp_path
+):
+    """The public host that would let the whole server rewrite the curation.
+
+    It looks exactly like it working, which is why it is a refusal to start and
+    not a warning: nothing downstream ever reports it.
+    """
+    with pytest.raises(auth.AuthMisconfigured) as raised:
+        create_app(
+            SimpleNamespace(
+                HISTORY_DB_PATH=db,
+                SETS_REGISTRY_PATH=None,
+                WEB_DISCORD_CLIENT_ID=CLIENT_ID,
+                WEB_DISCORD_CLIENT_SECRET="shhh",
+                WEB_SESSION_SECRET="clef",
+                WEB_BASE_URL="https://prix.example",
+                WEB_ADMIN_ENABLED=True,
+                WEB_REQUIRE_AUTH=True,
+            )
+        )
+    assert "WEB_ADMIN_DISCORD_IDS" in str(raised.value)
+
+
+def test_sans_les_ecrans_la_liste_vide_ne_bloque_pas_le_demarrage(db, tmp_path):
+    """A read-only public host has nothing to protect with an allowlist.
+
+    This is the shape of any host serving a copy of the database — fly.io was
+    one until 2026-09-01 — and it must keep booting: the refusal is about
+    screens that are mounted, not about the setting being unset.
+    """
+    app = create_app(
+        SimpleNamespace(
+            HISTORY_DB_PATH=db,
+            SETS_REGISTRY_PATH=None,
+            WEB_DISCORD_CLIENT_ID=CLIENT_ID,
+            WEB_DISCORD_CLIENT_SECRET="shhh",
+            WEB_SESSION_SECRET="clef",
+            WEB_BASE_URL="https://prix.example",
+            WEB_ADMIN_ENABLED=False,
+            WEB_REQUIRE_AUTH=True,
+        )
+    )
+    assert app.state.admin_enabled is False
+
+
+def test_la_liste_vide_ne_bloque_pas_la_boite_en_lan(db, tmp_path):
+    """No ``WEB_REQUIRE_AUTH`` ⇒ no refusal. The box has always worked this way."""
+    app = build(db, tmp_path, WEB_ADMIN_ENABLED=True)
+    assert app.state.admin_enabled is True
 
 
 def test_serveur_par_defaut_si_la_variable_est_vide():

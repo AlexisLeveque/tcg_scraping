@@ -1,3 +1,4 @@
+{% from "_image.html" import image_produit %}
 {# The only thing HTMX swaps. Rendered inline on a full page load too, from the
    same context, so a browser with JavaScript off sees exactly the same table. #}
 {% if fragment %}
@@ -21,11 +22,16 @@
 {% elif non_classes %}
 <table class="grille">
   <thead>
-    <tr><th>Annonce</th><th>Boutique</th><th>Classement</th><th>Prix</th><th>Dispo</th><th>Vue</th></tr>
+    <tr><th class="col-image"><span class="sr">Photo</span></th>
+        <th>Annonce</th><th>Boutique</th><th>Classement</th><th>Prix</th><th>Dispo</th><th>Vue</th></tr>
   </thead>
   <tbody>
   {% for row in rows %}
     <tr>
+      {# The listing's own photo: this board's query already returns
+         ``p.image_url`` (web/queries.py:list_singletons), so unlike the grouped
+         board below there is nothing to look up. #}
+      <td class="col-image" data-label="">{{ image_produit(row.image_url) }}</td>
       <td data-label="Annonce">
         <a href="/produit/{{ row.id }}">{{ row.name }}</a>
       </td>
@@ -56,6 +62,7 @@
 <table class="grille">
   <thead>
     <tr>
+      <th class="col-image"><span class="sr">Photo</span></th>
       <th>Produit</th><th>Boutiques</th>
       <th>Prix mini</th><th>Plus bas</th><th>Dernière vue</th>
     </tr>
@@ -63,6 +70,12 @@
   <tbody>
   {% for row in rows %}
     <tr>
+      {# One member's photo, picked for the group and not for the filters —
+         see :func:`web.queries.group_thumbnails`. A tile that plainly does not
+         match its neighbours is the visible tell of a wrong group, which is
+         the ``coffret``/``case`` identity failure this project has been
+         chasing on numbers alone. #}
+      <td class="col-image" data-label="">{{ image_produit(vignettes.get(row.id)) }}</td>
       <td data-label="Produit">
         <a href="/p/{{ row.id }}">{{ nom_produit(row) }}</a>
         {% set nom = set_name(row.game, row.set_code, row.language) %}

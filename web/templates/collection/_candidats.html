@@ -1,0 +1,38 @@
+{# The search-as-you-type list, swapped in on every keystroke. Same shape as
+   admin/_candidats.html and the same reason for every column: a reader picking
+   one group out of many chooses on the counts, and a group showing "0 annonce"
+   is a shell ``--remap`` left behind rather than a product. #}
+{% if not candidats %}
+  <p class="vide">Aucun produit ne correspond. Tapez un code d'extension
+     («&nbsp;ME05&nbsp;»), un type ou une langue.</p>
+{% else %}
+<ul class="candidats">
+  {% for c in candidats %}
+    <li>
+      {# Through ``nom_produit``: a line-identified group has no set code and no
+         type, so the set format would print two empty cells where the product's
+         name should be. #}
+      <span class="candidat-nom">
+        {{ nom_produit(c) }}
+        {% if not c.product_key %}
+          {% set nom = set_name(c.game, c.set_code, c.language) %}
+          {% if nom %}<span class="sous">{{ nom }}</span>{% endif %}
+        {% endif %}
+      </span>
+      <span class="candidat-chiffres">
+        {% if c.n_annonces %}
+          {{ c.n_annonces }} annonce{{ 's' if c.n_annonces != 1 }} ·
+          {{ c.n_sites }} boutique{{ 's' if c.n_sites != 1 }}
+        {% else %}
+          <span class="tag tag-faible">groupe vide</span>
+        {% endif %}
+      </span>
+      <form method="post" action="/collection/objet/{{ objet.id }}/lier">
+        <input type="hidden" name="canonical_id" value="{{ c.id }}">
+        <button type="submit">Rattacher ici</button>
+      </form>
+      <a class="sous" href="/p/{{ c.id }}">voir ↗</a>
+    </li>
+  {% endfor %}
+</ul>
+{% endif %}

@@ -51,6 +51,8 @@ import math
 
 from scraper import history, models
 
+from . import images
+
 # --- shared SQL fragments ----------------------------------------------------
 
 #: The latest observation of every product, as ``(product_id, obs_id)``.
@@ -536,6 +538,56 @@ def list_canonicals(conn, filters=None, sort=None, page=1, per_page=PER_PAGE):
     if total is None:
         total = _total(conn, count_sql, params, rows, per_page)
     return rows, total
+
+
+def group_thumbnails(conn, ids) -> dict[int, str]:
+    """One photograph per canonical group, for the ids on the page.
+
+    A **second, separate** query rather than a column on
+    :func:`list_canonicals`: that board's SQL is wrapped twice — once as
+    ``SELECT COUNT(*) FROM (body)`` and once with the ``LIMIT`` on the outside —
+    so a subquery in its SELECT list would run for every group the filters match
+    and then again for the count, to render fifty. Asking afterwards, by id,
+    touches only the rows actually shown.
+
+    Independent of the board's filters on purpose. ``?site=fuji-store`` narrows
+    which listings a group is *priced* from, and if it narrowed the photo too
+    the same product would wear a different picture depending on the filters the
+    reader arrived with. The pick is a property of the group, so it is taken
+    over the whole membership — including listings tombstoned into it, which is
+    what the ``famille`` walk collects: it is :data:`_FAMILY_CTE` widened from
+    one head to the page's, so a merge keeps the photo it had.
+
+    Choosing *which* member is left to :func:`web.images.pick` rather than done
+    in SQL. The rule is one line either way, but two copies of it are two rules
+    the day one of them is refined, and this one is not on a hot path: the join
+    is index-served (``idx_products_canonical``) and the grouping is over the
+    handful of rows a page's groups actually have.
+    """
+    ids = [int(i) for i in ids]
+    if not ids:
+        return {}
+    rows = conn.execute(
+        f"""
+WITH RECURSIVE famille(head, id) AS (
+  SELECT id, id FROM canonical_products WHERE id IN {_in_clause(ids)}
+  UNION
+  SELECT famille.head, cp.id
+  FROM canonical_products cp JOIN famille ON cp.merged_into = famille.id
+)
+SELECT f.head AS cid, p.id AS id, p.image_url AS image_url
+FROM famille f
+JOIN products p ON p.canonical_id = f.id
+WHERE p.image_url IS NOT NULL AND p.image_url <> ''
+""",
+        ids,
+    ).fetchall()
+
+    par_groupe: dict[int, list] = {}
+    for row in rows:
+        par_groupe.setdefault(row["cid"], []).append(row)
+    choisies = {cid: images.pick(membres) for cid, membres in par_groupe.items()}
+    return {cid: url for cid, url in choisies.items() if url}
 
 
 # --- the singletons (nothing may be invisible) -------------------------------

@@ -1,0 +1,368 @@
+{% extends "base.html" %}
+{% block title %}Ouverture de {{ objet.label }} — Ma collection{% endblock %}
+
+{% block content %}
+<p class="fil"><a href="/collection/objet/{{ objet.id }}">← {{ objet.label }}</a></p>
+<h1>Ce qui est sorti</h1>
+
+{% if message %}<p class="flash">Enregistré.</p>{% endif %}
+
+<p class="lede">
+  <a href="/collection/objet/{{ objet.id }}">{{ objet.label }}</a>
+  <span class="tag">{{ objet.state }}</span>
+  {% if objet.opened_on %}<span class="tag">ouvert le {{ objet.opened_on|jour }}</span>{% endif %}
+</p>
+
+{% if rapport %}
+<section class="colonnes">
+  <div class="encadre">
+    <h2>Ce qu'il a coûté</h2>
+    <p class="gros">{{ rapport.cout_eur|eur }}</p>
+    <p class="note">
+      {{ rapport.achat_eur|eur }} de quote-part de commande, port compris.
+      {% if rapport.gradation_eur %}
+        Plus {{ rapport.gradation_eur|eur }} de gradation&nbsp;: une soumission
+        est un investissement, et une carte gradée n'est plus le même produit.
+      {% endif %}
+      {# Plan §4.4: the container stays the unit of cost. Spreading 189 € over
+         200 cards would give every common a price nobody would pay for it, and
+         would make "what did this box return" unanswerable — the cost would
+         already be inside the answer. #}
+      <br>Ce coût ne se ventile <strong>pas</strong> sur les cartes&nbsp;: le
+      contenant reste l'unité de coût et les cartes sont son produit.
+    </p>
+  </div>
+  <div class="encadre">
+    <h2>Ce qu'il a rendu</h2>
+    <p class="gros {% if rapport.gain_eur > 0 %}moins-cher{% elif rapport.gain_eur < 0 %}plus-cher{% endif %}">
+      {{ rapport.rendu_eur|eur }}
+      <span class="sous">{% if rapport.gain_eur >= 0 %}+{% endif %}{{ rapport.gain_eur|eur }}</span>
+    </p>
+    <p class="note">
+      {# Never one number: one is money that arrived, the other a guess about
+         what is still in the binder. Printing the sum alone is how an opening
+         comes to look realised when it is not. #}
+      <strong>{{ rapport.realise_eur|eur }}</strong> encaissés sur
+      {{ rapport.n_vendues }} carte{{ 's' if rapport.n_vendues != 1 }} vendue{{ 's' if rapport.n_vendues != 1 }},
+      et <strong>{{ rapport.estime_eur|eur }}</strong> d'estimations sur ce qui
+      reste. Les deux ne se confondent pas&nbsp;: l'un est rentré, l'autre est
+      un avis.
+      {% if rapport.n_sans_prix %}
+        <br>{{ rapport.n_sans_prix }} ligne{{ 's' if rapport.n_sans_prix != 1 }}
+        sans prix ne compte{{ 'nt' if rapport.n_sans_prix != 1 }} pas dans ce
+        total.
+      {% endif %}
+      {% if rapport.stale_on %}
+        <br>Une estimation du {{ rapport.stale_on|jour }} a passé les
+        {{ fenetre_jours }}&nbsp;jours et ne compte plus.
+      {% endif %}
+    </p>
+  </div>
+</section>
+{% endif %}
+
+<section class="encadre">
+  <h2>Cartes notables</h2>
+  {% if not notables %}
+  <p class="vide">Aucune carte saisie.</p>
+  <p class="note">
+    Une ligne par exemplaire, et seulement pour ce qui vaut la peine d'être
+    suivi&nbsp;: une carte notable diverge — elle se fait grader, elle se vend —
+    exactement comme un display. Tout le reste va sur la ligne de vrac
+    ci-dessous.
+  </p>
+  {% else %}
+  <table class="grille">
+    <thead>
+      <tr>
+        <th>Carte</th><th>Extension</th><th>État</th>
+        <th class="py">Gradation</th><th class="py">Valeur</th><th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for carte, valeur in notables %}
+      <tr>
+        <td>
+          {% if carte.cardmarket_url %}
+            <a href="{{ carte.cardmarket_url }}" rel="noreferrer noopener" target="_blank">{{ carte.name }}</a>
+          {% else %}{{ carte.name }}{% endif %}
+          {% if carte.number %}<span class="sous">{{ carte.number }}</span>{% endif %}
+          {% if carte.variant %}<span class="tag">{{ carte.variant }}</span>{% endif %}
+          {% if carte.grade %}<span class="tag">{{ carte.grade }}</span>{% endif %}
+        </td>
+        <td>
+          {% if carte.set_code %}<span class="tag">{{ carte.set_code }}</span>{% endif %}
+          {% if carte.language %}<span class="tag">{{ carte.language|langue }}</span>{% endif %}
+        </td>
+        <td>
+          <span class="tag">{{ carte.state }}</span>
+          {% if carte.vendu_le %}<span class="sous">{{ carte.vendu_le|jour }}</span>{% endif %}
+        </td>
+        <td class="py">{% if carte.grading_cost %}{{ carte.grading_cost|eur }}{% else %}—{% endif %}</td>
+        <td class="py">
+          {% if carte.vente_id %}
+            {{ carte.vendu_net_eur|eur }} <span class="sous">net</span>
+          {% elif valeur.amount_eur is not none %}
+            {{ valeur.amount_eur|eur }}
+          {% else %}
+            —
+            {% if valeur.stale_on %}
+              <span class="tag tag-faible">estimation périmée
+                ({{ valeur.stale_on|jour }})</span>
+            {% endif %}
+          {% endif %}
+        </td>
+        <td>
+          {% if not carte.vente_id %}
+          <form method="post" action="/collection/carte/{{ carte.id }}/supprimer" class="inline">
+            <input type="hidden" name="retour"
+                   value="/collection/objet/{{ objet.id }}/ouverture">
+            {# Estimates are a separate judgement, so deleting a card refuses
+               while any stands; the way out is the list of them just below. #}
+            <button class="bouton-petit bouton-danger" type="submit" {% if estimations[carte.id] %}disabled
+              title="retirer d'abord les estimations, sous « estimer, vendre ou corriger »"{% endif %}>supprimer</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      <tr class="detail">
+        <td colspan="6">
+          <details>
+            <summary>estimer, vendre ou corriger</summary>
+
+            {% if estimations[carte.id] %}
+            {# Estimates are append-only, so this is the figure's own little
+               history: only the newest fresh one counts, and "it was 90 € in
+               March" survives being re-checked in September. It is also the
+               only way to take one back — and ``delete_card`` refuses while any
+               of them stands, so without this list a mistyped card that had
+               been priced once could never be removed. #}
+            <table class="grille">
+              <thead><tr><th class="py">Estimation</th><th>Relevée le</th>
+                <th>Source</th><th></th></tr></thead>
+              <tbody>
+                {% for estimation in estimations[carte.id] %}
+                <tr>
+                  <td class="py">
+                    {{ estimation.amount_eur|eur }}
+                    {% if estimation.currency != 'EUR' %}
+                      <span class="sous">{{ estimation.amount }} {{ estimation.currency }}</span>
+                    {% endif %}
+                  </td>
+                  <td>{{ estimation.checked_on|jour }}</td>
+                  <td>
+                    {% if estimation.url %}
+                      <a href="{{ estimation.url }}" rel="noreferrer noopener"
+                         target="_blank">{{ estimation.source }}</a>
+                    {% else %}{{ estimation.source }}{% endif %}
+                  </td>
+                  <td>
+                    <form method="post" class="inline"
+                          action="/collection/estimation/{{ estimation.id }}/supprimer">
+                      <input type="hidden" name="retour"
+                             value="/collection/objet/{{ objet.id }}/ouverture">
+                      <button class="bouton-petit bouton-danger" type="submit">supprimer</button>
+                    </form>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+            {% endif %}
+
+            <form class="formulaire" method="post" action="/collection/estimation">
+              <input type="hidden" name="retour"
+                     value="/collection/objet/{{ objet.id }}/ouverture">
+              <input type="hidden" name="scope" value="card">
+              <input type="hidden" name="card_id" value="{{ carte.id }}">
+              <label>Estimation <input type="text" name="amount" inputmode="decimal"
+                                       placeholder="12,34" required></label>
+              <label>Devise
+                <select name="currency">
+                  <option value="EUR">EUR</option><option value="CHF">CHF</option>
+                  <option value="USD">USD</option>
+                </select>
+              </label>
+              <label>Source
+                <select name="source">
+                  {% for source in sources %}<option value="{{ source }}">{{ source }}</option>{% endfor %}
+                </select>
+              </label>
+              <label>Relevée le <input type="date" name="checked_on" value="{{ aujourdhui }}"></label>
+              <label>Lien <input type="url" name="url"
+                                 value="{{ carte.cardmarket_url or '' }}"
+                                 placeholder="https://www.cardmarket.com/…"></label>
+              <button class="bouton-primaire" type="submit">Enregistrer l'estimation</button>
+            </form>
+
+            {% if carte.vente_id %}
+            <form method="post" action="/collection/vente/{{ carte.vente_id }}/supprimer">
+              <input type="hidden" name="retour"
+                     value="/collection/objet/{{ objet.id }}/ouverture">
+              <button class="bouton-danger" type="submit">Annuler cette vente</button>
+            </form>
+            {% else %}
+            <form class="formulaire" method="post"
+                  action="/collection/carte/{{ carte.id }}/vente">
+              <input type="hidden" name="retour"
+                     value="/collection/objet/{{ objet.id }}/ouverture">
+              <label>Vendue le <input type="date" name="sold_on" value="{{ aujourdhui }}" required></label>
+              <label>Prix de vente <input type="text" name="gross" inputmode="decimal"
+                                          placeholder="180,00" required></label>
+              <label>Frais <input type="text" name="fees" inputmode="decimal" value="0"></label>
+              <label>Port payé par moi <input type="text" name="shipping_paid"
+                                              inputmode="decimal" value="0"></label>
+              <label>Devise
+                <select name="currency">
+                  <option value="EUR">EUR</option><option value="CHF">CHF</option>
+                  <option value="USD">USD</option>
+                </select>
+              </label>
+              <label>Où <input type="text" name="channel" placeholder="cardmarket, vinted"></label>
+              <button class="bouton-primaire" type="submit">Enregistrer la vente</button>
+            </form>
+            {% endif %}
+
+            <form class="formulaire" method="post" action="/collection/carte/{{ carte.id }}">
+              <input type="hidden" name="retour"
+                     value="/collection/objet/{{ objet.id }}/ouverture">
+              <label>Nom <input type="text" name="name" value="{{ carte.name }}" required></label>
+              <label>Extension <input type="text" name="set_code" value="{{ carte.set_code or '' }}"></label>
+              <label>Numéro <input type="text" name="number" value="{{ carte.number or '' }}"></label>
+              <label>Langue <input type="text" name="language" value="{{ carte.language or '' }}"></label>
+              <label>Variante <input type="text" name="variant" value="{{ carte.variant }}"
+                                     placeholder="reverse, alt art"></label>
+              <label>Grade <input type="text" name="grade" value="{{ carte.grade or '' }}"
+                                  placeholder="PSA 10"></label>
+              <label>Coût de gradation <input type="text" name="grading_cost"
+                                              inputmode="decimal"
+                                              value="{{ carte.grading_cost }}"></label>
+              <label>État
+                <select name="state">
+                  {% for etat in etats %}
+                  {# "vendue" is not offered: it is what recording a sale writes,
+                     in the same transaction as the sale. The store refuses it
+                     here too — hiding the option alone would be cosmetic. #}
+                  {% if etat != 'vendue' or carte.vente_id %}
+                  <option value="{{ etat }}" {% if etat == carte.state %}selected{% endif %}>{{ etat }}</option>
+                  {% endif %}
+                  {% endfor %}
+                </select>
+              </label>
+              <label>Lien Cardmarket <input type="url" name="cardmarket_url"
+                                            value="{{ carte.cardmarket_url or '' }}"></label>
+              <label>Note <input type="text" name="note" value="{{ carte.note }}"></label>
+              <button class="bouton-primaire" type="submit">Enregistrer</button>
+            </form>
+          </details>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  <details {% if not notables %}open{% endif %}>
+    <summary>Ajouter une carte</summary>
+    <form class="formulaire" method="post" action="/collection/objet/{{ objet.id }}/carte">
+      <label>Nom <input type="text" name="name" placeholder="Dracaufeu ex" required></label>
+      <label>Extension <input type="text" name="set_code" value="{{ objet.set_code or '' }}"></label>
+      <label>Numéro <input type="text" name="number" placeholder="234/191"></label>
+      <label>Langue <input type="text" name="language" value="{{ objet.language or '' }}"></label>
+      <label>Variante <input type="text" name="variant" placeholder="reverse, alt art"></label>
+      <label>Grade <input type="text" name="grade" placeholder="PSA 10"></label>
+      <label>Coût de gradation <input type="text" name="grading_cost"
+                                      inputmode="decimal" value="0"></label>
+      <label>Lien Cardmarket <input type="url" name="cardmarket_url"
+                                    placeholder="https://www.cardmarket.com/…"></label>
+      <label>Note <input type="text" name="note"></label>
+      {% if not objet.opened_on %}
+      <label>Ouvert le <input type="date" name="opened_on" value="{{ aujourdhui }}"></label>
+      {% endif %}
+      <button class="bouton-primaire" type="submit">Ajouter</button>
+    </form>
+  </details>
+</section>
+
+<section class="encadre">
+  <h2>Le reste</h2>
+  <p class="note">
+    Une seule ligne, et c'est délibéré&nbsp;: «&nbsp;le reste&nbsp;» n'admet
+    qu'une réponse par ouverture, et deux restes s'additionneraient sans que
+    personne le voie. C'est aussi ce qui fait la différence entre un outil
+    utilisé trois semaines et un outil utilisé trois ans — personne ne saisit
+    200 cartes après chaque display, tout le monde saisit les quatre chases et
+    une ligne de vrac.
+  </p>
+  {% if vrac %}
+  <p class="lede">
+    ~{{ vrac[0].quantity }} carte{{ 's' if vrac[0].quantity != 1 }} —
+    {% if vrac[0].vente_id %}
+      vendues {{ vrac[0].vendu_net_eur|eur }} net le {{ vrac[0].vendu_le|jour }}
+    {% elif vrac[1].amount_eur is not none %}
+      estimées {{ vrac[1].amount_eur|eur }}
+    {% else %}
+      pas encore estimées
+      {% if vrac[1].stale_on %}
+        <span class="tag tag-faible">estimation périmée ({{ vrac[1].stale_on|jour }})</span>
+      {% endif %}
+    {% endif %}
+    {% if vrac[0].note %}<span class="sous">{{ vrac[0].note }}</span>{% endif %}
+  </p>
+  {% for estimation in estimations[vrac[0].id] %}
+  <p class="note">
+    {{ estimation.amount_eur|eur }} relevés le {{ estimation.checked_on|jour }}
+    ({{ estimation.source }})
+    <form method="post" class="inline"
+          action="/collection/estimation/{{ estimation.id }}/supprimer">
+      <input type="hidden" name="retour"
+             value="/collection/objet/{{ objet.id }}/ouverture">
+      <button class="bouton-petit bouton-danger" type="submit">supprimer</button>
+    </form>
+  </p>
+  {% endfor %}
+  {% if not vrac[0].vente_id %}
+  <form class="formulaire" method="post" action="/collection/estimation">
+    <input type="hidden" name="retour" value="/collection/objet/{{ objet.id }}/ouverture">
+    <input type="hidden" name="scope" value="card">
+    <input type="hidden" name="card_id" value="{{ vrac[0].id }}">
+    <label>Estimation du vrac <input type="text" name="amount" inputmode="decimal"
+                                     placeholder="8,00" required></label>
+    <label>Devise
+      <select name="currency">
+        <option value="EUR">EUR</option><option value="CHF">CHF</option>
+        <option value="USD">USD</option>
+      </select>
+    </label>
+    <label>Source
+      <select name="source">
+        {% for source in sources %}<option value="{{ source }}">{{ source }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Relevée le <input type="date" name="checked_on" value="{{ aujourdhui }}"></label>
+    <button class="bouton-primaire" type="submit">Enregistrer l'estimation</button>
+  </form>
+  {% endif %}
+  {% endif %}
+  <form class="formulaire" method="post" action="/collection/objet/{{ objet.id }}/vrac">
+    <label>Nombre de cartes <input type="text" name="quantity" inputmode="numeric"
+                                   value="{{ vrac[0].quantity if vrac else '' }}"
+                                   placeholder="190" required></label>
+    <label>Note <input type="text" name="note"
+                       value="{{ vrac[0].note if vrac else '' }}"
+                       placeholder="communes + reverse"></label>
+    {% if not objet.opened_on %}
+    <label>Ouvert le <input type="date" name="opened_on" value="{{ aujourdhui }}"></label>
+    {% endif %}
+    <button class="bouton-primaire" type="submit">{% if vrac %}Corriger le vrac{% else %}Enregistrer le vrac{% endif %}</button>
+  </form>
+</section>
+
+<p class="note">
+  Une fois des cartes enregistrées, cet objet n'est plus valorisé au prix d'un
+  exemplaire scellé&nbsp;: un display ouvert n'est plus ce produit-là, et le
+  tenir au prix boutique le ferait valoir 199&nbsp;€ pendant que ses propres
+  cartes en valent 240. <a href="/collection/ouvertures">Voir toutes les
+  ouvertures →</a>
+</p>
+{% endblock %}

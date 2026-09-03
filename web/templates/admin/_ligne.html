@@ -2,11 +2,18 @@
    in. The selects hold the *override* columns, never the derived ones — an
    empty box means "no correction", which is why saving four empty boxes is a
    real instruction (it clears the corrections) and not a no-op. #}
+{% from "_image.html" import image_produit %}
 {% set eff = effectif(row) %}
 {% set codes = set_options(row.game)|map(attribute=0)|list %}
 {% set lignes = line_options(row.game) %}
 {% set cles = lignes|map(attribute=0)|list %}
 <tr id="ligne-{{ row.id }}">
+  {# The photo, on the screen where it does the most work. This queue's whole
+     job is telling a mini-tin from a display from a carton of displays — the
+     ``coffret``/``case`` identity problem — and the picture answers that faster
+     than the title does, which is exactly why the titles have not been enough.
+     The queue query already returns ``p.image_url``; nothing extra is read. #}
+  <td class="col-image" data-label="">{{ image_produit(row.image_url, classe="vignette vignette-relecture") }}</td>
   <td data-label="Annonce">
     <a href="/produit/{{ row.id }}">{{ row.name }}</a>
     <span class="sous">{{ row.site }} ·
@@ -68,7 +75,7 @@
           <option value="{{ row.product_key_override }}" selected>{{ row.product_key_override }}</option>
         {% endif %}
       </select>
-      <button type="submit">Enregistrer</button>
+      <button class="bouton-primaire" type="submit">Enregistrer</button>
       <a href="/admin/produit/{{ row.id }}/rattacher">Rattacher…</a>
       {# Set by admin/_corrige.html when this row is the *reply* to a write that
          was not enough to retire it: the correction landed, the work has not

@@ -112,6 +112,7 @@ SITES: list[str] = [
     "snooop",
     "badaboom",
     "cardlabtcg",
+    "cardframes",
     "lerepaireducollectionneur",
 ]
 
@@ -448,29 +449,65 @@ WEB_REQUIRE_AUTH = os.getenv("WEB_REQUIRE_AUTH", "").strip().lower() in {
     "on",
 }
 
+# Who may WRITE, once the gate is on. Membership of the Discord server answers
+# "may this account read the site"; this answers "may it change something", and
+# they stopped being the same question the day the review screens went public:
+# they rewrite curation that state/history.db holds the only copy of.
+#
+# Comma-separated Discord user IDs — the snowflake, never the handle. An id is
+# permanent; a handle is whatever its owner last chose, so an allowlist keyed on
+# one is an allowlist that can be taken over by a rename. Get yours from Discord
+# with Developer Mode on: right-click your own name -> "Copier l'identifiant".
+#
+# Empty = every member of the server may write, which is what the box on the LAN
+# has always done and what keeps `python -m web` and the tests unchanged. That
+# default is right there and wrong on a public host, so WEB_REQUIRE_AUTH=1 with
+# the review screens mounted and this list empty is a refusal to start
+# (web.auth.AuthMisconfigured) — the same shape as a missing session secret, for
+# the same reason: half-configured is the dangerous state.
+WEB_ADMIN_DISCORD_IDS = tuple(
+    part.strip()
+    for part in os.getenv("WEB_ADMIN_DISCORD_IDS", "").split(",")
+    if part.strip()
+)
+
 # --- website deployment -----------------------------------------------------
 # Where the history database is, when it is not under STATE_DIR.
 #
 # **Read by web/ only** — scraper/history.py and the runner still derive their
-# path from STATE_DIR, deliberately. That is why this is set in fly.toml and NOT
-# in .env: on the box, a value here would have the website read one database
-# while cron wrote another, and `--backup` (including the one inside
-# scripts/deploy-to-fly.sh) would copy the file the site is *not* reading.
-# Nothing would warn. On fly.io there is no fleet, so there is nothing to
-# disagree with — the mirror baked into the image is the only database there.
+# path from STATE_DIR, deliberately, and this stays unset on the box: a value
+# here would have the website read one database while cron wrote another, and
+# `--backup` would copy the file the site is *not* reading. Nothing would warn.
+# It is for a host that has no fleet and serves a copy of the database from
+# somewhere else — the fly.io mirror was that host, until 2026-09-01.
 HISTORY_DB_PATH = os.getenv("HISTORY_DB_PATH") or None
 
-# Whether the review screens exist at all. On a host whose database is a mirror
-# the box overwrites, they must NOT: a correction written there is silently
-# destroyed by the next deploy, and `state/history.db` on the box holds the only
-# copy of the curation. Off ⇒ the router is never mounted (so /admin is a 404,
-# not a 403) and the nav does not offer links to it. See docs/web.md.
+# Where the collection database lives (docs/collection.md). Unset — which is
+# every deployment — it sits **beside HISTORY_DB_PATH**, and that derivation is
+# the point rather than a shortcut: the collection reads prices by attaching the
+# history database read-only, and one SQL statement spans the two. A pair drawn
+# from two different directories would value a portfolio against prices nothing
+# else on the site came from, and nothing would say so.
+#
+# Read by web/ only, like the setting above. `python -m scraper.collection`
+# derives its own path from STATE_DIR.
+COLLECTION_DB_PATH = os.getenv("COLLECTION_DB_PATH") or None
+
+# Whether the review screens exist at all. On a host whose database is a copy of
+# the box's, they must NOT: a correction written there is silently destroyed by
+# the next refresh, and `state/history.db` on the box holds the only copy of the
+# curation. Off ⇒ the router is never mounted (so /admin is a 404, not a 403)
+# and the nav does not offer links to it. See docs/web.md.
+#
+# No deployment sets this today — the fly.io mirror did, and was retired on
+# 2026-09-01. It stays for the failure it prevents, which is the only silent
+# data loss in the project, and because 403 and 404 on /admin answer two
+# different questions only while this exists.
 #
 # An **allowlist of on-values**, not a denylist of off-values, and the direction
-# matters: this is the one setting in the project whose failure mode is silent
-# data loss, so an empty value or a typo ("0ff", "disabled") has to leave the
-# screens closed rather than quietly open them on a mirror host. Unset is still
-# on — the box is the deployment this was written for.
+# matters: an empty value or a typo ("0ff", "disabled") has to leave the screens
+# closed rather than quietly open them on a host that cannot keep a write.
+# Unset is still on — the box is the deployment this was written for.
 WEB_ADMIN_ENABLED = os.getenv("WEB_ADMIN_ENABLED", "1").strip().lower() in {
     "1",
     "true",

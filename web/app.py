@@ -5,8 +5,8 @@ importing ``config`` at module scope. That is the same rule
 :mod:`scraper.classify` and :mod:`scraper.deals` follow, and it is what lets
 ``tests/test_web.py`` point a whole application at a three-row ``tmp_path``
 database with a ``SimpleNamespace`` — no network, no secrets, no live state
-directory. It is also the seam Phase 6's fly.io deployment needs, where the
-database path comes from an environment variable rather than from ``STATE_DIR``.
+directory. It is also the seam a host whose database is not under
+``STATE_DIR`` needs, where the path comes from an environment variable instead.
 
 Everything defined *here* is still a read. The writes arrived in Phase 5 and
 live in :mod:`web.admin`, mounted below — a router with its own read-write
@@ -31,15 +31,30 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import FastAPI, Query, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from scraper import classify, history, products as product_lines
+from scraper import (
+    classify,
+    collection as collection_store,
+    fx,
+    history,
+    products as product_lines,
+)
 
-from . import API_PREFIX as _API_PREFIX, admin, auth, db, insights, queries
+from . import (
+    API_PREFIX as _API_PREFIX,
+    admin,
+    auth,
+    collection,
+    db,
+    images,
+    insights,
+    queries,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -375,6 +390,23 @@ def create_app(config, *, clock=None) -> FastAPI:
     # same injection, one place it comes from.
     app.state.clock = clock
 
+    # The collection database (``docs/collection-plan.md``), and it is
+    # deliberately *derived from* the price database rather than configured
+    # beside it: the collection reads prices across a read-only ATTACH of
+    # ``history.db``, so the two files have to be the pair that belong together.
+    # Pointing the site at a copy of the history while the collection kept the
+    # live one is a way to value a portfolio against prices nothing else on the
+    # page came from.
+    app.state.collection_db_path = _collection_path(config)
+    # What a hand-entered CHF or USD figure is converted with. The collection's
+    # POST handlers read this cache and **never** the network — see
+    # :func:`web.collection._rates`. Beside the databases for the same reason
+    # they are beside each other: it is the file the fleet already refreshes
+    # before every run, so on the box it is never more than five minutes old.
+    app.state.fx_cache_path = fx.cache_path(database.parent)
+    app.state.fx_ttl_hours = getattr(config, "FX_TTL_HOURS", 12)
+    app.state.fx_fallback_rates = getattr(config, "FX_FALLBACK_RATES", None)
+
     app.mount(
         "/static", StaticFiles(directory=PACKAGE_DIR / "static"), name="static"
     )
@@ -388,6 +420,10 @@ def create_app(config, *, clock=None) -> FastAPI:
         jeu=game_label,
         typ=type_label,
         langue=language_label,
+        # The ``src`` a product photo is asked for under: identity for most
+        # hosts, a width for the CDNs that resize. See :mod:`web.images` for
+        # why nothing is cached and why only Shopify is rewritten.
+        vignette=images.thumbnail,
     )
     templates.env.globals.update(
         # Called as ``is_stale(row.last_seen_at, now)`` — ``now`` comes from the
@@ -402,6 +438,10 @@ def create_app(config, *, clock=None) -> FastAPI:
             app.state.registry, game, code, langue
         ),
         nom_produit=product_label,
+        # The width ``/p/{id}``'s single photo is asked for; the boards use the
+        # macro's default. A global rather than a number in the template so the
+        # two sizes live beside each other in :mod:`web.images`.
+        HERO_WIDTH=images.HERO_WIDTH,
         DISPO_LABELS=queries.AVAILABILITY_LABELS,
         # Who is reading, for the header's "connecté en tant que". A function of
         # the request rather than a value baked into the context: every template
@@ -416,15 +456,33 @@ def create_app(config, *, clock=None) -> FastAPI:
     # ``dependencies=[Depends(admin_guard)]``, so mounting it cannot
     # accidentally mount it unguarded. Everything above stays read-only.
     # Not mounted at all when the deployment says so, rather than mounted and
-    # refusing: on a host whose database is a mirror the box overwrites (fly.io
-    # — see docs/web.md), a correction written here is destroyed by the next
-    # sync, and `state/history.db` holds the only copy of the human curation.
-    # A 404 is also the honest answer — on that host the screens do not exist.
+    # refusing: on a host whose database is a *copy* of the box's, a correction
+    # written here is destroyed by the next refresh, and `state/history.db`
+    # holds the only copy of the human curation. A 404 is also the honest
+    # answer — on such a host the screens do not exist. No deployment sets this
+    # today; the fly.io mirror was the one that did and it was retired on
+    # 2026-09-01. It stays because the failure it prevents is silent data loss,
+    # and because it is what keeps /admin's 403 and 404 saying two different
+    # things (see web/auth.py).
     admin_enabled = bool(getattr(config, "WEB_ADMIN_ENABLED", True))
     app.state.admin_enabled = admin_enabled
-    templates.env.globals["admin_actif"] = admin_enabled
+    # A function of the request, like ``utilisateur`` above and for the same
+    # reason: whether the screens exist is a property of the deployment, but
+    # whether *this* reader may use them is a property of the reader
+    # (``WEB_ADMIN_DISCORD_IDS`` — see :mod:`web.auth`). A template asking
+    # ``admin_actif(request)`` gets both, so a member who may read but not write
+    # is not offered three links that answer 403.
+    templates.env.globals["admin_actif"] = (
+        lambda request: admin_enabled and auth.can_write(request)
+    )
     if admin_enabled:
         app.include_router(admin.router)
+        # The collection screens (plan §6). Same gate as the review screens and
+        # the same guard, for a sharper reason: these hold a record of
+        # purchases, and a host reading a *copy* of the database has no business
+        # rendering one — nor could it usefully write to one, since the next
+        # refresh would destroy the write.
+        app.include_router(collection.router)
 
     # The door, and it is the last thing installed on purpose: the gate is a
     # middleware, so it wraps *everything* mounted above it — the read-only
@@ -454,6 +512,40 @@ def create_app(config, *, clock=None) -> FastAPI:
         if _wants_json(request):
             return JSONResponse({"erreur": "introuvable"}, status_code=404)
         return _not_found(request, app, "Adresse ou paramètre invalide.")
+
+    @app.exception_handler(HTTPException)
+    async def _refus(request: Request, exc: HTTPException):
+        """A refusal renders the site's own page, not FastAPI's JSON body.
+
+        Same reasoning as :func:`_bad_request` one handler up: this is an HTML
+        site read on a phone, and ``{"detail": "…"}`` is neither French nor
+        navigable. The reader who sees it is not a hypothetical — it is a guild
+        member who bookmarked ``/admin/verifier``, or one whose id has since
+        left ``WEB_ADMIN_DISCORD_IDS``.
+
+        Only 401 and 403 are re-rendered, and every other status keeps the exact
+        body FastAPI would have sent: this handler exists to translate a
+        *refusal* for a human, not to become a second, quieter place where the
+        app decides what an error looks like. Under :data:`API_PREFIX` the JSON
+        stands whatever the status — the reader there is a program, and the
+        content type must not depend on which kind of wrong the request was.
+
+        Registered for :class:`fastapi.HTTPException` specifically, not
+        Starlette's: an unmatched path raises the Starlette one, which keeps
+        going to FastAPI's own handler and stays a plain 404.
+        """
+        if exc.status_code in (401, 403) and not _wants_json(request):
+            return app.state.templates.TemplateResponse(
+                request,
+                "interdit.html",
+                {"request": request, "message": str(exc.detail)},
+                status_code=exc.status_code,
+            )
+        return JSONResponse(
+            {"detail": exc.detail},
+            status_code=exc.status_code,
+            headers=getattr(exc, "headers", None),
+        )
 
     @app.exception_handler(db.DatabaseUnavailable)
     async def _db_missing(request: Request, exc: db.DatabaseUnavailable):
@@ -521,12 +613,21 @@ def create_app(config, *, clock=None) -> FastAPI:
                 sort = tri if tri in queries.LISTING_SORTS else queries.DEFAULT_LISTING_SORT
                 rows, total = queries.list_singletons(conn, filters, sort, page)
                 rows = [_decorate_listing(row) for row in rows]
+                # A singleton *is* its own listing, so its photo is on the row
+                # the query already returned (``p.image_url``); nothing to look
+                # up, and the template reads it directly.
+                vignettes = {}
             else:
                 sort = (
                     tri if tri in queries.CANONICAL_SORTS
                     else queries.DEFAULT_CANONICAL_SORT
                 )
                 rows, total = queries.list_canonicals(conn, filters, sort, page)
+                # One photograph per group, for the rows on *this* page and
+                # never on the board query itself — see
+                # :func:`web.queries.group_thumbnails` for why it is asked
+                # separately, and why it ignores the filters above.
+                vignettes = queries.group_thumbnails(conn, [r["id"] for r in rows])
             # Only the full page has a form to fill. ``filter_options`` runs
             # five ``SELECT DISTINCT`` sweeps — 28.7 ms of a 63 ms request on
             # the live database — and ``_liste.html`` never reads the result,
@@ -551,6 +652,7 @@ def create_app(config, *, clock=None) -> FastAPI:
             "options": options,
             "sort": sort,
             "non_classes": show_singletons,
+            "vignettes": vignettes,
             "sorts": (
                 queries.LISTING_SORTS if show_singletons else queries.CANONICAL_SORTS
             ),
@@ -646,6 +748,13 @@ def create_app(config, *, clock=None) -> FastAPI:
         finally:
             conn.close()
 
+        # The group's photograph, off the members already loaded — no query of
+        # its own. Deliberately *not* the first row of that table: it is sorted
+        # cheapest-first, so the picture would change every time a shop
+        # undercut another. :func:`web.images.pick` is the stable rule the
+        # board uses, applied to the same membership.
+        photo = images.pick(members)
+
         now = clock()
         return app.state.templates.TemplateResponse(
             request,
@@ -655,6 +764,7 @@ def create_app(config, *, clock=None) -> FastAPI:
                 "now": now,
                 "produit": group,
                 "membres": members,
+                "photo": photo,
                 "plus_bas": lowest,
                 "n_sites": len({row["site"] for row in members}),
                 "n_perimes": sum(
@@ -830,8 +940,8 @@ def _database_path(config) -> Path:
     ``config.py`` deliberately does not hold a ``HISTORY_DB_PATH``: the filename
     is a constant in :mod:`scraper.history` and the path is derived from
     ``STATE_DIR`` at call time, so a test that redirects ``STATE_DIR`` moves the
-    database with it. An explicit ``HISTORY_DB_PATH`` is still honoured — that is
-    what a fly.io volume will set.
+    database with it. An explicit ``HISTORY_DB_PATH`` is still honoured — that
+    is what a host serving a copy of the database from somewhere else sets.
     """
     explicit = getattr(config, "HISTORY_DB_PATH", None)
     if explicit:
@@ -840,6 +950,23 @@ def _database_path(config) -> Path:
     if state_dir:
         return history.db_path(state_dir)
     raise RuntimeError("config needs HISTORY_DB_PATH or STATE_DIR")
+
+
+def _collection_path(config) -> Path:
+    """Where ``state/collection.db`` lives for this deployment.
+
+    ``COLLECTION_DB_PATH`` overrides, the way ``HISTORY_DB_PATH`` does for the
+    price database; unset — which is every deployment today — it sits beside the
+    history database it reads prices out of. Derived rather than defaulted from
+    ``STATE_DIR`` so that a host pointed at a database somewhere else keeps the
+    two together: they are joined in one SQL statement, and a pair drawn from
+    two different directories is a portfolio valued against prices nothing else
+    on the site came from.
+    """
+    configured = getattr(config, "COLLECTION_DB_PATH", None)
+    if configured:
+        return Path(configured)
+    return _database_path(config).parent / collection_store.DB_FILENAME
 
 
 def _load_registry(config):

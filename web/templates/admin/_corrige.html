@@ -6,14 +6,19 @@
    still has no set — the row comes back, wearing whatever motif is now the
    first thing missing. Saying "corrigé" over a row that is still queued is the
    one thing this screen must not do. #}
+{# ``colspan="99"`` and not the column count: browsers clamp a colspan to the
+   columns the table actually has, so one number spans the row whatever the
+   table is. The precise value is what rotted — these rows were written when the
+   queue had four columns and silently went one short the day it gained a photo
+   column, leaving the confirmation misaligned with a phantom cell at the end. #}
 {% if row is none %}
-<tr><td colspan="4" class="vide">Annonce introuvable.</td></tr>
+<tr><td colspan="99" class="vide">Annonce introuvable.</td></tr>
 {% elif row.en_file %}
   {% set flash = "Enregistré" %}
   {% include "admin/_ligne.html" %}
 {% else %}
 <tr id="ligne-{{ row.id }}" class="ligne-corrigee">
-  <td colspan="4">
+  <td colspan="99">
     <span class="flash">✓ Enregistré</span>
     <a href="/produit/{{ row.id }}">{{ row.name }}</a> —
     {% if canonical_id %}

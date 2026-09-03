@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Commandes — Ma collection{% endblock %}
+
+{% block content %}
+<p class="fil"><a href="/collection">← Ma collection</a></p>
+<h1>Commandes</h1>
+
+{% if message %}<p class="flash">Enregistré.</p>{% endif %}
+
+<p class="lede">
+  <a class="bouton" href="/collection/commandes/nouvelle">Enregistrer une commande</a>
+  — <strong>{{ total_eur|eur }}</strong> sur
+  {{ lignes|length }} commande{{ 's' if lignes|length != 1 }}{% if lignes|length != n_total %}
+  (sur {{ n_total }}){% endif %}.
+</p>
+
+{# The three questions of plan §4.2, as filters rather than as raw statuses:
+   "what am I still waiting for?" is a question somebody asks weekly, "which of
+   these is in state expédié" is not. #}
+<form class="filtres" method="get" action="/collection/commandes">
+  <select name="etat" aria-label="État" onchange="this.form.submit()">
+    {% for key, label in filtres_etat.items() %}
+    <option value="{{ key }}" {% if etat == key %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <noscript><button type="submit">Filtrer</button></noscript>
+</form>
+
+{% if not lignes %}
+  {# Keyed on the unfiltered count: reachable in one click from the dashboard's
+     "voir →" links, and telling a reader with three orders that they have none
+     is the kind of copy that makes a page look broken. #}
+  {% if n_total %}
+  <p class="vide">Aucune commande dans cette catégorie —
+     <a href="/collection/commandes">voir les {{ n_total }}</a>.</p>
+  {% else %}
+  <p class="vide">Aucune commande enregistrée.</p>
+  {% endif %}
+{% else %}
+<table class="grille">
+  <thead>
+    <tr>
+      <th>Date</th><th>Boutique</th><th class="py">Objets</th>
+      <th class="py">Articles</th><th class="py">Port</th><th class="py">Total</th>
+      <th>État</th><th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for commande, ecart in lignes %}
+    <tr>
+      <td>{{ commande.placed_on|jour }}</td>
+      <td>{{ commande.shop_label or commande.site or '—' }}</td>
+      <td class="py">{{ commande.n_objets }}</td>
+      <td class="py">{{ commande.items_total|eur }}</td>
+      <td class="py">{{ commande.shipping|eur }}</td>
+      <td class="py">
+        {{ commande.total|eur }}
+        {% if commande.currency != 'EUR' %}
+          <span class="sous">{{ commande.total_eur|eur }}</span>
+        {% endif %}
+        {# Plan §3: store both and warn when they diverge. Three lines, and it
+           catches every typo in a postage or discount field. #}
+        {% if ecart %}
+          <span class="tag tag-faible" title="articles + port + frais − remise">
+            écart {{ ecart|eur }}
+          </span>
+        {% endif %}
+      </td>
+      <td>
+        {# Changing this one value moves three figures on the dashboard, and for
+           annulé/remboursé it also decides whether the order's objects are owned
+           at all — a cancelled pre-order delivered nothing. #}
+        <form method="post" action="/collection/commandes/{{ commande.id }}/etat"
+              class="inline">
+          <select name="status" aria-label="État de la commande"
+                  onchange="this.form.submit()">
+            {% for statut in statuts %}
+            <option value="{{ statut }}" {% if commande.status == statut %}selected{% endif %}>{{ statut }}</option>
+            {% endfor %}
+          </select>
+          <noscript><button type="submit">Changer</button></noscript>
+        </form>
+        {% if commande.status in morts %}
+          <span class="tag tag-faible">hors totaux</span>
+        {% endif %}
+      </td>
+      <td>
+        <a class="bouton bouton-petit"
+           href="/collection/commandes/{{ commande.id }}/modifier">modifier</a>
+        <form method="post" action="/collection/commandes/{{ commande.id }}/supprimer"
+              class="inline">
+          <button class="bouton-petit bouton-danger" type="submit">supprimer</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+<p class="note">
+  Supprimer une commande, c'est corriger une faute de frappe — pas annuler une
+  précommande. Une précommande annulée par la boutique est un fait qui mérite
+  d'être gardé&nbsp;: passez-la en <em>annulé</em>, et son argent comme ses
+  objets sortent des totaux sans que la commande disparaisse de l'historique.
+</p>
+{% endif %}
+{% endblock %}
