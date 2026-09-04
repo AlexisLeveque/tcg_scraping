@@ -67,6 +67,7 @@ SITE_NAMES: dict[str, str] = {
     "badaboom": "Badaboom Jeux",
     "blazingtail": "BlazingTail",
     "boostrclub": "BoostrClub",
+    "bullesdepions": "Bulles de Pions",
     "cardframes": "CardFrames",
     "cardlabtcg": "CardLabTCG",
     "catscollectibles": "Cats Collectibles",

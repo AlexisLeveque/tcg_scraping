@@ -114,6 +114,7 @@ SITES: list[str] = [
     "cardlabtcg",
     "cardframes",
     "lerepaireducollectionneur",
+    "bullesdepions",
 ]
 
 # --- what to track ---------------------------------------------------------
