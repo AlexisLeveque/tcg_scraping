@@ -18,6 +18,40 @@ from .http import HttpClient
 from .models import Game, Product
 
 
+class SiteClosed(Exception):
+    """The site is deliberately serving no catalogue right now.
+
+    Raised by a :meth:`BaseScraper.fetch` that positively identified a shop as
+    *temporarily closed by its own owner* — not broken, not blocking us. The
+    motivating case is ``hakucards``, a one-person Shopify store whose owner
+    re-enables Shopify's merchant password gate whenever he has nothing to sell
+    and lifts it when stock lands; while it is up, ``/products.json`` answers
+    401 with an empty body. That is a *normal* state for that shop, recurring
+    for days at a time, and the runner treats it as such: the run is abandoned
+    with no state write, no events, and **no SiteReport at all** — the same
+    shape as the runner's throttle and active-hours skips — so the status board
+    keeps the site's last real entry, the recorded timing is left alone, and the
+    alarm counters ignore it (see :func:`scraper.runner._safe_run_one`).
+
+    Why an exception rather than yielding nothing. On a site that sets
+    :attr:`BaseScraper.absence_means_unavailable`, an empty yield is *not*
+    neutral — the runner reads every previously-seen product as missing and
+    rewrites it ``OUT_OF_STOCK``, so each closure would silently mark the whole
+    catalogue sold out and the re-opening would alert every product at once as
+    ``BACK_IN_STOCK``. Raising abandons the run *before* that bookkeeping, which
+    is the only way the two states stay distinct: absence **within a catalogue
+    the shop actually served** means sold out, while a closed shop means we
+    learned nothing and must touch nothing. It is also what
+    ``absence_means_unavailable``'s own contract already demands — that a site
+    raise rather than yield a partial list on any fetch problem.
+
+    Reserve it for a *positively identified* closure (here: HTTP 401 on the
+    JSON endpoint). Never raise it as a catch-all: a genuine 403, 500 or
+    timeout must still reach the runner's per-site handler and alarm, or a
+    site that is truly broken goes quiet instead of going red.
+    """
+
+
 class BaseScraper(ABC):
     #: Unique, stable site id, e.g. "ultrajeux". Used in state files and config.
     name: str = ""

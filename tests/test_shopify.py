@@ -202,3 +202,49 @@ def test_the_currency_round_trips_through_the_deal_engine():
         [{"price": "114.99", "available": True}], currency="USD"
     )
     assert parse_price(price) == (114.99, "USD")
+
+
+# --- strict / absence_means_unavailable pairing -----------------------------
+
+
+def test_a_shopify_site_that_hides_sold_out_products_must_fetch_strictly():
+    """`absence_means_unavailable` makes a short read actively destructive.
+
+    The Shopify half of the bargain `tests/test_woocommerce.py` already makes
+    for its own platform. The runner records any previously-seen product
+    missing from a run as OUT_OF_STOCK on such a site, so a silently-truncated
+    response marks the shortfall sold out and then alerts the lot as
+    BACK_IN_STOCK next run. `iter_collection_products` truncates silently on
+    three paths (non-JSON page, non-dict body, page cap), so those sites must
+    pass `strict=True` and fail loudly instead. Source-based, so it fires for a
+    site *added* without it, offline and without touching the network.
+
+    Deliberately **vacuous today**: no Shopify site sets the flag (hakucards
+    was a candidate and settled on False, since it lists its sold-out items).
+    It has no counterpart to test_woocommerce.py's "guard the guard" check for
+    that reason — this exists so that the *first* Shopify site to set the flag
+    cannot forget the pairing, which is exactly when nobody would be looking
+    for it.
+    """
+    import inspect
+    from pathlib import Path as _Path
+
+    from scraper import registry
+
+    registry.discover()
+    offenders = []
+    for scraper in registry._REGISTRY.values():
+        if not scraper.absence_means_unavailable:
+            continue
+        source = _Path(inspect.getsourcefile(scraper)).read_text(encoding="utf-8")
+        # Only Shopify sites route through this helper; a site on another
+        # platform upholds the same contract its own way.
+        if "scraper.shopify" not in source:
+            continue
+        if "strict=True" not in source:
+            offenders.append(scraper.name)
+    assert not offenders, (
+        f"{offenders} set absence_means_unavailable but call "
+        f"iter_collection_products without strict=True, so a truncated read "
+        f"would mark the missing products sold out (see scraper/shopify.py)"
+    )
