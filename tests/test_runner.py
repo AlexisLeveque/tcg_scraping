@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 
 import config
-from scraper.base import BaseScraper
+from scraper.base import BaseScraper, SiteClosed
 from scraper.events import EventType
 from scraper.models import Availability, Product
 from scraper import registry
@@ -1095,3 +1095,141 @@ def test_dry_run_does_not_refresh_fx(tmp_path, monkeypatch):
     run(config, sites=[STUB_NAME], dry_run=True)
 
     assert not (tmp_path / ".fx.json").exists()
+
+
+# --- BaseScraper / SiteClosed ----------------------------------------------
+# A shop whose owner deliberately closes the storefront (hakucards re-enables
+# Shopify's password gate whenever he has nothing to sell) is not broken. The
+# run is abandoned with no state write, no events and no error — so the alarm
+# channel stays quiet and the status board keeps the site's last real entry.
+
+
+def _closed_scraper(*, absence_means_unavailable: bool = True):
+    @register
+    class _ClosedStub(BaseScraper):
+        name = STUB_NAME
+        base_url = "http://stub"
+
+        def fetch(self):
+            raise SiteClosed("closed right now (password gate, HTTP 401)")
+            yield  # pragma: no cover - makes fetch a generator, as a site's is
+
+    _ClosedStub.absence_means_unavailable = absence_means_unavailable
+    return _ClosedStub
+
+
+def test_site_closed_is_not_reported_as_a_failure(tmp_path, monkeypatch):
+    """No error ⇒ the alarm counters ignore it and the board doesn't flap red."""
+    _closed_scraper()
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    _seed_two(tmp_path)
+
+    result = run(config, sites=[STUB_NAME], dry_run=False)
+
+    assert result.errors == {}
+
+
+def test_site_closed_leaves_the_catalogue_untouched(tmp_path, monkeypatch):
+    """The whole point: a closure must not read as a catalogue-wide stockout.
+
+    ``absence_means_unavailable`` is on — correct for this shop, where a product
+    that leaves the catalogue has genuinely been withdrawn. But a *closed* shop
+    served no catalogue at all, so absence carries no information. SiteClosed
+    aborts before the runner's state-writing block, so both seeded products keep
+    their snapshots verbatim.
+    """
+    _closed_scraper(absence_means_unavailable=True)
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    _seed_two(tmp_path)
+
+    run(config, sites=[STUB_NAME], dry_run=False)
+
+    saved = StateStore(tmp_path).load(STUB_NAME)
+    assert saved["1"]["availability"] == "in_stock"
+    assert saved["2"]["availability"] == "in_stock"
+
+
+def test_yielding_nothing_would_have_flooded_on_reopen(tmp_path, monkeypatch):
+    """Why SiteClosed exists rather than an empty yield.
+
+    Same scraper, same flag, but the closure expressed as "no products" instead:
+    the runner reads every previously-seen product as missing and rewrites it
+    OUT_OF_STOCK, so re-opening would alert the entire catalogue at once as
+    BACK_IN_STOCK. This test pins the behaviour SiteClosed is there to avoid —
+    if it ever starts agreeing with the test above, the guard has been lost.
+    """
+    _absence_scraper([], absence_means_unavailable=True)
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    _seed_two(tmp_path)
+
+    run(config, sites=[STUB_NAME], dry_run=False)
+
+    saved = StateStore(tmp_path).load(STUB_NAME)
+    assert saved["1"]["availability"] == "out_of_stock"
+    assert saved["2"]["availability"] == "out_of_stock"
+
+
+def test_site_closed_emits_no_events(tmp_path, monkeypatch):
+    """Nothing reaches Discord for a routine closure."""
+    _closed_scraper()
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    _seed_two(tmp_path)
+
+    result = run(config, sites=[STUB_NAME], dry_run=False)
+
+    assert result.events == []
+
+
+def test_an_ordinary_failure_still_reports_an_error(tmp_path, monkeypatch):
+    """SiteClosed must not have widened the quiet path: a real break still alarms."""
+
+    @register
+    class _BrokenStub(BaseScraper):
+        name = STUB_NAME
+        base_url = "http://stub"
+
+        def fetch(self):
+            raise RuntimeError("boom")
+            yield  # pragma: no cover
+
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    _seed_two(tmp_path)
+
+    result = run(config, sites=[STUB_NAME], dry_run=False)
+
+    assert STUB_NAME in result.errors
+
+
+def test_site_closed_emits_no_report_at_all(tmp_path, monkeypatch):
+    """No report ⇒ status.update_state leaves the board's last real entry alone.
+
+    Emitting a report with `error=None` instead would fold in as a green
+    "0 vus / 0 suivis" and refresh `last_success` every 5 minutes, so a shop
+    whose gate never lifts would be indistinguishable from a healthy one — and
+    from a scraper that silently stopped finding products.
+    """
+    _closed_scraper()
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    _seed_two(tmp_path)
+
+    result = run(config, sites=[STUB_NAME], dry_run=False)
+
+    assert [r.site for r in result.reports] == []
+
+
+def test_site_closed_does_not_clobber_the_recorded_timing(tmp_path, monkeypatch):
+    """SiteReport.duration defaults to 0.0, and `error is None` on this path.
+
+    So emitting a report would have written a *successful* zero-second timing
+    over the site's real duration, pinning it to the end of _dispatch_order.
+    Reporting nothing leaves it out of the merge entirely.
+    """
+    _closed_scraper()
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    _seed_two(tmp_path)
+    store = StateStore(tmp_path)
+    store.save_timings({STUB_NAME: 21.3})
+
+    run(config, sites=[STUB_NAME], dry_run=False)
+
+    assert store.load_timings()[STUB_NAME].seconds == 21.3
