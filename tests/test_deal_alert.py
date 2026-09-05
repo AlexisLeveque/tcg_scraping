@@ -51,14 +51,63 @@ def test_pokemon_etb_french_name_without_english_token():
     )
 
 
-def test_pokemon_upc_any_price():
+def test_pokemon_upc_under_threshold():
     assert is_deal_alert(
         _p(game=Game.POKEMON, name="Ultra Premium Collection Dracaufeu", price="149,90 €"),
         RULES,
     )
-    # Even an expensive UPC qualifies (no max price on that rule).
+    # A UPC is wanted well above an ETB's cap, so the ceiling is a high one.
     assert is_deal_alert(
+        _p(game=Game.POKEMON, name="UPC Dracaufeu", price="279,90 €"), RULES
+    )
+
+
+def test_pokemon_upc_at_or_over_threshold_excluded():
+    # 280 is not "under 280" — the same strict comparison every rule uses.
+    assert not is_deal_alert(
+        _p(game=Game.POKEMON, name="UPC Dracaufeu", price="280,00 €"), RULES
+    )
+    assert not is_deal_alert(
         _p(game=Game.POKEMON, name="UPC Dracaufeu", price="299,00 €"), RULES
+    )
+
+
+def test_pokemon_upc_without_a_price_no_longer_qualifies():
+    """Regression guard for the cap's one side effect.
+
+    The rule used to be ``("upc", None)``, and an uncapped rule returns True
+    before it ever looks at the price — so a UPC listed with no price at all
+    (or an unparseable one) reached the channel. With a ceiling it cannot:
+    there is nothing to compare. That is how every other capped rule already
+    behaves; it is recorded here so the change is deliberate rather than
+    discovered later from a missing alert.
+    """
+    assert not is_deal_alert(
+        _p(game=Game.POKEMON, name="UPC Dracaufeu", price=None), RULES
+    )
+
+
+def test_uncapped_rule_still_alerts_at_any_price():
+    """The ``max_price is None`` branch, kept covered without the config.
+
+    No rule in ``config.DEAL_ALERT_RULES`` is uncapped since UPC gained its
+    ceiling, so a test bound to ``RULES`` can no longer reach this branch. It is
+    still live code and still a supported schema value (``float | None``, which
+    ``status.py`` renders as "à tout prix"), and the owner can re-add an
+    uncapped rule from the Discord status channel without touching code — so the
+    coverage comes from a local table rather than from whatever config happens
+    to hold today.
+    """
+    uncapped: dict[Game, list[tuple[str, float | None]]] = {
+        Game.POKEMON: [("upc", None)],
+    }
+    assert is_deal_alert(
+        _p(game=Game.POKEMON, name="UPC Dracaufeu", price="899,00 €"), uncapped
+    )
+    # And it short-circuits before the price is read, so an unpriced listing
+    # qualifies too — the behaviour the capped rule above deliberately drops.
+    assert is_deal_alert(
+        _p(game=Game.POKEMON, name="UPC Dracaufeu", price=None), uncapped
     )
 
 
