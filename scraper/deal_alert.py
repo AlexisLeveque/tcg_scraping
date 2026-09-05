@@ -146,7 +146,12 @@ def is_deal_alert(
     for kind, max_price in game_rules:
         if not _matches_type(product, kind):
             continue
-        if max_price is None:              # e.g. UPC — wanted at any price
+        # An uncapped rule ("wanted at any price") answers before the price is
+        # even consulted, so it also admits a listing whose price is missing or
+        # unparseable. No rule in config.DEAL_ALERT_RULES is uncapped today —
+        # this stays because "at any price" is part of the rule schema and is
+        # re-addable from the Discord status channel without a code change.
+        if max_price is None:
             return True
         if amount is not None and amount < max_price:
             return True
