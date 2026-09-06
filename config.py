@@ -116,6 +116,7 @@ SITES: list[str] = [
     "lerepaireducollectionneur",
     "nippontcg",
     "bullesdepions",
+    "minotaurejeux",
 ]
 
 # --- what to track ---------------------------------------------------------
