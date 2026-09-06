@@ -203,6 +203,7 @@ def iter_collection_products(
     scraper: BaseScraper,
     handle: str | None = None,
     *,
+    strict: bool = False,
     page_size: int = PAGE_SIZE,
     max_pages: int = MAX_PAGES,
 ) -> Iterable[dict]:
@@ -219,33 +220,61 @@ def iter_collection_products(
     two. Bounded by ``max_pages`` so a misbehaving endpoint can't spin an
     unbounded request loop. A response that isn't a JSON object ends this
     collection cleanly (logged) instead of aborting the whole site run.
+
+    ``strict=True`` makes every one of those anomalies raise ``ValueError``
+    instead — the same flag, for the same reason, as
+    :func:`scraper.woocommerce.iter_products`. It is not a style preference: it
+    follows from :attr:`~scraper.base.BaseScraper.absence_means_unavailable`. On
+    a site where absence is the out-of-stock signal, the runner rewrites any
+    previously-seen product missing from a run as ``OUT_OF_STOCK``, so a
+    *silently* truncated read marks the shortfall sold out and alerts the lot as
+    ``BACK_IN_STOCK`` on the next run. Such a site must fail loudly — red on the
+    status board, alarm after ``ALARM_MIN_CONSECUTIVE_FAILURES`` — rather than
+    hand back a partial catalogue. Note the page cap counts as a truncation
+    here too: falling off the end of the loop is exactly the "there was more and
+    we did not fetch it" case.
+
+    A site that sets ``absence_means_unavailable`` and *also* has a legitimate
+    quiet no-catalogue state (a shop behind its owner's password gate) must not
+    express that by yielding nothing either — it raises
+    :class:`~scraper.base.SiteClosed`, which the runner abandons the run on
+    without writing state. ``strict`` and ``SiteClosed`` are the two halves of
+    the same contract: nothing incomplete is ever mistaken for a full catalogue.
     """
     where = f"collection {handle}" if handle else "root catalogue"
     path = f"/collections/{handle}/products.json" if handle else "/products.json"
+
+    def fail(message: str, suffix: str, cause: Exception | None = None) -> None:
+        """Raise (``strict``) or log and stop, per the docstring above."""
+        if strict:
+            raise ValueError(f"{scraper.name}: {message}") from cause
+        logger.warning("[%s] %s; %s", scraper.name, message, suffix)
+
     for page in range(1, max_pages + 1):
         url = f"{scraper.base_url}{path}?limit={page_size}&page={page}"
         try:
             data = json.loads(scraper.get(url))
-        except json.JSONDecodeError:
-            logger.warning(
-                "[%s] non-JSON response for %s; skipping rest of %s",
-                scraper.name, url, where,
+        except json.JSONDecodeError as exc:
+            fail(
+                f"non-JSON response for {url}",
+                f"skipping rest of {where}",
+                exc,
             )
             return
         # Valid JSON that isn't an object (``null``, a bare array — an edge/CDN
         # error page, or an API shape change) slips past the decode guard above
         # and would raise AttributeError out of fetch(), failing the whole site.
         if not isinstance(data, dict):
-            logger.warning(
-                "[%s] unexpected JSON shape (%s) for %s; skipping rest of %s",
-                scraper.name, type(data).__name__, url, where,
+            fail(
+                f"unexpected JSON shape ({type(data).__name__}) for {url}",
+                f"skipping rest of {where}",
             )
             return
         products = data.get("products", [])
         yield from products
         if len(products) < page_size:
             return
-    logger.warning(
-        "[%s] %s hit the %d-page cap; results may be truncated",
-        scraper.name, where, max_pages,
+    fail(
+        f"{where} hit the {max_pages}-page cap",
+        "results may be truncated",
     )

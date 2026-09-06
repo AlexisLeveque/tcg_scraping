@@ -116,6 +116,7 @@ SITES: list[str] = [
     "lerepaireducollectionneur",
     "nippontcg",
     "bullesdepions",
+    "hakucards",
     "minotaurejeux",
 ]
 
@@ -197,7 +198,7 @@ DEAL_ALERT_RULES: dict[Game, list[tuple[str, float | None]]] = {
     Game.POKEMON: [
         ("display", 210.0),
         ("etb", 65.0),
-        ("upc", None),        # every UPC, at any price
+        ("upc", 280.0),
         ("booster6", 37.0),
     ],
     Game.ONE_PIECE: [
