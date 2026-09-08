@@ -959,8 +959,41 @@ gate** in `runner.py` (`is_target(...) or matched_watchlist(...)`), so an item n
 product** (`per_product=True`), because the push notification has to lead with the product
 name — the per-game channels stay grouped.
 
-Routing criteria, the watchlist row schema, the per-product send guards, and how
-`language_hint` / `filters.is_french_product` decide "is this French?" are in
+**A price cap cannot decide identity, so the type half of a rule has to carry its own
+weight.** Each rule pairs a broad type keyword with a cap calibrated for *one* product, so
+any different, **cheaper** product carrying that keyword clears the cap automatically —
+being cheaper is exactly what makes it not the thing you want, which is the one thing a cap
+can never notice. Measured over the listings **orderable on 2026-09-08**, 51 of the 96
+Pokémon listings the type rules admitted were not the product aimed at, while every genuine
+French display sat at 189,99–209,99 €, the top 10% of the 210 € cap, with every display
+false positive below them. Seven rules fixed that (96 → 45, 51 removed and none added; One
+Piece unchanged at 8) and each is a failure the live catalogue produced: keywords match
+**tokens** (`deals.keyword_pattern` — "upc" inside "C*upc*anaille" put a 0,50 € single card
+under the 280 € rule); an ETB is a "Coffret Dresseur **Élite**" in all three spellings the
+shops write, never a bare "dresseur" (which also names the 40 € Trainer's Toolkit — 353 of
+391 "dresseur" titles say élite/ETB and none of the other 38 is an ETB); an accessory
+**after** the type word owns it too (`classify._CASE_BACKWARD_RE`'s problem — "Elite Trainer
+Box Protection Acrylique"); a display holds **boosters** ("Display de 10 Mini Tins" is
+`classify`'s `case` failure one shelf up) and a **full** display's worth of them; a freebie's
+count is not the display's own (`_before_bundle`, cutting at the `+` only); and the French
+test is taken at its stricter setting, layering `classify.extract_language` over
+`filters.is_french_product`, whose narrower vocabulary knows neither `KO`/`KR` nor the flag
+emoji. That last one is the orderability gate's precedent — a curated buy channel refuses
+what the general channel tolerates.
+
+**Two of those rules are scoped by a set, not a threshold, and the reason generalises: a
+rule here must be checked against the whole corpus, never only against what is buyable
+while it is being written.** The product that is out of stock today is exactly the one this
+channel exists to catch tomorrow, so a snapshot sweep showing "no genuine listing lost"
+proves very little. `_FULL_DISPLAY` holds a **set** of full-display sizes per game because
+"smaller" was never the test — One Piece's Premium Booster displays (PRB-01/PRB-02) hold
+**20** and are the *dearer* per-booster SKU, so a single-number rule sent four French
+listings at 119,99–159,90 € dark on their next restock, invisibly, since every one of them
+was sold out the day the rule was written.
+
+Routing criteria, those six rules with their measurements, what still gets through, the
+watchlist row schema, the per-product send guards, and how `language_hint` /
+`filters.is_french_product` decide "is this French?" are in
 **`docs/deal-channels-and-watchlist.md`**.
 
 ## Commands

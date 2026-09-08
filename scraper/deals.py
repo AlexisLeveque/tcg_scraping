@@ -52,7 +52,7 @@ _WORD_COUNTS: list[tuple[tuple[str, ...], int]] = [
 
 
 @lru_cache(maxsize=None)
-def _keyword_pattern(keyword: str) -> re.Pattern[str]:
+def keyword_pattern(keyword: str) -> re.Pattern[str]:
     """Compile a pack-default keyword into a word-boundary matcher.
 
     Anchors the match at a word boundary (leading ``\\b``) so a short keyword
@@ -161,11 +161,11 @@ def pack_count(
         if any(tok in text for tok in tokens):
             return count, False
 
-    # Type-default keywords match at a word boundary (see _keyword_pattern),
+    # Type-default keywords match at a word boundary (see keyword_pattern),
     # not as bare substrings, so "tin" doesn't fire on "destined"/"platinum".
     for game, keywords, count in pack_defaults:
         if product.game == game and any(
-            _keyword_pattern(kw).search(text) for kw in keywords
+            keyword_pattern(kw).search(text) for kw in keywords
         ):
             return count, True
 

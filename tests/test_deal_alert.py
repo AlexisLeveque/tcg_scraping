@@ -360,3 +360,262 @@ def test_full_display_still_matches_the_display_rule():
            price="199,90 €"),
         RULES,
     )
+
+
+# --- type keywords are tokens, not substrings ------------------------------
+
+def test_upc_does_not_fire_inside_a_word():
+    """"upc" sits inside "C(upc)anaille" — a 0,50 € single card that was
+    qualifying under the 280 € Ultra Premium rule."""
+    assert not is_deal_alert(
+        _p(game=Game.POKEMON,
+           name="Cupcanaille 84/195 — EB12 – Tempête Argentée — Carte Pokémon française",
+           price="0.50 €"),
+        RULES,
+    )
+
+
+def test_plural_type_keyword_still_matches():
+    """`keyword_pattern` anchors the front and leaves the back open, so the
+    token fix must not cost the shops that write the plural."""
+    assert is_deal_alert(
+        _p(game=Game.POKEMON, name="Displays Pokémon ME03 - 36 boosters",
+           price="199,90 €"),
+        RULES,
+    )
+
+
+# --- an ETB is a "Coffret Dresseur d'Élite", not any "dresseur" -------------
+
+def test_necessaire_du_dresseur_is_not_an_etb():
+    """The Trainer's Toolkit is a different, cheaper product, so it clears the
+    ETB cap by construction — nine shops' listings were reaching the channel."""
+    for name in (
+        "Nécessaire du dresseur 2025",
+        "Pokémon JCC – Nécessaire du Dresseur – Kit de Construction 2025 – VF",
+        "Kit du dresseur 2020 Pikachu & Evoli - Pokémon FR",
+        "Pokémon - Deck du Dresseur Méga-Diancie",
+    ):
+        assert not is_deal_alert(
+            _p(game=Game.POKEMON, name=name, price="39,90 €"), RULES
+        ), name
+
+
+def test_a_card_named_after_a_trainer_is_not_an_etb():
+    assert not is_deal_alert(
+        _p(game=Game.POKEMON,
+           name="Dresseurs d'Arène 158/195 — EB12 – Tempête Argentée — Carte Pokémon française",
+           price="0.50 €"),
+        RULES,
+    )
+
+
+def test_both_apostrophe_spellings_of_the_etb_still_match():
+    """`normalize` keeps a straight apostrophe and drops a curly one, so the
+    keyword table must carry both shapes."""
+    for name in (
+        "Coffret Dresseur d'Élite ME03 : Équilibre Parfait",      # straight
+        "Pokémon JCC – Coffret Dresseur d’Élite (ETB) ME03",      # curly
+        "Coffret Dresseur d Elite - Méga-Évolution - Nuit Noire",  # spaced
+        "Elite Trainer Box ME03",                                  # English
+    ):
+        assert is_deal_alert(
+            _p(game=Game.POKEMON, name=name, price="59,90 €"), RULES
+        ), name
+
+
+# --- an accessory named *after* the type it protects ------------------------
+
+def test_accessory_trailing_the_type_keyword_is_not_the_product():
+    """English word order puts the container first, which the leading-accessory
+    rule cannot see: both of these were qualifying at ~25-30 €."""
+    assert not is_deal_alert(
+        _p(game=Game.POKEMON, name="Phoenix Shield - Elite Trainer Box Protection Acrylique",
+           price="29.99 €"),
+        RULES,
+    )
+    assert not is_deal_alert(
+        _p(game=Game.POKEMON, name="Phoenix Shield – Présentoir Acrylique 4-Slots – Boosters Pokémon",
+           price="24.95 €"),
+        RULES,
+    )
+
+
+def test_an_adjective_describing_the_product_is_not_an_accessory():
+    """"Display 24 Boosters Sleeved" is a display whose boosters are sleeved."""
+    assert is_deal_alert(
+        _p(game=Game.ONE_PIECE,
+           name="One Piece OP-10 Sang Royal – Display 24 Boosters Sleeved (Version Française)",
+           price="139.90 €"),
+        RULES,
+    )
+
+
+# --- a display holds boosters, and a full display's worth of them -----------
+
+def test_display_of_tins_is_not_a_booster_display():
+    """The type names the container while the cap prices its contents — the
+    `case` failure one shelf down. Both word orders, since shops write both."""
+    for name in (
+        "Pokémon - Display de 10 Mini-Tin : Illumis (Juin 2026)",
+        "Display de 10 Mini Tins - Pokébox Q4 Magnifique Paldéa - FR - Pokémon",
+        "Pokemon ME 2.5 – Héros Transcendants – Mini tin display FR",
+        "Display 10 Mini-Tin Pokébox - EV06.5 - Fable Nébuleuse - Pokémon",
+        "Pokémon - Display / Case de 6 Pokéball Tin Ball (Décembre 2025)",
+        "1 Display de 6 Boîtes Mystères Pokémon - Poket Bonsai Vol 02 - Re-ment",
+    ):
+        assert not is_deal_alert(
+            _p(game=Game.POKEMON, name=name, price="149,90 €"), RULES
+        ), name
+
+
+def test_display_with_a_smaller_stated_count_is_excluded():
+    """A half display spelled as a number, and the import displays that hold 30
+    or 15 — all cheaper *because they are less*, so the cap can never see it."""
+    for name, price in (
+        ("Pokémon - Display de 18 boosters EV09 : Aventures Ensemble", "119.90 €"),
+        ("Pokémon - Battle Partners - 30 Boosters Display", "99,95 €"),
+        ("Pokémon - Dark Crystal Blaze - 15 Boosters Display", "49,95 €"),
+        ("Pokémon Display (x10 Booster Packs) - csv9.5C : Terastal Gathering", "109.00 €"),
+    ):
+        assert not is_deal_alert(
+            _p(game=Game.POKEMON, name=name, price=price), RULES
+        ), name
+
+
+def test_display_stating_a_full_count_still_matches():
+    for name in (
+        "Pokémon - Display de 36 boosters ME03 : Équilibre Parfait",
+        "Display Equilibre Parfait ME03 x36 Booster FR",
+        "Pokémon - ME05 - Display Boosters Nuit Noire (36) - FR",
+    ):
+        assert is_deal_alert(
+            _p(game=Game.POKEMON, name=name, price="199,90 €"), RULES
+        ), name
+
+
+def test_display_typed_only_by_its_category_still_matches():
+    """konobacards' title names no type at all — the shelf does, in the plural,
+    which is the live case behind leaving `keyword_pattern`'s back end open."""
+    assert is_deal_alert(
+        _p(game=Game.POKEMON,
+           name="Pokémon – Boîte de 36 boosters ME03 – Équilibre Parfait",
+           category="Displays", price="195,00 €"),
+        RULES,
+    )
+
+
+def test_one_piece_display_count_is_its_own():
+    """24, not 36 — a One Piece display is a different size."""
+    assert is_deal_alert(
+        _p(game=Game.ONE_PIECE, name="One Piece - Display 24 boosters OP-12", price="149,90 €"),
+        RULES,
+    )
+    assert not is_deal_alert(
+        _p(game=Game.ONE_PIECE, name="One Piece - Display 12 boosters OP-12", price="79,90 €"),
+        RULES,
+    )
+
+
+def test_full_display_size_agrees_with_the_pack_defaults():
+    """Two copies of "how big is a display" that disagreed would judge one
+    product against another's cap, so they are bound here. The pack table's
+    estimate must be one of the accepted sizes — the set may hold more (One
+    Piece's 20-booster PRB), never fewer."""
+    from scraper.deal_alert import _FULL_DISPLAY
+
+    for game, keywords, count in config.DEAL_PACK_DEFAULTS:
+        if "display" in keywords and game in _FULL_DISPLAY:
+            assert count in _FULL_DISPLAY[game], game
+
+
+def test_one_piece_premium_booster_display_is_a_full_display():
+    """PRB-01/PRB-02 hold 20 boosters and are the *dearer* per-booster SKU, not
+    a fraction of the 24 — four French listings at 119,99-159,90 €, squarely
+    what this channel is for. "Smaller" was never the test; "not a full display"
+    is."""
+    for name, price in (
+        ("Display One piece PRB-02 - Boite de 20 boosters - Français", "119,99 €"),
+        ('One Piece TCG – Display 20 Boosters Premium PRB01 "The Best" – VF', "159,90 €"),
+        ("One Piece : PRB01 The Best Premium Display 20 Booster FR", "140,00 €"),
+    ):
+        assert is_deal_alert(
+            _p(game=Game.ONE_PIECE, name=name, price=price), RULES
+        ), name
+
+
+def test_the_japanese_premium_booster_display_is_still_refused():
+    """It holds 10, so it is refused for being an import — not for being small."""
+    assert not is_deal_alert(
+        _p(game=Game.ONE_PIECE,
+           name="One Piece Card Game - Display 10 Boosters PRB01 Version Japonaise",
+           price="99,00 €"),
+        RULES,
+    )
+
+
+def test_a_bundled_freebies_count_is_not_the_displays_own():
+    """`pack_count` returns the first booster number anywhere in the text, so a
+    freebie past a `+` or a `(` was being read as the display's size — the very
+    shape the accessory rule already carves out."""
+    for name in (
+        "Display ME03 Équilibre Parfait (+ 3 boosters offerts)",
+        "Display ME05 Nuit Noire + 1 Tripack offert",
+    ):
+        assert is_deal_alert(
+            _p(game=Game.POKEMON, name=name, price="199,90 €"), RULES
+        ), name
+
+
+def test_etb_written_without_the_apostrophe_still_matches():
+    """Several shops write no "d" at all — 7 live titles, two of which carry no
+    "ETB" either and so had nothing else to match on."""
+    for name in (
+        "Pokémon – Coffret Dresseur Élite ME04 – Chaos Ascendant",
+        "Pokémon – Coffret Dresseur Elite EV6.5 Fables Nébuleuses",
+    ):
+        assert is_deal_alert(
+            _p(game=Game.POKEMON, name=name, price="54,90 €"), RULES
+        ), name
+
+
+# --- language: the curated channel takes the stricter reading ---------------
+
+def test_flag_emoji_and_korean_tag_are_not_french():
+    """`filters.is_french` knows neither, so five 🇯🇵 displays and four Korean
+    ones were qualifying as French."""
+    assert not is_deal_alert(
+        _p(game=Game.POKEMON, name="DISPLAY | Ninja Spinner (M4) 🇯🇵", price="109.90 €"),
+        RULES,
+    )
+    assert not is_deal_alert(
+        _p(game=Game.POKEMON,
+           name="Display de 36 boosters Pokémon : The Glory of Team Rocket [SV10] - KO",
+           price="99,00 €"),
+        RULES,
+    )
+
+
+def test_french_flag_and_untagged_titles_still_qualify():
+    assert is_deal_alert(
+        _p(game=Game.POKEMON, name="ETB | Équilibre Parfait (ME03) 🇫🇷", price="59.90 €"),
+        RULES,
+    )
+    assert is_deal_alert(
+        _p(game=Game.POKEMON, name="Display ME03 - Equilibre Parfait", price="199,90 €"),
+        RULES,
+    )
+
+
+def test_explicit_product_language_still_wins():
+    """A scraper's own tag outranks anything read off the title."""
+    assert not is_deal_alert(
+        _p(game=Game.POKEMON, name="Display ME03 - Equilibre Parfait",
+           price="199,90 €", language="jp"),
+        RULES,
+    )
+    assert is_deal_alert(
+        _p(game=Game.POKEMON, name="Display ME03 - Equilibre Parfait 🇯🇵",
+           price="199,90 €", language="fr"),
+        RULES,
+    )
