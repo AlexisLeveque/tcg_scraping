@@ -291,8 +291,13 @@ def _looks_like_single(text_norm: str) -> bool:
 # "12 boosters" and fired a false 🔥 great-deal flag (see scraper/deals.py).
 _TYPE_KEYWORDS: dict[ProductType, tuple[str, ...]] = {
     ProductType.UPC: ("upc", "ultra premium"),
-    # An ETB is natively a "Coffret Dresseur d'Élite"; "dresseur" is the half of
-    # that phrase which survives both apostrophes (see scraper/deal_alert.py).
+    # An ETB is natively a "Coffret Dresseur d'Élite", and "dresseur" is the half
+    # of that phrase that survives every apostrophe a shop writes. It is kept
+    # bare **here only**: this module describes, it does not select, so pulling a
+    # "Nécessaire du Dresseur" into ETB costs a review-queue row, not an alert.
+    # `deal_alert` refuses the bare word for that exact reason — it gates a buy
+    # channel, where 38 of the 391 "dresseur" titles are not ETBs at all. Those
+    # 38 are mis-typed in `history.db` and are Phase 5's, not this file's.
     ProductType.ETB: ("etb", "elite trainer", "dresseur"),
     ProductType.DISPLAY: ("display", "presentoir"),
     ProductType.HALF_DISPLAY: ("demi display", "half display"),

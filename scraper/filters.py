@@ -57,7 +57,7 @@ def _exclusion_pattern(keyword: str) -> re.Pattern[str]:
     can't fire from inside a longer, unrelated word, while leaving the trailing
     side open so plurals and suffixes still match ("event" -> "events",
     "tournoi" -> "tournois"). Same construction — and same reasoning — as
-    :func:`scraper.deals._keyword_pattern`.
+    :func:`scraper.deals.keyword_pattern`.
 
     A plain substring test made ``EXCLUDE_KEYWORDS = ["event", ...]`` reject
     every product whose accent-stripped text contains "event" *anywhere*, and
