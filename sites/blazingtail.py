@@ -30,11 +30,18 @@ class BlazingTail(BaseScraper):
     # mixes Pokémon + One Piece, and is the minimal covering set for this
     # scraper's purpose (see spec's Request budget).
     _list_url = "https://www.blazingtail.fr/2060-nouveautes"
-    _page_size = 300
+    # The shop's own default page size. Do not raise it: since ~2026-09-07 the
+    # origin answers 403 to ``resultsPerPage=300`` (it accepts 12/36 and the bare
+    # URL), which failed every run for 3.5 days — see spec "Pagination".
+    _page_size = 32
+    # Bounds the loop. At 300/page it could never leave page 1; at 32 it will
+    # once the list grows, so a runaway pagination must not spin requests.
+    # 10 × 32 is ~20× the ~16 items the curated listing holds.
+    _max_pages = 10
 
     def fetch(self) -> Iterable[Product]:
-        page = 1
-        while True:
+        seen: set[str] = set()
+        for page in range(1, self._max_pages + 1):
             html = self.get(
                 f"{self._list_url}?resultsPerPage={self._page_size}&page={page}"
             )
@@ -42,20 +49,30 @@ class BlazingTail(BaseScraper):
 
             blocks = soup.select("article.product-miniature")
             if not blocks:
-                break
+                return
 
             full_names = self._full_names(soup)
+            new = 0
             for block in blocks:
                 product = self._parse_block(block, full_names)
-                if product is not None:
-                    yield product
+                if product is None or product.id in seen:
+                    continue
+                seen.add(product.id)
+                new += 1
+                yield product
 
-            # A page that isn't full is the last one. The curated listing holds
-            # ~16 items, so this always breaks after page 1 (1 request/run) —
-            # the loop only exists so it self-scales if the list ever grows.
-            if len(blocks) < self._page_size:
-                break
-            page += 1
+            # A page that isn't full is the last one — with ~16 items that is
+            # always page 1 (1 request/run). A page that adds nothing new is the
+            # shop answering an out-of-range page with the last one again; stop
+            # there rather than re-request it until the page cap.
+            if len(blocks) < self._page_size or new == 0:
+                return
+        logger.warning(
+            "[%s] hit max_pages=%d on %s - listing may be truncated",
+            self.name,
+            self._max_pages,
+            self._list_url,
+        )
 
     def _full_names(self, soup) -> dict[str, str]:
         """Map product URL -> full product name, from the page's JSON-LD.

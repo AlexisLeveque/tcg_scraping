@@ -2,7 +2,7 @@
 
 - **Base URL:** `https://www.blazingtail.fr`
 - **Listing URL(s):** a single curated category page —
-  `https://www.blazingtail.fr/2060-nouveautes?resultsPerPage=300`
+  `https://www.blazingtail.fr/2060-nouveautes?resultsPerPage=32`
   This is category id `2060`, whose own nav label (confirmed in the fixture, see
   `fixtures/blazingtail.html:1586`) is literally **"Nouveautés et Précommandes"** ("New
   releases & Pre-orders") — the site's own hand-curated feed of what's new/pre-orderable,
@@ -37,8 +37,17 @@ Query params (standard PrestaShop 1.7 theme): `?resultsPerPage=N&page=M`.
 - `resultsPerPage` confirmed to work up to at least **1000** (tested `300` and `1000`
   against multiple categories, including the 49-product `1324-coffret-pokemon` category —
   both overrides returned all 49 in one page, vs. the site's own default of 32/page).
-  No server-side rejection was observed at any tested value; there's no evidence PrestaShop
-  is enforcing a hard cap here (unlike a REST API with a documented max).
+  No server-side rejection was observed at any tested value at recon time.
+  **Superseded 2026-09-11:** from ~2026-09-07 the origin (Apache's "You don't have
+  permission to access this resource", behind Cloudflare) answers **403** to
+  `resultsPerPage=300` while the homepage, the bare listing, `?page=1`,
+  `resultsPerPage=12` and `resultsPerPage=36` all return 200 from the same box with the
+  same headers — a URL rule, not an IP or fingerprint block (1,030 consecutive failures
+  before it was noticed). The scraper now asks for **32**, the shop's own default —
+  verified live the same day: `run.py --site blazingtail --dry-run` with
+  `resultsPerPage=32` → `fetched 15, 15 tracked, 15 event(s) in 0.3s`, matching the
+  15 products the listing showed from an outside IP.
+  Never raise it back to a "give me everything" value.
 - `page` is the classic 1-based page index (confirmed via the `?page=2` link rendered on
   the 49-product coffret category at its default page size). The `2060-nouveautes` listing
   itself only ever holds a handful of products (16 at recon time) — comfortably under any
@@ -50,16 +59,21 @@ Query params (standard PrestaShop 1.7 theme): `?resultsPerPage=N&page=M`.
 - Stop condition: no `article.product-miniature` blocks on the page, **or** the pagination
   nav (`nav.pagination-container`) has no rendered "next" link inside
   `div.pagination-list-container nav`.
+  As implemented (2026-09-11): stop on an empty page, a short page (< 32 blocks), or a
+  page that adds **no new product id** (an out-of-range `page` answered with the last
+  page again), and never fetch more than **10 pages** (warns if the cap is hit). The
+  "next link" test is not used: at 32/page these three guards already bound the loop,
+  and the loop is reachable at all only since the page size dropped from 300.
 
 ## Request budget
 
-- **Listings to fetch per run:** **1** — `GET https://www.blazingtail.fr/2060-nouveautes?resultsPerPage=300`.
+- **Listings to fetch per run:** **1** — `GET https://www.blazingtail.fr/2060-nouveautes?resultsPerPage=32`.
   This single page is the site's own "Nouveautés et Précommandes" feed and already contains
   both target games.
-- **Max page size used:** `resultsPerPage=300` — well above the observed live need (16
-  items) and above the largest sub-category seen anywhere on the site (49, in
-  `1324-coffret-pokemon`), with headroom confirmed working up to 1000 in testing.
-- **Estimated requests per run:** **1** = 1 listing × 1 page (16 products ≪ 300). No
+- **Max page size used:** `resultsPerPage=32` — the shop's own default, above the observed
+  live need (15–16 items). Was 300 until 2026-09-11, when the origin started refusing it
+  (see Pagination); the page loop covers any growth past 32.
+- **Estimated requests per run:** **1** = 1 listing × 1 page (16 products < 32). No
   discovery request needed — the listing URL is static and hardcoded, not
   dynamically-discovered from a nav page.
 - **Redundant listings dropped:**

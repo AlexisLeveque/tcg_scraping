@@ -216,6 +216,63 @@ def test_stock_badge_wins_over_a_preceding_pack_badge():
     assert product.availability == Availability.OUT_OF_STOCK
 
 
+def _listing(ids) -> str:
+    """A listing page holding one minimal product block per id."""
+    return "".join(
+        f"""
+        <article class="product-miniature" data-id-product="{i}">
+          <a href="/{i}-test.html" class="product-miniature__link"></a>
+          <p class="product-miniature__title">Pokémon Display {i}</p>
+          <span class="product-miniature__price">19,99 €</span>
+        </article>
+        """
+        for i in ids
+    )
+
+
+def _fetch_with(pages):
+    """Run fetch() against ``pages(page_number) -> html``; return (products, urls)."""
+    scraper = BlazingTail(http=None)
+    urls: list[str] = []
+
+    def fake_get(url):
+        urls.append(url)
+        return pages(int(url.rsplit("page=", 1)[1]))
+
+    scraper.get = fake_get
+    return list(scraper.fetch()), urls
+
+
+def test_short_page_is_the_last_one():
+    """The live listing (~16 items) fits one page of 32: exactly one request."""
+    products, urls = _fetch_with(lambda page: FIXTURE.read_text(encoding="utf-8"))
+    assert len(urls) == 1
+    assert "resultsPerPage=32&page=1" in urls[0]
+    assert len(products) == 16
+
+
+def test_repeated_full_page_stops_instead_of_looping():
+    """An out-of-range page answered with the last page again must end the loop."""
+    full = _listing(range(1, BlazingTail._page_size + 1))
+    products, urls = _fetch_with(lambda page: full)
+    assert len(urls) == 2  # page 2 brought nothing new
+    assert len(products) == BlazingTail._page_size
+    assert len({p.id for p in products}) == len(products)
+
+
+def test_page_cap_bounds_a_runaway_listing(caplog):
+    """Endless full pages of fresh ids stop at the cap, loudly."""
+    size = BlazingTail._page_size
+
+    def pages(page):
+        return _listing(range(page * 1000, page * 1000 + size))
+
+    products, urls = _fetch_with(pages)
+    assert len(urls) == BlazingTail._max_pages
+    assert len(products) == BlazingTail._max_pages * size
+    assert "hit max_pages" in caplog.text
+
+
 def test_no_price_maps_to_coming_soon():
     """Defensive fallback (spec: not observed live) — no price span at all."""
     scraper = BlazingTail(http=None)
