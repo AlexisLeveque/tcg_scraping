@@ -1,20 +1,15 @@
+import copy
 import json
 import re
-from collections import Counter
 from pathlib import Path
 
 from scraper.filters import is_target
-from scraper.models import Availability
-from scraper import woocommerce
-from sites import curiouspop
+from scraper.models import Availability, Game
 from sites.curiouspop import CuriousPop
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
-MERGED = FIXTURES / "curiouspop.json"
-PAGE_1 = FIXTURES / "curiouspop_p1.json"
-PAGE_2 = FIXTURES / "curiouspop_p2.json"
-
-PREORDER_RE = re.compile(r"pr[ée]commandes?\b", re.IGNORECASE)
+POKEMON = FIXTURES / "curiouspop_api.json"
+ONE_PIECE = FIXTURES / "curiouspop_api_one_piece.json"
 
 
 def _load(path: Path) -> list[dict]:
@@ -26,211 +21,277 @@ def _parse(items: list[dict]):
     return [p for raw in items if (p := scraper._parse_item(raw)) is not None]
 
 
-def _all_products():
-    return _parse(_load(MERGED))
+def _pokemon_products():
+    return _parse(_load(POKEMON))
 
 
-def test_merged_fixture_parses_all_products():
-    assert len(_all_products()) == 183
+def _one_piece_products():
+    return _parse(_load(ONE_PIECE))
 
 
-def test_no_duplicate_ids():
-    ids = {p.id for p in _all_products()}
-    assert len(ids) == 183
+def test_pokemon_fixture_parses_all_30_items():
+    products = _pokemon_products()
+    assert len(products) == 30
+    assert len({p.id for p in products}) == 30
 
 
-def test_raw_pages_have_no_id_overlap_and_sum_to_total():
-    p1_ids = {d["id"] for d in _load(PAGE_1)}
-    p2_ids = {d["id"] for d in _load(PAGE_2)}
-    assert len(p1_ids) == 100
-    assert len(p2_ids) == 83
-    assert p1_ids.isdisjoint(p2_ids)
+def test_one_piece_fixture_parses_all_11_items():
+    products = _one_piece_products()
+    assert len(products) == 11
+    assert len({p.id for p in products}) == 11
 
 
-def test_out_of_stock_product_with_html_entity_in_name():
-    """id 2379: '&#8211;' entity in the name + Japanese import display."""
-    p = next(p for p in _all_products() if p.id == "2379")
-    assert p.name == "Display Pokémon 151 NEUF SCELLE – SV2A JAPONAIS"
-    assert "&#8211;" not in p.name
+def test_a_pokemon_product_field_mapping():
+    p = next(p for p in _pokemon_products() if p.id == "a139")
+    assert p.name == "3 Boosters Carte promo Pêchaminus Fable Nébuleuse"
     assert p.url == (
-        "https://curiouspop.com/produit/display-pokemon-151-neuf-scelle-sv2a-japonais/"
+        "https://curiouspop.com/articles/3-boosters-carte-promo-pechaminus-fable-nebuleuse"
     )
-    assert p.price == "170,00 €"
-    assert p.availability == Availability.OUT_OF_STOCK
-    assert p.category == "Cartes pokémon, Displays Pokémon Japonaises, Pokémon Japonais"
+    assert p.price == "15,00 €"
+    assert p.availability == Availability.OUT_OF_STOCK  # quantity: 0 in the fixture
     assert p.image_url == (
-        "https://curiouspop.com/wp-content/uploads/2025/02/Display-pokemon-151-Japonais.webp"
+        "https://curiouspop.com/uploads/articles/"
+        "3-boosters-carte-promo-pechaminus-fable-nebuleuse/0.png"
     )
+    assert p.category == "Scellé Pokémon Pokemon"
 
 
-def test_graded_single_card_has_no_pokemon_word_in_name():
-    """id 1337: graded single, 'pokemon'/'pokémon' only appears via category,
-    confirming the scraper must not pre-filter by name. categories[0] alone
-    ("Cartes gradées PCA PSA") carries no game signal either — only joining
-    all three categories exposes "Cartes pokémon", which is what lets the
-    central is_target()/detect_game() (name + category) actually catch it."""
-    p = next(p for p in _all_products() if p.id == "1337")
-    assert p.name == "Nosferalto obscur 7/82 Team Rocket PCA 6"
-    assert "pok" not in p.name.lower()
-    assert p.category == "Cartes gradées PCA PSA, Cartes pokémon, Cartes Pokémon à l'unité"
+def test_item_189_is_one_piece_despite_eb_code_in_name():
+    """id 189 'EB02 Booster' — EB is One Piece's Extra Booster here, not
+    Pokémon's Épée & Bouclier; the game only comes from categoryid/tags."""
+    p = next(p for p in _one_piece_products() if p.id == "a189")
+    assert p.name == "EB02 Booster"
+    assert p.url == "https://curiouspop.com/articles/eb02-booster"
+    assert p.category == "Cartes One Piece OnePiece"
+    assert is_target(p, ["one piece", "pokemon"], [])
 
 
-def test_the_one_piece_product():
-    p = next(p for p in _all_products() if p.id == "2373")
-    assert p.name == (
-        "One Piece – Display Les Nouveaux Empereurs – OP09 –  24 boosters en français"
-    )
-    assert p.category == "Cartes One Piece"
-    assert p.availability == Availability.OUT_OF_STOCK
+def test_every_fixture_item_is_tracked_with_the_right_game():
+    """Guards the category construction end to end: all 30 Pokémon + 11 One
+    Piece items must be tracked (is_target) and detect as the right game,
+    per specs/curiouspop.md 'Game attribution'."""
+    from scraper.filters import detect_game
+    from config import GAME_KEYWORDS, KEYWORDS, EXCLUDE_KEYWORDS
+
+    for p in _pokemon_products():
+        assert is_target(p, KEYWORDS, EXCLUDE_KEYWORDS), p.name
+        text = f"{p.name} {p.category}"
+        assert detect_game(text, GAME_KEYWORDS) == Game.POKEMON, p.name
+
+    for p in _one_piece_products():
+        assert is_target(p, KEYWORDS, EXCLUDE_KEYWORDS), p.name
+        text = f"{p.name} {p.category}"
+        assert detect_game(text, GAME_KEYWORDS) == Game.ONE_PIECE, p.name
 
 
-def test_in_stock_product_fields():
-    p = next(p for p in _all_products() if p.id == "1375")
-    assert p.name == "Catan Le jeu de base"
-    assert p.url == "https://curiouspop.com/produit/catan/"
-    assert p.price == "36,00 €"
-    assert p.availability == Availability.IN_STOCK
-    assert p.category == "Jeux de société"
+def test_category_does_not_corrupt_pack_count_or_type():
+    """The trimmed category (label + game tag only, not every tag) must
+    reproduce the same scraper.deals pack_count and scraper.classify type as
+    the product name alone would — see module docstring for the measured
+    counter-example (a bare 'OP09 Booster' + 'Display' tag) this guards
+    against."""
+    from scraper import classify, deals
+    from scraper.classify import normalize as classify_normalize
+    from config import DEAL_PACK_DEFAULTS
+
+    index = classify.load_registry(FIXTURES.parent / "data" / "sets.json")
+
+    for p in _pokemon_products() + _one_piece_products():
+        name_only = type(p)(id=p.id, name=p.name, url=p.url, game=p.game)
+        assert deals.pack_count(p, DEAL_PACK_DEFAULTS) == deals.pack_count(
+            name_only, DEAL_PACK_DEFAULTS
+        ), p.name
+        type_from_name = classify.extract_product_type(classify_normalize(p.name))
+        cls = classify.classify(p, index)
+        # category may only ever *fill in* a type the name left OTHER
+        # (classify's own fallback rule), never override a type the name
+        # already gave.
+        if type_from_name is not classify.ProductType.OTHER:
+            assert cls.product_type == type_from_name, p.name
 
 
-def test_graded_single_is_only_caught_via_joined_category():
-    """Guards the categories[0]-vs-joined-category fix: with only categories[0]
-    ("Cartes gradées PCA PSA"), is_target() would miss id 1337 entirely since
-    its name has no "pokemon" text either — joining all categories is what
-    makes central filtering catch it, per specs/curiouspop.md."""
-    p = next(p for p in _all_products() if p.id == "1337")
-    assert is_target(p, ["pokemon"], [])
-
-
-def test_full_catalogue_keyword_match_count_matches_recon():
-    """81/183 products match pokemon/one piece via name+joined-category, per
-    the spec's recon count (config.KEYWORDS = ["one piece", "pokemon"])."""
-    matched = [p for p in _all_products() if is_target(p, ["one piece", "pokemon"], [])]
-    assert len(matched) == 81
-
-
-def test_availability_counts_match_recon():
-    counts = Counter(p.availability for p in _all_products())
-    assert counts[Availability.OUT_OF_STOCK] == 165
-    assert counts[Availability.IN_STOCK] == 18
-    assert counts[Availability.COMING_SOON] == 0
-    assert counts[Availability.PREORDER] == 0
-
-
-def test_availability_matches_the_raw_signals_for_every_product():
-    """Property check across all 183 products, so a fixture refresh can't
-    silently break the mapping without failing on the specific product."""
-    raws = _load(MERGED)
-    scraper = CuriousPop(http=None)
-    for raw in raws:
-        product = scraper._parse_item(raw)
-        name = product.name
-        is_preorder = bool(PREORDER_RE.search(name))
-        is_in_stock = bool(raw["is_in_stock"])
-        minor = raw["prices"]["price"]
-        if is_preorder:
-            expected = Availability.PREORDER if is_in_stock else Availability.COMING_SOON
-        elif is_in_stock:
-            expected = Availability.IN_STOCK
-        elif minor in (None, ""):
-            expected = Availability.COMING_SOON
-        else:
-            expected = Availability.OUT_OF_STOCK
-        assert product.availability == expected, name
-
-
-def test_no_price_maps_to_coming_soon():
-    """No real example exists in the fixture (every product has a price) —
-    this exercises the fallback branch directly, per the spec."""
+def test_float_price_formats_with_comma():
     scraper = CuriousPop(http=None)
     raw = {
         "id": 1,
-        "name": "Pokémon – Test No Price Yet",
-        "permalink": "https://curiouspop.com/produit/test/",
-        "prices": {"price": ""},
-        "is_in_stock": False,
+        "categoryid": 7,
+        "name": "Test Float Price",
+        "slug": "test-float-price",
+        "price": 15.9,
+        "quantity": 0,
+        "notforsale": 0,
         "images": [],
-        "categories": [],
+        "tags": [],
     }
     p = scraper._parse_item(raw)
-    assert p.price is None
-    assert p.availability == Availability.COMING_SOON
+    assert p.price == "15,90 €"
 
 
-def test_no_price_but_in_stock_is_in_stock_not_coming_soon():
+def test_int_price_formats_with_comma():
+    scraper = CuriousPop(http=None)
+    raw = {
+        "id": 2,
+        "categoryid": 7,
+        "name": "Test Int Price",
+        "slug": "test-int-price",
+        "price": 15,
+        "quantity": 0,
+        "notforsale": 0,
+        "images": [],
+        "tags": [],
+    }
+    p = scraper._parse_item(raw)
+    assert p.price == "15,00 €"
+
+
+def test_missing_price_maps_to_none():
     scraper = CuriousPop(http=None)
     raw = {
         "id": 3,
-        "name": "Pokémon – Prix sur demande",
-        "permalink": "https://curiouspop.com/produit/sur-demande/",
-        "prices": {"price": ""},
-        "is_in_stock": True,
+        "categoryid": 7,
+        "name": "Test No Price",
+        "slug": "test-no-price",
+        "price": None,
+        "quantity": 0,
+        "notforsale": 0,
         "images": [],
-        "categories": [],
+        "tags": [],
     }
     p = scraper._parse_item(raw)
     assert p.price is None
+
+
+def test_ids_are_prefixed_so_they_never_meet_woocommerce_era_ids():
+    """The old scraper keyed on bare WooCommerce post ids, which overlap the new
+    API's ids (old 191 ≠ new 191). A bare id would diff one product into another
+    in state/ and merge their price histories in history.db."""
+    for p in _pokemon_products() + _one_piece_products():
+        assert re.fullmatch(r"a\d+", p.id), p.id
+
+
+def _priced(**fields) -> dict:
+    raw = copy.deepcopy(_load(POKEMON)[0])  # id 139, price 15
+    raw.update(fields)
+    return raw
+
+
+def test_promo_price_is_what_the_cart_charges():
+    p = CuriousPop(http=None)._parse_item(_priced(promoavailable=1, promovalue=12.5))
+    assert p.price == "12,50 €"
+
+
+def test_promovalue_ignored_while_promo_not_available():
+    p = CuriousPop(http=None)._parse_item(_priced(promoavailable=0, promovalue=12.5))
+    assert p.price == "15,00 €"
+
+
+def test_promo_flag_without_a_value_falls_back_to_price():
+    p = CuriousPop(http=None)._parse_item(_priced(promoavailable=1, promovalue=None))
+    assert p.price == "15,00 €"
+
+
+def test_availability_in_stock():
+    """quantity > 0 and notforsale == 0 -> IN_STOCK."""
+    base = _load(POKEMON)[0]
+    raw = copy.deepcopy(base)
+    raw["quantity"] = 3
+    raw["notforsale"] = 0
+    scraper = CuriousPop(http=None)
+    p = scraper._parse_item(raw)
     assert p.availability == Availability.IN_STOCK
 
 
-def test_pending_preorder_maps_to_coming_soon_not_preorder():
-    """No real example exists on this site — exercises the defensive
-    name-regex branch mirrored from konobacards (untested against live
-    curiouspop data, per the spec)."""
+def test_availability_out_of_stock():
+    """quantity == 0 -> OUT_OF_STOCK ('Rupture de stock')."""
+    base = _load(POKEMON)[0]
+    raw = copy.deepcopy(base)
+    raw["quantity"] = 0
+    raw["notforsale"] = 0
     scraper = CuriousPop(http=None)
-    raw = {
-        "id": 4,
-        "name": "Précommande – Pokémon – Display Test",
-        "permalink": "https://curiouspop.com/produit/precommande-test/",
-        "prices": {"price": "5000"},
-        "is_in_stock": False,
-        "images": [],
-        "categories": [],
-    }
     p = scraper._parse_item(raw)
-    assert p.availability == Availability.COMING_SOON
+    assert p.availability == Availability.OUT_OF_STOCK
 
 
-def test_open_preorder_maps_to_preorder():
+def test_availability_indisponible_maps_to_out_of_stock():
+    """quantity > 0 but notforsale == 1 ('Indisponible', admin-pulled despite
+    stock existing) -> OUT_OF_STOCK; no dedicated enum value fits it and it
+    isn't purchasable either way."""
+    base = _load(POKEMON)[0]
+    raw = copy.deepcopy(base)
+    raw["quantity"] = 5
+    raw["notforsale"] = 1
     scraper = CuriousPop(http=None)
-    raw = {
-        "id": 5,
-        "name": "Précommande – Pokémon – Display Test",
-        "permalink": "https://curiouspop.com/produit/precommande-test-2/",
-        "prices": {"price": "5000"},
-        "is_in_stock": True,
-        "images": [],
-        "categories": [],
-    }
     p = scraper._parse_item(raw)
-    assert p.availability == Availability.PREORDER
+    assert p.availability == Availability.OUT_OF_STOCK
 
 
 def test_product_without_id_is_skipped():
     scraper = CuriousPop(http=None)
-    assert scraper._parse_item({"name": "No id"}) is None
+    assert scraper._parse_item({"name": "No id", "slug": "no-id"}) is None
 
 
-def test_product_without_image_or_category_is_still_parsed():
+def test_product_without_slug_is_skipped():
+    scraper = CuriousPop(http=None)
+    assert scraper._parse_item({"id": 99, "name": "No slug"}) is None
+
+
+def test_product_without_images_has_no_image_url():
     scraper = CuriousPop(http=None)
     raw = {
-        "id": 2,
-        "name": "One Piece – Booster",
-        "permalink": "https://curiouspop.com/produit/op-booster/",
-        "prices": {"price": "500"},
-        "is_in_stock": True,
+        "id": 4,
+        "categoryid": 7,
+        "name": "Test No Images",
+        "slug": "test-no-images",
+        "price": 10,
+        "quantity": 0,
+        "notforsale": 0,
         "images": [],
-        "categories": [],
+        "tags": [],
     }
     p = scraper._parse_item(raw)
     assert p.image_url is None
+
+
+def test_images_sorted_by_position_not_array_order():
+    scraper = CuriousPop(http=None)
+    raw = {
+        "id": 5,
+        "categoryid": 7,
+        "name": "Test Image Order",
+        "slug": "test-image-order",
+        "price": 10,
+        "quantity": 0,
+        "notforsale": 0,
+        "images": [
+            {"slug": "1", "position": 1},
+            {"slug": "0", "position": 0},
+        ],
+        "tags": [],
+    }
+    p = scraper._parse_item(raw)
+    assert p.image_url == "https://curiouspop.com/uploads/articles/test-image-order/0.png"
+
+
+def test_unknown_categoryid_yields_empty_label():
+    scraper = CuriousPop(http=None)
+    raw = {
+        "id": 6,
+        "categoryid": 999,
+        "name": "Test Unknown Category",
+        "slug": "test-unknown-category",
+        "price": 10,
+        "quantity": 0,
+        "notforsale": 0,
+        "images": [],
+        "tags": [{"id": 1, "name": "SomeTag"}],
+    }
+    p = scraper._parse_item(raw)
+    # No game-marker tag and no known label -> empty category (rather than
+    # "SomeTag", which scraper.filters/scraper.classify must never see).
     assert p.category == ""
 
 
-def _paginated_fake_get(calls: list[str]):
-    """Serve the real raw pages the way the live API paginates, recording URLs."""
-    pages = {1: _load(PAGE_1), 2: _load(PAGE_2)}
-
+def _fake_get(pages: dict[int, list[dict]], calls: list[str]):
     def fake_get(url, **kwargs):
         calls.append(url)
         page = int(re.search(r"[?&]page=(\d+)", url).group(1))
@@ -239,64 +300,106 @@ def _paginated_fake_get(calls: list[str]):
     return fake_get
 
 
-def test_fetch_paginates_to_completion_in_two_requests(monkeypatch):
+def test_fetch_paginates_to_completion(monkeypatch):
     scraper = CuriousPop(http=None)
+    page1 = [{"id": i, "categoryid": 7, "name": f"P{i}", "slug": f"p{i}",
+              "price": 1, "quantity": 0, "notforsale": 0, "images": [], "tags": []}
+             for i in range(30)]
+    page2 = [{"id": 30, "categoryid": 7, "name": "P30", "slug": "p30",
+               "price": 1, "quantity": 0, "notforsale": 0, "images": [], "tags": []}]
     calls: list[str] = []
-    monkeypatch.setattr(scraper, "get", _paginated_fake_get(calls))
+    monkeypatch.setattr(scraper, "get", _fake_get({1: page1, 2: page2}, calls))
 
     products = list(scraper.fetch())
 
-    assert len(products) == 183
-    assert len({p.id for p in products}) == 183
+    assert len(products) == 31
     assert len(calls) == 2
-    assert all("per_page=100" in u for u in calls)
-    assert all("search=" not in u for u in calls)
+    assert all("SO=CAA" in u for u in calls)
 
 
-def test_pagination_is_bounded_when_endpoint_ignores_page(monkeypatch, caplog):
-    """A WAF/edge cache that serves a full page for every ?page must not spin
-    an unbounded request loop — MAX_PAGES bounds it and logs a warning."""
+def test_fetch_stops_on_empty_page(monkeypatch):
     scraper = CuriousPop(http=None)
-    full_page = json.dumps(_load(PAGE_1))  # always 100 items
+    page1 = [{"id": i, "categoryid": 7, "name": f"P{i}", "slug": f"p{i}",
+              "price": 1, "quantity": 0, "notforsale": 0, "images": [], "tags": []}
+             for i in range(5)]
+    calls: list[str] = []
+    monkeypatch.setattr(scraper, "get", _fake_get({1: page1}, calls))
+
+    products = list(scraper.fetch())
+
+    assert len(products) == 5
+    assert len(calls) == 1
+
+
+def test_fetch_dedupes_by_id_and_stops_when_no_new_id(monkeypatch):
+    """A page that repeats the previous page's ids (e.g. an out-of-range page
+    served as the last one again) must not spin the loop forever. The first
+    repeat of a full page still yields one new id (the page itself is full,
+    so pagination doesn't stop on length alone); the *second* repeat adds
+    nothing and is where it stops -- 2 requests, not an unbounded loop."""
+    scraper = CuriousPop(http=None)
+    page = [{"id": 1, "categoryid": 7, "name": "P1", "slug": "p1",
+             "price": 1, "quantity": 0, "notforsale": 0, "images": [], "tags": []}] * 30
     calls: list[str] = []
 
     def fake_get(url, **kwargs):
         calls.append(url)
-        return full_page
+        return json.dumps(page)
 
     monkeypatch.setattr(scraper, "get", fake_get)
 
-    with caplog.at_level("WARNING"):
-        products = list(scraper.fetch())
+    products = list(scraper.fetch())
 
-    assert len(calls) == woocommerce.MAX_PAGES
-    assert len(products) == woocommerce.MAX_PAGES * 100
-    assert "page cap" in caplog.text
+    assert len(products) == 1
+    assert len(calls) == 2
 
 
-def test_non_json_response_ends_pagination_without_raising(monkeypatch, caplog):
-    """The runner materialises fetch() with list(), so an exception here
-    would discard every product already yielded, not just the failed page."""
+def test_fetch_is_bounded_when_endpoint_never_shrinks(monkeypatch, caplog):
+    """A WAF/edge cache that always serves a full, ever-changing page must not
+    spin an unbounded request loop — MAX_PAGES bounds it and logs a warning."""
     scraper = CuriousPop(http=None)
     calls: list[str] = []
-    good = _paginated_fake_get(calls)
 
     def fake_get(url, **kwargs):
-        if "page=2" in url:
-            calls.append(url)
-            return "<html>Attention Required! | Cloudflare</html>"
-        return good(url, **kwargs)
+        calls.append(url)
+        page = int(re.search(r"[?&]page=(\d+)", url).group(1))
+        items = [
+            {"id": page * 100 + i, "categoryid": 7, "name": f"P{page}-{i}",
+             "slug": f"p{page}-{i}", "price": 1, "quantity": 0, "notforsale": 0,
+             "images": [], "tags": []}
+            for i in range(30)
+        ]
+        return json.dumps(items)
 
     monkeypatch.setattr(scraper, "get", fake_get)
+
+    import sites.curiouspop as curiouspop_module
 
     with caplog.at_level("WARNING"):
         products = list(scraper.fetch())
 
-    assert "non-JSON response" in caplog.text
-    assert len(products) == 100
+    assert len(calls) == curiouspop_module.MAX_PAGES
+    assert len(products) == curiouspop_module.MAX_PAGES * 30
+    assert "max_pages" in caplog.text
 
 
-def test_name_html_entities_are_unescaped():
-    p = next(p for p in _all_products() if p.id == "1596")
-    assert p.name == "Coffret Dracaufeu Ultra premium – Vente uniquement en Boutique à Paris-"
-    assert "&#8211;" not in p.name
+def test_non_json_response_raises(monkeypatch):
+    """The runner materialises fetch() with list(); a broken endpoint must
+    raise rather than silently look like an empty (sold-out) catalogue."""
+    scraper = CuriousPop(http=None)
+    monkeypatch.setattr(scraper, "get", lambda url, **kw: "<html>not json</html>")
+
+    import pytest
+
+    with pytest.raises(ValueError):
+        list(scraper.fetch())
+
+
+def test_non_list_json_response_raises(monkeypatch):
+    scraper = CuriousPop(http=None)
+    monkeypatch.setattr(scraper, "get", lambda url, **kw: json.dumps({"error": "nope"}))
+
+    import pytest
+
+    with pytest.raises(ValueError):
+        list(scraper.fetch())
