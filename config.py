@@ -118,6 +118,7 @@ SITES: list[str] = [
     "bullesdepions",
     "hakucards",
     "minotaurejeux",
+    "thal_tcg",
 ]
 
 # --- what to track ---------------------------------------------------------
