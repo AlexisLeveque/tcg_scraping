@@ -1,0 +1,35 @@
+# Hash	:curiouspop:e1e2cedd6cee42b5378648ff27001834cde3d50a53cf4ab2754f3234dde60860
+# GenAt	:2026-09-11 18:40:32
+
+User-agent: *
+Disallow: /account/logout
+Disallow: /account/forgot
+Disallow: /account/reset
+Disallow: /account/code
+Disallow: /account/profile
+Disallow: /account/blackhole
+Disallow: /account/orders
+Disallow: /panier
+Disallow: /404
+
+User-agent: adsbot-google
+
+User-agent: AhrefsBot
+Disallow: /
+Crawl-delay: 10
+
+User-agent: AhrefsSiteAudit
+Disallow: /
+Crawl-delay: 10
+
+User-agent: MJ12bot
+Disallow: /
+Crawl-delay: 10
+
+User-agent: Pinterest
+Crawl-delay: 1
+
+User-agent: Nutch
+Disallow: /
+
+Sitemap: https://curiouspop.com/sitemap.xml
