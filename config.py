@@ -67,7 +67,11 @@ SITES: list[str] = [
     "pika_boutique",
     "hasardludique",
     "destocktcg",
-    "dracaugames",
+    # "dracaugames" PAUSED 2026-09-14 → re-enable ~2026-09-21. Its ME05.5
+    # "30ᵉ Anniversaire" pre-orders (release 16/09) flap sold-out ↔ available
+    # as the pre-order allocation drips back, so the same four products fired
+    # back_in_stock roughly hourly. Scraper, state and tests are untouched;
+    # uncommenting the line is the whole re-enable.
     "displayz",
     "vcollect",
     "hikaru",
