@@ -109,7 +109,13 @@ SITES: list[str] = [
     "lantredepo",
     "fantasysphere",
     "lecercledujeu",
-    "lecoindesbarons",
+    # "lecoindesbarons" PAUSED 2026-09-17 → re-check ~2026-10-17. Cloudflare
+    # serves a managed JS challenge ("Just a moment…", cf-mitigated: challenge)
+    # to the whole site, homepage included, over IPv4 and IPv6, since
+    # 2026-09-16 ~15:30, after a day of origin read timeouts. Neither requests
+    # nor curl_cffi can pass it. Before re-enabling, one
+    # `run.py --site lecoindesbarons --dry-run` shows whether it has lifted;
+    # scraper, state and tests are untouched.
     "lemaitredejeux",
     "ironshop",
     "2nains",
