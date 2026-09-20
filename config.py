@@ -85,7 +85,36 @@ SITES: list[str] = [
     "parkage",
     "boostrclub",
     "onepiece-cards",
-    "fuji-store",
+    # "fuji-store" PAUSED 2026-09-20 → re-check ~2026-09-27. The site's PHP
+    # origin is down since 2026-09-19 ~15:20 (last good run 15:18, 240
+    # consecutive failures since). Measured: *everything* that needs PHP to run
+    # answers HTTP 503 — the Store API, /wp-json/wp/v2/ (so it is not a
+    # WooCommerce or REST-specific switch), the sitemap, ?s= search, the HTML
+    # category pages and their page/2/, and the homepage itself once a
+    # cache-busting query is added. The only 200s left are pages sitting in the
+    # static page cache, frozen at `last-modified: 2026-09-19 11:02 GMT` — i.e.
+    # a snapshot from before the outage. The 503 body is a stock Apache page
+    # from the shared host (server: o2switch-PowerBoost-v3), not a WAF or JS
+    # challenge, and an Anthropic-hosted fetch from an unrelated IP gets the
+    # same 503, so this is not a block on us and nothing client-side (headers,
+    # curl_cffi, a real browser fingerprint) reaches it.
+    #
+    # Rewriting this to an HTML scraper is NOT the fix, which is worth writing
+    # down because it is the obvious next idea: the category listings such a
+    # scraper needs are themselves 503, and the handful of pages still served
+    # are that frozen pre-outage cache. Scraping them would report day-old
+    # stock and prices as current — false BACK_IN_STOCK alerts and bad rows in
+    # history.db — which is strictly worse than a site that shows red. A
+    # paused site is honest; a silently stale one is not.
+    #
+    # Before re-enabling, one `run.py --site fuji-store --dry-run` shows
+    # whether it is back; scraper, state and tests are untouched.
+    # WHEN IT RETURNS, consider a SITE_MIN_INTERVAL band first: at 9
+    # requests/run this was ~2,600 requests/day of uncached Store API against a
+    # *shared* host, the fleet's heaviest WooCommerce load by far. Unproven as
+    # the cause of this outage — an unpaid bill or a dead database look the
+    # same from outside — but o2switch does throttle accounts over their
+    # resource limits, and it is cheap to hedge against.
     "kairyu",
     # play-in is JS-rendered: its scraper drives a headless Chromium (Playwright)
     # instead of plain requests — the ONLY such site. The cron box must have the
