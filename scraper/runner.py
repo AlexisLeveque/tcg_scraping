@@ -431,9 +431,10 @@ def _run_one(
         store.save(scraper.name, saved)
         # Price history: `saved` (not `kept`) is what gets recorded, so the
         # forced-OUT_OF_STOCK entries above are part of the record too.
-        _record_history(
-            scraper.name, kept, saved, config, rates, store.state_dir
-        )
+        if scraper.record_history:
+            _record_history(
+                scraper.name, kept, saved, config, rates, store.state_dir
+            )
 
     return events, SiteReport(
         site=scraper.name,

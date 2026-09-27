@@ -482,6 +482,16 @@ def test_runner_records_history_when_enabled(tmp_path, monkeypatch):
     assert obs["price_eur"] == pytest.approx(5.99)
 
 
+def test_runner_skips_a_site_that_opts_out_of_history(tmp_path, monkeypatch):
+    """record_history = False (a site that is not a shop, e.g. pokecop's
+    Amazon invitation links) keeps it off the price website entirely."""
+    _register_stub([_product(name="Booster Pokémon EV12", price="5,99 €")])
+    monkeypatch.setattr(_REGISTRY[STUB_NAME], "record_history", False)
+    _run(tmp_path, monkeypatch, HISTORY_ENABLED=True)
+
+    assert not history.db_path(tmp_path).exists()
+
+
 def test_runner_writes_nothing_on_a_dry_run(tmp_path, monkeypatch):
     """--dry-run writes no state, and history is state."""
     _register_stub([_product(name="Booster Pokémon EV12")])

@@ -1029,6 +1029,16 @@ every `pytest` / `--dry-run` fails until you link it. First command after enteri
   Loaded via python-dotenv. Never hardcode secrets in source. If a channel's webhook is
   unset, that channel is skipped with a warning (console still works).
   `LOG_LEVEL` (e.g. `DEBUG`) can also be set in `.env`.
+- **Amazon invitation channel** — `DISCORD_WEBHOOK_AMAZON_INVITES` receives the events of
+  the sites in `config.AMAZON_INVITE_SITES` (today `pokecop`, which reads pokecop.com's
+  site-wide link index — every set, one request, ~hourly via `SITE_MIN_INTERVAL` — for
+  Amazon "Demander une invitation" listings) and **only** those; `cli.py`
+  keeps them out of the per-game and deal channels (`tests/test_cli_routing.py`). Such a
+  site maps an open invitation to `PREORDER` on purpose: it is the actionable state, and
+  `COMING_SOON` would be silenced by `NOTIFY_ONLY_ORDERABLE`. It carries **no price**
+  (pokecop's figure is its own reference price, not Amazon's — a change would alert as a
+  fake price drop) and sets `BaseScraper.record_history = False`: it is not a shop, so it
+  stays out of `history.db`, the price website and its review queue.
 - **Operational alarm** — `DISCORD_WEBHOOK_ALARM` (optional) is a *separate* channel for
   when the scraper itself breaks (a site's `fetch()` errors, or the whole run crashes),
   not product alerts. Dispatched from `scraper/alarm.py`; **debounced** via

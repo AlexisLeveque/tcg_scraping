@@ -158,6 +158,7 @@ SITES: list[str] = [
     "hakucards",
     "minotaurejeux",
     "thal_tcg",
+    "pokecop",
 ]
 
 # --- what to track ---------------------------------------------------------
@@ -349,8 +350,12 @@ MAX_CONCURRENT_SITES = 8
 #   decides to refuse us; spacing only lowers the odds of earning that decision
 #   again. If 403s return, the lever is this band (widen it) and the window
 #   (narrow it) — nothing on the client side will help.
+#   pokecop: an Amazon invitation stays open for days, so it needs no 5-min
+#   reaction — hourly is plenty (owner, 2026-09-27). One request a run either
+#   way; this just takes it from ~288 to ~24 a day.
 SITE_MIN_INTERVAL: dict[str, tuple[int, int]] = {
     "philibert": (1500, 2100),
+    "pokecop": (3300, 3900),
 }
 
 # --- per-site active hours -------------------------------------------------
@@ -596,6 +601,15 @@ DISCORD_WEBHOOK_POKEMON_DEALS: str | None = os.environ.get(
 DISCORD_WEBHOOK_ONE_PIECE_DEALS: str | None = os.environ.get(
     "DISCORD_WEBHOOK_ONE_PIECE_DEALS"
 )
+# Amazon "invitation" channel: the invite-only Amazon listings (the
+# "Demander une invitation" button) picked up by the invitation-watcher sites
+# below go HERE and nowhere else — they are not shop listings, so they are kept
+# out of the per-game and deal channels. Optional: unset skips the channel (the
+# console still shows them).
+DISCORD_WEBHOOK_AMAZON_INVITES: str | None = os.environ.get(
+    "DISCORD_WEBHOOK_AMAZON_INVITES"
+)
+AMAZON_INVITE_SITES: frozenset[str] = frozenset({"pokecop"})
 # Operational alarm channel: when a site's scrape errors (or the whole run
 # crashes) an alert is posted here — separate from the product channels above.
 # Optional: if unset, alarms are logged only. See scraper/alarm.py.
