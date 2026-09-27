@@ -112,6 +112,7 @@ SITE_NAMES: dict[str, str] = {
     "pika_boutique": "Pika Boutique",
     "play-in": "Play-in",
     "poke_geek": "Poke-Geek",
+    "pokecop": "Pokecop",
     "pokemoms": "PokeMoms",
     "pokemonshop": "PokemonShop",
     "pokuji": "Pokuji",

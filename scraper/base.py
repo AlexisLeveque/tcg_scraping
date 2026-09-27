@@ -102,6 +102,11 @@ class BaseScraper(ABC):
     #: every run and raises (rather than yielding a partial list) on any fetch
     #: problem — otherwise a truncated run silently marks the shortfall sold out.
     absence_means_unavailable: bool = False
+    #: Whether this site's products go into ``state/history.db``. Off only for a
+    #: site that is not a shop — whose "listings" are links to someone else's
+    #: product (``pokecop``'s Amazon invitations) — so it never appears on the
+    #: price website as a retailer or fills the review queue.
+    record_history: bool = True
 
     def __init__(self, http: HttpClient):
         self.http = http

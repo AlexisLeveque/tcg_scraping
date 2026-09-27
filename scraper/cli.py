@@ -75,6 +75,11 @@ def main(argv: list[str] | None = None) -> int:
     alarm_webhook = None
     if not args.dry_run and not args.no_notify:
         alarm_webhook = config.DISCORD_WEBHOOK_ALARM
+
+        def is_invite(e) -> bool:
+            # Amazon invitation listings go to their own channel only.
+            return e.product.site in config.AMAZON_INVITE_SITES
+
         # Two per-game channels: every product is routed by game, regardless of
         # whether it's a sealed "card" product or something else (singles,
         # accessories…). The Pokémon channel also catches products with no clear
@@ -83,14 +88,16 @@ def main(argv: list[str] | None = None) -> int:
             DiscordNotifier(
                 config.DISCORD_WEBHOOK_ONE_PIECE,
                 username="TCG Watch • One Piece",
-                event_filter=lambda e: e.product.game is Game.ONE_PIECE,
+                event_filter=lambda e: e.product.game is Game.ONE_PIECE
+                and not is_invite(e),
             )
         )
         notifiers.append(
             DiscordNotifier(
                 config.DISCORD_WEBHOOK_POKEMON,
                 username="TCG Watch • Pokémon",
-                event_filter=lambda e: e.product.game is not Game.ONE_PIECE,
+                event_filter=lambda e: e.product.game is not Game.ONE_PIECE
+                and not is_invite(e),
             )
         )
         # Two curated deal channels: matching products are ALSO posted here (on
@@ -110,6 +117,7 @@ def main(argv: list[str] | None = None) -> int:
                 username="TCG Watch • Pokémon 🔥 Bons plans",
                 per_product=True,
                 event_filter=lambda e: e.product.game is Game.POKEMON
+                and not is_invite(e)
                 and not is_implausible_deal(e.product)
                 and (
                     is_deal_alert(e.product, config.DEAL_ALERT_RULES)
@@ -123,11 +131,25 @@ def main(argv: list[str] | None = None) -> int:
                 username="TCG Watch • One Piece 🔥 Bons plans",
                 per_product=True,
                 event_filter=lambda e: e.product.game is Game.ONE_PIECE
+                and not is_invite(e)
                 and not is_implausible_deal(e.product)
                 and (
                     is_deal_alert(e.product, config.DEAL_ALERT_RULES)
                     or is_watch_match(e.product, config.WATCHLIST)
                 ),
+            )
+        )
+
+        # Amazon invitation channel: the invite-only Amazon listings, and only
+        # those (every channel above excludes them). One message per product —
+        # an invitation window is acted on from the push notification, like
+        # the deal channels.
+        notifiers.append(
+            DiscordNotifier(
+                config.DISCORD_WEBHOOK_AMAZON_INVITES,
+                username="TCG Watch • Invitations Amazon",
+                per_product=True,
+                event_filter=is_invite,
             )
         )
 
