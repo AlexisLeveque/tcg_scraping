@@ -272,3 +272,22 @@ def test_pack_count_read_from_display_name():
     assert info is not None
     assert info.pack_count == 30
     assert not info.estimated
+
+
+@pytest.mark.parametrize(
+    "product_type", ["Carte Pokémon", "Carte gradée Pokémon", "carte pokémon "]
+)
+def test_single_cards_are_dropped(product_type):
+    """Singles flooded the collections on 2026-09-27; their product_type drops them."""
+    raw = json.loads(FIXTURE.read_text(encoding="utf-8"))["products"][0]
+    raw = {**raw, "product_type": product_type,
+           "title": "Froussardine 16/103 — M6A – 30th CELEBRATION"}
+    assert PokeGeek(http=None)._parse_product(raw) is None
+
+
+def test_one_piece_card_products_are_kept():
+    """"Carte One Piece" holds Premium Card Collections, not singles."""
+    raw = json.loads(FIXTURE.read_text(encoding="utf-8"))["products"][0]
+    raw = {**raw, "product_type": "Carte One Piece",
+           "title": "One Piece Card Game – Premium Card Collection Best Selection Vol.2"}
+    assert PokeGeek(http=None)._parse_product(raw) is not None
