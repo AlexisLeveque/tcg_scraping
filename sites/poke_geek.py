@@ -93,7 +93,19 @@ _COLLECTIONS: tuple[tuple[str, str | None], ...] = (
 # pass the central keyword filter and would emit a PRICE_CHANGED into the
 # Pokémon channel every time the merchant edits a denomination tier. They are
 # never something to buy on a pre-order alert, so drop them at the source.
-_SKIPPED_PRODUCT_TYPES = frozenset({"carte cadeau"})
+#
+# Single cards are dropped the same way — scoping out a product class the core
+# cannot distinguish, as `sites/japondemande.py` does. From 2026-09-27 the
+# merchant filed ~4000 singles ("Froussardine 16/103 — M6A – 30th CELEBRATION")
+# into the scraped collections, and every one passed the keyword filter and
+# alerted as NEW. Their `product_type` is a clean discriminator: all 4007
+# "Carte Pokémon" and 9 "Carte gradée Pokémon" rows are singles/promos.
+# "Carte One Piece" is deliberately NOT here: all 19 of its live rows are
+# Premium Card Collections and similar sealed promo products that
+# `data/products.json` groups as product lines.
+_SKIPPED_PRODUCT_TYPES = frozenset(
+    {"carte cadeau", "carte pokémon", "carte gradée pokémon"}
+)
 
 # Whether an item is a pre-order *at all* (vs. plain sold-out / in-stock); the
 # `available` flag then splits pending (COMING_SOON) from open (PREORDER). The
