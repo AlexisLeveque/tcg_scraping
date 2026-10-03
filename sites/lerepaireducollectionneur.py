@@ -8,9 +8,13 @@ singles, figurines and other non-card merch that is out of scope here.
 The shop has already sorted its own catalogue into five curated collections —
 one per game/language — so, unlike ``cardlabtcg``, no title/body_html game
 classifier is needed: the collection handle *is* the game+language signal
-(see specs/lerepaireducollectionneur.md "Games covered"). The five are
-hardcoded and fetched via ``scraper.shopify.iter_collection_products``; each
-fits in a single ``products.json`` page (5 requests/run total).
+(see specs/lerepaireducollectionneur.md "Games covered"). A sixth,
+``coffrets-premium``, was added on 2026-10-03: the three Japanese "Coffret
+Pokémon 30th Celebration" boxes (Kanto / Johto / Hoenn) are in none of the
+five, and that Pokémon-only shelf is where the shop files its premium boxes
+for good (``pokemon-30e-anniversaire`` holds them too, but only for this one
+wave). Each collection fits in a single ``products.json`` page (6
+requests/run total).
 
 Two things genuinely differ per collection and stay here:
 
@@ -21,7 +25,14 @@ Two things genuinely differ per collection and stay here:
   genuinely sealed products that name no container keyword — so a product is
   excluded only when its title *looks like a single* (a numeric fraction or a
   grading-company token) **and** ``is_card_product`` doesn't also match,
-  which lets a container word always rescue it.
+  which lets a container word always rescue it. Two shapes are dropped with
+  no rescue, since what they name *is* the item (2026-10-03 audit): a title
+  that leads with the word "Carte" ("Carte Luffy P-159 Premium Card
+  Collection…" — "premium"/"collection" would otherwise rescue it), and a
+  figurine ("Figurine ONE PIECE × NBA MASTER STARS…"). Promo numbers
+  ("218/XY-P") and card numbers ("ST21-014") count as single-looking.
+  Booklets ("Livret … Premium Card Collection 25th") are kept: they are the
+  One Piece *Premium Card Collection* line ``data/products.json`` groups.
 - **The availability mapping.** Shopify variant ``available`` decides
   orderability; French pre-order wording in ``body_html`` decides which
   non-/orderable sub-state applies (see spec "Availability mapping").
@@ -46,7 +57,16 @@ from scraper.models import Availability, Product
 from scraper.registry import register
 from scraper.shopify import cheapest_orderable_price, iter_collection_products
 
-FRACTION_RE = re.compile(r"\b\d{1,3}\s*/\s*\d{1,3}\b")
+FRACTION_RE = re.compile(
+    r"\b\d{1,3}\s*/\s*\d{1,3}\b"
+    # A promo number ("218/XY-P") or a set code glued to a card number
+    # ("ST21-014", "OP05-119"), both added 2026-10-03.
+    r"|\b\d{1,3}\s*/\s*[a-z]{1,4}-p\b|\b[a-z]{1,4}-?\d{2}-\d{3}\b",
+    re.I,
+)
+# Titles that name a single card or a figurine outright — dropped with no
+# container-word rescue (see the module docstring).
+_NAMED_SINGLE_RE = re.compile(r"^\W*(?:carte|figurines?)\b", re.I)
 GRADING_RE = re.compile(
     r"\bPSA\s*\d+|\bBGS\s*\d+|\bCGC\s*\d+|\bCCC\d+|Gold Label|carte grad[ée]e", re.I
 )
@@ -92,6 +112,11 @@ _COLLECTIONS: dict[str, tuple[str, str | None]] = {
     # Shonen/Saikyo Jump tie-ins, NatsuComi event promos) — left None so the
     # central French-default heuristic applies. See spec gotcha.
     "one-piece": ("One Piece", None),
+    # Premium boxes, all Pokémon, mixed JP/CN/FR and mostly also in one of the
+    # four language collections above — which win, being read first (their
+    # language is known). Its own contribution is what none of them carry: the
+    # JP "Coffret Pokémon 30th Celebration" Kanto/Johto/Hoenn boxes.
+    "coffrets-premium": ("Pokémon", None),
 }
 
 
@@ -108,15 +133,15 @@ class Lerepaireducollectionneur(BaseScraper):
     impersonate = "chrome"
 
     def fetch(self) -> Iterable[Product]:
-        # Flat accumulation by id: the 5 collections are confirmed disjoint
-        # (see spec), but this costs nothing as insurance against the shop
-        # ever re-tagging a product into two of them (outpost pattern).
+        # Flat accumulation by id, first copy wins: the 5 language collections
+        # are confirmed disjoint (see spec), but `coffrets-premium` overlaps
+        # them, and a product's language is only known from those.
         by_id: dict[str, Product] = {}
         for handle, (category, language) in _COLLECTIONS.items():
             for p in iter_collection_products(self, handle):
                 product = self._parse_product(p, category, language)
                 if product is not None:
-                    by_id[product.id] = product
+                    by_id.setdefault(product.id, product)
         yield from by_id.values()
 
     def _parse_product(
@@ -136,6 +161,8 @@ class Lerepaireducollectionneur(BaseScraper):
             return None
 
         title = (p.get("title") or "").strip()
+        if _NAMED_SINGLE_RE.search(title):
+            return None  # names a single card or a figurine outright
         if FRACTION_RE.search(title) or GRADING_RE.search(title):
             dummy = Product(id=product_id, name=title, url="", category=category)
             if not is_card_product(dummy, config.CARD_KEYWORDS):

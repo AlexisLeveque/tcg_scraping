@@ -50,6 +50,14 @@ than once per collection in practice.**
 
 ## Request budget
 
+> **Update 2026-10-03 (coverage audit) — 6 collections, 6 requests.** The three JP
+> "Coffret Pokémon 30th Celebration" boxes (Kanto / Johto / Hoenn) are in none of the
+> five collections below; they sit in `coffrets-premium` (37 products, Pokémon only,
+> the shop's permanent premium-box shelf) and `pokemon-30e-anniversaire` (8, this wave
+> only). `coffrets-premium` is now read last, labelled "Pokémon" with no language, and
+> a product it shares with a language collection keeps that collection's copy (first
+> copy wins), since that is where its language is known.
+
 - **Listings to fetch per run:** the 5 collections above — 1 request each.
 - **Max page size used:** `limit=250`, Shopify's real cap (the store-wide root
   `/products.json?limit=250` was also fetched during recon and needed 4 pages for
@@ -136,6 +144,15 @@ Not HTML — one JSON object per product in `data["products"]` of each collectio
 19, `one-piece` 61 — **338 total** across the 5 target collections.
 
 ## Single-card exclusion (the one legitimate plugin-side filter)
+
+> **Update 2026-10-03 (coverage audit).** Promo cards and figurines in `one-piece` were
+> tracked: "Carte Luffy P-159 Premium Card Collection 29th…" is *rescued* by its
+> "premium"/"collection" words, and "Figurine ONE PIECE × NBA MASTER STARS…" names no
+> card at all. A title that **leads** with "Carte" or "Figurine" is now dropped with no
+> rescue, and promo numbers ("218/XY-P") and card numbers ("ST21-014") count as
+> single-looking. The "Livret … Premium Card Collection 25th / FILM RED / UTA…" booklets
+> stay: they are the One Piece Premium Card Collection line `data/products.json` groups
+> across 25 shops.
 
 Like `sites/japondemande.py`, these collections mix a handful of **individual
 (graded/ungraded) single cards** in with sealed products — their titles also say
