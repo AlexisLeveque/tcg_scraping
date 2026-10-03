@@ -1,5 +1,19 @@
 # Site spec: outpost
 
+> **Update 2026-10-03 (coverage audit) — the three collections below no longer cover
+> the shop; the scraper reads the root `/products.json` instead.** The `pokemon`
+> collection does not hold every Pokémon product: the in-stock ME3 ETBs (FR/EN), ME3
+> display/bundle/tripack and ME04 bundle/tripack were never in it, and 19 "30e
+> Anniversaire" products left `precommande-pokemon` on release and never entered it
+> (still published, silently dropped from tracking). The root catalogue lists every
+> published product — **1,852, 8 pages = 8 requests/run** (was 4; `collections.json`'s
+> `products_count` of 1,104 for `all` is not the published count). Game comes from
+> `product_type` ("Pokemon" / "One Piece") via `category`, as before. Tracked 578 →
+> 667: 54 products never seen before (15 in stock), the rest ghosts back in tracking.
+> The root also serves the accessory shelf, so `product_type == "Accessories"` is
+> dropped in the plugin (3 acrylic cases named "Pokémon/One Piece - Arkane Shield …").
+> The fetched/dedupe ordering notes below (gotcha #1) no longer apply.
+
 - **Base URL:** `https://outpostbrussels.be`
 - **Listing URL(s):**
   - `https://outpostbrussels.be/collections/precommande-pokemon/products.json?limit=250` — Pokémon pre-order collection (14 items, 1 page). Primary source for **new Pokémon pre-orders**.

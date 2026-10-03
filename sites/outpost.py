@@ -4,20 +4,18 @@ Outpost Brussels (outpostbrussels.be) is a Shopify storefront; the
 ``/collections/<handle>/products.json`` JSON API is used instead of HTML
 parsing, matching the approach in ``sites/ludisphere.py``.
 
-Three hardcoded collections give full coverage in 4 requests/run:
+The whole catalogue is read from the store-wide root ``/products.json``
+(~1,100 products, 5 requests/run) and the central filter keeps what is
+Pokémon/One Piece.
 
-- ``precommande-pokemon`` — Pokémon pre-orders only (1 page).
-- ``pokemon`` — the full Pokémon catalogue (2 pages) — catches PREORDER →
-  IN_STOCK graduation, since pre-order items are absent from this listing
-  while still pre-ordered.
-- ``one-piece-1`` — the full One Piece catalogue, including its pre-orders
-  (there is no dedicated One Piece pre-order collection).
-
-Fetch order matters: ``precommande-pokemon`` is scraped first, then the two
-catalogues, so that on the rare day a product briefly appears in both a
-pre-order listing and a catalogue, the catalogue's more-current view wins
-when we dedupe same-run duplicate ids in ``fetch()`` (see gotcha #1 in
-``specs/outpost.md``).
+Until 2026-10-03 this read three collections (``precommande-pokemon``,
+``pokemon``, ``one-piece-1``; 4 requests), and they stopped covering the shop:
+the ``pokemon`` collection does not hold every Pokémon product. The coverage
+audit found the in-stock ME3 ETBs (FR and EN) never tracked, and 19 "30e
+Anniversaire" products that left ``precommande-pokemon`` on release and never
+entered ``pokemon`` — still published, but silently dropped from tracking, so a
+restock could not alert. Whatever rule the shop's smart collections follow, the
+root endpoint lists every published product, at one request more per run.
 """
 
 from __future__ import annotations
@@ -34,6 +32,9 @@ RELEASE_RE = re.compile(
     r"(?:Release date|Date de sortie)\s*:?\s*([0-9]{4}-[0-9]{2}-[0-9]{2})"
 )
 
+# `product_type` values naming a non-sealed class (see `_parse_product`).
+_ACCESSORY_TYPES = {"accessories"}
+
 
 @register
 class Outpost(BaseScraper):
@@ -49,36 +50,23 @@ class Outpost(BaseScraper):
     # contaminated by probing) but it costs nothing — see CLAUDE.md.
     impersonate = "chrome"
 
-    # Order matters: fetch the pre-order-only listing first, then the full
-    # catalogues, so that on overlap days (item present in both) the
-    # catalogue's more-current view wins when we dedupe by id below.
-    _collections = [
-        "precommande-pokemon",  # Pokémon pre-orders only (1 page)
-        "pokemon",               # full Pokémon catalogue (2 pages) — catches releases
-        "one-piece-1",           # full One Piece catalogue incl. its pre-orders (1 page)
-    ]
-
     def fetch(self) -> Iterable[Product]:
-        # Same product id can legitimately appear in two listings within a
-        # single run (e.g. a Pokémon item mid-transition from pre-order to
-        # released). Accumulate by id so each run yields at most one Product
-        # per id, with later listings overwriting earlier ones.
-        by_id: dict[str, Product] = {}
-        for handle in self._collections:
-            for product in self._scrape_collection(handle):
-                by_id[product.id] = product
-        yield from by_id.values()
+        """Read the store-wide root ``/products.json`` (~1,100 products, 5 pages).
 
-    def _scrape_collection(self, handle: str) -> Iterable[Product]:
-        """Fetch, paginate, and parse one collection's products.json.
+        Every game the shop sells comes back; the central keyword gate keeps
+        the Pokémon/One Piece ones, fed by ``category = product_type`` ("Pokemon",
+        "One Piece") for the titles that do not name their game. The guarded,
+        page-capped pagination loop lives in ``scraper.shopify``.
 
-        The guarded pagination loop (page cap + non-JSON handling) lives in the
-        shared ``scraper.shopify`` helper; here we just parse each raw product.
+        A page boundary can shift while the shop edits a product mid-read, so
+        the same id may come back twice; keep one per id, last wins.
         """
-        for p in iter_collection_products(self, handle):
+        by_id: dict[str, Product] = {}
+        for p in iter_collection_products(self):
             product = self._parse_product(p)
             if product is not None:
-                yield product
+                by_id[product.id] = product
+        yield from by_id.values()
 
     def _parse_product(self, p: dict) -> Product | None:
         """Parse a single Shopify product dict and return a Product.
@@ -88,6 +76,12 @@ class Outpost(BaseScraper):
         """
         product_id = str(p.get("id", ""))
         if not product_id:
+            return None
+        # The root catalogue also serves the shop's accessory shelf, and an
+        # acrylic case named "Pokémon - Arkane Shield - Protection Acrylique
+        # ETB" passes the central keyword gate. The shop types that shelf
+        # "Accessories" outright, so the class is dropped on the whole type.
+        if (p.get("product_type") or "").strip().lower() in _ACCESSORY_TYPES:
             return None
 
         variants = p.get("variants") or []
