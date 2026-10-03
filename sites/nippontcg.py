@@ -4,13 +4,27 @@ Standalone PrestaShop 1.7 shop (o2switch, "child_warehouse"/IQIT theme). Both
 listing URLs below are top-level category *parents* that between them cover the
 whole catalogue in 2 requests (verified in recon: the per-game child categories
 are a strict subset, and one is even missing 2 real products the parent lists
-— see specs/nippontcg.md "Redundant listings dropped").
+— see specs/nippontcg.md "Redundant listings dropped"). ``/nos-displays`` is the
+parent of ``/displays-japonais`` *and* of ``/displays-chinois``, a category
+that appeared after recon and held 10 Chinese Pokémon displays nobody saw
+(audit 2026-10-03); it replaced ``/displays-japonais`` at no request cost.
 
 The listing pages are mixed-game (Pokémon, One Piece, Yu-Gi-Oh!, Dragon Ball,
-Lorcana, Palworld side by side) with no ``game_hint`` — every title spells out
-its own game, so the core's keyword/game detection on ``name`` does the
-filtering. ``category`` here is the breadcrumb/type ("Coffrets & Éditions
-Spéciales", "Displays Japonais", "Précommandes"), never the game.
+Lorcana, Palworld side by side) with no ``game_hint``. Most titles spell out
+their own game, so the core's keyword/game detection on ``name`` does the
+filtering. ``category`` is the breadcrumb/type ("Coffrets & Éditions
+Spéciales", "Nos Displays", "Précommandes") — **plus the game** for every
+product the shop files under its One Piece coffrets child (``/one-piece``, one
+extra request): "Premium Card Collection …", "Shanks Starter Deck ST-23" and
+nine other One Piece titles never name the game, and were fetched and then
+dropped by ``filters.is_target`` until 2026-10-03. The child mainly
+*annotates* — coverage comes from the parents, so a product the child misses
+keeps its title-based detection — but a product only the child lists
+(mis-filed at the parent) is yielded too, rather than lost.
+
+Single promo cards, figurines, blind boxes, magazines and guides share the
+coffrets listing with sealed product; :func:`is_excluded` drops them on whole
+title tokens (a *class* the core cannot tell apart — not a keyword gate).
 """
 
 from __future__ import annotations
@@ -22,6 +36,7 @@ import re
 from collections.abc import Iterable
 
 from scraper.base import BaseScraper
+from scraper.filters import normalize
 from scraper.models import Availability, Product
 from scraper.registry import register
 
@@ -33,6 +48,28 @@ SHOWING_RE = re.compile(r"de\s+(\d+)\s+article")
 MAX_PAGES = 20
 
 logger = logging.getLogger(__name__)
+
+# Classes the core cannot tell from sealed product, matched on the
+# accent-stripped, lowercased title as whole tokens:
+_EXCLUDED_RE = re.compile(
+    r"(?<![\d.,])\b1\s+carte\b"          # "(1 carte)", "– 1 Carte": a single
+    r"|\bcartes?\s+promo\b|\bpromo\s+card\b"  # a promo card, alone or riding along
+    r"|\b(?:lot|set)\s+complet\b"         # a complete set of singles
+    r"|\bmagazine\b|\bcomplete\s+guide\b|\bguidebook\b"
+    r"|\bblind\s+box\b|\bplaymat\b"
+)
+# A figurine is merch unless it ships inside a sealed container ("Coffret
+# Collector Dracaufeu - Figurine").
+_FIGURINE_RE = re.compile(r"\bfigurines?\b")
+_SEALED_RE = re.compile(r"\b(?:coffrets?|displays?|decks?|boosters?)\b")
+
+
+def is_excluded(name: str) -> bool:
+    """True for a single/promo card, figurine, blind box or magazine."""
+    text = normalize(name)
+    if _EXCLUDED_RE.search(text):
+        return True
+    return bool(_FIGURINE_RE.search(text)) and not _SEALED_RE.search(text)
 
 
 @register
@@ -51,15 +88,50 @@ class NipponTCG(BaseScraper):
     # a site-specific quirk: the bare param 404s, any non-empty `q=` fixes it.
     _list_urls = [
         "https://www.nippontcg.fr/coffrets-editions-speciales",
-        "https://www.nippontcg.fr/displays-japonais",
+        "https://www.nippontcg.fr/nos-displays",
+    ]
+
+    # Per-game children: they put the game into ``category``, and add what
+    # only they list — see the module docstring. ``(game label, url)``.
+    _game_urls = [
+        ("One Piece", "https://www.nippontcg.fr/one-piece"),
     ]
 
     # Page size used on every request, fallback pages included.
     _PAGE_SIZE = 300
 
     def fetch(self) -> Iterable[Product]:
+        # 1. The game children first, to learn which ids belong to which game.
+        game_of: dict[str, str] = {}
+        game_only: dict[str, Product] = {}
+        for label, url in self._game_urls:
+            for product in self._scrape_listing(url):
+                game_of.setdefault(product.id, label)
+                game_only.setdefault(product.id, product)
+
+        # 2. The parents carry the coverage; annotate with the game on the way.
+        seen: set[str] = set()
         for list_url in self._list_urls:
-            yield from self._scrape_listing(list_url)
+            for product in self._scrape_listing(list_url):
+                seen.add(product.id)
+                yield from self._finish(product, game_of)
+
+        # 3. Anything only the game child lists (mis-filed at the parent).
+        for pid, product in game_only.items():
+            if pid not in seen:
+                yield from self._finish(product, game_of)
+
+    @staticmethod
+    def _finish(product: Product, game_of: dict[str, str]) -> Iterable[Product]:
+        """Add the game to ``category`` and drop the excluded classes."""
+        if is_excluded(product.name):
+            return
+        label = game_of.get(product.id)
+        if label:
+            product.category = (
+                f"{product.category} ({label})" if product.category else label
+            )
+        yield product
 
     def _scrape_listing(self, list_url: str) -> Iterable[Product]:
         body = self.get(f"{list_url}?q=1&resultsPerPage={self._PAGE_SIZE}")

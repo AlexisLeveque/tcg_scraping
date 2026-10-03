@@ -231,8 +231,10 @@ def _listing(ids) -> str:
 
 
 def _fetch_with(pages):
-    """Run fetch() against ``pages(page_number) -> html``; return (products, urls)."""
+    """Run fetch() over the Nouveautés listing alone against
+    ``pages(page_number) -> html``; return (products, urls)."""
     scraper = BlazingTail(http=None)
+    scraper._listings = BlazingTail._listings[:1]
     urls: list[str] = []
 
     def fake_get(url):
@@ -248,7 +250,8 @@ def test_short_page_is_the_last_one():
     products, urls = _fetch_with(lambda page: FIXTURE.read_text(encoding="utf-8"))
     assert len(urls) == 1
     assert "resultsPerPage=32&page=1" in urls[0]
-    assert len(products) == 16
+    # 16 on the page, less two single cards and two portfolios.
+    assert len(products) == 12
 
 
 def test_repeated_full_page_stops_instead_of_looping():
@@ -268,8 +271,9 @@ def test_page_cap_bounds_a_runaway_listing(caplog):
         return _listing(range(page * 1000, page * 1000 + size))
 
     products, urls = _fetch_with(pages)
-    assert len(urls) == BlazingTail._max_pages
-    assert len(products) == BlazingTail._max_pages * size
+    cap = BlazingTail._listings[0][2]
+    assert len(urls) == cap
+    assert len(products) == cap * size
     assert "hit max_pages" in caplog.text
 
 
@@ -291,3 +295,120 @@ def test_no_price_maps_to_coming_soon():
     assert product is not None
     assert product.price is None
     assert product.availability == Availability.COMING_SOON
+
+
+# --- per-type categories (audit 2026-10-03) ----------------------------------
+
+DISPLAY_POKEMON = FIXTURE.parent / "blazingtail_display_pokemon.html"  # live, page 1 of 2
+DISPLAY_ONE_PIECE = FIXTURE.parent / "blazingtail_display_one_piece.html"  # live
+
+
+def _fetch_catalogue():
+    """fetch() over every listing: Nouveautés, the two display fixtures, and an
+    empty page for every other category."""
+    routes = {
+        "2060-nouveautes": FIXTURE,
+        "1321-display-pokemon": DISPLAY_POKEMON,
+        "2059-display-one-piece": DISPLAY_ONE_PIECE,
+    }
+    scraper = BlazingTail(http=None)
+    urls: list[str] = []
+
+    def fake_get(url):
+        urls.append(url)
+        page = int(url.rsplit("page=", 1)[1])
+        slug = url.split("/")[3].split("?")[0]
+        if page == 1 and slug in routes:
+            return routes[slug].read_text(encoding="utf-8")
+        return ""
+
+    scraper.get = fake_get
+    return list(scraper.fetch()), urls
+
+
+def test_fetch_reads_every_sealed_category():
+    """Before 2026-10-03 only Nouveautés was read, so a product that left it
+    froze in its last state and older displays were never tracked."""
+    _, urls = _fetch_catalogue()
+    for _, list_url, _ in BlazingTail._listings:
+        assert f"{list_url}?resultsPerPage=32&page=1" in urls
+    # The full display page asks for page 2; every request keeps the safe size.
+    assert any("1321-display-pokemon?resultsPerPage=32&page=2" in u for u in urls)
+    assert all("resultsPerPage=32&" in u for u in urls)
+
+
+def test_displays_outside_nouveautes_are_fetched():
+    products, _ = _fetch_catalogue()
+    by_id = {p.id: p for p in products}
+    ev02 = by_id["68244"]  # Display Évolutions à Paldea EV02
+    assert ev02.availability == Availability.IN_STOCK
+    assert ev02.category == "Display Pokémon"
+    assert "73823" in by_id  # Display Équilibre Parfait ME03
+    assert "73791" in by_id  # OP08 JP, One Piece displays category
+
+
+def test_each_id_is_yielded_once_with_the_category_label():
+    """OP17 is both new and a One Piece display: one product, game-labelled."""
+    products, _ = _fetch_catalogue()
+    assert len({p.id for p in products}) == len(products)
+    op17 = next(p for p in products if p.id == "80613")
+    assert op17.category == "Display One Piece"
+    # The later listing's copy wins (the live display page shows it in stock).
+    assert op17.availability == Availability.IN_STOCK
+
+
+def test_a_title_without_the_game_is_tracked_through_its_category():
+    """A title that does not name the game still gets it from its category."""
+    import config
+    from scraper.filters import is_target
+
+    scraper = BlazingTail(http=None)
+    soup = scraper.soup(_listing(["69739"]).replace("Pokémon Display 69739", "Display CSV1C en chinois"))
+    product = scraper._parse_block(soup.select_one("article.product-miniature"))
+    assert not is_target(product, config.KEYWORDS, config.EXCLUDE_KEYWORDS)
+
+    scraper._listings = (
+        ("Pokémon", "https://www.blazingtail.fr/1326-cartes-pokemon-chinoises", 10),
+    )
+    scraper.get = lambda url: str(soup) if url.endswith("page=1") else ""
+    (product,) = list(scraper.fetch())
+    assert product.category == "Display Pokémon"
+    assert is_target(product, config.KEYWORDS, config.EXCLUDE_KEYWORDS)
+
+
+def test_json_ld_names_are_unescaped():
+    products, _ = _fetch_catalogue()
+    op14 = next(p for p in products if p.id == "73743")
+    assert "D'Azur" in op14.name and "&#039;" not in op14.name
+
+
+def test_japanese_category_reads_its_first_page_only(caplog):
+    """1325 holds ~21,600 products, nearly all single cards: in-stock sealed
+    items lead page 1, and nothing past it is worth a request."""
+    scraper = BlazingTail(http=None)
+    scraper._listings = tuple(l for l in BlazingTail._listings if "1325-" in l[1])
+    urls: list[str] = []
+    full = _listing(range(1, BlazingTail._page_size + 1))
+
+    def fake_get(url):
+        urls.append(url)
+        return full
+
+    scraper.get = fake_get
+    list(scraper.fetch())
+    assert len(urls) == 1
+    assert "hit max_pages" not in caplog.text
+
+
+def test_single_cards_and_portfolios_are_dropped():
+    from sites.blazingtail import is_excluded
+
+    assert is_excluded("Carte Pokémon Japonaise Mew 1/18 Southern Islands")
+    assert is_excluded("Carte One Piece Luffy Pastèque - Natsucomi 2026 - Japonais")
+    assert is_excluded("Monkey D. Luffy ST29-001 – One Piece Magazine Vol.21 Promo Card - en Japonais")
+    assert is_excluded("Pokémon - Portfolio 9 cases - Nuit Noire - ME05")
+    assert not is_excluded("Pokémon - Display Pokémon - Stellar Miracle - SV7 - en japonais")
+    assert not is_excluded("Pokémon - Coffret Premium - avec carte promo - en français")
+
+    products, _ = _fetch_catalogue()
+    assert "80366" not in {p.id for p in products}  # the ST29-001 promo card

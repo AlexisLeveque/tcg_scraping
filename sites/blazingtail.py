@@ -1,16 +1,32 @@
 """BlazingTail scraper.
 
 Scrapes the site's own curated "Nouveautés et Précommandes" (new releases &
-pre-orders) category, which already mixes Pokémon and One Piece products — see
-``specs/blazingtail.md`` for why the broader per-type catalogue categories are
-deliberately NOT scraped (mostly long-released, out-of-stock items, and a
-5-40x request multiplier for no coverage gain).
+pre-orders) category, which mixes Pokémon and One Piece products, **plus** the
+shop's per-type sealed categories (Pokémon boosters/blisters, ETB, tripacks,
+displays, UPC, coffrets, Pokébox, Japanese and Chinese sealed, decks; One
+Piece displays).
+
+The per-type categories were deliberately left out at recon (spec "Redundant
+listings dropped": mostly released, sold-out items, for a request multiplier).
+The 2026-10-03 audit showed what that costs: a product that leaves
+"Nouveautés" is never fetched again, so its last snapshot is frozen — three
+were stuck ``in_stock`` — and its restock can never alert; and displays that
+never passed through it (OP17 JP, EV02, ME03, CSV1-3C, SV7, SV5M) were never
+tracked at all. Catching the restock of a sold-out item *is* the job.
+
+Every listing keeps the shop's own page size (32) — the origin started
+answering 403 to ``resultsPerPage=300`` on ~2026-09-07 — and the URL shape
+already in use, so the only thing that changes is the category id. ~24
+requests/run (was 1), most of them the 8 pages of old boosters/blisters.
+Single cards and portfolios are dropped on title tokens (:func:`is_excluded`).
 """
 
 from __future__ import annotations
 
+import html
 import json
 import logging
+import re
 from collections.abc import Iterable
 
 from scraper.base import BaseScraper
@@ -20,32 +36,85 @@ from scraper.registry import register
 
 logger = logging.getLogger(__name__)
 
+# Classes the core cannot tell from sealed product, on the accent-stripped,
+# lowercased title as whole tokens: single cards ("Carte Pokémon Japonaise
+# Mew 1/18 …", "Carte One Piece Luffy Pastèque", "… Magazine Promo Card") and
+# portfolios. The single-card titles all *start* with "Carte", which is what
+# keeps "Coffret … + carte promo" out of it.
+_EXCLUDED_RE = re.compile(r"^cartes?\b|\bpromo card\b|\bportfolios?\b")
+
+
+def is_excluded(name: str) -> bool:
+    """True for a single card or a portfolio."""
+    return bool(_EXCLUDED_RE.search(normalize(name).strip()))
+
 
 @register
 class BlazingTail(BaseScraper):
     name = "blazingtail"
     base_url = "https://www.blazingtail.fr"
 
-    # The site's own curated "Nouveautés et Précommandes" category — already
-    # mixes Pokémon + One Piece, and is the minimal covering set for this
-    # scraper's purpose (see spec's Request budget).
-    _list_url = "https://www.blazingtail.fr/2060-nouveautes"
+    # ``(game label, url, page cap)``. The curated "Nouveautés et
+    # Précommandes" feed first: it mixes games, so it carries no label and the
+    # title decides. The per-type sealed categories after it, each labelled
+    # with its game, so attribution does not hang on the shop putting the game
+    # in every title (other shops have stopped). The deck category is not
+    # labelled: it sits in the Pokémon menu, but nothing on the page says it
+    # is Pokémon-only.
+    #
+    # ``1325-cartes-pokemon-japonaises`` ("Scellés Japonais" in the menu) is
+    # **21,598 products**, almost all Japanese single cards. The shop lists
+    # in-stock products first, and the handful of in-stock sealed JP items
+    # (SV7, SV5M, SV6A… displays on 2026-10-03) sit on page 1, ahead of the
+    # sold-out singles — so that page, and only that page, is read. The cost
+    # is known and accepted: a JP sealed item that sells out sinks among the
+    # singles and stops being seen (its last snapshot is carried), so its
+    # sell-out and a later restock are not observed. Still strictly better
+    # than not seeing it orderable at all.
+    _base = "https://www.blazingtail.fr"
+    _listings: tuple[tuple[str, str, int], ...] = (
+        ("", f"{_base}/2060-nouveautes", 10),
+        ("Pokémon", f"{_base}/1318-booster-pokemon", 10),
+        ("Pokémon", f"{_base}/1319-etb-pokemon", 10),
+        ("Pokémon", f"{_base}/1320-tripack-pokemon", 10),
+        ("Pokémon", f"{_base}/1321-display-pokemon", 10),
+        ("Pokémon", f"{_base}/1323-upc-pokemon", 10),
+        ("Pokémon", f"{_base}/1324-coffret-pokemon", 10),
+        ("Pokémon", f"{_base}/1344-pokebox-pokemon", 10),
+        ("Pokémon", f"{_base}/1325-cartes-pokemon-japonaises", 1),
+        ("Pokémon", f"{_base}/1326-cartes-pokemon-chinoises", 10),
+        ("", f"{_base}/1337-deck", 10),
+        ("One Piece", f"{_base}/2059-display-one-piece", 10),
+    )
     # The shop's own default page size. Do not raise it: since ~2026-09-07 the
     # origin answers 403 to ``resultsPerPage=300`` (it accepts 12/36 and the bare
     # URL), which failed every run for 3.5 days — see spec "Pagination".
     _page_size = 32
-    # Bounds the loop. At 300/page it could never leave page 1; at 32 it will
-    # once the list grows, so a runaway pagination must not spin requests.
-    # 10 × 32 is ~20× the ~16 items the curated listing holds.
-    _max_pages = 10
+    # The page cap above bounds each listing's loop, so a runaway pagination
+    # must not spin requests. 10 × 32 is ~6× the largest sealed category
+    # (display, 47 items).
 
     def fetch(self) -> Iterable[Product]:
+        # One entry per id, the *last* listing's copy winning — the same rule
+        # the runner applies — so a product that is both new and in its
+        # category keeps the category's game label.
+        products: dict[str, Product] = {}
+        for game, list_url, max_pages in self._listings:
+            for product in self._scrape_listing(list_url, max_pages):
+                if is_excluded(product.name):
+                    continue
+                if game:
+                    product.category = " ".join(filter(None, (product.category, game)))
+                products[product.id] = product
+        yield from products.values()
+
+    def _scrape_listing(self, list_url: str, max_pages: int) -> Iterable[Product]:
         seen: set[str] = set()
-        for page in range(1, self._max_pages + 1):
-            html = self.get(
-                f"{self._list_url}?resultsPerPage={self._page_size}&page={page}"
+        for page in range(1, max_pages + 1):
+            body = self.get(
+                f"{list_url}?resultsPerPage={self._page_size}&page={page}"
             )
-            soup = self.soup(html)
+            soup = self.soup(body)
 
             blocks = soup.select("article.product-miniature")
             if not blocks:
@@ -61,18 +130,18 @@ class BlazingTail(BaseScraper):
                 new += 1
                 yield product
 
-            # A page that isn't full is the last one — with ~16 items that is
-            # always page 1 (1 request/run). A page that adds nothing new is the
-            # shop answering an out-of-range page with the last one again; stop
-            # there rather than re-request it until the page cap.
+            # A page that isn't full is the last one. A page that adds nothing
+            # new is the shop answering an out-of-range page with the last one
+            # again; stop there rather than re-request it until the page cap.
             if len(blocks) < self._page_size or new == 0:
                 return
-        logger.warning(
-            "[%s] hit max_pages=%d on %s - listing may be truncated",
-            self.name,
-            self._max_pages,
-            self._list_url,
-        )
+        if max_pages > 1:  # a one-page listing is capped by design
+            logger.warning(
+                "[%s] hit max_pages=%d on %s - listing may be truncated",
+                self.name,
+                max_pages,
+                list_url,
+            )
 
     def _full_names(self, soup) -> dict[str, str]:
         """Map product URL -> full product name, from the page's JSON-LD.
@@ -98,7 +167,8 @@ class BlazingTail(BaseScraper):
                     continue
                 url, name = item.get("url"), item.get("name")
                 if url and name:
-                    names[self.absolute(url)] = name.strip()
+                    # The ItemList arrives HTML-escaped ("D&#039;Azur").
+                    names[self.absolute(url)] = html.unescape(name).strip()
         if not names:
             logger.warning("%s: no JSON-LD ItemList found, names may be truncated", self.name)
         return names

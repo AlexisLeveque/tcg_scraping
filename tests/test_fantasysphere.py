@@ -132,3 +132,130 @@ def test_preorder_listing_outofstock_product_is_coming_soon():
         if p.id == "boite-de-12-boosters-mastery-pack-warrior-flesh-blood-fab-en-10045664"
     )
     assert p.availability == Availability.COMING_SOON
+
+
+# --- Japanese tree, excluded classes, page cap (2026-10-03 audit) -----------
+
+import logging  # noqa: E402
+
+from scraper.filters import is_target  # noqa: E402
+from sites import fantasysphere as fs_module  # noqa: E402
+from sites.fantasysphere import is_excluded  # noqa: E402
+
+JP_POKEMON_FIXTURE = FIXTURES / "fantasysphere_jp_pokemon_boxes.html"
+JP_ONE_PIECE_FIXTURE = FIXTURES / "fantasysphere_jp_one_piece_boxes.html"
+_EMPTY_PAGE = "<html><head></head><body></body></html>"
+
+
+class _RoutingHttp:
+    """Serves a fixture per URL (an empty page otherwise) and records URLs."""
+
+    def __init__(self, routes):
+        self.routes = routes
+        self.urls = []
+
+    def get_text(self, url, **kwargs):
+        self.urls.append(url)
+        fixture = self.routes.get(url)
+        return fixture.read_text(encoding="utf-8") if fixture else _EMPTY_PAGE
+
+
+def _fetch_with_jp_fixtures():
+    routes = {
+        FantasySphere._PREORDER_URL: PREORDER_FIXTURE,
+        FantasySphere._JAPANESE_URLS[0][1]: JP_POKEMON_FIXTURE,
+        FantasySphere._JAPANESE_URLS[4][1]: JP_ONE_PIECE_FIXTURE,
+    }
+    http = _RoutingHttp(routes)
+    return list(FantasySphere(http=http).fetch()), http
+
+
+def test_fetch_reads_the_japanese_tree():
+    """The JP boxes live outside both per-game listings; before 2026-10-03 not
+    one of these 36 was fetched (M4, M3, M1L and OP16 were orderable)."""
+    products, http = _fetch_with_jp_fixtures()
+    for _, url in FantasySphere._JAPANESE_URLS:
+        assert url in http.urls
+    ids = {p.id for p in products}
+    assert "boite-de-30-boosters-mega-evolution-ninja-spinner-m4-pokemon-jp-10042485" in ids
+    assert "boite-de-24-boosters-op16-the-time-of-battle-one-piece-cg-japonais-10042474" in ids
+    jp = [p for p in products if p.language == "jp"]
+    assert len(jp) == 25 + 11
+
+
+def test_japanese_products_carry_language_and_game():
+    products, _ = _fetch_with_jp_fixtures()
+    by_id = {p.id: p for p in products}
+    m4 = by_id["boite-de-30-boosters-mega-evolution-ninja-spinner-m4-pokemon-jp-10042485"]
+    assert m4.language == "jp"
+    assert m4.category == "Pokémon"
+    assert m4.availability == Availability.IN_STOCK
+    op16 = by_id["boite-de-24-boosters-op16-the-time-of-battle-one-piece-cg-japonais-10042474"]
+    assert op16.language == "jp"
+    assert op16.category == "One Piece"
+    assert op16.availability == Availability.IN_STOCK
+    # Every one of them passes the core's tracking gate.
+    import config
+
+    assert all(
+        is_target(p, config.KEYWORDS, config.EXCLUDE_KEYWORDS)
+        for p in products
+        if p.language == "jp"
+    )
+
+
+def test_french_listings_carry_no_language():
+    """The per-game listings stay untagged: the title decides, as before."""
+    for p in _parse_fixture(POKEMON_FIXTURE, "Pokémon"):
+        assert p.language is None
+
+
+def test_graded_cards_and_accessories_are_dropped():
+    routes = {
+        FantasySphere._POKEMON_URL: POKEMON_FIXTURE,
+        FantasySphere._ONE_PIECE_URL: ONE_PIECE_FIXTURE,
+    }
+    products = list(FantasySphere(http=_RoutingHttp(routes)).fetch())
+    names = {p.name for p in products}
+    assert "Pro Binder Premium - Pikachu - Ultra Pro - Pokémon - 12 Cases (480)" not in names
+    assert not any("Carte Gradée" in n for n in names)
+    # …while sealed product from the same listing survives.
+    assert (
+        "Bundle 6 Boosters - Mega-Evolution : Nuit Noire [ME05][PBL] - Pokémon - FR"
+        in names
+    )
+
+
+def test_is_excluded_matches_tokens():
+    assert is_excluded("[BGS 9.5 - Gem Mint] - Carte Gradée - Sabo OP04-083 - One Piece")
+    assert is_excluded("65 Protèges Cartes - Standard - Pokeball - Pokemon - Ultra Pro")
+    assert is_excluded("Portfolio 180 Emplacements - Mega Dracaufeu - Ultra Pro - Pokémon")
+    assert is_excluded("Deck Box - Pokemon - Carapuce")
+    assert is_excluded("Tapis de Jeu - Pikachu et Mimiqui - Ultra Pro - Pokémon - Scellé")
+    assert is_excluded("Sound Loader Case Volume 2 : Enel - One Piece CG")
+    # Sealed product, including the ones that name an accessory in passing.
+    assert not is_excluded("Pokémon - Stade Strategies et Combats - Ecarlate et Violet - FR")
+    assert not is_excluded("Coffret Collection Classeur - Évolutions Prismatiques - Pokémon")
+    assert not is_excluded("Deck de Combat Deluxe - Pokémon - FR")
+    assert not is_excluded("One Piece Card Game - Premium Card Collection - Best Selection Vol. 2")
+    # Whole tokens: "binderless" is not "binder".
+    assert not is_excluded("Pokémon - Coffret Dresseur d'Elite - Binderless - ETB")
+
+
+def test_pagination_is_bounded_by_max_pages(caplog):
+    """A listing whose every page advertises rel=next still stops at the cap."""
+
+    class _EndlessHttp:
+        def __init__(self):
+            self.urls = []
+
+        def get_text(self, url, **kwargs):
+            self.urls.append(url)
+            return '<html><head><link rel="next" href="?page=2"></head></html>'
+
+    http = _EndlessHttp()
+    scraper = FantasySphere(http=http)
+    with caplog.at_level(logging.WARNING):
+        assert list(scraper._paginate_blocks(FantasySphere._POKEMON_URL)) == []
+    assert len(http.urls) == fs_module.MAX_PAGES
+    assert "page cap" in caplog.text
