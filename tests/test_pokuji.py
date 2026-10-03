@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from scraper.models import Availability
+from sites import pokuji as pokuji_module
 from sites.pokuji import Pokuji
 
 FIXTURE_PAGE1 = Path(__file__).resolve().parent.parent / "fixtures" / "pokuji.html"
@@ -168,6 +169,11 @@ def _html(blocks: list[str]) -> str:
     return "<html><body>" + "".join(blocks) + "</body></html>"
 
 
+# What the site serves past the end of a listing (see fixtures/pokuji_past_end.html).
+END = '<html><body><div class="e-loop-nothing-found-message">Aucun produit</div></body></html>'
+PAST_END = FIXTURES / "pokuji_past_end.html"
+
+
 def _fake_site(pages: dict[tuple[str, int], str], calls: list[str]):
     def fake_get(url, **kwargs):
         calls.append(url)
@@ -175,7 +181,7 @@ def _fake_site(pages: dict[tuple[str, int], str], calls: list[str]):
         if "/page/" in url:
             page = int(url.rstrip("/").rsplit("/", 1)[1])
         listing = next(k for k in ("precommandes", "pokemon", "one-piece") if f"/{k}/" in url)
-        return pages.get((listing, page), _html([]))
+        return pages.get((listing, page), END)
 
     return fake_get
 
@@ -183,8 +189,8 @@ def _fake_site(pages: dict[tuple[str, int], str], calls: list[str]):
 def test_fetch_stops_each_archive_at_its_first_sold_out_page(monkeypatch):
     """Pre-order shelf (2 pages, real fixtures) + Pokémon archive (page 1 all
     in stock, page 2 turns sold out) + One Piece archive (page 1 already turns)
-    = 5 requests, where reading both archives to their end would cost ~18 pages
-    of ~1 MB."""
+    = 6 requests (page 2 of the shelf is short, so page 3 must prove the end),
+    where reading both archives to their end would cost ~18 pages of ~1 MB."""
     scraper = Pokuji(http=None)
     calls: list[str] = []
     pages = {
@@ -199,7 +205,8 @@ def test_fetch_stops_each_archive_at_its_first_sold_out_page(monkeypatch):
 
     products = list(scraper.fetch())
 
-    assert len(calls) == 5
+    assert len(calls) == 6
+    assert any("/precommandes/page/3/" in u for u in calls)
     assert not any("/pokemon/page/3/" in u for u in calls)
     ids = [p.id for p in products]
     assert len(ids) == len(set(ids))
@@ -216,7 +223,7 @@ def test_archive_is_read_to_its_end_when_the_stock_first_order_breaks(monkeypatc
     pages = {
         ("pokemon", 1): _html([_block(1), _block(2, "outofstock"), _block(3)]),  # broken order
         ("pokemon", 2): _html([_block(4, "outofstock"), _block(5), _block(6)]),
-        ("pokemon", 3): _html([_block(7)]),  # short page: the end
+        ("pokemon", 3): _html([_block(7)]),  # short page, then the proven end
         ("one-piece", 1): _html([_block(100), _block(101, "outofstock")]),
     }
     monkeypatch.setattr(scraper, "get", _fake_site(pages, calls))
@@ -224,7 +231,7 @@ def test_archive_is_read_to_its_end_when_the_stock_first_order_breaks(monkeypatc
     ids = {p.id for p in scraper.fetch()}
 
     assert {"1", "3", "5", "6", "7"} <= ids
-    assert sum("/pokemon/" in u for u in calls) == 3
+    assert sum("/pokemon/" in u for u in calls) == 4
 
 
 def test_empty_archive_page_before_any_sold_out_product_raises(monkeypatch):
@@ -251,9 +258,117 @@ def test_archive_pagination_is_bounded(monkeypatch):
 
     def fake_get(url, **kwargs):
         calls.append(url)
-        return full if "/pokemon/" in url else _html([])
+        return full if "/pokemon/" in url else END
 
     monkeypatch.setattr(scraper, "get", fake_get)
     with pytest.raises(ValueError, match="page cap"):
         list(scraper.fetch())
     assert sum("/pokemon/" in u for u in calls) == pokuji.MAX_PAGES
+
+
+# --- proving the end of a listing (absence_means_unavailable: complete or raise)
+
+
+def _http_error(status: int):
+    import requests
+
+    response = requests.Response()
+    response.status_code = status
+    return requests.HTTPError(f"{status}", response=response)
+
+
+def test_the_real_past_end_page_is_recognised_as_the_end():
+    scraper = Pokuji(http=None)
+    soup = scraper.soup(PAST_END.read_bytes())
+    assert not soup.select("div.e-loop-item.product")
+    assert soup.select_one(pokuji_module._END_MARKER)
+
+
+def test_a_404_past_a_full_last_page_ends_the_listing(monkeypatch):
+    """A listing of exactly 20·n products makes the loop ask for page n+1;
+    WordPress may answer 404 there, which must end the listing, not fail the
+    site on every run."""
+    scraper = Pokuji(http=None)
+    shelf_p1 = FIXTURE_PAGE1.read_text(encoding="utf-8")  # 20 blocks
+
+    def fake_get(url, **kwargs):
+        if url == pokuji_module.PREORDER_LIST:
+            return shelf_p1
+        if "/precommandes/page/2/" in url:
+            raise _http_error(404)
+        raise AssertionError("archives not under test")
+
+    monkeypatch.setattr(scraper, "get", fake_get)
+    assert len(list(scraper._preorder_blocks())) == 20
+
+
+def test_a_404_on_the_first_page_still_fails(monkeypatch):
+    import pytest
+    import requests
+
+    scraper = Pokuji(http=None)
+
+    def fake_get(url, **kwargs):
+        raise _http_error(404)
+
+    monkeypatch.setattr(scraper, "get", fake_get)
+    with pytest.raises(requests.HTTPError):
+        list(scraper._preorder_blocks())
+
+
+def test_a_blank_preorder_page_raises_instead_of_truncating_the_shelf(monkeypatch):
+    """A WAF/challenge page has no products and no end marker. Read as the
+    end, it would drop every pre-order after it and the absence flag would
+    rewrite them OUT_OF_STOCK — then alert them all back next run."""
+    import pytest
+
+    scraper = Pokuji(http=None)
+    pages = {
+        ("precommandes", 1): FIXTURE_PAGE1.read_text(encoding="utf-8"),
+        ("precommandes", 2): "<html><body>Just a moment...</body></html>",
+    }
+    monkeypatch.setattr(scraper, "get", _fake_site(pages, []))
+    with pytest.raises(ValueError, match="neither products nor the end"):
+        list(scraper._preorder_blocks())
+
+
+def test_an_empty_shelf_is_fine_only_with_the_end_marker(monkeypatch):
+    import pytest
+
+    scraper = Pokuji(http=None)
+    monkeypatch.setattr(scraper, "get", lambda url, **kw: END)
+    assert list(scraper._preorder_blocks()) == []
+    monkeypatch.setattr(scraper, "get", lambda url, **kw: _html([]))
+    with pytest.raises(ValueError):
+        list(scraper._preorder_blocks())
+
+
+def test_a_short_page_followed_by_more_products_raises(monkeypatch):
+    """A short page is legitimate only as the last one: products after it mean
+    it was truncated."""
+    import pytest
+
+    scraper = Pokuji(http=None)
+    pages = {
+        ("pokemon", 1): _html([_block(i) for i in range(1, 21)]),
+        ("pokemon", 2): _html([_block(i) for i in range(21, 26)]),  # short...
+        ("pokemon", 3): _html([_block(i, "outofstock") for i in range(26, 46)]),  # ...but not last
+    }
+    monkeypatch.setattr(scraper, "get", _fake_site(pages, []))
+    with pytest.raises(ValueError, match="short page"):
+        list(scraper._archive_blocks(pokuji_module.ARCHIVES[0]))
+
+
+def test_a_short_archive_page_before_any_sold_out_one_raises(monkeypatch):
+    """Even when it is the last page: an archive that ends while still in
+    stock never reached its sold-out tail, so it is not the whole catalogue."""
+    import pytest
+
+    scraper = Pokuji(http=None)
+    pages = {
+        ("pokemon", 1): _html([_block(i) for i in range(1, 21)]),
+        ("pokemon", 2): _html([_block(i) for i in range(21, 26)]),
+    }
+    monkeypatch.setattr(scraper, "get", _fake_site(pages, []))
+    with pytest.raises(ValueError, match="before any sold-out"):
+        list(scraper._archive_blocks(pokuji_module.ARCHIVES[0]))

@@ -42,8 +42,11 @@ consequences, both deliberate:
   read to its end instead (bounded by ``MAX_PAGES``).
 
 The Elementor pagination bar is not used to find the end: it stops at page 5
-("Suivant" greyed out) while page 6 still serves products. A page shorter
-than the first one, or an empty one, is the end.
+("Suivant" greyed out) while page 6 still serves products. The end is
+*proven*, never inferred: a page past the end answers 200 with Elementor's
+"nothing found" message (or a 404), and a short page is accepted only when the
+page after it is that proven end. A page with no products and no such marker
+raises — see :meth:`Pokuji._page`.
 
 Multi-TCG store — no ``game_hint``; every Pokémon / One Piece title spells
 its game out, and the category slugs folded into ``category`` repeat it.
@@ -55,6 +58,8 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
+
+import requests
 
 from scraper.base import BaseScraper
 from scraper.models import Availability, Product
@@ -71,6 +76,9 @@ ARCHIVES = (
     "https://pokuji.fr/produits/cartes-a-collectionner-tcg/pokemon/",
     "https://pokuji.fr/produits/cartes-a-collectionner-tcg/one-piece/",
 )
+
+# What the site renders on a page past the end of a listing (200, no products).
+_END_MARKER = "div.e-loop-nothing-found-message"
 
 # Bound on pages per listing. The biggest, the Pokémon archive, is 14 pages
 # read end to end (only in the sort-changed fallback); 3 in the normal case.
@@ -115,45 +123,63 @@ class Pokuji(BaseScraper):
                     seen.add(product.id)
                     yield product
 
-    def _page(self, list_url: str, page: int) -> list:
+    def _page(self, list_url: str, page: int) -> list | None:
+        """The product blocks of one page, or ``None`` for a *proven* end.
+
+        The site answers a page past the end with a 200 carrying Elementor's
+        ``e-loop-nothing-found-message`` (verified live 2026-10-03,
+        ``/precommandes/page/3/``); a 404 there is WordPress's other answer
+        and is read the same way, on a page > 1 only. A page with neither
+        products nor that marker is a WAF/challenge page or a broken render,
+        never an end, and raises — with ``absence_means_unavailable``, reading
+        it as the end would mark everything after it sold out.
+        """
         url = list_url if page == 1 else f"{list_url}page/{page}/"
-        return self.soup(self.get(url)).select("div.e-loop-item.product")
+        try:
+            html = self.get(url)
+        except requests.HTTPError as exc:
+            status = exc.response.status_code if exc.response is not None else None
+            if page > 1 and status == 404:
+                return None
+            raise
+        soup = self.soup(html)
+        blocks = soup.select("div.e-loop-item.product")
+        if blocks:
+            return blocks
+        if soup.select_one(_END_MARKER):
+            return None
+        raise ValueError(
+            f"{self.name}: {url} has neither products nor the end-of-list marker"
+        )
 
-    def _preorder_blocks(self) -> Iterable:
-        """Every block on the pre-order shelf. It may legitimately be empty (a
-        shop between releases): its pre-orders that are orderable also sit in
-        an archive, so an empty shelf cannot mark them sold out."""
-        first_size = None
-        for page in range(1, MAX_PAGES + 1):
-            blocks = self._page(PREORDER_LIST, page)
-            yield from blocks
-            if first_size is None:
-                first_size = len(blocks)
-            if not blocks or len(blocks) < first_size:
-                return
-        raise ValueError(f"{self.name}: {PREORDER_LIST} hit the {MAX_PAGES}-page cap")
+    def _listing(self, list_url: str, *, stop_early: bool) -> Iterable:
+        """Every block of one listing, page by page, complete or raising.
 
-    def _archive_blocks(self, list_url: str) -> Iterable:
-        """An archive's blocks, up to the first page showing a sold-out product
-        — or to the end if the in-stock-first order does not hold.
+        The listing ends only on a proven end (:meth:`_page` → ``None``). A
+        short page is accepted only as the *last* one — the page after it must
+        be that proven end, which costs one request but is the only way to
+        tell a real last page from a truncated one. A full page followed by
+        the end (a listing of exactly 20·n) is just the ordinary case.
 
-        Raises rather than return a partial list (``absence_means_unavailable``):
-        an empty page before any sold-out product has appeared is a WAF page or
-        a broken listing, never the end of a catalogue that always ends in
-        sold-out products.
+        ``stop_early`` is the archives' shortcut: stop after the first page
+        showing a sold-out product while the in-stock-first order holds (see
+        module docstring). A first page that is already the end — an empty
+        listing — is returned as such; the archives refuse it in
+        :meth:`_archive_blocks`.
         """
         first_size = None
+        short_page = False
         seen_out_of_stock = False
         sorted_by_stock = True
         for page in range(1, MAX_PAGES + 1):
             blocks = self._page(list_url, page)
-            if not blocks:
-                if not seen_out_of_stock:
-                    raise ValueError(
-                        f"{self.name}: no products on page {page} of {list_url} "
-                        "before any sold-out one"
-                    )
+            if blocks is None:
                 return
+            if short_page:
+                raise ValueError(
+                    f"{self.name}: {list_url} served a short page {page - 1} "
+                    "followed by more products — truncated page"
+                )
             for block in blocks:
                 out = "outofstock" in block.get("class", [])
                 if seen_out_of_stock and not out:
@@ -162,11 +188,33 @@ class Pokuji(BaseScraper):
             yield from blocks
             if first_size is None:
                 first_size = len(blocks)
-            if len(blocks) < first_size:
-                return
-            if seen_out_of_stock and sorted_by_stock:
+            short_page = len(blocks) < first_size
+            if stop_early and seen_out_of_stock and sorted_by_stock and not short_page:
                 return
         raise ValueError(f"{self.name}: {list_url} hit the {MAX_PAGES}-page cap")
+
+    def _preorder_blocks(self) -> Iterable:
+        """Every block on the pre-order shelf, read to its proven end. It may
+        legitimately be empty (a shop between releases) — but only with the
+        end-of-list marker, never as a blank page."""
+        yield from self._listing(PREORDER_LIST, stop_early=False)
+
+    def _archive_blocks(self, list_url: str) -> Iterable:
+        """An archive's blocks, up to the first page showing a sold-out product
+        — or to the proven end if the in-stock-first order does not hold.
+
+        An archive that ends before any sold-out product has appeared raises:
+        a game catalogue always ends in sold-out products, so that end is a
+        broken listing (and an empty archive is never legitimate).
+        """
+        seen_out_of_stock = False
+        for block in self._listing(list_url, stop_early=True):
+            seen_out_of_stock = seen_out_of_stock or "outofstock" in block.get("class", [])
+            yield block
+        if not seen_out_of_stock:
+            raise ValueError(
+                f"{self.name}: {list_url} ended before any sold-out product"
+            )
 
     def _parse_block(self, block, preorder_shelf: bool = True) -> Product | None:
         classes = block.get("class", [])
