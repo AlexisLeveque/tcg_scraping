@@ -200,7 +200,8 @@ def test_api_preorder_signals():
     term = base["categories"] + [
         {"id": 244, "name": "Précommandes", "slug": "precommandes"}
     ]
-    assert availability(is_in_stock=True, categories=term) == Availability.PREORDER
+    # A category the shop forgot to clear after release is not a pre-order mark.
+    assert availability(is_in_stock=True, categories=term) == Availability.IN_STOCK
     plain = {"text": "Ajouter au panier"}
     assert availability(is_in_stock=True, add_to_cart=plain) == Availability.IN_STOCK
 
@@ -214,6 +215,20 @@ def test_api_takes_release_from_the_precommandes_listing():
     p = MasterYeti(http=None)._parse_item(item, Game.POKEMON, "Pokémon", listed)
     assert p.release == html_products[0].release
     assert p.availability == Availability.PREORDER
+
+
+def test_api_listed_tile_without_preorder_class_is_stock():
+    """A released product left in the précommandes listing (no plugin class on
+    its tile) grades as stock, so RELEASED can fire."""
+    html_products = _parse_fixture("masteryeti.html")
+    stale = html_products[0]
+    stale.availability = Availability.IN_STOCK  # tile without the pre-order class
+    item = dict(_api_items(API_POKEMON)[0])
+    item["id"] = int(stale.id)
+    item["is_in_stock"] = True
+    p = MasterYeti(http=None)._parse_item(item, Game.POKEMON, "Pokémon", {stale.id: stale})
+    assert p.availability == Availability.IN_STOCK
+    assert p.release == stale.release
 
 
 def test_api_missing_add_to_cart_field_raises():

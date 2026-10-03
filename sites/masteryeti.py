@@ -22,9 +22,10 @@ product, in both), so the existing state lines up product for product.
 
 Availability. The shop runs the "PRENA – Product Pre-Orders for WooCommerce"
 plugin. Its tell on the HTML loop is a ``pre-order`` class on the ``li``; on
-the Store API a product is filed under the ``precommandes`` term and its
-``add_to_cart.text`` reads "Précommander dès maintenant". Any of the three
-marks the product a pre-order; ``is_in_stock`` then decides whether it can be
+the Store API its ``add_to_cart.text`` reads "Précommander dès maintenant".
+Either mark makes the product a pre-order — never mere membership of the
+``precommandes`` term or listing, which a shop forgets to clear after release;
+``is_in_stock`` then decides whether it can be
 ordered *now* (PREORDER) or is only announced (COMING_SOON) — the same split
 the HTML loop button makes, since WooCommerce renders "Lire la suite" exactly
 when the product is not purchasable-and-in-stock (measured 2026-10-03: 395/395
@@ -37,6 +38,7 @@ fine, no anti-bot challenge observed (see spec gotchas #7/#8).
 
 from __future__ import annotations
 
+import logging
 import re
 from collections.abc import Iterable
 
@@ -46,13 +48,13 @@ from scraper.models import Availability, Game, Product
 from scraper.registry import register
 from scraper.woocommerce import FIELDS, iter_products, parse_common_fields
 
+log = logging.getLogger(__name__)
+
 IMG_URL_RE = re.compile(r"url\((.*?)\)")
 PAGE_SIZE = 18  # the HTML loop's page size (précommandes listing)
 # The précommandes catch-all held 12 products (1 page) at recon; 5 pages is
 # 90 pre-orders, far beyond anything this shop has listed.
 PRECOMMANDES_MAX_PAGES = 5
-
-PRECOMMANDES_SLUG = "precommandes"
 
 # `add_to_cart` is not in woocommerce.FIELDS; it carries the pre-order plugin's
 # button label, so it is read as item["add_to_cart"] (never .get) — a dropped
@@ -129,11 +131,15 @@ class MasterYeti(BaseScraper):
         if fields is None:
             return None
         listed = preorders.get(fields.id)
+        # The pre-order plugin's own marks only — its tile class (read off the
+        # précommandes listing) or its button label. Membership of the
+        # précommandes listing or term is *not* one: a shop routinely forgets
+        # to take a released product out of that category, and keying on it
+        # would hold the product at PREORDER for good (RELEASED never fires).
         is_preorder = (
             listed is not None
-            or PRECOMMANDES_SLUG in fields.slugs
-            or "precommand" in normalize(item["add_to_cart"].get("text") or "")
-        )
+            and listed.availability in (Availability.PREORDER, Availability.COMING_SOON)
+        ) or "precommand" in normalize(item["add_to_cart"].get("text") or "")
         return Product(
             id=fields.id,
             name=fields.name,
@@ -187,6 +193,9 @@ class MasterYeti(BaseScraper):
             # Stop when a short page or no "next page" link (belt-and-suspenders).
             if len(blocks) < PAGE_SIZE or not soup.select_one("a.next.page-numbers"):
                 return
+        log.warning(
+            "[%s] %s: page cap (%d) reached, listing truncated", self.name, base_url, max_pages
+        )
 
     def _parse_block(self, block) -> Product | None:
         btn = block.select_one("div.bottom-product a.button")
