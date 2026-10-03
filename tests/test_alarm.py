@@ -1,4 +1,4 @@
-"""Alarm flow: throttling, new/changed errors, recovery. All offline — the
+"""Alarm flow: debounce, throttling, recovery. All offline — the
 Discord POST is monkeypatched so nothing hits the network."""
 
 from __future__ import annotations
@@ -48,10 +48,12 @@ def test_same_error_is_throttled(post, tmp_path):
     assert len(post.calls) == 1
 
 
-def test_changed_error_alarms_immediately(post, tmp_path):
+def test_changed_error_is_the_same_outage(post, tmp_path):
+    """A site flipping between a timeout and a 503 is one outage: the message
+    change must not re-open the throttle, or it pings on every flip."""
     alarm.dispatch({"givet": "boom"}, ["givet"], WEBHOOK, tmp_path, throttle_hours=6)
     alarm.dispatch({"givet": "different"}, ["givet"], WEBHOOK, tmp_path, throttle_hours=6)
-    assert len(post.calls) == 2
+    assert len(post.calls) == 1
 
 
 def test_persistent_error_re_alarms_after_window(post, tmp_path):
@@ -119,73 +121,91 @@ def test_failed_send_does_not_open_throttle_window(monkeypatch, tmp_path):
     assert alarm._load(tmp_path)["givet"]["last_alerted"] is not None
 
 
-def test_volatile_tokens_do_not_defeat_throttle(post, tmp_path):
-    """Two messages for the same failure that differ only in volatile tokens
-    (timeout seconds, a URL nonce) share a signature -> the second is throttled,
-    not re-alarmed. Without this, such a site would flood the alarm channel."""
-    alarm.dispatch(
-        {"givet": "Read timed out (read timeout=15.02) for url https://givet.fr/a?_=111"},
-        ["givet"], WEBHOOK, tmp_path, throttle_hours=6,
-    )
-    alarm.dispatch(
-        {"givet": "Read timed out (read timeout=15.87) for url https://givet.fr/a?_=999"},
-        ["givet"], WEBHOOK, tmp_path, throttle_hours=6,
-    )
-    assert len(post.calls) == 1
+# --- debounce: failing continuously for N hours before alarming -----------
+
+T0 = datetime(2026, 10, 4, 8, 0, tzinfo=timezone.utc)
 
 
-# --- debounce: N consecutive failures before alarming ----------------------
-
-def _fail(post, tmp_path, msg="boom", *, site="givet"):
+def _fail(tmp_path, at_hours, msg="boom", *, site="givet"):
     alarm.dispatch({site: msg}, [site], WEBHOOK, tmp_path, throttle_hours=6,
-                   min_consecutive_failures=2)
+                   min_failing_hours=6, now=T0 + timedelta(hours=at_hours))
 
 
-def _ok(tmp_path, *, site="givet"):
+def _ok(tmp_path, at_hours, *, site="givet"):
     alarm.dispatch({}, [site], WEBHOOK, tmp_path, throttle_hours=6,
-                   min_consecutive_failures=2)
+                   min_failing_hours=6, now=T0 + timedelta(hours=at_hours))
 
 
-def test_single_failure_does_not_alarm(post, tmp_path):
-    _fail(post, tmp_path)
+def test_failures_inside_the_window_do_not_alarm(post, tmp_path):
+    for h in range(6):  # every hour from 0h to 5h — still under 6h
+        _fail(tmp_path, h)
     assert post.calls == []
-    assert alarm._load(tmp_path)["givet"]["failures"] == 1
+    assert alarm._load(tmp_path)["givet"]["failures"] == 6
 
 
-def test_second_consecutive_failure_alarms(post, tmp_path):
-    _fail(post, tmp_path)
-    _fail(post, tmp_path)
+def test_six_hours_of_failure_alarms(post, tmp_path):
+    _fail(tmp_path, 0)
+    _fail(tmp_path, 5.9)
+    assert post.calls == []
+    _fail(tmp_path, 6)
     assert len(post.calls) == 1
     assert "🚨" in _titles(post)[0]
 
 
-def test_blip_then_success_is_silent(post, tmp_path):
-    """The whole point: one failure followed by a good run alarms nothing and
-    sends no 'rétabli' either — the owner never knew it blipped."""
-    _fail(post, tmp_path)
-    _ok(tmp_path)
+def test_outage_that_comes_back_is_silent(post, tmp_path):
+    """The whole point: a site down for hours that recovers on its own alarms
+    nothing and sends no 'rétabli' either — the owner never knew."""
+    for h in range(5):
+        _fail(tmp_path, h)
+    _ok(tmp_path, 5.5)
     assert post.calls == []
     assert alarm._load(tmp_path) == {}  # streak forgotten
 
 
-def test_alternating_failures_never_alarm(post, tmp_path):
-    for _ in range(3):
-        _fail(post, tmp_path)
-        _ok(tmp_path)
+def test_a_success_resets_the_clock(post, tmp_path):
+    _fail(tmp_path, 0)
+    _fail(tmp_path, 5)
+    _ok(tmp_path, 5.5)
+    _fail(tmp_path, 6)
+    _fail(tmp_path, 11)  # 11h since the first failure, but only 5h straight
     assert post.calls == []
-
-
-def test_streak_survives_a_changed_error(post, tmp_path):
-    """Two different errors back to back are still a site that is down twice."""
-    _fail(post, tmp_path, "timeout")
-    _fail(post, tmp_path, "503 from origin")
+    _fail(tmp_path, 12)
     assert len(post.calls) == 1
 
 
+def test_streak_survives_a_changed_error(post, tmp_path):
+    """Two different errors back to back are still one site that is down."""
+    _fail(tmp_path, 0, "timeout")
+    _fail(tmp_path, 6, "503 from origin")
+    assert len(post.calls) == 1
+
+
+def test_sparse_runs_are_judged_on_time_not_count(post, tmp_path):
+    """A site fetched every ~30 min (philibert) reaches the bar after ~12
+    failed runs, not 72 — the debounce is time, not a run count."""
+    for h in (0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5):
+        _fail(tmp_path, h)
+    assert post.calls == []
+    _fail(tmp_path, 6)
+    assert len(post.calls) == 1
+
+
+def test_a_gap_in_observation_starts_a_fresh_streak(post, tmp_path):
+    """Two isolated blips separated by a long gap with no runs (box off, a
+    weekend outside philibert's active hours) are not 'down for 6 hours'."""
+    _fail(tmp_path, 0)   # Friday 17h
+    _fail(tmp_path, 63)  # Monday 8h — nothing ran in between
+    assert post.calls == []
+    assert alarm._load(tmp_path)["givet"]["failures"] == 1
+    for h in range(64, 70):
+        _fail(tmp_path, h)
+    assert len(post.calls) == 1  # 6h of observed failure on Monday
+
+
 def test_recovery_after_real_outage_still_notifies(post, tmp_path):
-    _fail(post, tmp_path)
-    _fail(post, tmp_path)
-    _ok(tmp_path)
+    _fail(tmp_path, 0)
+    _fail(tmp_path, 6)
+    _ok(tmp_path, 7)
     assert len(post.calls) == 2
     assert "✅" in _titles(post)[1]
 

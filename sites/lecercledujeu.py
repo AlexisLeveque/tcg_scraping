@@ -101,7 +101,7 @@ class LeCercleDuJeu(BaseScraper):
         OUT_OF_STOCK and alert the lot as BACK_IN_STOCK next run. Any malformed
         or empty response therefore raises, which fails the site loudly (red on
         the status board, and the alarm channel after
-        ``ALARM_MIN_CONSECUTIVE_FAILURES`` runs) instead of going quietly dark.
+        ``ALARM_MIN_FAILING_HOURS`` of failure) instead of going quietly dark.
 
         This is deliberately stricter than the sibling ``lantredepo`` /
         ``all4play`` scrapers, which treat a non-JSON body as the end of

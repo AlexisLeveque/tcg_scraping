@@ -751,7 +751,7 @@ def run(
             alarm.dispatch(
                 errors, ran, alarm_webhook, config.STATE_DIR,
                 throttle_hours=config.ALARM_THROTTLE_HOURS,
-                min_consecutive_failures=config.ALARM_MIN_CONSECUTIVE_FAILURES,
+                min_failing_hours=config.ALARM_MIN_FAILING_HOURS,
             )
         except Exception:
             logger.exception("Alarm dispatch failed")

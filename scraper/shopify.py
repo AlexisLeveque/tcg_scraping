@@ -230,7 +230,7 @@ def iter_collection_products(
     previously-seen product missing from a run as ``OUT_OF_STOCK``, so a
     *silently* truncated read marks the shortfall sold out and alerts the lot as
     ``BACK_IN_STOCK`` on the next run. Such a site must fail loudly — red on the
-    status board, alarm after ``ALARM_MIN_CONSECUTIVE_FAILURES`` — rather than
+    status board, alarm after ``ALARM_MIN_FAILING_HOURS`` — rather than
     hand back a partial catalogue. Note the page cap counts as a truncation
     here too: falling off the end of the loop is exactly the "there was more and
     we did not fetch it" case.

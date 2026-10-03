@@ -205,7 +205,7 @@ class LeCoinDesBarons(BaseScraper):
         let the 28 One Piece products stand as "the catalogue" and bury the other
         83. Any malformed or empty response therefore raises, failing the site
         loudly (red on the status board, and the alarm channel after
-        ``ALARM_MIN_CONSECUTIVE_FAILURES`` runs) instead of going quietly dark.
+        ``ALARM_MIN_FAILING_HOURS`` of failure) instead of going quietly dark.
         The runner materialises this generator with ``list()``, so a raise part
         way through discards the products already yielded and saves no state.
 
