@@ -58,8 +58,21 @@ _MERCH_TAGS = frozenset(
     }
 )
 # The few merch items the store left untagged, by whole-token title match.
-# "tapis de jeu" is a playmat (one ships with a single promo card, no booster).
-_MERCH_TITLE_RE = re.compile(r"\b(?:carte[- ]cadeau|magnet|blind box|tapis de jeu)\b")
+# These three name the object itself, so they hold even under the "coffrets"
+# tag the store put on the figure blind box ("Blind box 151C Figure set").
+_MERCH_TITLE_RE = re.compile(r"\b(?:carte[- ]cadeau|magnet|blind box)\b")
+# A playmat (one ships with a single promo card, no booster). Unlike the three
+# above, a coffret can carry one ("Coffret ... 16 Boosters + Tapis de jeu"), so
+# it yields to the store's "coffrets" tag as well as to a sealed container.
+_PLAYMAT_RE = re.compile(r"\btapis de jeu\b")
+# A title naming a sealed container is a sealed product, whatever else it names
+# or is tagged — the same rule as `sites/gamesavenue.py`, including the guard
+# for a container an accessory is *for* ("pour booster box").
+_SEALED_RE = re.compile(
+    r"(?<!\bpour )(?<!\bfor )"
+    r"\b(?:boosters?|coffrets?|displays?|etb|elite trainer box|bundles?|"
+    r"tripacks?|duopacks?|blisters?|collection premium|premium collection)\b"
+)
 
 
 def _is_merch(title: str, tags: list[str]) -> bool:
@@ -70,9 +83,13 @@ def _is_merch(title: str, tags: list[str]) -> bool:
     46 items match — caps, plushies, figures, socks, a mug, binders, a gift
     card, a magnet, a figure blind box and two playmats — and no sealed product.
     """
-    if any(normalize(t).strip() in _MERCH_TAGS for t in tags):
+    t = normalize(title)
+    if _SEALED_RE.search(t):
+        return False
+    norm_tags = {normalize(tag).strip() for tag in tags}
+    if norm_tags & _MERCH_TAGS or _MERCH_TITLE_RE.search(t):
         return True
-    return bool(_MERCH_TITLE_RE.search(normalize(title)))
+    return bool(_PLAYMAT_RE.search(t)) and "coffrets" not in norm_tags
 
 logger = logging.getLogger(__name__)
 

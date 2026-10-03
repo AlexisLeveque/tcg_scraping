@@ -250,5 +250,10 @@ def test_sealed_products_near_the_merch_rules_are_kept():
         ("Coffret 4 boosters - 1 figurine - Arceus V", ["coffrets", "pokemon"]),
         ("Pokémon - Portfolio Pikachu + Booster - ME01 Méga-Évolution", ["accessoires", "binder", "pokemon"]),
         ("POKEMON - Calendrier des fêtes 2024", ["coffrets", "pokemon"]),
+        # A coffret carrying a playmat is a coffret (review): the "coffrets"
+        # tag and the sealed container both outrank "tapis de jeu".
+        ("Coffret Ultra Premium Amphinobi EX - 16 Boosters + Tapis de jeu", ["coffrets", "pokemon"]),
+        ("Pokémon - Collection Tapis de jeu", ["coffrets", "pokemon"]),
+        ("Pokémon - Coffret Tapis de jeu avec 6 boosters", ["pokemon"]),
     ]:
         assert scraper._parse_product(_raw(title, tags), "Pokémon") is not None, title
