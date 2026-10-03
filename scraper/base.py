@@ -45,6 +45,11 @@ class SiteClosed(Exception):
     ``absence_means_unavailable``'s own contract already demands — that a site
     raise rather than yield a partial list on any fetch problem.
 
+    Since 2026-10-03 the runner also refuses a *wholly* empty yield over a
+    non-empty state (``runner.EmptyCatalogue``), so the flood above can no
+    longer happen — but that path is a **failure** (red board, alarm). A shop
+    that is legitimately empty for a while still has to say so with this.
+
     Reserve it for a *positively identified* closure (here: HTTP 401 on the
     JSON endpoint). Never raise it as a catch-all: a genuine 403, 500 or
     timeout must still reach the runner's per-site handler and alarm, or a

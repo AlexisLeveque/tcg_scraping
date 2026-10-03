@@ -51,6 +51,14 @@ from .watchlist import matched_watchlist
 logger = logging.getLogger(__name__)
 
 
+class EmptyCatalogue(RuntimeError):
+    """``fetch()`` returned nothing for a site whose state still holds products.
+
+    Raised by :func:`_run_one` and handled like any other per-site failure (see
+    the comment at the raise for why it must happen before diff and save).
+    """
+
+
 @dataclass
 class SiteReport:
     """What one site did this run — the raw material for the status channel.
@@ -292,6 +300,30 @@ def _run_one(
     waited_before = scraper.http.throttle_wait() if scraper.http else 0.0
     products = list(scraper.fetch())
 
+    had_state = store.has_state(scraper.name)
+    previous = store.load(scraper.name) if had_state else {}
+
+    # An empty catalogue from a site we have seen products on is a failure, not
+    # a quiet run. A stale selector, a re-themed shop or an anti-bot page all
+    # look exactly like this — `fetch()` returns normally with nothing — and
+    # reading it as success hid givet for six weeks and play-in for three days
+    # (audit 2026-10-03). Raising *here*, before diff and save, is what makes it
+    # safe: no events, no state write (so `absence_means_unavailable` cannot
+    # rewrite the whole catalogue OUT_OF_STOCK, then alert every product as
+    # BACK_IN_STOCK when the site returns), and the per-site handler turns it
+    # into a SiteReport error the debounced, throttled alarm already reads.
+    # A first run (no state) is left alone: there is nothing to compare with.
+    # A shop that is *legitimately* empty for a while must say so with
+    # SiteClosed (sites/hakucards.py), which fetch() raises before we get here —
+    # never with an exemption list. Not exempt under --dry-run: it writes
+    # nothing anyway, and a dry-run is how a fix is verified, so a green
+    # "fetched 0" there would let a broken fix pass for a working one.
+    if not products and previous:
+        raise EmptyCatalogue(
+            f"catalogue vide : 0 produit récupéré alors que l'état en connaît "
+            f"{len(previous)} — sélecteurs périmés, blocage anti-bot ou panne du site"
+        )
+
     # Fill in site + game, then keyword-filter centrally.
     kept = []
     for p in products:
@@ -330,9 +362,6 @@ def _run_one(
     # Discord collapses the same-URL embeds into a single card. Keep the last
     # occurrence to match the state snapshot's last-wins behaviour below.
     kept = list({p.id: p for p in kept}.values())
-
-    had_state = store.has_state(scraper.name)
-    previous = store.load(scraper.name) if had_state else {}
 
     # First real run of a site: seed the baseline silently. Without this, a
     # brand-new site has no prior state, so every product diffs as NEW and
