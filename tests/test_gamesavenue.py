@@ -45,13 +45,15 @@ def _one_piece_products():
 
 def test_pokemon_fixture_parses_all_products():
     # fixtures/gamesavenue_pokemon.json (page 1 of the "pokemon" collection) has
-    # 119 products, page 2 is empty so only this one page is needed.
-    assert len(_pokemon_products()) == 119
+    # 119 products, page 2 is empty so only this one page is needed. 12 of them
+    # are playmats, dropped as accessories.
+    assert len(_pokemon_products()) == 119 - 12
 
 
 def test_one_piece_fixtures_parse_all_products_across_both_pages():
-    # 250 (page 1, the Shopify page-size cap) + 87 (page 2) = 337 total.
-    assert len(_one_piece_products()) == 337
+    # 250 (page 1, the Shopify page-size cap) + 87 (page 2) = 337 raw products,
+    # of which 208 are singles, sleeves, playmats, deck boxes and the like.
+    assert len(_one_piece_products()) == 337 - 208
 
 
 def test_pokemon_in_stock_product_fields():
@@ -71,7 +73,7 @@ def test_pokemon_in_stock_product_fields():
 def test_pokemon_out_of_stock_product_exists():
     products = _pokemon_products()
     out_of_stock = [p for p in products if p.availability == Availability.OUT_OF_STOCK]
-    assert len(out_of_stock) == 71
+    assert len(out_of_stock) == 69
     # Every out-of-stock item still carries a stable id/name/url.
     sample = out_of_stock[0]
     assert sample.id
@@ -107,8 +109,8 @@ def test_one_piece_coming_soon_products_via_preco_tag_and_release_date():
 
 def test_one_piece_availability_counts():
     counts = Counter(p.availability for p in _one_piece_products())
-    assert counts[Availability.IN_STOCK] == 162
-    assert counts[Availability.OUT_OF_STOCK] == 172
+    assert counts[Availability.IN_STOCK] == 26
+    assert counts[Availability.OUT_OF_STOCK] == 100
     assert counts[Availability.COMING_SOON] == 3
 
 
@@ -190,3 +192,53 @@ def test_fetch_dedupes_same_run_duplicate_ids(monkeypatch):
     )
     products = list(scraper.fetch())
     assert [p.id for p in products] == ["42"]
+
+
+def _raw(title: str) -> dict:
+    return {
+        "id": 7,
+        "title": title,
+        "handle": "x",
+        "variants": [{"price": "10.00", "available": True}],
+    }
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        # Singles: the collector number is the tell, with or without "Carte".
+        "One Piece Card Game ! Carte Boa Hancock OP16-032 (SR/AA) - Anglais !",
+        "One Piece Card Game !  Carte Hina ST06-008",
+        "One Piece Card Game ! Carte Ryuma P-072",
+        "One Piece Card Game ! Lightning Dragon OP15-077 (Rare/AA) Anglais !",
+        # Accessories, as this store spells them.
+        'One Piece Card Game ! 70 Sleeves "Monkey D. Luffy" V.5 !',
+        'One Piece Card Game ! 70 Protèges cartes "Crocodile" !',
+        "Pokémon ! Playmat Dracaufeu (Charizard) !",
+        "One Piece Card Game ! Playmat et Storage Box Shanks !",
+        "One Piece Card Game ! Deck Box Standard Bleu",
+        "One Piece ! Dés et étui à dés officiels du jeu de cartes One Piece !",
+        "TCGlab - Étui de protection premium pour booster box One Piece en plexiglas magnétique !",
+    ],
+)
+def test_singles_and_accessories_are_dropped(title):
+    """55% of what this site tracked was singles and accessories (audit
+    2026-10-03): the master collections are catch-alls."""
+    assert GamesAvenue(http=None)._parse_product(_raw(title)) is None
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        # Sealed products whose title carries an accessory word or a set code.
+        'Pokémon ! Portfolio + Booster EV08 "Etincelles Déferlantes" - Version Française',
+        "Pokémon ! Collection Classeur 30e Anniversaire - Français !",
+        "One Piece Card Game ! Premium Card Collection Game Fest 23/24 - Anglais !",
+        'One Piece ! Deck pour Débutants "ST31" Rouge - Français !',
+        'One Piece ! Display OP17 "Les Guerriers Les Plus Puissants Au Monde" - Français !',
+        "One Piece ! Illustration Box [IB-09] - Version Anglaise !",
+        "One Piece ! DF01 Devil Fruits Collection Vol.1 - Gum-Gum Fruits Anglais !",
+    ],
+)
+def test_sealed_products_are_kept(title):
+    assert GamesAvenue(http=None)._parse_product(_raw(title)) is not None
