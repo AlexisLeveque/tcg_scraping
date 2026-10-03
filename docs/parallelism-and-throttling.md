@@ -98,8 +98,11 @@ asked us to.
 
 ## Why group queue time is excluded from a site's duration
 
-`HttpClient.throttle_wait()` tallies throttle sleeping per worker thread and
-`runner._run_one` subtracts it. Time spent queued behind *peers* is not a property of the
+`HttpClient.throttle_wait()` tallies sleeping on a **group** clock per worker thread and
+`runner._run_one` subtracts it. The per-host gap is deliberately not tallied: one site per
+host, so nothing queues there but the site's own previous request — that is the site's real
+pacing and belongs in its duration (both were subtracted until 2026-10-03, which made every
+paginated site look faster than it is). Time spent queued behind *peers* is not a property of the
 site, and the number feeds `state/.timings.json` and the slowest-first scheduler — counting
 it would let `vcollect` (~0.2s of real fetching) record tens of seconds and get dispatched
 ahead of `play-in`, the exact inversion that scheduler exists to prevent.

@@ -144,3 +144,63 @@ def test_preorder_kind_with_unavailable_variant_falls_back_to_coming_soon():
         if p.id == "15556096295177"
     )
     assert p.availability == Availability.COMING_SOON
+
+
+# --- 2026-10-03 coverage audit -------------------------------------------------
+
+# The live `cartes-francaises` collection: six ST-23→28 FR starter decks, four
+# FR blisters and DP07 — products listed in none of the other collections.
+FRANCAISES_FIXTURE = FIXTURE.parent / "onepiece-cards_francaises.json"
+
+
+def test_french_collection_is_fetched(monkeypatch):
+    scraper = OnePieceCards(http=None)
+    calls: list[str] = []
+
+    def fake_get_json(url, **kwargs):
+        calls.append(url)
+        if "/cartes-francaises/" in url:
+            return json.loads(FRANCAISES_FIXTURE.read_text())
+        return {"products": []}
+
+    monkeypatch.setattr(scraper, "get_json", fake_get_json)
+    products = list(scraper.fetch())
+    assert len(calls) == 9
+    assert len(products) == 11
+
+
+def test_french_products_parse_as_tracked_french_sealed():
+    import config
+    from scraper.filters import is_target
+
+    scraper = OnePieceCards(http=None)
+    data = json.loads(FRANCAISES_FIXTURE.read_text())
+    products = [scraper._parse_product(p, "released") for p in data["products"]]
+    assert all(p is not None for p in products)
+    st23 = next(p for p in products if p.id == "15205999902985")
+    assert st23.name == "ST-23 FR Shanks - Starter Deck - Deck de démarrage Rouge"
+    assert st23.availability == Availability.OUT_OF_STOCK
+    for p in products:
+        assert p.language == "fr"
+        assert p.category.startswith("One Piece")
+        assert is_target(p, config.KEYWORDS, config.EXCLUDE_KEYWORDS)
+
+
+def test_french_shelf_never_overrides_a_preorder_feed(monkeypatch):
+    """`cartes-francaises` is a language shelf, not a released one: a French
+    pre-order listed there *and* in `precommandes-en-cours` stays a PREORDER,
+    so its later release can fire RELEASED."""
+    data = json.loads(FRANCAISES_FIXTURE.read_text())
+    item = data["products"][0]
+    for v in item["variants"]:
+        v["available"] = True
+    scraper = OnePieceCards(http=None)
+
+    def fake_get_json(url, **kwargs):
+        if "/precommandes-en-cours/" in url or "/cartes-francaises/" in url:
+            return {"products": [item]}
+        return {"products": []}
+
+    monkeypatch.setattr(scraper, "get_json", fake_get_json)
+    [product] = list(scraper.fetch())
+    assert product.availability == Availability.PREORDER

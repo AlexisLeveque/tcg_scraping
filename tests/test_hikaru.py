@@ -17,6 +17,7 @@ import config
 from scraper.deals import deal_info
 from scraper.filters import detect_game, is_target
 from scraper.models import Availability, Game
+from sites.hikaru import _LISTINGS as Hikaru_LISTINGS
 from sites.hikaru import Hikaru
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
@@ -360,8 +361,8 @@ def test_fetch_dedupes_across_listings_single_game_wins(monkeypatch):
     monkeypatch.setattr(scraper, "get", fake_get)
     products = list(scraper.fetch())
 
-    # 3 collections, each a single (short) page -> 3 requests, no extra pages.
-    assert len(calls) == 3
+    # 7 collections, each a single (short) page -> 7 requests, no extra pages.
+    assert len(calls) == len(Hikaru_LISTINGS) == 7
     assert all("limit=250" in u for u in calls)
     assert len(products) == 1
     p = products[0]
@@ -371,3 +372,63 @@ def test_fetch_dedupes_across_listings_single_game_wins(monkeypatch):
     # set-code-only title and empty tags.
     assert p.game == Game.POKEMON
     assert is_target(p, config.KEYWORDS, config.EXCLUDE_KEYWORDS)
+
+
+# --- 2026-10-03 coverage audit: the released Pokémon catalogue ---------------
+
+# A slice of the live `display-pokemon` collection: an in-stock Japanese display
+# whose title never says "Pokémon", a French display, a sealed starter deck the
+# shop types "Carte Pokémon - Japonais", and a "Set Complet" of single cards.
+CATALOGUE_FIXTURE = FIXTURES / "hikaru_catalogue.json"
+
+
+def _parse_catalogue():
+    scraper = Hikaru(http=None)
+    raw = json.loads(CATALOGUE_FIXTURE.read_text(encoding="utf-8"))["products"]
+    return [p for r in raw if (p := scraper._parse_product(r, Game.POKEMON))]
+
+
+def test_released_pokemon_catalogue_is_fetched():
+    # The pre-order feed loses an item once it ships; these listings are what
+    # keeps a released display tracked (and a restock alerting).
+    for handle in ("display-pokemon", "coffret-pokemon", "booster-pokemon", "pokemon-francais"):
+        assert Hikaru_LISTINGS[handle] is Game.POKEMON
+
+
+def test_catalogue_display_is_tracked_with_pinned_game():
+    p = next(p for p in _parse_catalogue() if p.id == "9886171562317")
+    assert p.name == "Display Black Bolt - SV11B - Japonais"
+    assert p.availability == Availability.IN_STOCK
+    assert p.game == Game.POKEMON
+    assert is_target(p, config.KEYWORDS, config.EXCLUDE_KEYWORDS)
+
+
+def test_single_card_sets_are_dropped_sealed_decks_kept():
+    names = {p.name for p in _parse_catalogue()}
+    assert "Set Complet 12/12 AR - Ninja Spinner M4" not in names
+    assert "MEGA START DECK 100 - BATTLE COLLECTION" in names
+    assert "Display Pokémon - Équilibre Parfait - ME03 - Français" in names
+    assert len(names) == 3
+
+
+def test_catalogue_listing_paginates(monkeypatch):
+    """pokemon-francais holds ~400 products: a full first page must be
+    followed by a second one (through the shared, page-capped helper)."""
+    scraper = Hikaru(http=None)
+    calls: list[str] = []
+
+    def fake_get(url, **kwargs):
+        calls.append(url)
+        if "pokemon-francais" in url and "page=1" in url:
+            rows = [
+                {"id": i, "title": f"Display {i}", "handle": f"d{i}",
+                 "variants": [{"available": True, "price": "200.00"}]}
+                for i in range(1, 251)
+            ]
+            return json.dumps({"products": rows})
+        return json.dumps({"products": []})
+
+    monkeypatch.setattr(scraper, "get", fake_get)
+    products = list(scraper.fetch())
+    assert len(products) == 250
+    assert sum("pokemon-francais" in u for u in calls) == 2

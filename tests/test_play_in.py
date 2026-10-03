@@ -12,9 +12,14 @@ does (``utf-8``/replace) so the ``_fix`` repair is exercised end-to-end.
 
 from __future__ import annotations
 
+import contextlib
 from pathlib import Path
 
-from scraper.models import Availability, Game
+import pytest
+
+from scraper import render
+from scraper.models import Availability, Game, Product
+from scraper.render import RenderBlocked, RenderUnavailable, is_challenge_page
 from sites.play_in import (
     PlayIn,
     _availability,
@@ -130,3 +135,149 @@ def test_availability_preorder_split():
 def test_registered_name():
     assert PlayIn.name == "play-in"
     assert PlayIn.base_url == BASE_URL
+
+
+# --- failure reporting (2026-10-03) ----------------------------------------
+# Since 2026-09-30 play-in serves Cloudflare's interactive Turnstile instead of
+# the catalogue. The scraper used to warn, retry 3× per game and yield nothing,
+# which the runner read as a green "fetched 0". These pin the replacement:
+# detect the challenge, stop spending navigations on it, and fail loudly.
+
+CHALLENGE = Path(__file__).resolve().parent.parent / "fixtures" / "play-in_challenge.html"
+POKEMON_URL, ONE_PIECE_URL = PlayIn._catalogue_urls
+
+
+def test_the_saved_turnstile_page_is_recognised_as_a_challenge():
+    # logs/play-in-fail-pokemon.html from the cron box, 2026-09-30 onwards.
+    assert is_challenge_page(CHALLENGE.read_text(encoding="utf-8"))
+
+
+def test_an_ordinary_page_is_not_a_challenge():
+    assert not is_challenge_page(FIXTURE.read_bytes().decode("utf-8", "replace"))
+    assert not is_challenge_page(
+        '<html><script src="https://static.cloudflareinsights.com/beacon.min.js">'
+        "</script></html>"
+    )
+    assert not is_challenge_page("")
+    assert not is_challenge_page(None)
+
+
+class _FakePage:
+    url = "https://www.play-in.com/fr/gamme/3/pokemon/catalogue"
+
+    def __init__(self, html):
+        self._html = html
+
+    def on(self, *_):
+        pass
+
+    def goto(self, *_, **__):
+        pass
+
+    def wait_for_timeout(self, *_):
+        pass
+
+    def content(self):
+        return self._html
+
+    def title(self):
+        return "Un instant…"
+
+    def close(self):
+        pass
+
+
+class _FakeContext:
+    def __init__(self, html):
+        self._html = html
+
+    def new_page(self):
+        return _FakePage(self._html)
+
+
+def _capture(html):
+    session = render.Session(_FakeContext(html), "ua")
+    return session.capture(
+        POKEMON_URL, keep=lambda *a: False, until=lambda caps: False, timeout_ms=0
+    )
+
+
+def test_capture_raises_render_blocked_on_a_challenge():
+    with pytest.raises(RenderBlocked):
+        _capture(CHALLENGE.read_text(encoding="utf-8"))
+
+
+def test_capture_times_out_quietly_on_an_ordinary_page():
+    """Slow hydration (the ~5% case) is still an empty capture, not a block."""
+    assert _capture("<html><body>…</body></html>") == []
+
+
+class _FakeBrowser:
+    @contextlib.contextmanager
+    def session(self):
+        yield object()
+
+
+def _scraper(monkeypatch, behaviour):
+    """A PlayIn whose per-game fetch is ``behaviour[url]`` (list or exception)."""
+    calls: list[str] = []
+
+    def fake_fetch_game(self, session, url):
+        calls.append(url)
+        outcome = behaviour[url]
+        if isinstance(outcome, Exception):
+            raise outcome
+        return iter(outcome)
+
+    monkeypatch.setattr(PlayIn, "_fetch_game", fake_fetch_game)
+    return PlayIn(http=None), calls
+
+
+def _one(pid):
+    return Product(id=pid, name=f"Booster Pokémon {pid}", url=f"{BASE_URL}/{pid}")
+
+
+def test_a_challenge_on_every_game_fails_the_site_and_is_not_retried(monkeypatch):
+    blocked = RenderBlocked("Cloudflare challenge")
+    scraper, calls = _scraper(
+        monkeypatch, {POKEMON_URL: blocked, ONE_PIECE_URL: blocked}
+    )
+
+    with pytest.raises(RuntimeError, match="challenge Cloudflare"):
+        list(scraper._fetch_all(_FakeBrowser()))
+    # One navigation per game, not _MAX_ATTEMPTS of them.
+    assert calls == [POKEMON_URL, ONE_PIECE_URL]
+
+
+def test_a_challenge_on_one_game_still_yields_the_other(monkeypatch):
+    scraper, _ = _scraper(
+        monkeypatch,
+        {POKEMON_URL: [_one("1")], ONE_PIECE_URL: RenderBlocked("challenge")},
+    )
+
+    assert [p.id for p in scraper._fetch_all(_FakeBrowser())] == ["1"]
+
+
+def test_no_capture_at_all_fails_the_site(monkeypatch):
+    """Not a challenge, but nothing on any game: fail rather than read green."""
+    scraper, calls = _scraper(monkeypatch, {POKEMON_URL: [], ONE_PIECE_URL: []})
+
+    with pytest.raises(RuntimeError, match="aucun catalogue"):
+        list(scraper._fetch_all(_FakeBrowser()))
+    assert len(calls) == 6  # the flaky-load retries are kept for this case
+
+
+def test_missing_browser_still_degrades_to_a_warning(monkeypatch):
+    """RenderUnavailable keeps its documented behaviour at the plugin level.
+
+    (Once the site has state, the runner's empty-catalogue guard turns that
+    empty yield into a failure — see test_runner.py.)
+    """
+
+    @contextlib.contextmanager
+    def no_browser(**_):
+        raise RenderUnavailable("Playwright is not installed")
+        yield  # pragma: no cover
+
+    monkeypatch.setattr("sites.play_in.browser_session", no_browser)
+    assert list(PlayIn(http=None).fetch()) == []

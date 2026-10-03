@@ -1,5 +1,12 @@
 # Site spec: onepiece-cards
 
+> **Update 2026-10-03 (coverage audit):** the 8 collections below miss the shop's French
+> products. `cartes-francaises` (11 products: ST-23→28 FR starter decks, OP09/OP10/OP11/
+> PRB01 FR blisters, DP07) is listed in none of them, so it is now read as a 9th
+> "released" collection (**9 requests/run**, tracked 137 → 148). It holds sealed product
+> only, no singles. Its items are tagged `FR`, now read into `language = "fr"` alongside
+> the existing `jap`/`eng` tags.
+
 - **Base URL:** https://onepiece-cards.com (Shopify store; `www.` subdomain does not
   resolve — `curl` to `https://www.onepiece-cards.com/` returned `000`/connect failure,
   use the bare domain). Canonical shop domain per `/meta.json` is `carteonepiece.fr`
