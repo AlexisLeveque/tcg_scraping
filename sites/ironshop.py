@@ -30,12 +30,29 @@ one tag, and the merchant tags every sealed listing:
 - ``/collections/pokemon/pokémon-scellé``  → 5 products
 - ``/collections/<game>/prévente``         → the pre-sale tag (see below)
 
-Four requests per run, and a full sweep of both game collections (32 requests,
-2026-08-18) proves the coverage: of the 7 716 products, the tag pages miss 36
+Four requests per run (five since 2026-10-03, see below), and a full sweep of
+both game collections (32 requests, 2026-08-18) proves the coverage: of the 7 716 products, the tag pages miss 36
 non-single items — 35 of them a single frozen bulk import from 2026-06-24
 (TCGplayer-style rows, tagged "Near Mint"/"Normal", *every one* unavailable,
 several priced at a placeholder 1 000,00 €) and one the OP-16 pre-sale below.
 Nothing the shop actively sells is outside the tags.
+
+That stopped being true for the shop's **vintage and Play! stock** (2026-10-03
+coverage audit): five in-stock Pokémon boosters ("Booster de Play! Pokémon
+Packs Récompense Première / Sixième / Septième Série", "Booster Pokemon
+Expension Pack 1996"…) carry no tag at all, only the product type ``TCG -
+Scellé``. Shopify's built-in ``/collections/types?q=<product type>`` page lists
+exactly that type — 13 products, singles-free by construction, since the shop
+types its singles otherwise — so it is read as a fifth listing. It spans games
+(Lorcana, Riftbound and One Piece share the type), so its products are *not*
+bound to a game: the runner reads the game off the title, as it does for every
+site without a per-listing game, and the Lorcana/Riftbound rows fall to the
+keyword gate. One entry there is not a product but an event ticket ("One Piece
+OP15 Avant-premeir", filed in the shop's ``tcg-event-avant-premier``
+collection), and is dropped on its ``avant-première`` token — on this listing
+only: a sealed "Kit Avant-Première" filed under a game's ``scellé`` tag is a
+product, and stays. Still out of
+reach: "Pokemon Académie de Combat", which has neither a tag nor a type.
 
 Note ``products.json`` does **not** accept the tag path (it 404s), and neither
 does the collection ``.atom`` feed (it silently returns the *unfiltered*
@@ -123,6 +140,13 @@ RELEASE_RE = re.compile(
 # How this merchant names a pre-sale in the product title ("… FR - PRÉVENTE").
 PREORDER_WORDS = ("prevente", "precommande")
 
+# A pre-release event ticket, which the shop types "TCG - Scellé" like its
+# sealed stock ("One Piece OP15  Avant-premeir" — sic, in the shop's
+# `tcg-event-avant-premier` collection). Matched as a token, typo included,
+# and only on the cross-game product-type listing: "avant-première" also names
+# sealed pre-release kits, which the tag listings carry as products.
+_EVENT_RE = re.compile(r"\bavant\W?prem")
+
 
 @register
 class IronShop(BaseScraper):
@@ -135,7 +159,8 @@ class IronShop(BaseScraper):
 
     # (path, game, is_preorder_listing). Paths are percent-encoded: every tag
     # here is accented, and the shop 404s anything else (`scelle` without the
-    # accent returns nothing).
+    # accent returns nothing). `Game.OTHER` means the listing spans games and
+    # the runner reads the game off the title.
     #
     # The `prévente` listings come FIRST because `fetch` keeps the first copy of
     # a product carrying both tags, and the pre-order reading is the one to
@@ -148,6 +173,9 @@ class IronShop(BaseScraper):
         ("/collections/one_piece/scell%C3%A9", Game.ONE_PIECE, False),
         ("/collections/pokemon/pr%C3%A9vente", Game.POKEMON, True),
         ("/collections/pokemon/pok%C3%A9mon-scell%C3%A9", Game.POKEMON, False),
+        # Last, so a product also carrying a tag keeps that listing's game.
+        # The untagged vintage/Play! boosters — see the module docstring.
+        ("/collections/types?q=TCG%20-%20Scell%C3%A9", Game.OTHER, False),
     ]
 
     def fetch(self) -> Iterable[Product]:
@@ -202,14 +230,19 @@ class IronShop(BaseScraper):
             return None
 
         name = title_tag.get_text(strip=True)
+        if game is Game.OTHER and _EVENT_RE.search(normalize(name)):
+            return None  # an event ticket on the product-type listing
 
         # The merchant's vendor/product-type line, absent on every Pokémon card
         # — hence the game label, which is what keeps those products matching
-        # the keyword gate.
+        # the keyword gate. A cross-game listing carries no label.
         vendor_tag = card.select_one("h3 span.small")
         vendor = vendor_tag.get_text(" ", strip=True) if vendor_tag else ""
-        game_label = "Pokémon" if game is Game.POKEMON else "One Piece"
-        category = f"{game_label} / {vendor}" if vendor else game_label
+        if game is Game.OTHER:
+            category = vendor
+        else:
+            game_label = "Pokémon" if game is Game.POKEMON else "One Piece"
+            category = f"{game_label} / {vendor}" if vendor else game_label
 
         img_tag = card.select_one("figure img[src]")
         image_url = (

@@ -74,6 +74,17 @@ so no page-2 request is even spent once page 1 comes back short.
 
 - **`product_type` is `""` for every single product** (checked all 244 — one distinct
   value: the empty string). Useless as a game/type source.
+- **Update 2026-10-03 (coverage audit) — `vendor` *is* a game source, and the plugin
+  now filters singles.** Pokémon stock is published under the vendor `"Poke-Lab™"`
+  (63 live products, all Pokémon; One Piece, Yu-Gi-Oh! and the house mystery boxes
+  share `"CardLab™"`). 13 of them had a title and body the classifier below could not
+  attribute (4 in stock: "Display Sun & Moon Dream Come True / All Stars Collection",
+  "Booster Super Electric Breaker"), so the plugin uses the vendor when the classifier
+  finds no game; "Premium Trainer Box" joins the keyword list. Single cards (~47 live,
+  read by plugin-local token rules — a card number `142/103` or `OP05-119`, a grading
+  token, and the shop's promo shapes `131/M-P`,
+  `P-084`, `No.006`, trailing `- SAR`) and Elite Lab Bags are now dropped in the
+  plugin — they were tracked. Live: tracked 191 → 156, requests unchanged (1).
 - **`tags` is empty for 213/244 products**; the 31 with tags carry idiosyncratic
   single-token labels (`"OP17"`, `"M6"`, `"LUFFY MAG2"`, `"POKÉMON 30TH"`…) that do not
   reliably say "pokemon"/"one piece" either — only a handful literally say `"one piece"`.
