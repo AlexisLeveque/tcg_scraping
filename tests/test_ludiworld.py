@@ -114,3 +114,69 @@ def test_second_pokemon_product_parses():
         "https://www.ludiworld.com/pokebox/"
         "69888-collection-des-5-mini-tin-pokemon-juin-2026-pokemon-tcg.html"
     )
+
+
+OP_FIXTURE = Path(__file__).resolve().parent.parent / "fixtures" / "ludiworld_one_piece.html"
+
+
+def test_series_discovery_includes_hyphenated_slug():
+    """/1092-serie-op-13 has a hyphen the first pattern (`serie-op\\d+`) missed."""
+    scraper = Ludiworld(http=None)
+    scraper.get = lambda url: OP_FIXTURE.read_bytes()
+    urls = scraper._discover_one_piece_series()
+    assert "https://www.ludiworld.com/1092-serie-op-13" in urls
+    assert "https://www.ludiworld.com/1069-serie-op012" in urls
+    assert "https://www.ludiworld.com/1226-serie-op19" in urls
+    assert len(urls) == len(set(urls)) == 11
+    # Not series pages: old series (single-card lots), starters, accessories.
+    assert not any("anciennes-series" in u or "starters" in u for u in urls)
+
+
+def test_series_slug_is_matched_as_a_whole_segment():
+    assert Ludiworld._is_series_url("https://www.ludiworld.com/874-serie-op01-romance-dawn")
+    assert Ludiworld._is_series_url("/1092-serie-op-13")
+    assert not Ludiworld._is_series_url("/1157-anciennes-series-one-piece")
+    assert not Ludiworld._is_series_url("/1014-serie-2-shadows-of-the-galaxy-star-wars-unlimited")
+    assert not Ludiworld._is_series_url("/x-1092-serie-op-13-extra/12-foo.html")
+
+
+def test_non_sealed_default_categories_are_excluded():
+    """Accessories, gashapon figurines, league events, single lots, board games."""
+    base = "https://www.ludiworld.com"
+    for path in (
+        "/accessoires-pokemon/70891-playmat-tapis-de-jeu-illustre.html",
+        "/gachapon-mystery-minis-etc/70762-1-figurine-dracaufeu-final-shodown.html",
+        "/tournois/70643-14h15-10-10-defi-de-ligue-octobre-pokemon-tcg.html",
+        "/cartes-a-l-unite-one-piece-tcg/62131-collection-45-communes-op09.html",
+        "/accessoires-one-piece-tcg/51111-tapis-de-jeu-et-boite-de-rangement.html",
+        "/tous-nos-jeux-en-stock/70855-traitres-a-bord-one-piece.html",
+        "/tout-nos-jeux-en-stock/1-jeu-de-societe.html",
+        "/ultra-pro/70885-deck-box-illustree-alcove-flip.html",
+    ):
+        assert Ludiworld._is_excluded(base + path), path
+    for path in (
+        "/pokebox/69888-collection-des-5-mini-tin-pokemon-juin-2026.html",
+        "/serie-op18/69195-ang-booster-de12-cartes-op-18.html",
+        "/starters-one-piece-tcg/70412-lot-boite-de-24-boosters-op-17.html",
+        # Whole segment only: a slug merely containing an excluded one passes.
+        "/coffrets-ultra-pro-edition/1-foo.html",
+    ):
+        assert not Ludiworld._is_excluded(base + path), path
+
+
+def test_fetch_drops_excluded_products():
+    scraper = Ludiworld(http=None)
+    page = FIXTURE.read_bytes()
+
+    def fake_get(url):
+        if url.endswith("873-one-piece-card-game"):
+            return OP_FIXTURE.read_bytes()
+        # Serve the fixture once (the new-products listing); every other
+        # listing is empty, which keeps the test fast.
+        return page if url == "https://www.ludiworld.com/nouveaux-produits?n=120" else "<html></html>"
+
+    scraper.get = fake_get
+    products = list(scraper.fetch())
+    assert products
+    assert not any("/gachapon-mystery-minis-etc/" in p.url for p in products)
+    assert any(p.id == "69888" for p in products)

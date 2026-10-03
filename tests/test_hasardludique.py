@@ -202,3 +202,25 @@ def test_preorder_sticker_maps_to_preorder():
 
     add_to_cart = next(p for p in products if "SEIGNEURS DU SANG" in p.name)
     assert add_to_cart.availability == Availability.PREORDER
+
+
+def test_non_disponible_button_is_out_of_stock():
+    """2026-10-03 live page: "Non disponible" is the shop's sold-out wording.
+
+    It used to fall through to UNKNOWN (17 of 29 tracked products), which
+    alerts as if orderable and turns a restock into UNKNOWN → IN_STOCK, which
+    fires no BACK_IN_STOCK.
+    """
+    assert (
+        HasardLudique._availability("Non disponible", False)
+        == Availability.OUT_OF_STOCK
+    )
+    products = _parse_fixture(
+        "hasardludique_one_piece_2026-10-03.html",
+        Game.ONE_PIECE,
+        "One Piece Card Game",
+    )
+    assert len(products) == 12
+    # Every tile on the live page maps to a known state — none is UNKNOWN.
+    assert all(p.availability != Availability.UNKNOWN for p in products)
+    assert sum(p.availability == Availability.OUT_OF_STOCK for p in products) == 11

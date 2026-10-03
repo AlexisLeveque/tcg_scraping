@@ -31,6 +31,11 @@ ORDERABLE_BUTTON_TEXTS = frozenset(
 )
 # The site's wording for "announced, not orderable yet".
 COMING_SOON_BUTTON_TEXT = "Prochainement disponible"
+# The site's sold-out wording. Absent at recon; by 2026-10-03 it was on 11 of the
+# 12 tiles of the One Piece page 1 (17 of 29 tracked products sat in UNKNOWN,
+# so they passed NOTIFY_ONLY_ORDERABLE and a restock could not fire
+# BACK_IN_STOCK). Mapped explicitly, not by loosening the allowlist above.
+OUT_OF_STOCK_BUTTON_TEXT = "Non disponible"
 
 
 @register
@@ -141,6 +146,8 @@ class HasardLudique(BaseScraper):
         Mapping (per site spec, checked in this order):
 
         - No ``a.btn`` element, or an empty one → ``OUT_OF_STOCK``.
+        - Text == "Non disponible" → ``OUT_OF_STOCK`` (the sold-out wording,
+          first seen 2026-10-03).
         - Text == "Prochainement disponible" → ``COMING_SOON`` (announced, not
           orderable — regardless of sticker).
         - An orderable text (:data:`ORDERABLE_BUTTON_TEXTS`) + ``sticker-preorder``
@@ -156,6 +163,8 @@ class HasardLudique(BaseScraper):
             return Availability.OUT_OF_STOCK
         if text == COMING_SOON_BUTTON_TEXT:
             return Availability.COMING_SOON
+        if text == OUT_OF_STOCK_BUTTON_TEXT:
+            return Availability.OUT_OF_STOCK
         if text in ORDERABLE_BUTTON_TEXTS:
             return Availability.PREORDER if is_preorder_tag else Availability.IN_STOCK
         return Availability.UNKNOWN

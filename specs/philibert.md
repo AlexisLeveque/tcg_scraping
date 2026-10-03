@@ -55,6 +55,14 @@ The **status badge** (top-left position on the product thumbnail) and **stock la
 - `.badge.bg-badge-preorder` present (badge-label text **"Précommande"**) → `Availability.PREORDER` — pre-order **open**, has a real price (e.g. `"219,95€"`). This is the orderable pre-order state.
 - `.stock-label.out-of-stock` present (visible text **"Indisponible"**) → `Availability.OUT_OF_STOCK` — released product currently out of stock (has a price in the sample seen, but no add-to-cart availability).
 - None of the above, and a real `.product-card__price` is present → `Availability.IN_STOCK`.
+- *Note 2026-10-03 (live, 6 requests):* the "Indisponible" label is the exception, not
+  the rule. The full catalogue that day was 172 products with **zero** out of stock;
+  sold-out products are removed from the listings, and their product URLs redirect to
+  a category listing (checked on 177323 ETB ME05 and 163428 OP13 display, both carried
+  as orderable in state). The scraper therefore sets `absence_means_unavailable`, and
+  `fetch()` now raises on an empty page, a missing paginator or the page cap instead of
+  ending the listing early (so the line 18 "empty-blocks check" is no longer the stop
+  condition — the disabled next link is).
 - **Edge case (rare, 1/117 in the samples):** no price, no comingsoon/preorder badge, no out-of-stock label — a product whose card renders with nothing to go on (spot-checked: its own product-detail-page JSON-LD *did* have a price, `29.95€`, so this looks like a listing-page rendering quirk, not a genuinely un-priced product). Map to `Availability.UNKNOWN` (the `Product` model's own default) rather than guessing `IN_STOCK` — do not silently assume purchasable.
 
 **Orderability signal (state which field decides it):** the badge's CSS class — `bg-badge-comingsoon` vs `bg-badge-preorder` — is the exact boolean-like signal that flips pending → open. There is no separate `available`/stock boolean exposed in the listing markup (no Shopify-style API here); the badge class **is** the signal PrestaShop's own template uses to decide "show add-to-cart" vs "show notify-me", so it is authoritative.

@@ -55,6 +55,7 @@ Mapping (checked in this order):
 - `a.btn` text in (`"Ajouter au Panier"`, `"Choisir les caractéristiques"`) **and** `div.sticker` has class `sticker-preorder` → `Availability.PREORDER` (pre-order **open** — orderable now)
 - `a.btn` text in (`"Ajouter au Panier"`, `"Choisir les caractéristiques"`) **and** no `sticker-preorder` class → `Availability.IN_STOCK`
 - No `a.btn` element found at all (not observed in any fixture; defensive fallback) → `Availability.OUT_OF_STOCK`
+- `a.btn` text == `"Non disponible"` → `Availability.OUT_OF_STOCK` — *note 2026-10-03:* not seen at recon; by the 2026-10-03 audit it was the sold-out wording on 11 of 12 One Piece page-1 tiles (`fixtures/hasardludique_one_piece_2026-10-03.html`). It had been falling through to `UNKNOWN`. Any other text still maps to `UNKNOWN`.
 
 **Orderability signal (state which field decides it):** the **text of `a.btn`** — `"Prochainement disponible"` literally means "not orderable yet"; any other button text (`"Ajouter au Panier"` / `"Choisir les caractéristiques"`) means the product can be added to cart right now. The `sticker-preorder` class is what then decides *whether that orderable state is a pre-order or a normal release* (`PREORDER` vs `IN_STOCK`).
 
