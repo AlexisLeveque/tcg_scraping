@@ -38,20 +38,21 @@ def _one_piece_products():
 
 
 def test_pokemon_fixtures_parse_all_products_across_three_pages():
-    # 100 + 100 + 14 = 214, matching x-wp-total at recon time.
-    assert len(_pokemon_products()) == 214
+    # 100 + 100 + 14 = 214 at recon time, less 16 accessories (sleeves, binders,
+    # display protections) now dropped at the source.
+    assert len(_pokemon_products()) == 198
 
 
 def test_one_piece_fixtures_parse_all_products_across_two_pages():
-    # 100 + 21 = 121, matching x-wp-total at recon time.
-    assert len(_one_piece_products()) == 121
+    # 100 + 21 = 121 at recon time, less 40 accessories (sleeves, playmats).
+    assert len(_one_piece_products()) == 81
 
 
 def test_no_duplicate_ids_within_or_across_games():
     pokemon_ids = {p.id for p in _pokemon_products()}
     one_piece_ids = {p.id for p in _one_piece_products()}
-    assert len(pokemon_ids) == 214
-    assert len(one_piece_ids) == 121
+    assert len(pokemon_ids) == 198
+    assert len(one_piece_ids) == 81
     assert pokemon_ids.isdisjoint(one_piece_ids)
 
 
@@ -79,14 +80,14 @@ def test_open_preorder_product_is_preorder_not_coming_soon():
 
 def test_availability_counts_match_recon():
     counts = Counter(p.availability for p in _pokemon_products() + _one_piece_products())
-    assert counts[Availability.OUT_OF_STOCK] == 262
-    assert counts[Availability.IN_STOCK] == 70
+    assert counts[Availability.OUT_OF_STOCK] == 227
+    assert counts[Availability.IN_STOCK] == 49
     assert counts[Availability.PREORDER] == 3
     assert counts[Availability.COMING_SOON] == 0
 
 
 def test_availability_matches_the_raw_signals_for_every_product():
-    """Property check across all 335 products, so a fixture refresh can't
+    """Property check across every product, so a fixture refresh can't
     silently break the mapping without failing on the specific product.
     """
     raws = _load(POKEMON_P1) + _load(POKEMON_P2) + _load(POKEMON_P3)
@@ -94,6 +95,8 @@ def test_availability_matches_the_raw_signals_for_every_product():
     scraper = KonobaCards(http=None)
     for raw in raws:
         product = scraper._parse_item(raw)
+        if product is None:  # an accessory
+            continue
         name = html.unescape(raw["name"])
         is_preorder = bool(PREORDER_RE.search(name))
         is_in_stock = bool(raw["is_in_stock"])
@@ -193,55 +196,136 @@ def test_product_without_image_or_category_is_still_parsed():
     assert p.category == ""
 
 
-def _paginated_fake_get(calls: list[str]):
-    """Serve the real fixtures the way the live API paginates, recording URLs.
+def test_name_html_entities_are_unescaped():
+    p = next(p for p in _pokemon_products() if p.id == "18096")
+    assert p.name == "Précommande – Pokémon – Coffret Dresseur d’Élite – Nuit Noire"
+    assert "&#8211;" not in p.name
+    assert "&rsquo;" not in p.name
 
-    search=pokemon -> p1(100), p2(100), p3(14); search=one+piece -> p1(100),
-    p2(21). Any page past the last is an empty array, as the API returns.
-    """
-    pages = {
-        ("pokemon", 1): _load(POKEMON_P1),
-        ("pokemon", 2): _load(POKEMON_P2),
-        ("pokemon", 3): _load(POKEMON_P3),
-        ("one+piece", 1): _load(ONE_PIECE_P1),
-        ("one+piece", 2): _load(ONE_PIECE_P2),
+
+# --- per-game category listings, captured live 2026-10-03 with the scraper's
+# exact `_fields`: category=124,187 (Pokémon + its « Nos reprises ») and
+# category=129,293 (One Piece + its « Nos reprises ») ------------------------
+
+CAT_POKEMON = [FIXTURES / f"konobacards_cat_pokemon_p{n}.json" for n in (1, 2, 3)]
+CAT_ONE_PIECE = [FIXTURES / f"konobacards_cat_one_piece_p{n}.json" for n in (1, 2)]
+
+
+def _cat_products(paths, game, label):
+    scraper = KonobaCards(http=None)
+    return {
+        p.id: p
+        for path in paths
+        for raw in _load(path)
+        if (p := scraper._parse_item(raw, game, label)) is not None
     }
+
+
+def test_nos_reprises_products_carry_the_game_in_their_category():
+    """« Nos reprises » titles omit the game, so before 2026-10-03 the search
+    never found them and none was tracked; the category label must carry it
+    or the keyword gate drops them."""
+    import config
+    from scraper.filters import is_target
+    from scraper.models import Game
+
+    products = _cat_products(CAT_POKEMON, Game.POKEMON, "Pokémon")
+    for pid in ("17999", "18003", "17996", "18041", "18974", "19068"):  # in stock
+        p = products[pid]
+        assert "pokemon" not in p.name.lower().replace("é", "e")
+        assert p.category == "Pokémon"  # the reprises term's own name
+        assert p.game == Game.POKEMON
+        assert p.availability == Availability.IN_STOCK
+        assert is_target(p, config.KEYWORDS, config.EXCLUDE_KEYWORDS), p.name
+    assert products["17999"].name == "Battle Heart Tin: Pokebox Pikachu EX"
+    assert products["17999"].price == "580,00 €"
+
+    deck = products["13290"]  # "Deck combat Miraidon Ex", filed under Decks
+    assert deck.category == "Pokémon Decks"
+    assert is_target(deck, config.KEYWORDS, config.EXCLUDE_KEYWORDS)
+
+
+def test_accessory_leaves_are_dropped_but_livrets_is_kept():
+    from scraper.models import Game
+
+    raws = {
+        r["id"]: r for path in CAT_ONE_PIECE + CAT_POKEMON for r in _load(path)
+    }
+    products = {
+        **_cat_products(CAT_POKEMON, Game.POKEMON, "Pokémon"),
+        **_cat_products(CAT_ONE_PIECE, Game.ONE_PIECE, "One Piece"),
+    }
+    accessory = {"classeurs", "sleeves", "sleeves-accessoires", "tapis-accessoires-one-piece"}
+    for rid, raw in raws.items():
+        slugs = {c["slug"] for c in raw["categories"]}
+        assert (str(rid) in products) == (not (slugs and slugs <= accessory)), raw["name"]
+    # Premium Card Collections live under "Accessoires › Livrets": kept.
+    assert "16410" in products
+    assert "Premium Card Collection" in products["16410"].name
+    # an uncategorised product is never dropped
+    assert "14198" in products
+
+
+def _fake_get(calls: list[str]):
+    """Serve every listing the way the live API paginates, recording URLs."""
+    pages = {
+        ("category=124,187", n): _load(p) for n, p in enumerate(CAT_POKEMON, 1)
+    }
+    pages.update(
+        {("category=129,293", n): _load(p) for n, p in enumerate(CAT_ONE_PIECE, 1)}
+    )
+    pages.update(
+        {("search=pokemon", n): _load(p) for n, p in enumerate((POKEMON_P1, POKEMON_P2, POKEMON_P3), 1)}
+    )
+    pages.update(
+        {("search=one+piece", n): _load(p) for n, p in enumerate((ONE_PIECE_P1, ONE_PIECE_P2), 1)}
+    )
 
     def fake_get(url, **kwargs):
         calls.append(url)
-        query = "one+piece" if "search=one+piece" in url else "pokemon"
         page = int(re.search(r"[?&]page=(\d+)", url).group(1))
-        return json.dumps(pages.get((query, page), []))
+        key = next(k for k in ("category=124,187", "category=129,293", "search=pokemon", "search=one+piece") if k in url)
+        return json.dumps(pages.get((key, page), []))
 
     return fake_get
 
 
-def test_fetch_paginates_both_searches_to_completion(monkeypatch):
-    """End-to-end fetch(): both searches are paginated until a short page,
-    assembling the full 214 + 121 catalogue."""
+def test_fetch_costs_ten_requests_and_dedupes_across_listings(monkeypatch):
+    """Request budget: 3 + 2 category pages, then the 3 + 2 search pages that
+    catch uncategorised products (was 5: the searches alone)."""
+    from scraper.models import Game
+
     scraper = KonobaCards(http=None)
     calls: list[str] = []
-    monkeypatch.setattr(scraper, "get", _paginated_fake_get(calls))
+    monkeypatch.setattr(scraper, "get", _fake_get(calls))
 
     products = list(scraper.fetch())
 
-    assert len(products) == 335
-    assert len({p.id for p in products}) == 335
-
-
-def test_fetch_costs_exactly_five_requests_at_max_page_size(monkeypatch):
-    """Request budget from the spec: 3 pages for pokemon + 2 for one+piece.
-    A short page ends the search, so no extra confirming request is spent."""
-    scraper = KonobaCards(http=None)
-    calls: list[str] = []
-    monkeypatch.setattr(scraper, "get", _paginated_fake_get(calls))
-
-    list(scraper.fetch())
-
-    assert len(calls) == 5
+    assert len(calls) == 10
+    assert sum("category=124,187" in u for u in calls) == 3
+    assert sum("category=129,293" in u for u in calls) == 2
     assert sum("search=pokemon" in u for u in calls) == 3
     assert sum("search=one+piece" in u for u in calls) == 2
-    assert all("per_page=100" in u for u in calls)
+    assert all("per_page=100" in u and "orderby=id&order=asc" in u for u in calls)
+    assert all("_fields=" in u and "images" in u for u in calls)
+
+    ids = [p.id for p in products]
+    assert len(ids) == len(set(ids))
+    by_id = {p.id: p for p in products}
+    # found by both a category and a search: the category listing's copy wins
+    assert by_id["18187"].game == Game.POKEMON
+    # found by search only (uncategorised pre-order): still there
+    assert by_id["18101"].availability == Availability.PREORDER
+    assert by_id["17999"].category == "Pokémon"
+
+
+def test_empty_category_listing_raises(monkeypatch):
+    import pytest
+
+    scraper = KonobaCards(http=None)
+    monkeypatch.setattr(scraper, "get", lambda url, **kw: "[]")
+    with pytest.raises(ValueError, match="empty catalogue"):
+        list(scraper.fetch())
 
 
 def test_pagination_is_bounded_when_endpoint_ignores_page(monkeypatch, caplog):
@@ -258,24 +342,22 @@ def test_pagination_is_bounded_when_endpoint_ignores_page(monkeypatch, caplog):
     monkeypatch.setattr(scraper, "get", fake_get)
 
     with caplog.at_level("WARNING"):
-        products = list(scraper.fetch())
+        list(scraper.fetch())
 
-    # Both searches stop at the cap rather than looping forever.
-    assert len(calls) == 2 * woocommerce.MAX_PAGES
-    assert len(products) == 2 * woocommerce.MAX_PAGES * 100
+    # All four listings stop at the cap rather than looping forever.
+    assert len(calls) == 4 * woocommerce.MAX_PAGES
     assert "page cap" in caplog.text
 
 
-def test_non_json_response_ends_that_search_without_raising(monkeypatch, caplog):
+def test_non_json_response_ends_that_listing_without_raising(monkeypatch, caplog):
     """A Cloudflare/HTML error page must not raise out of fetch(): the runner
     materialises fetch() with list(), so an exception would discard every
     product already yielded, not just the failed page."""
     scraper = KonobaCards(http=None)
     calls: list[str] = []
-    good = _paginated_fake_get(calls)
+    good = _fake_get(calls)
 
     def fake_get(url, **kwargs):
-        # Page 2 of the pokemon search breaks; one+piece is unaffected.
         if "search=pokemon" in url and "page=2" in url:
             calls.append(url)
             return "<html>Attention Required! | Cloudflare</html>"
@@ -287,13 +369,6 @@ def test_non_json_response_ends_that_search_without_raising(monkeypatch, caplog)
         products = list(scraper.fetch())
 
     assert "non-JSON response" in caplog.text
-    # Page 1 of pokemon survives, pokemon page 3 is abandoned, and the
-    # one+piece search still yields in full.
-    assert len(products) == 100 + 121
-
-
-def test_name_html_entities_are_unescaped():
-    p = next(p for p in _pokemon_products() if p.id == "18096")
-    assert p.name == "Précommande – Pokémon – Coffret Dresseur d’Élite – Nuit Noire"
-    assert "&#8211;" not in p.name
-    assert "&rsquo;" not in p.name
+    assert products
+    assert not any("search=pokemon" in u and "page=3" in u for u in calls)
+    assert sum("search=one+piece" in u for u in calls) == 2

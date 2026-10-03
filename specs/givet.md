@@ -1,5 +1,20 @@
 # Site spec: givet
 
+> **2026-10-03 — superseded in part (Odoo 18 theme).** The shop's redesign
+> invalidated this spec's selectors and its pagination plan; the scraper
+> returned 0 products, silently, from at least 2026-08-21. Current markup:
+> tiles are `div.oe_product`; title + href `h2.o_wsale_products_item_title a`;
+> ribbon `span.o_ribbons`; the orderability signal is the
+> `button[aria-label="Ajouter au panier"]` inside `div.o_wsale_product_btn`
+> (the wishlist heart is on every tile); the `gj-in_stock-flag` badge is gone.
+> **`?ppg=` is now ignored** — 20 tiles a page, paginated by `/page/N`, next
+> page read off the `ul.pagination` hrefs (the last page renders "Suivant"
+> without an href). 2026-10-03: Pokémon 3 pages / 55, One Piece 2 pages / 22,
+> so **5 requests/run** (was 2). Product URLs are now
+> `/shop/<category-slug>/<slug>-<id>`; the trailing id is still the
+> `product.template` id, so ids are unchanged. An empty first page now raises.
+> Everything below is the original recon and describes the old theme.
+
 - **Base URL:** `https://www.givet-jouer.com`
 - **Listing URL(s):**
   - `https://www.givet-jouer.com/shop/category/jeux-de-cartes-a-collectionner-pokemon-20?ppg=100` — Pokémon parent category (aggregates **all** Pokémon sub-categories: EV, ME, "divers", etc. — confirmed by product-name diversity in the fixture). 34 products, 1 request.

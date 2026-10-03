@@ -30,6 +30,18 @@ from that ratio.
 
 ## Request budget — 4 requests/run, via tag listings
 
+> **Update 2026-10-03 (coverage audit) — 5 requests/run.** The tags no longer cover
+> everything the shop sells: its vintage and Play! Pokémon boosters (five in stock —
+> "Booster de Play! Pokémon Packs Récompense Première/Sixième/Septième Série", "Booster
+> Pokemon Expension Pack 1996"…) carry **no tag**, only the product type `TCG - Scellé`.
+> Shopify's built-in `/collections/types?q=TCG%20-%20Scell%C3%A9` (HTML, same
+> `ul#collection` grid) lists exactly that type: 13 products, no singles (the shop types
+> those otherwise), 8 of them Pokémon. It is read as a fifth listing, *not* bound to a
+> game (it also holds Lorcana, Riftbound and a One Piece item), so the runner reads the
+> game off the title. "One Piece OP15 Avant-premeir" there is an event ticket (it sits in
+> the shop's `tcg-event-avant-premier` collection) and is dropped on its token. Still
+> unreachable: "Pokemon Académie de Combat" (no tag, no type).
+
 ```
 /collections/one_piece/pr%C3%A9vente            →  1 product
 /collections/one_piece/scell%C3%A9              → 19 products

@@ -2,20 +2,40 @@
 
 The storefront (www.parkage.com) is a client-side-rendered Next.js app; the
 actual product data comes from a public, unauthenticated backend API
-(back.parkage.com). Two requests per run — one per game, ``category_id=4``
-(Pokémon) and ``category_id=9883`` (One Piece Card Game), each
-``limit=100&offset=0`` (the server-side cap). See specs/parkage.md for the
-full field mapping / availability rules and how the API endpoint was found.
+(back.parkage.com). One listing per game, ``category_id=4`` (Pokémon) and
+``category_id=9883`` (One Piece Card Game), each ``type=sealed`` and paged by
+``offset`` at ``limit=100`` (the server-side cap) until a short page. See
+specs/parkage.md for the full field mapping / availability rules and how the
+API endpoint was found.
+
+2026-10-03: the first version read ``offset=0`` only, on the recon's premise
+that the 100 newest items were enough for a pre-order scraper. They are not:
+the Pokémon catalogue is 512 sealed products, so every restock or price change
+past the top 100 — the ME03 display FR and the ME02.5 ETB among them — was
+invisible, and items sliding out of the window froze in state at their last
+availability. ``type=sealed`` (verified live: it filters server-side) keeps
+the walk off the singles that follow the sealed products in One Piece
+(``type: unite``), which would otherwise be the bulk of the pages. ~8
+requests/run (Pokémon 6, One Piece 2), against a JSON API.
 """
 
 from __future__ import annotations
 
+import logging
 import re
 from collections.abc import Iterable
 
 from scraper.base import BaseScraper
 from scraper.models import Availability, Game, Product
 from scraper.registry import register
+
+# The API's own cap on ``limit``; a page shorter than this is the last one.
+PAGE_SIZE = 100
+# 2026-10-03: Pokémon 512 sealed products (6 pages), One Piece 122 (2). Ten
+# pages is ~2x headroom on the larger one.
+MAX_PAGES = 10
+
+logger = logging.getLogger(__name__)
 
 _SLUG_RE = re.compile(r"[^a-z0-9]+")
 
@@ -32,20 +52,47 @@ class Parkage(BaseScraper):
     _API = "https://back.parkage.com/api/parkage/search/get"
     _IMG_BASE = "https://embedded.parkage.com/files/img/"
 
-    # (category_id, Game) — one request per game per run.
+    # (category_id, Game) — one paginated listing per game.
     _LISTINGS = [
         (4, Game.POKEMON),
         (9883, Game.ONE_PIECE),
     ]
 
     def fetch(self) -> Iterable[Product]:
+        seen: set[str] = set()
         for category_id, game in self._LISTINGS:
-            url = f"{self._API}?category_id={category_id}&limit=100&offset=0"
+            for product in self._scrape_listing(category_id, game):
+                # Offset paging over a list sorted newest-first: a product
+                # created mid-walk shifts everything down by one and the
+                # boundary item comes back on the next page.
+                if product.id not in seen:
+                    seen.add(product.id)
+                    yield product
+
+    def _scrape_listing(self, category_id: int, game: Game) -> Iterable[Product]:
+        for page in range(MAX_PAGES):
+            url = (
+                f"{self._API}?category_id={category_id}&type=sealed"
+                f"&limit={PAGE_SIZE}&offset={page * PAGE_SIZE}"
+            )
             data = self.get_json(url)
-            for item in data.get("data", {}).get("list", []):
+            items = data.get("data", {}).get("list") if isinstance(data, dict) else None
+            if not isinstance(items, list):
+                raise ValueError(f"unexpected payload from {url}: no data.list array")
+            if not items and page == 0:
+                # Both games have hundreds of sealed products; an empty first
+                # page is a changed API (or a dropped filter), not an empty shop.
+                raise ValueError(f"no products on the first page of {url}")
+            for item in items:
                 product = self._parse_item(item, game)
                 if product is not None:
                     yield product
+            if len(items) < PAGE_SIZE:
+                return
+        logger.warning(
+            "[%s] hit the %d-page cap on category %s; results may be truncated",
+            self.name, MAX_PAGES, category_id,
+        )
 
     def _parse_item(self, item: dict, game: Game) -> Product | None:
         item_id = item.get("id")

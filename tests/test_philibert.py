@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from scraper.models import Availability, Game
 from sites.philibert import Philibert
 
@@ -97,3 +99,109 @@ def test_image_url_absolute():
     assert p.image_url == (
         "https://cdn1.philibertnet.com/864892-large_default/pokemon-coffret-dresseur-d-elite-me05-nuit-noire-2100001360948.jpg"
     )
+
+
+# --- complete-or-raise fetch, required by absence_means_unavailable ---------
+
+PAGES = {
+    "/fr/212-pokemon?p=1": "philibert.html",
+    "/fr/212-pokemon?p=2": "philibert_pokemon_p2.html",
+    "/fr/212-pokemon?p=3": "philibert_pokemon_p3.html",
+    "/fr/15860-one-piece-le-jeu-de-cartes?p=1": "philibert_one_piece.html",
+}
+
+
+def _scraper_serving(overrides: dict[str, str] | None = None) -> Philibert:
+    scraper = Philibert(http=None)
+    served = {k: (FIXTURES / v).read_text(encoding="utf-8") for k, v in PAGES.items()}
+    served.update(overrides or {})
+
+    def fake_get(url: str) -> str:
+        return served[url.removeprefix(scraper.base_url)]
+
+    scraper.get = fake_get
+    return scraper
+
+
+def test_hides_sold_out_so_absence_means_unavailable():
+    # Live 2026-10-03: 0 of 172 listed products out of stock, and the
+    # carried "in stock" ghosts' pages redirect to their category.
+    assert Philibert.absence_means_unavailable is True
+
+
+def test_fetch_reads_every_page_to_the_disabled_next_link():
+    products = list(_scraper_serving().fetch())
+    assert len(products) == 48 + 48 + 4 + 17
+
+
+def test_fetch_raises_on_a_page_without_product_cards():
+    """A 200 interstitial on page 2 must not end the listing at page 1.
+
+    Under absence_means_unavailable that partial read would mark every
+    product of pages 2-3 sold out.
+    """
+    scraper = _scraper_serving({"/fr/212-pokemon?p=2": "<html><body>Access</body></html>"})
+    with pytest.raises(ValueError, match="no product cards"):
+        list(scraper.fetch())
+
+
+def _emptied_category(filename: str, counter: str) -> str:
+    """A real category page with every product card removed (all sold out)."""
+    soup = Philibert(http=None).soup(
+        (FIXTURES / filename).read_text(encoding="utf-8")
+    )
+    for card in soup.select("div.product-card"):
+        card.decompose()
+    soup.select_one("#cat-filter-total-products").string = counter
+    return str(soup)
+
+
+def test_a_fully_sold_out_category_is_an_empty_listing_not_a_failure():
+    """Sold-out items are hidden, so an all-sold-out category renders empty.
+
+    Raising there would fail the site every run (Pokémon alerts lost) and the
+    One Piece products would never be recorded as sold out.
+    """
+    empty_op = _emptied_category("philibert_one_piece.html", "0")
+    scraper = _scraper_serving({"/fr/15860-one-piece-le-jeu-de-cartes?p=1": empty_op})
+    products = list(scraper.fetch())
+    assert len(products) == 48 + 48 + 4
+    assert all(p.game == Game.POKEMON for p in products)
+
+
+def test_category_template_claiming_products_without_cards_still_raises():
+    broken = _emptied_category("philibert_one_piece.html", "17")
+    scraper = _scraper_serving({"/fr/15860-one-piece-le-jeu-de-cartes?p=1": broken})
+    with pytest.raises(ValueError, match="no product cards"):
+        list(scraper.fetch())
+
+
+def test_an_interstitial_on_page_one_still_raises():
+    scraper = _scraper_serving(
+        {"/fr/15860-one-piece-le-jeu-de-cartes?p=1": "<html><body>Access Denied</body></html>"}
+    )
+    with pytest.raises(ValueError, match="no product cards"):
+        list(scraper.fetch())
+
+
+def test_an_empty_later_page_still_raises_even_with_the_template():
+    empty_p2 = _emptied_category("philibert_pokemon_p2.html", "0")
+    scraper = _scraper_serving({"/fr/212-pokemon?p=2": empty_p2})
+    with pytest.raises(ValueError, match="no product cards"):
+        list(scraper.fetch())
+
+
+def test_fetch_raises_when_the_paginator_is_missing():
+    page1 = (FIXTURES / "philibert.html").read_text(encoding="utf-8")
+    stripped = page1.replace("paginator-item__next", "paginator-item__gone")
+    scraper = _scraper_serving({"/fr/212-pokemon?p=1": stripped})
+    with pytest.raises(ValueError, match="no paginator"):
+        list(scraper.fetch())
+
+
+def test_fetch_raises_at_the_page_cap(monkeypatch):
+    import sites.philibert as philibert
+
+    monkeypatch.setattr(philibert, "MAX_PAGES", 2)
+    with pytest.raises(ValueError, match="page cap"):
+        list(_scraper_serving().fetch())

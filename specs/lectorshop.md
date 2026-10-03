@@ -143,6 +143,14 @@ track); `available` decides *which state within that pair*.
    a set-code allowlist (fragile, and out of scope for `fetch()`). Acceptable to ship
    as-is; note it for a future `config.KEYWORDS` refinement if the owner wants full
    coverage (e.g. matching known set-code prefixes).
+   > **Update 2026-10-03 (coverage audit): fixed site-side.** The gap had grown to 5 (two
+   > JP boosters, "Booster - SV9a - Heat Wave Arena" and "Booster - SV8 - Super Electric
+   > Breaker", in stock). The plugin now prepends "Pokémon" to `category` when a title
+   > names no game but carries a Pokémon set code (`SV8`, `EV4`, `EB12.5`) or product
+   > line ("Coffret Dresseur", "Epée et Bouclier"), and no One Piece code. It also drops
+   > graded singles and accessories (plugin-local token rules, never `classify`:
+   > "Cartes - Pokémon - … - PSA 10", "Protection acrylique … pour ETB",
+   > two binders). Live: tracked 247 → 249 (+5 −3), requests unchanged.
 2. **The `release` regex text is not live state — it can be stale/already-passed.** E.g.
    `"Display - Pokémon - Chaos Ascendants - ME04 - Scellé - Français"` is fully in-stock
    (`available: true`, no `[PRECOMMANDE]` marker) yet its `body_html` still reads

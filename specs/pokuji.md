@@ -1,5 +1,19 @@
 # Site spec: pokuji
 
+> **Update 2026-10-03 (coverage audit).** Two claims below are wrong. (1) The shop **does**
+> retire a product from `precommandes` once it ships (nine left it on 2026-08-27, five then in
+> stock), so the COMING_SOON → PREORDER → IN_STOCK graduation is *not* visible on that listing
+> alone. (2) The pre-order shelf is not the whole picture: the in-stock Pokémon / One Piece
+> catalogue (63 products, mostly JP displays) was never read. The scraper now also reads the
+> archives `/produits/cartes-a-collectionner-tcg/pokemon/` and `/one-piece/` (HTML — `robots.txt`
+> disallows `/wp-json/`). They are sorted in stock first, 20 per ~1 MB page, so each is read only
+> up to its first page showing a sold-out product (order verified at runtime, full read as
+> fallback), with `absence_means_unavailable = True`; **~6 requests/run** (was 2). The
+> Elementor pagination bar stops at page 5 although page 6+ still serve products — the end is a
+> short or empty page, never the "Suivant" link. On an archive "Voir le produit" is plain stock;
+> only a product still carrying `precommandes` is a pre-order there. Loose promo cards ("Carte
+> promo One Piece …") are dropped.
+
 - **Base URL:** https://www.pokuji.fr (redirects 301 → `https://pokuji.fr` — use the apex
   domain directly in `base_url`/listing URLs to skip the extra redirect hop on every one
   of the ~288 runs/day)

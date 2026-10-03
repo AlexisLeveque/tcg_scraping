@@ -248,9 +248,14 @@ def test_pokemon_japonais_drops_single_cards():
 
 def test_one_piece_drops_single_cards():
     """23 curated products in this fixture; 3 single cards are dropped by the
-    exclusion, 20 sealed/other products survive."""
+    fraction/grading exclusion and 6 more lead with "Carte" or "Figurine"
+    (2026-10-03 audit) — 14 sealed/other products survive."""
     products = _load(OP, "one-piece")
-    assert len(products) == 20
+    assert len(products) == 14
+    names = {p.name for p in products}
+    assert not any(n.startswith(("Carte ", "Figurine ")) for n in names)
+    # Booklets are the Premium Card Collection product line: kept.
+    assert any(n.startswith("Livret") for n in names)
     for p in products:
         assert p.category == "One Piece"
         assert p.language is None
@@ -307,3 +312,76 @@ def test_missing_image_src_does_not_raise():
     )
     assert product is not None
     assert product.image_url is None
+
+
+# --- 2026-10-03 coverage audit -------------------------------------------------
+
+COFFRETS = FIXTURES / "lerepaireducollectionneur_coffrets_premium.json"
+THIRTIETH = {
+    "15809523286364",  # Kanto - Bulbizarre, Salamèche, Carapuce (Japonais)
+    "15810300346716",  # Johto - Germignon, Héricendre, Kaiminus (Japonais)
+    "15810294645084",  # Hoen - Arcko, Gobou, Poussifeu (Japonais)
+}
+
+
+def test_premium_coffrets_carry_the_30th_celebration_boxes():
+    import config
+    from scraper.filters import is_target
+
+    assert _COLLECTIONS["coffrets-premium"][0] == "Pokémon"
+    # Read after the language collections, whose copy of a shared product wins.
+    assert list(_COLLECTIONS)[-1] == "coffrets-premium"
+    products = {p.id: p for p in _load(COFFRETS, "coffrets-premium")}
+    for pid in THIRTIETH:
+        assert is_target(products[pid], config.KEYWORDS, config.EXCLUDE_KEYWORDS)
+    # None of the five language collections lists them.
+    for path, handle in ((FR, "pokemon-francais"), (JP, "pokemon-japonais"),
+                         (CN, "pokemon-chinois"), (KR, "pokemon-coreen"),
+                         (OP, "one-piece")):
+        assert not THIRTIETH & {p.id for p in _load(path, handle)}
+
+
+def test_premium_coffrets_read_their_language_off_the_product():
+    # A box read only from this mixed shelf must not default to French: None
+    # reads as French downstream (deal channels, history.db groups).
+    products = {p.id: p for p in _load(COFFRETS, "coffrets-premium")}
+    for pid in THIRTIETH:  # "Langue : Japonais (JPN)" + "(Japonais)" in title
+        assert products[pid].language == "jp"
+    # Title word only, no "Langue :" line.
+    classic = next(p for p in products.values() if "CLASSIC BOX" in p.name)
+    assert classic.language == "jp"
+    # Nothing on the product says: left unknown rather than guessed.
+    amphinobi = next(p for p in products.values() if p.name == "COFFRET AMPHINOBI V-UNION")
+    assert amphinobi.language is None
+
+
+def test_a_bare_japon_is_not_a_language():
+    from sites.lerepaireducollectionneur import _product_language
+
+    assert _product_language("Coffret X", "Date de sortie au Japon : 2024") is None
+    assert _product_language("Coffret X", "Langue : Chinois simplifié") == "cn"
+
+
+class _StubHttp:
+    """Serves each collection's products.json from a dict, offline."""
+
+    def __init__(self, pages: dict[str, dict]):
+        self.pages = pages
+
+    def get_text(self, url, **kwargs):
+        handle = url.split("/collections/", 1)[1].split("/", 1)[0]
+        return json.dumps(self.pages.get(handle, {"products": []}))
+
+
+def test_a_product_in_two_collections_keeps_its_language_collection_copy():
+    shared = json.loads(COFFRETS.read_text())["products"][0]
+    scraper = Lerepaireducollectionneur(
+        http=_StubHttp({
+            "pokemon-japonais": {"products": [shared]},
+            "coffrets-premium": {"products": [shared]},
+        })
+    )
+    products = list(scraper.fetch())
+    assert len(products) == 1
+    assert products[0].language == "jp"
+    assert products[0].category == "Pokémon Japonais"

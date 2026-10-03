@@ -1,0 +1,1973 @@
+[
+ {
+  "id": 232032,
+  "name": "Pokémon – Coffret &#8211; Pokémon GO &#8211; Noadkoko",
+  "permalink": "https://eldartcg.com/produit/pokemon-coffret-pokemon-go-noadkoko/",
+  "prices": {
+   "price": "4000",
+   "regular_price": "4000",
+   "sale_price": "4000",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [],
+  "categories": [
+   {
+    "id": 344,
+    "name": "Les pépites d'Eldon",
+    "slug": "les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 232033,
+  "name": "Pokémon – Coffret &#8211; Givrali Vstar",
+  "permalink": "https://eldartcg.com/produit/pokemon-coffret-givrali-vstar/",
+  "prices": {
+   "price": "8000",
+   "regular_price": "8000",
+   "sale_price": "8000",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [],
+  "categories": [
+   {
+    "id": 344,
+    "name": "Les pépites d'Eldon",
+    "slug": "les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 232035,
+  "name": "Pokémon – Booster &#8211; Ténèbres Embrasées &#8211; Scolocendre",
+  "permalink": "https://eldartcg.com/produit/pokemon-booster-tenebres-embrasees-scolocendre/",
+  "prices": {
+   "price": "2000",
+   "regular_price": "2000",
+   "sale_price": "2000",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [],
+  "categories": [
+   {
+    "id": 344,
+    "name": "Les pépites d'Eldon",
+    "slug": "les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 232037,
+  "name": "Pokémon &#8211; ETB &#8211; Célébrations",
+  "permalink": "https://eldartcg.com/produit/pokemon-etb-celebrations/",
+  "prices": {
+   "price": "45000",
+   "regular_price": "45000",
+   "sale_price": "45000",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [],
+  "categories": [
+   {
+    "id": 344,
+    "name": "Les pépites d'Eldon",
+    "slug": "les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 232082,
+  "name": "Pokémon – Art Set Blisters – Soleil &#038; Lune &#8211; Ultra Prisme",
+  "permalink": "https://eldartcg.com/produit/pokemon-art-set-blisters-soleil-lune-ultra-prisme/",
+  "prices": {
+   "price": "14000",
+   "regular_price": "14000",
+   "sale_price": "14000",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [],
+  "categories": [
+   {
+    "id": 344,
+    "name": "Les pépites d'Eldon",
+    "slug": "les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 232134,
+  "name": "Pokémon &#8211; Booster &#8211; Destinées radieuses &#8211; FR",
+  "permalink": "https://eldartcg.com/produit/pokemon-booster-destinees-radieuses-fr/",
+  "prices": {
+   "price": "2300",
+   "regular_price": "2300",
+   "sale_price": "2300",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 240431,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/03/Booster-destinees-radieuses.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/03/Booster-destinees-radieuses-324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/03/Booster-destinees-radieuses.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/03/Booster-destinees-radieuses-300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/03/Booster-destinees-radieuses-1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/03/Booster-destinees-radieuses-150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/03/Booster-destinees-radieuses-768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/03/Booster-destinees-radieuses-324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/03/Booster-destinees-radieuses-416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/03/Booster-destinees-radieuses-100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/03/Booster-destinees-radieuses-324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/03/Booster-destinees-radieuses-300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/03/Booster-destinees-radieuses-1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/03/Booster-destinees-radieuses-150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/03/Booster-destinees-radieuses-768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/03/Booster-destinees-radieuses-416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/03/Booster-destinees-radieuses-100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/03/Booster-destinees-radieuses.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "Booster destinées radieuses",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 344,
+    "name": "Les pépites d'Eldon",
+    "slug": "les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 266804,
+  "name": "Pokémon – Art Set – EV02 « Evolutions à Paldea » &#8211; FR",
+  "permalink": "https://eldartcg.com/produit/pokemon-art-set-ev02-evolutions-a-paldea-fr/",
+  "prices": {
+   "price": "3500",
+   "regular_price": "3500",
+   "sale_price": "3500",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 267627,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/04/artset-evolutions-a-paldea-recto-.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/04/artset-evolutions-a-paldea-recto--324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/04/artset-evolutions-a-paldea-recto-.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/04/artset-evolutions-a-paldea-recto--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/04/artset-evolutions-a-paldea-recto--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/04/artset-evolutions-a-paldea-recto--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/04/artset-evolutions-a-paldea-recto--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/04/artset-evolutions-a-paldea-recto--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/04/artset-evolutions-a-paldea-recto--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/04/artset-evolutions-a-paldea-recto--100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/04/artset-evolutions-a-paldea-recto--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/04/artset-evolutions-a-paldea-recto--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/04/artset-evolutions-a-paldea-recto--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/04/artset-evolutions-a-paldea-recto--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/04/artset-evolutions-a-paldea-recto--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/04/artset-evolutions-a-paldea-recto--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/04/artset-evolutions-a-paldea-recto--100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/04/artset-evolutions-a-paldea-recto-.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "artset evolutions à paldéa recto",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 344,
+    "name": "Les pépites d'Eldon",
+    "slug": "les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 266808,
+  "name": "Pokémon &#8211; Artset &#8211; Mascarade Crépusculaire",
+  "permalink": "https://eldartcg.com/produit/pokemon-artset-mascarade-crepusculaire/",
+  "prices": {
+   "price": "3000",
+   "regular_price": "3000",
+   "sale_price": "3000",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 267601,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/04/artset-mascarade-crepusculaire-recto-.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/04/artset-mascarade-crepusculaire-recto--324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/04/artset-mascarade-crepusculaire-recto-.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/04/artset-mascarade-crepusculaire-recto--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/04/artset-mascarade-crepusculaire-recto--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/04/artset-mascarade-crepusculaire-recto--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/04/artset-mascarade-crepusculaire-recto--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/04/artset-mascarade-crepusculaire-recto--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/04/artset-mascarade-crepusculaire-recto--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/04/artset-mascarade-crepusculaire-recto--100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/04/artset-mascarade-crepusculaire-recto--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/04/artset-mascarade-crepusculaire-recto--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/04/artset-mascarade-crepusculaire-recto--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/04/artset-mascarade-crepusculaire-recto--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/04/artset-mascarade-crepusculaire-recto--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/04/artset-mascarade-crepusculaire-recto--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/04/artset-mascarade-crepusculaire-recto--100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/04/artset-mascarade-crepusculaire-recto-.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "artset mascarade crépusculaire recto",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 344,
+    "name": "Les pépites d'Eldon",
+    "slug": "les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 266809,
+  "name": "Pokémon &#8211; Art Set Booster &#8211; EV09 « Aventures Ensemble » &#8211; FR",
+  "permalink": "https://eldartcg.com/produit/pokemon-artset-aventures-ensemble/",
+  "prices": {
+   "price": "3000",
+   "regular_price": "3000",
+   "sale_price": "3000",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 267567,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/04/art-set-aventures-ensemble-recto-.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/04/art-set-aventures-ensemble-recto--324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/04/art-set-aventures-ensemble-recto-.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/04/art-set-aventures-ensemble-recto--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/04/art-set-aventures-ensemble-recto--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/04/art-set-aventures-ensemble-recto--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/04/art-set-aventures-ensemble-recto--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/04/art-set-aventures-ensemble-recto--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/04/art-set-aventures-ensemble-recto--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/04/art-set-aventures-ensemble-recto--100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/04/art-set-aventures-ensemble-recto--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/04/art-set-aventures-ensemble-recto--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/04/art-set-aventures-ensemble-recto--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/04/art-set-aventures-ensemble-recto--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/04/art-set-aventures-ensemble-recto--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/04/art-set-aventures-ensemble-recto--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/04/art-set-aventures-ensemble-recto--100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/04/art-set-aventures-ensemble-recto-.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "art set aventures ensemble recto",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 344,
+    "name": "Les pépites d'Eldon",
+    "slug": "les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 266810,
+  "name": "Pokémon &#8211; Artset &#8211; Méga-Evolution",
+  "permalink": "https://eldartcg.com/produit/pokemon-artset-mega-evolution/",
+  "prices": {
+   "price": "2500",
+   "regular_price": "2500",
+   "sale_price": "2500",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [],
+  "categories": [
+   {
+    "id": 344,
+    "name": "Les pépites d'Eldon",
+    "slug": "les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 266812,
+  "name": "Pokémon &#8211; Artset &#8211; Forces Temporelles",
+  "permalink": "https://eldartcg.com/produit/pokemon-artset-forces-temporelles/",
+  "prices": {
+   "price": "3000",
+   "regular_price": "3000",
+   "sale_price": "3000",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 267579,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/04/art-set-forces-temporelles-recto-.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/04/art-set-forces-temporelles-recto--324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/04/art-set-forces-temporelles-recto-.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/04/art-set-forces-temporelles-recto--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/04/art-set-forces-temporelles-recto--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/04/art-set-forces-temporelles-recto--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/04/art-set-forces-temporelles-recto--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/04/art-set-forces-temporelles-recto--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/04/art-set-forces-temporelles-recto--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/04/art-set-forces-temporelles-recto--100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/04/art-set-forces-temporelles-recto--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/04/art-set-forces-temporelles-recto--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/04/art-set-forces-temporelles-recto--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/04/art-set-forces-temporelles-recto--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/04/art-set-forces-temporelles-recto--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/04/art-set-forces-temporelles-recto--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/04/art-set-forces-temporelles-recto--100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/04/art-set-forces-temporelles-recto-.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "art set forces temporelles recto",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 344,
+    "name": "Les pépites d'Eldon",
+    "slug": "les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 266813,
+  "name": "Pokémon &#8211; Artset &#8211; Ecarlate &#038; Violet",
+  "permalink": "https://eldartcg.com/produit/pokemon-artset-ecarlate-violet/",
+  "prices": {
+   "price": "3000",
+   "regular_price": "3000",
+   "sale_price": "3000",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 267644,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/04/artset-ecarlate-et-violet-recto-.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/04/artset-ecarlate-et-violet-recto--324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/04/artset-ecarlate-et-violet-recto-.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/04/artset-ecarlate-et-violet-recto--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/04/artset-ecarlate-et-violet-recto--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/04/artset-ecarlate-et-violet-recto--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/04/artset-ecarlate-et-violet-recto--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/04/artset-ecarlate-et-violet-recto--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/04/artset-ecarlate-et-violet-recto--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/04/artset-ecarlate-et-violet-recto--100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/04/artset-ecarlate-et-violet-recto--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/04/artset-ecarlate-et-violet-recto--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/04/artset-ecarlate-et-violet-recto--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/04/artset-ecarlate-et-violet-recto--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/04/artset-ecarlate-et-violet-recto--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/04/artset-ecarlate-et-violet-recto--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/04/artset-ecarlate-et-violet-recto--100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/04/artset-ecarlate-et-violet-recto-.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "artset écarlate et violet recto",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 344,
+    "name": "Les pépites d'Eldon",
+    "slug": "les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 266814,
+  "name": "Pokémon &#8211; Art Set Booster &#8211; EV06.5 « Fable Nébuleuse » &#8211; FR",
+  "permalink": "https://eldartcg.com/produit/pokemon-artset-fable-nebuleuse/",
+  "prices": {
+   "price": "3000",
+   "regular_price": "3000",
+   "sale_price": "3000",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [],
+  "categories": [
+   {
+    "id": 344,
+    "name": "Les pépites d'Eldon",
+    "slug": "les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 266815,
+  "name": "Pokémon &#8211; Artset &#8211; Couronne Stellaire",
+  "permalink": "https://eldartcg.com/produit/pokemon-artset-couronne-stellaire/",
+  "prices": {
+   "price": "3000",
+   "regular_price": "3000",
+   "sale_price": "3000",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 267613,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/04/artset-couronne-stellaire-recto-.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/04/artset-couronne-stellaire-recto--324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/04/artset-couronne-stellaire-recto-.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/04/artset-couronne-stellaire-recto--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/04/artset-couronne-stellaire-recto--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/04/artset-couronne-stellaire-recto--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/04/artset-couronne-stellaire-recto--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/04/artset-couronne-stellaire-recto--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/04/artset-couronne-stellaire-recto--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/04/artset-couronne-stellaire-recto--100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/04/artset-couronne-stellaire-recto--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/04/artset-couronne-stellaire-recto--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/04/artset-couronne-stellaire-recto--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/04/artset-couronne-stellaire-recto--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/04/artset-couronne-stellaire-recto--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/04/artset-couronne-stellaire-recto--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/04/artset-couronne-stellaire-recto--100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/04/artset-couronne-stellaire-recto-.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "artset couronne stellaire recto",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 344,
+    "name": "Les pépites d'Eldon",
+    "slug": "les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 266817,
+  "name": "Pokémon &#8211; Art Set Booster &#8211; EV08 « Etincelles Déferlantes » &#8211; FR",
+  "permalink": "https://eldartcg.com/produit/pokemon-artset-etincelles-deferlantes/",
+  "prices": {
+   "price": "4000",
+   "regular_price": "4000",
+   "sale_price": "4000",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 267595,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/04/artset-etincelles-deferlantes-recto-.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/04/artset-etincelles-deferlantes-recto--324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/04/artset-etincelles-deferlantes-recto-.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/04/artset-etincelles-deferlantes-recto--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/04/artset-etincelles-deferlantes-recto--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/04/artset-etincelles-deferlantes-recto--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/04/artset-etincelles-deferlantes-recto--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/04/artset-etincelles-deferlantes-recto--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/04/artset-etincelles-deferlantes-recto--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/04/artset-etincelles-deferlantes-recto--100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/04/artset-etincelles-deferlantes-recto--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/04/artset-etincelles-deferlantes-recto--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/04/artset-etincelles-deferlantes-recto--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/04/artset-etincelles-deferlantes-recto--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/04/artset-etincelles-deferlantes-recto--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/04/artset-etincelles-deferlantes-recto--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/04/artset-etincelles-deferlantes-recto--100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/04/artset-etincelles-deferlantes-recto-.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "artset étincelles déferlantes recto",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 662,
+    "name": "Pokemon",
+    "slug": "pokemon-les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/pokemon-les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 273749,
+  "name": "Pokémon &#8211; Artset Blister &#8211; EV10 « Rivalités Destinées »",
+  "permalink": "https://eldartcg.com/produit/pokemon-artset-blister-ev10-rivalites-destinees/",
+  "prices": {
+   "price": "5000",
+   "regular_price": "5000",
+   "sale_price": "5000",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [],
+  "categories": [
+   {
+    "id": 344,
+    "name": "Les pépites d'Eldon",
+    "slug": "les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 273750,
+  "name": "Pokémon &#8211; Blister &#8211; EB12 « Tempête Argentée » &#8211; Lugia &#8211; FR",
+  "permalink": "https://eldartcg.com/produit/pokemon-blister-eb12-tempete-argentee-lugia/",
+  "prices": {
+   "price": "1800",
+   "regular_price": "1800",
+   "sale_price": "1800",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [],
+  "categories": [
+   {
+    "id": 344,
+    "name": "Les pépites d'Eldon",
+    "slug": "les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 285083,
+  "name": "Pokémon – Pack Loisir &#8211; EV09 « Aventures Ensemble » &#8211; FR",
+  "permalink": "https://eldartcg.com/produit/pokemon-pack-loisir-ev09-aventures-ensemble-fr/",
+  "prices": {
+   "price": "200",
+   "regular_price": "200",
+   "sale_price": "200",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [],
+  "categories": [
+   {
+    "id": 344,
+    "name": "Les pépites d'Eldon",
+    "slug": "les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 341145,
+  "name": "Pokémon &#8211; Art Set Blister &#8211; EV09 « Aventures Ensemble » &#8211; FR",
+  "permalink": "https://eldartcg.com/produit/pokemon-art-set-blister-ev09-aventures-ensemble-fr/",
+  "prices": {
+   "price": "4000",
+   "regular_price": "4000",
+   "sale_price": "4000",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 353336,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/06/Blister-aventures-ensemble-1.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/06/Blister-aventures-ensemble-1-324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/06/Blister-aventures-ensemble-1.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/06/Blister-aventures-ensemble-1-300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/06/Blister-aventures-ensemble-1-1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/06/Blister-aventures-ensemble-1-150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/06/Blister-aventures-ensemble-1-768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/06/Blister-aventures-ensemble-1-324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/06/Blister-aventures-ensemble-1-416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/06/Blister-aventures-ensemble-1-100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/06/Blister-aventures-ensemble-1-324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/06/Blister-aventures-ensemble-1-300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/06/Blister-aventures-ensemble-1-1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/06/Blister-aventures-ensemble-1-150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/06/Blister-aventures-ensemble-1-768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/06/Blister-aventures-ensemble-1-416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/06/Blister-aventures-ensemble-1-100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/06/Blister-aventures-ensemble-1.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "Blister aventures ensemble (1)",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 662,
+    "name": "Pokemon",
+    "slug": "pokemon-les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/pokemon-les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": true,
+  "is_on_backorder": false
+ },
+ {
+  "id": 341146,
+  "name": "Pokémon &#8211; Art Set Blister &#8211; EV04 « Faille Paradoxe » &#8211; FR",
+  "permalink": "https://eldartcg.com/produit/pokemon-art-set-blister-ev04-faille-paradoxe-fr/",
+  "prices": {
+   "price": "6500",
+   "regular_price": "6500",
+   "sale_price": "6500",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 341241,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/06/Artset-faille-paradoxe-recto-.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/06/Artset-faille-paradoxe-recto--324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/06/Artset-faille-paradoxe-recto-.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-faille-paradoxe-recto--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-faille-paradoxe-recto--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-faille-paradoxe-recto--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-faille-paradoxe-recto--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-faille-paradoxe-recto--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-faille-paradoxe-recto--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-faille-paradoxe-recto--100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/06/Artset-faille-paradoxe-recto--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-faille-paradoxe-recto--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-faille-paradoxe-recto--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-faille-paradoxe-recto--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-faille-paradoxe-recto--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-faille-paradoxe-recto--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-faille-paradoxe-recto--100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-faille-paradoxe-recto-.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "Artset faille paradoxe recto",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 662,
+    "name": "Pokemon",
+    "slug": "pokemon-les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/pokemon-les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": true,
+  "is_on_backorder": false
+ },
+ {
+  "id": 341147,
+  "name": "Pokémon &#8211; Art Set Blister &#8211; EV03 « Flammes Obsidiennes » &#8211; FR",
+  "permalink": "https://eldartcg.com/produit/pokemon-art-set-blister-flammes-obsidiennes/",
+  "prices": {
+   "price": "6500",
+   "regular_price": "6500",
+   "sale_price": "6500",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 341239,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/06/Artset-flammes-obsidiennes-.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/06/Artset-flammes-obsidiennes--324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/06/Artset-flammes-obsidiennes-.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-flammes-obsidiennes--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-flammes-obsidiennes--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-flammes-obsidiennes--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-flammes-obsidiennes--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-flammes-obsidiennes--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-flammes-obsidiennes--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-flammes-obsidiennes--100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/06/Artset-flammes-obsidiennes--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-flammes-obsidiennes--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-flammes-obsidiennes--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-flammes-obsidiennes--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-flammes-obsidiennes--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-flammes-obsidiennes--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-flammes-obsidiennes--100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-flammes-obsidiennes-.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "Artset flammes obsidiennes",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 662,
+    "name": "Pokemon",
+    "slug": "pokemon-les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/pokemon-les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": true,
+  "is_on_backorder": false
+ },
+ {
+  "id": 341148,
+  "name": "Pokémon – Art Set Blister – Tempête Argentée",
+  "permalink": "https://eldartcg.com/produit/pokemon-art-set-blister-tempete-argentee/",
+  "prices": {
+   "price": "7000",
+   "regular_price": "7000",
+   "sale_price": "7000",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 341237,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/06/Artset-tempete-argentee-.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/06/Artset-tempete-argentee--324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/06/Artset-tempete-argentee-.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-tempete-argentee--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-tempete-argentee--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-tempete-argentee--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-tempete-argentee--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-tempete-argentee--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-tempete-argentee--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-tempete-argentee--100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/06/Artset-tempete-argentee--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-tempete-argentee--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-tempete-argentee--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-tempete-argentee--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-tempete-argentee--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-tempete-argentee--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-tempete-argentee--100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/06/Artset-tempete-argentee-.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "Artset tempête argentée",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 662,
+    "name": "Pokemon",
+    "slug": "pokemon-les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/pokemon-les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 353627,
+  "name": "Pokémon &#8211; Blister &#8211; EV09 « Aventures Ensemble » &#8211; Ampibidou &#8211; FR",
+  "permalink": "https://eldartcg.com/produit/pokemon-blister-ev09-aventures-ensemble-ampibidou-fr/",
+  "prices": {
+   "price": "1200",
+   "regular_price": "1200",
+   "sale_price": "1200",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 353660,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-ampibidou-.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-ampibidou--324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-ampibidou-.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-ampibidou--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-ampibidou--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-ampibidou--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-ampibidou--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-ampibidou--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-ampibidou--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-ampibidou--100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-ampibidou--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-ampibidou--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-ampibidou--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-ampibidou--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-ampibidou--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-ampibidou--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-ampibidou--100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-ampibidou-.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "Booster recto ampibidou",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 662,
+    "name": "Pokemon",
+    "slug": "pokemon-les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/pokemon-les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 353628,
+  "name": "Pokémon – Blister – EV09 « Aventures Ensemble » &#8211; Zoroark &#8211; FR",
+  "permalink": "https://eldartcg.com/produit/pokemon-blister-ev09-aventures-ensemble-zoroark-fr/",
+  "prices": {
+   "price": "1200",
+   "regular_price": "1200",
+   "sale_price": "1200",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 353662,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-zoroak-.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-zoroak--324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-zoroak-.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-zoroak--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-zoroak--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-zoroak--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-zoroak--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-zoroak--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-zoroak--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-zoroak--100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-zoroak--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-zoroak--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-zoroak--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-zoroak--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-zoroak--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-zoroak--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-zoroak--100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-zoroak-.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "Booster recto zoroak",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 662,
+    "name": "Pokemon",
+    "slug": "pokemon-les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/pokemon-les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 353631,
+  "name": "Pokémon – Booster – EV03 “Flammes Obsidiennes” &#8211; Dracolosse &#8211; FR",
+  "permalink": "https://eldartcg.com/produit/pokemon-booster-ev03-flammes-obsidiennes-dracolosse-fr/",
+  "prices": {
+   "price": "800",
+   "regular_price": "800",
+   "sale_price": "800",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 353664,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-dracolosse-.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-dracolosse--324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-dracolosse-.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-dracolosse--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-dracolosse--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-dracolosse--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-dracolosse--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-dracolosse--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-dracolosse--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-dracolosse--100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-dracolosse--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-dracolosse--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-dracolosse--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-dracolosse--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-dracolosse--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-dracolosse--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-dracolosse--100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-dracolosse-.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "Booster recto dracolosse",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 662,
+    "name": "Pokemon",
+    "slug": "pokemon-les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/pokemon-les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 353632,
+  "name": "Pokémon – Booster – EV03 “Flammes Obsidiennes” &#8211; Tyrannocif &#8211; FR",
+  "permalink": "https://eldartcg.com/produit/pokemon-booster-ev03-flammes-obsidiennes-tyrannocif-fr/",
+  "prices": {
+   "price": "800",
+   "regular_price": "800",
+   "sale_price": "800",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 353666,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-tyrannocif-.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-tyrannocif--324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-tyrannocif-.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-tyrannocif--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-tyrannocif--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-tyrannocif--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-tyrannocif--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-tyrannocif--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-tyrannocif--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-tyrannocif--100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-tyrannocif--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-tyrannocif--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-tyrannocif--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-tyrannocif--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-tyrannocif--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-tyrannocif--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-tyrannocif--100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/06/Booster-recto-tyrannocif-.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "Booster recto tyrannocif",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 662,
+    "name": "Pokemon",
+    "slug": "pokemon-les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/pokemon-les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 368662,
+  "name": "One Piece &#8211; Deck &#8211; ST09 « Yamato » &#8211; EN",
+  "permalink": "https://eldartcg.com/produit/one-piece-deck-st09-yamato-en/",
+  "prices": {
+   "price": "2500",
+   "regular_price": "2500",
+   "sale_price": "2500",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 368717,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/06/ST09-.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/06/ST09--324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/06/ST09-.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/06/ST09--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/06/ST09--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/06/ST09--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/06/ST09--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/06/ST09--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/06/ST09--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/06/ST09--100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/06/ST09--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/06/ST09--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/06/ST09--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/06/ST09--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/06/ST09--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/06/ST09--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/06/ST09--100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/06/ST09-.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "ST09",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 663,
+    "name": "One Piece",
+    "slug": "one-piece-les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/one-piece-les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 368666,
+  "name": "One Piece &#8211; Deck &#8211; ST01 « Straw Hat Crew » &#8211; EN",
+  "permalink": "https://eldartcg.com/produit/one-piece-deck-st01-straw-hat-crew-en/",
+  "prices": {
+   "price": "2500",
+   "regular_price": "2500",
+   "sale_price": "2500",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 368734,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/06/ST01-.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/06/ST01--324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/06/ST01-.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/06/ST01--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/06/ST01--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/06/ST01--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/06/ST01--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/06/ST01--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/06/ST01--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/06/ST01--100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/06/ST01--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/06/ST01--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/06/ST01--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/06/ST01--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/06/ST01--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/06/ST01--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/06/ST01--100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/06/ST01-.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "ST01",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 663,
+    "name": "One Piece",
+    "slug": "one-piece-les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/one-piece-les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 368676,
+  "name": "One Piece &#8211; Deck &#8211; ST02 « Worst Generation » &#8211; EN",
+  "permalink": "https://eldartcg.com/produit/one-piece-deck-st02-worst-generation-en/",
+  "prices": {
+   "price": "2500",
+   "regular_price": "2500",
+   "sale_price": "2500",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 368718,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/06/ST02-.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/06/ST02--324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/06/ST02-.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/06/ST02--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/06/ST02--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/06/ST02--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/06/ST02--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/06/ST02--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/06/ST02--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/06/ST02--100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/06/ST02--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/06/ST02--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/06/ST02--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/06/ST02--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/06/ST02--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/06/ST02--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/06/ST02--100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/06/ST02-.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "ST02",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 663,
+    "name": "One Piece",
+    "slug": "one-piece-les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/one-piece-les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 398973,
+  "name": "One Piece &#8211; Deck &#8211; ST08 « Monkey.D.Luffy » &#8211; EN",
+  "permalink": "https://eldartcg.com/produit/one-piece-deck-st08-monkey-d-luffy-en/",
+  "prices": {
+   "price": "2500",
+   "regular_price": "2500",
+   "sale_price": "2500",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 399103,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/07/ST08.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/07/ST08-324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/07/ST08.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/07/ST08-300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/07/ST08-1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/07/ST08-150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/07/ST08-768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/07/ST08-324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/07/ST08-416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/07/ST08-100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/07/ST08-324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/07/ST08-300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/07/ST08-1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/07/ST08-150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/07/ST08-768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/07/ST08-416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/07/ST08-100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/07/ST08.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "ST08",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 663,
+    "name": "One Piece",
+    "slug": "one-piece-les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/one-piece-les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": true,
+  "is_on_backorder": false
+ },
+ {
+  "id": 398979,
+  "name": "One Piece &#8211; Deck &#8211; ST11 « Uta » &#8211; EN",
+  "permalink": "https://eldartcg.com/produit/one-piece-deck-st11-uta-en/",
+  "prices": {
+   "price": "2500",
+   "regular_price": "2500",
+   "sale_price": "2500",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 399104,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/07/ST11.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/07/ST11-324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/07/ST11.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/07/ST11-300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/07/ST11-1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/07/ST11-150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/07/ST11-768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/07/ST11-324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/07/ST11-416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/07/ST11-100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/07/ST11-324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/07/ST11-300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/07/ST11-1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/07/ST11-150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/07/ST11-768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/07/ST11-416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/07/ST11-100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/07/ST11.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "ST11",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 663,
+    "name": "One Piece",
+    "slug": "one-piece-les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/one-piece-les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": true,
+  "is_on_backorder": false
+ },
+ {
+  "id": 398985,
+  "name": "One Piece &#8211; Deck &#8211; ST03 « The Seven Warlords of the Sea » &#8211; EN",
+  "permalink": "https://eldartcg.com/produit/one-piece-deck-st03-the-seven-warlords-of-the-sea-en/",
+  "prices": {
+   "price": "2500",
+   "regular_price": "2500",
+   "sale_price": "2500",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 399101,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/07/ST03.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/07/ST03-324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/07/ST03.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/07/ST03-300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/07/ST03-1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/07/ST03-150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/07/ST03-768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/07/ST03-324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/07/ST03-416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/07/ST03-100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/07/ST03-324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/07/ST03-300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/07/ST03-1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/07/ST03-150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/07/ST03-768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/07/ST03-416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/07/ST03-100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/07/ST03.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "ST03",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 663,
+    "name": "One Piece",
+    "slug": "one-piece-les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/one-piece-les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 398986,
+  "name": "One Piece &#8211; Deck &#8211; ST04 « Animal Kingdom Pirates » &#8211; EN",
+  "permalink": "https://eldartcg.com/produit/one-piece-deck-st04-animal-kingdom-pirates-en/",
+  "prices": {
+   "price": "2500",
+   "regular_price": "2500",
+   "sale_price": "2500",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 399099,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/07/ST04.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/07/ST04-324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/07/ST04.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/07/ST04-300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/07/ST04-1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/07/ST04-150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/07/ST04-768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/07/ST04-324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/07/ST04-416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/07/ST04-100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/07/ST04-324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/07/ST04-300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/07/ST04-1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/07/ST04-150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/07/ST04-768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/07/ST04-416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/07/ST04-100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/07/ST04.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "ST04",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 663,
+    "name": "One Piece",
+    "slug": "one-piece-les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/one-piece-les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 399020,
+  "name": "One Piece &#8211; Deck &#8211; ST05 « One Piece Film Edition » &#8211; EN",
+  "permalink": "https://eldartcg.com/produit/one-piece-deck-st05-one-piece-film-edition-en/",
+  "prices": {
+   "price": "2500",
+   "regular_price": "2500",
+   "sale_price": "2500",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 399100,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/07/ST05.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/07/ST05-324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/07/ST05.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/07/ST05-300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/07/ST05-1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/07/ST05-150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/07/ST05-768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/07/ST05-324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/07/ST05-416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/07/ST05-100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/07/ST05-324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/07/ST05-300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/07/ST05-1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/07/ST05-150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/07/ST05-768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/07/ST05-416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/07/ST05-100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/07/ST05.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "ST05",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 663,
+    "name": "One Piece",
+    "slug": "one-piece-les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/one-piece-les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": true,
+  "is_on_backorder": false
+ },
+ {
+  "id": 399022,
+  "name": "Yu-Gi-Oh! &#8211; Tapis &#8211; 300th YCS Dortmund 2026",
+  "permalink": "https://eldartcg.com/produit/yu-gi-oh-tapis-300th-ycs-dortmund-2026/",
+  "prices": {
+   "price": "2500",
+   "regular_price": "2500",
+   "sale_price": "2500",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 399098,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/07/300-ysc.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/07/300-ysc-324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/07/300-ysc.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/07/300-ysc-300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/07/300-ysc-1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/07/300-ysc-150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/07/300-ysc-768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/07/300-ysc-324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/07/300-ysc-416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/07/300-ysc-100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/07/300-ysc-324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/07/300-ysc-300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/07/300-ysc-1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/07/300-ysc-150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/07/300-ysc-768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/07/300-ysc-416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/07/300-ysc-100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/07/300-ysc.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "300 ysc",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 661,
+    "name": "Yu-Gi-Oh!",
+    "slug": "yu-gi-oh-les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/yu-gi-oh-les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 399023,
+  "name": "Yu-Gi-Oh! &#8211; Tapis &#8211; Win-A-Mat 2018 « Kaiba &#038; Blue-Eyes Solid Dragon »",
+  "permalink": "https://eldartcg.com/produit/yu-gi-oh-tapis-win-a-mat-2018-kaiba-blue-eyes-solid-dragon/",
+  "prices": {
+   "price": "4000",
+   "regular_price": "4000",
+   "sale_price": "4000",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 399096,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/07/kaiba-solo-.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/07/kaiba-solo--324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/07/kaiba-solo-.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/07/kaiba-solo--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/07/kaiba-solo--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/07/kaiba-solo--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/07/kaiba-solo--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/07/kaiba-solo--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/07/kaiba-solo--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/07/kaiba-solo--100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/07/kaiba-solo--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/07/kaiba-solo--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/07/kaiba-solo--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/07/kaiba-solo--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/07/kaiba-solo--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/07/kaiba-solo--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/07/kaiba-solo--100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/07/kaiba-solo-.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "kaiba solo",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 661,
+    "name": "Yu-Gi-Oh!",
+    "slug": "yu-gi-oh-les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/yu-gi-oh-les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": true,
+  "is_on_backorder": false
+ },
+ {
+  "id": 399024,
+  "name": "Yu-Gi-Oh! &#8211; Tapis &#8211; MCM Comic Con London 2017",
+  "permalink": "https://eldartcg.com/produit/yu-gi-oh-tapis-mcm-comic-con-london-2017/",
+  "prices": {
+   "price": "2000",
+   "regular_price": "2000",
+   "sale_price": "2000",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 399094,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/07/yugi-et-kaiba-.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/07/yugi-et-kaiba--324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/07/yugi-et-kaiba-.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/07/yugi-et-kaiba--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/07/yugi-et-kaiba--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/07/yugi-et-kaiba--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/07/yugi-et-kaiba--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/07/yugi-et-kaiba--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/07/yugi-et-kaiba--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/07/yugi-et-kaiba--100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/07/yugi-et-kaiba--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/07/yugi-et-kaiba--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/07/yugi-et-kaiba--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/07/yugi-et-kaiba--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/07/yugi-et-kaiba--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/07/yugi-et-kaiba--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/07/yugi-et-kaiba--100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/07/yugi-et-kaiba-.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "yugi et kaiba",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 661,
+    "name": "Yu-Gi-Oh!",
+    "slug": "yu-gi-oh-les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/yu-gi-oh-les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 399025,
+  "name": "Yu-Gi-Oh! &#8211; Tapis &#8211; Lightsworn Zexal",
+  "permalink": "https://eldartcg.com/produit/yu-gi-oh-tapis-lightsworn-zexal/",
+  "prices": {
+   "price": "4000",
+   "regular_price": "4000",
+   "sale_price": "4000",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 399095,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/07/seigneurs-lumiere-.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/07/seigneurs-lumiere--324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/07/seigneurs-lumiere-.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/07/seigneurs-lumiere--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/07/seigneurs-lumiere--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/07/seigneurs-lumiere--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/07/seigneurs-lumiere--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/07/seigneurs-lumiere--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/07/seigneurs-lumiere--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/07/seigneurs-lumiere--100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/07/seigneurs-lumiere--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/07/seigneurs-lumiere--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/07/seigneurs-lumiere--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/07/seigneurs-lumiere--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/07/seigneurs-lumiere--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/07/seigneurs-lumiere--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/07/seigneurs-lumiere--100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/07/seigneurs-lumiere-.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "seigneurs lumière",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 661,
+    "name": "Yu-Gi-Oh!",
+    "slug": "yu-gi-oh-les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/yu-gi-oh-les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 399026,
+  "name": "Yu-Gi-Oh! &#8211; Tapis &#8211; Blazing Dominion Premiere! The Crimson King",
+  "permalink": "https://eldartcg.com/produit/yu-gi-oh-tapis-blazing-dominion-premiere-the-crimson-king/",
+  "prices": {
+   "price": "2500",
+   "regular_price": "2500",
+   "sale_price": "2500",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 399097,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/07/Blazing-dominion-.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/07/Blazing-dominion--324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/07/Blazing-dominion-.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/07/Blazing-dominion--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/07/Blazing-dominion--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/07/Blazing-dominion--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/07/Blazing-dominion--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/07/Blazing-dominion--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/07/Blazing-dominion--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/07/Blazing-dominion--100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/07/Blazing-dominion--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/07/Blazing-dominion--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/07/Blazing-dominion--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/07/Blazing-dominion--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/07/Blazing-dominion--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/07/Blazing-dominion--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/07/Blazing-dominion--100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/07/Blazing-dominion-.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "Blazing dominion",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 661,
+    "name": "Yu-Gi-Oh!",
+    "slug": "yu-gi-oh-les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/yu-gi-oh-les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 407711,
+  "name": "Yu-Gi-Oh! &#8211; Tapis &#8211; WCQ 2026 Participation",
+  "permalink": "https://eldartcg.com/produit/yu-gi-oh-tapis-wcq-2026-participation/",
+  "prices": {
+   "price": "2000",
+   "regular_price": "2000",
+   "sale_price": "2000",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 407772,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/07/playmat-wcq-2026-.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/07/playmat-wcq-2026--324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/07/playmat-wcq-2026-.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/07/playmat-wcq-2026--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/07/playmat-wcq-2026--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/07/playmat-wcq-2026--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/07/playmat-wcq-2026--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/07/playmat-wcq-2026--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/07/playmat-wcq-2026--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/07/playmat-wcq-2026--100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/07/playmat-wcq-2026--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/07/playmat-wcq-2026--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/07/playmat-wcq-2026--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/07/playmat-wcq-2026--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/07/playmat-wcq-2026--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/07/playmat-wcq-2026--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/07/playmat-wcq-2026--100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/07/playmat-wcq-2026-.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "playmat wcq 2026",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 661,
+    "name": "Yu-Gi-Oh!",
+    "slug": "yu-gi-oh-les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/yu-gi-oh-les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": true,
+  "is_on_backorder": false
+ },
+ {
+  "id": 407712,
+  "name": "Yu-Gi-Oh! &#8211; Tapis &#8211; Win-A-Mat 2014 « The Pots »",
+  "permalink": "https://eldartcg.com/produit/yu-gi-oh-tapis-win-a-mat-2014-the-pots/",
+  "prices": {
+   "price": "4000",
+   "regular_price": "4000",
+   "sale_price": "4000",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 407773,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/07/playmat-pots-.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/07/playmat-pots--324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/07/playmat-pots-.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/07/playmat-pots--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/07/playmat-pots--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/07/playmat-pots--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/07/playmat-pots--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/07/playmat-pots--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/07/playmat-pots--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/07/playmat-pots--100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/07/playmat-pots--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/07/playmat-pots--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/07/playmat-pots--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/07/playmat-pots--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/07/playmat-pots--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/07/playmat-pots--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/07/playmat-pots--100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/07/playmat-pots-.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "playmat pots",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 661,
+    "name": "Yu-Gi-Oh!",
+    "slug": "yu-gi-oh-les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/yu-gi-oh-les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": true,
+  "is_on_backorder": false
+ },
+ {
+  "id": 407713,
+  "name": "Pokemon &#8211; Valisette &#8211; Légendes Brillantes &#8211; FR",
+  "permalink": "https://eldartcg.com/produit/pokemon-valisette-legendes-brillantes-fr/",
+  "prices": {
+   "price": "38000",
+   "regular_price": "38000",
+   "sale_price": "38000",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 407770,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/07/VALISE-POKEMON.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/07/VALISE-POKEMON-324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/07/VALISE-POKEMON.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/07/VALISE-POKEMON-300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/07/VALISE-POKEMON-1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/07/VALISE-POKEMON-150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/07/VALISE-POKEMON-768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/07/VALISE-POKEMON-324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/07/VALISE-POKEMON-416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/07/VALISE-POKEMON-100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/07/VALISE-POKEMON-324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/07/VALISE-POKEMON-300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/07/VALISE-POKEMON-1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/07/VALISE-POKEMON-150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/07/VALISE-POKEMON-768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/07/VALISE-POKEMON-416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/07/VALISE-POKEMON-100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/07/VALISE-POKEMON.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "VALISE POKEMON",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 662,
+    "name": "Pokemon",
+    "slug": "pokemon-les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/pokemon-les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 407714,
+  "name": "Pokémon &#8211; Coffret Stade Stratégies et Combats &#8211; EB11 « Origine Perdue » &#8211; FR",
+  "permalink": "https://eldartcg.com/produit/pokemon-coffret-stade-strategies-et-combats-eb11-origine-perdue-fr/",
+  "prices": {
+   "price": "18000",
+   "regular_price": "18000",
+   "sale_price": "18000",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 407771,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/07/strategie-et-combats.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/07/strategie-et-combats-324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/07/strategie-et-combats.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/07/strategie-et-combats-300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/07/strategie-et-combats-1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/07/strategie-et-combats-150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/07/strategie-et-combats-768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/07/strategie-et-combats-324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/07/strategie-et-combats-416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/07/strategie-et-combats-100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/07/strategie-et-combats-324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/07/strategie-et-combats-300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/07/strategie-et-combats-1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/07/strategie-et-combats-150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/07/strategie-et-combats-768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/07/strategie-et-combats-416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/07/strategie-et-combats-100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/07/strategie-et-combats.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "stratégie et combats",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 662,
+    "name": "Pokemon",
+    "slug": "pokemon-les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/pokemon-les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 414286,
+  "name": "Yu-Gi-Oh! &#8211; Sleeves &#8211; WCQ Nationals 2026",
+  "permalink": "https://eldartcg.com/produit/yu-gi-oh-sleeves-wcq-nationals-2026/",
+  "prices": {
+   "price": "2500",
+   "regular_price": "2500",
+   "sale_price": "2500",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 414297,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/07/stream_file.webp",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/07/stream_file-324x324.webp",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/07/stream_file.webp 1000w, https://eldartcg.com/wp-content/uploads/2026/07/stream_file-300x300.webp 300w, https://eldartcg.com/wp-content/uploads/2026/07/stream_file-150x150.webp 150w, https://eldartcg.com/wp-content/uploads/2026/07/stream_file-768x768.webp 768w, https://eldartcg.com/wp-content/uploads/2026/07/stream_file-324x324.webp 324w, https://eldartcg.com/wp-content/uploads/2026/07/stream_file-416x416.webp 416w, https://eldartcg.com/wp-content/uploads/2026/07/stream_file-100x100.webp 100w",
+    "sizes": "(max-width: 1000px) 100vw, 1000px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/07/stream_file-324x324.webp 324w, https://eldartcg.com/wp-content/uploads/2026/07/stream_file-300x300.webp 300w, https://eldartcg.com/wp-content/uploads/2026/07/stream_file-150x150.webp 150w, https://eldartcg.com/wp-content/uploads/2026/07/stream_file-768x768.webp 768w, https://eldartcg.com/wp-content/uploads/2026/07/stream_file-416x416.webp 416w, https://eldartcg.com/wp-content/uploads/2026/07/stream_file-100x100.webp 100w, https://eldartcg.com/wp-content/uploads/2026/07/stream_file.webp 1000w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "stream_file",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 661,
+    "name": "Yu-Gi-Oh!",
+    "slug": "yu-gi-oh-les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/yu-gi-oh-les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 415915,
+  "name": "MTG &#8211; Boosters collector &#8211; Doctor Who &#8211; EN",
+  "permalink": "https://eldartcg.com/produit/mtg-boosters-collector-doctor-who-en/",
+  "prices": {
+   "price": "4000",
+   "regular_price": "4000",
+   "sale_price": "4000",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 415922,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/07/DR-WHO-Booster-.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/07/DR-WHO-Booster--324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/07/DR-WHO-Booster-.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/07/DR-WHO-Booster--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/07/DR-WHO-Booster--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/07/DR-WHO-Booster--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/07/DR-WHO-Booster--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/07/DR-WHO-Booster--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/07/DR-WHO-Booster--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/07/DR-WHO-Booster--100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/07/DR-WHO-Booster--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/07/DR-WHO-Booster--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/07/DR-WHO-Booster--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/07/DR-WHO-Booster--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/07/DR-WHO-Booster--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/07/DR-WHO-Booster--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/07/DR-WHO-Booster--100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/07/DR-WHO-Booster-.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "DR WHO &#8211; Booster",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 665,
+    "name": "Magic: The Gathering The Gathering",
+    "slug": "magic-the-gathering-the-gathering",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/magic-the-gathering-the-gathering/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 415916,
+  "name": "MTG &#8211; Boosters collector &#8211; the Lord of the Rings &#8211; Tales of Middle-Earth &#8211; Special Edition &#8211; EN",
+  "permalink": "https://eldartcg.com/produit/mtg-boosters-collector-the-lord-of-the-rings-tales-of-middle-earth-special-edition-en/",
+  "prices": {
+   "price": "70000",
+   "regular_price": "70000",
+   "sale_price": "70000",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 415925,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/07/LORD-OF-RINGS-Booster-.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/07/LORD-OF-RINGS-Booster--324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/07/LORD-OF-RINGS-Booster-.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/07/LORD-OF-RINGS-Booster--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/07/LORD-OF-RINGS-Booster--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/07/LORD-OF-RINGS-Booster--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/07/LORD-OF-RINGS-Booster--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/07/LORD-OF-RINGS-Booster--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/07/LORD-OF-RINGS-Booster--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/07/LORD-OF-RINGS-Booster--100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/07/LORD-OF-RINGS-Booster--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/07/LORD-OF-RINGS-Booster--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/07/LORD-OF-RINGS-Booster--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/07/LORD-OF-RINGS-Booster--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/07/LORD-OF-RINGS-Booster--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/07/LORD-OF-RINGS-Booster--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/07/LORD-OF-RINGS-Booster--100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/07/LORD-OF-RINGS-Booster-.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "LORD OF RINGS &#8211; Booster",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 665,
+    "name": "Magic: The Gathering The Gathering",
+    "slug": "magic-the-gathering-the-gathering",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/magic-the-gathering-the-gathering/"
+   }
+  ],
+  "is_in_stock": true,
+  "is_on_backorder": false
+ },
+ {
+  "id": 445686,
+  "name": "Pokémon &#8211; Blister &#8211; Soleil et Lune « Ultra Prisme » (UPR) &#8211; Giratina &#8211; FR",
+  "permalink": "https://eldartcg.com/produit/pokemon-blister-soleil-et-lune-ultra-prisme-upr-giratina-fr/",
+  "prices": {
+   "price": "3500",
+   "regular_price": "3500",
+   "sale_price": "3500",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 445699,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/08/blister-giratina.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/08/blister-giratina-324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/08/blister-giratina.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/08/blister-giratina-300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/08/blister-giratina-1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/08/blister-giratina-150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/08/blister-giratina-768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/08/blister-giratina-324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/08/blister-giratina-416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/08/blister-giratina-100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/08/blister-giratina-324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/08/blister-giratina-300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/08/blister-giratina-1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/08/blister-giratina-150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/08/blister-giratina-768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/08/blister-giratina-416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/08/blister-giratina-100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/08/blister-giratina.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "blister giratina",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 662,
+    "name": "Pokemon",
+    "slug": "pokemon-les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/pokemon-les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 445687,
+  "name": "Pokémon &#8211; Blister &#8211; Soleil et Lune « Ultra Prisme » (UPR) &#8211; Necrozma Lunala &#8211; FR",
+  "permalink": "https://eldartcg.com/produit/pokemon-blister-soleil-et-lune-ultra-prisme-upr-necrozma-lunala-fr/",
+  "prices": {
+   "price": "3500",
+   "regular_price": "3500",
+   "sale_price": "3500",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 445696,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/08/booster-lunala-.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/08/booster-lunala--324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/08/booster-lunala-.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/08/booster-lunala--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/08/booster-lunala--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/08/booster-lunala--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/08/booster-lunala--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/08/booster-lunala--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/08/booster-lunala--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/08/booster-lunala--100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/08/booster-lunala--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/08/booster-lunala--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/08/booster-lunala--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/08/booster-lunala--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/08/booster-lunala--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/08/booster-lunala--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/08/booster-lunala--100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/08/booster-lunala-.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "booster lunala",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 662,
+    "name": "Pokemon",
+    "slug": "pokemon-les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/pokemon-les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 445689,
+  "name": "Pokémon &#8211; Pack Loisir &#8211; XY03 « Poings Furieux » &#8211; FR",
+  "permalink": "https://eldartcg.com/produit/pokemon-pack-loisir-xy03-poings-furieux-fr/",
+  "prices": {
+   "price": "1500",
+   "regular_price": "1500",
+   "sale_price": "1500",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 445724,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/08/booster-xy-.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/08/booster-xy--324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/08/booster-xy-.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/08/booster-xy--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/08/booster-xy--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/08/booster-xy--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/08/booster-xy--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/08/booster-xy--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/08/booster-xy--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/08/booster-xy--100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/08/booster-xy--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/08/booster-xy--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/08/booster-xy--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/08/booster-xy--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/08/booster-xy--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/08/booster-xy--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/08/booster-xy--100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/08/booster-xy-.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "booster xy",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 662,
+    "name": "Pokemon",
+    "slug": "pokemon-les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/pokemon-les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ },
+ {
+  "id": 445691,
+  "name": "Pokemon &#8211; Demi Display &#8211; EB01 « Epée et Bouclier » &#8211; FR",
+  "permalink": "https://eldartcg.com/produit/pokemon-demi-display-eb01-epee-et-bouclier-fr/",
+  "prices": {
+   "price": "40000",
+   "regular_price": "40000",
+   "sale_price": "40000",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 445728,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/08/demi-display-epee-bouclier-.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/08/demi-display-epee-bouclier--324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/08/demi-display-epee-bouclier-.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/08/demi-display-epee-bouclier--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/08/demi-display-epee-bouclier--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/08/demi-display-epee-bouclier--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/08/demi-display-epee-bouclier--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/08/demi-display-epee-bouclier--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/08/demi-display-epee-bouclier--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/08/demi-display-epee-bouclier--100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/08/demi-display-epee-bouclier--324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/08/demi-display-epee-bouclier--300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/08/demi-display-epee-bouclier--1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/08/demi-display-epee-bouclier--150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/08/demi-display-epee-bouclier--768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/08/demi-display-epee-bouclier--416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/08/demi-display-epee-bouclier--100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/08/demi-display-epee-bouclier-.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "demi display épee bouclier",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 662,
+    "name": "Pokemon",
+    "slug": "pokemon-les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/pokemon-les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": true,
+  "is_on_backorder": false
+ },
+ {
+  "id": 445692,
+  "name": "Pokemon &#8211; Coffret Dresseur D&rsquo;Elite &#8211; EB03.5 « La Voie du Maitre » &#8211; FR",
+  "permalink": "https://eldartcg.com/produit/pokemon-coffret-dresseur-delite-eb03-5-la-voie-du-maitre-fr/",
+  "prices": {
+   "price": "50000",
+   "regular_price": "50000",
+   "sale_price": "50000",
+   "price_range": null,
+   "currency_code": "EUR",
+   "currency_symbol": "€",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ",",
+   "currency_prefix": "",
+   "currency_suffix": "€"
+  },
+  "images": [
+   {
+    "id": 445731,
+    "src": "https://eldartcg.com/wp-content/uploads/2026/08/ETB-LA-VOIE-DU-MAITRE.jpg",
+    "thumbnail": "https://eldartcg.com/wp-content/uploads/2026/08/ETB-LA-VOIE-DU-MAITRE-324x324.jpg",
+    "srcset": "https://eldartcg.com/wp-content/uploads/2026/08/ETB-LA-VOIE-DU-MAITRE.jpg 1080w, https://eldartcg.com/wp-content/uploads/2026/08/ETB-LA-VOIE-DU-MAITRE-300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/08/ETB-LA-VOIE-DU-MAITRE-1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/08/ETB-LA-VOIE-DU-MAITRE-150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/08/ETB-LA-VOIE-DU-MAITRE-768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/08/ETB-LA-VOIE-DU-MAITRE-324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/08/ETB-LA-VOIE-DU-MAITRE-416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/08/ETB-LA-VOIE-DU-MAITRE-100x100.jpg 100w",
+    "sizes": "(max-width: 1080px) 100vw, 1080px",
+    "thumbnail_srcset": "https://eldartcg.com/wp-content/uploads/2026/08/ETB-LA-VOIE-DU-MAITRE-324x324.jpg 324w, https://eldartcg.com/wp-content/uploads/2026/08/ETB-LA-VOIE-DU-MAITRE-300x300.jpg 300w, https://eldartcg.com/wp-content/uploads/2026/08/ETB-LA-VOIE-DU-MAITRE-1024x1024.jpg 1024w, https://eldartcg.com/wp-content/uploads/2026/08/ETB-LA-VOIE-DU-MAITRE-150x150.jpg 150w, https://eldartcg.com/wp-content/uploads/2026/08/ETB-LA-VOIE-DU-MAITRE-768x768.jpg 768w, https://eldartcg.com/wp-content/uploads/2026/08/ETB-LA-VOIE-DU-MAITRE-416x416.jpg 416w, https://eldartcg.com/wp-content/uploads/2026/08/ETB-LA-VOIE-DU-MAITRE-100x100.jpg 100w, https://eldartcg.com/wp-content/uploads/2026/08/ETB-LA-VOIE-DU-MAITRE.jpg 1080w",
+    "thumbnail_sizes": "(max-width: 324px) 100vw, 324px",
+    "name": "ETB LA VOIE DU MAITRE",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 662,
+    "name": "Pokemon",
+    "slug": "pokemon-les-pepites-deldon",
+    "link": "https://eldartcg.com/categorie-produit/les-pepites-deldon/pokemon-les-pepites-deldon/"
+   }
+  ],
+  "is_in_stock": false,
+  "is_on_backorder": false
+ }
+]

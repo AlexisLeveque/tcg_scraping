@@ -198,3 +198,22 @@ class Kyzuna(BaseScraper):
 - [ ] Add `tests/test_kyzuna.py` asserting parse of `fixtures/kyzuna.html` — expect 15 products, verify slugs, prices, and availability of entries 14 and 15 (both `OUT_OF_STOCK`)
 - [ ] Verify: `.venv/bin/python run.py --site kyzuna --dry-run`
 - [ ] Confirm CHF prices appear correctly in Discord embeds (the currency label is unusual compared to UltraJeux's euros)
+
+## Update 2026-10-03 — game per listing, excluded classes, page cap
+
+- **"The engine detects Pokémon/One Piece from names, so `category=""` is fine" no
+  longer holds.** Around 2026-10-01 the shop retitled its products without the game
+  ("ETB - Chaos Ascendant FR", "ME05 Nuit Noire - Bundle", "Display - OP-17"), and 14
+  sealed products were fetched and dropped by `is_target`. `category` now carries the
+  listing's game — `"Pokémon"` for `/boutique/pokemon`, `"One Piece"` for
+  `/boutique/one-piece`, empty for the mixed-game `?preorder=1` listing (which is
+  fetched first, so the per-game copy is the one the runner keeps).
+- **Excess.** Sleeves, magazines, single promo cards (`carte(s) promo(tionnelles)`,
+  `promotional card`, a `P-NNN` number), DON!! cards and Ichiban Kuji tickets are dropped
+  by `sites/kyzuna.py:is_excluded` on whole title tokens.
+- **Not hidden stock.** The same day ~100 products vanished from the listings. The
+  listings still show sold-out products with a "Rupture" badge (9 of 20 Pokémon cards on
+  2026-10-03), so those were deleted, not hidden: `absence_means_unavailable` stays off.
+- **Page cap.** The "Suiv." walk is bounded by `MAX_PAGES = 10`.
+
+Dry-run 2026-10-03: `fetched 27, 25 tracked` (was 36 / 16), 3 requests/run (unchanged).
