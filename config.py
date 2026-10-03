@@ -45,6 +45,7 @@ load_dotenv(Path(__file__).parent / ".env")
 SITES: list[str] = [
     "ultrajeux",
     "pokuji",
+    "mgsshop",
     "kyzuna",
     "ludisphere",
     "ludiworld",
