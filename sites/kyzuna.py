@@ -8,20 +8,56 @@ full coverage:
 - ``/boutique/pokemon`` — Pokémon catalogue (catches IN_STOCK transitions).
 - ``/boutique/one-piece`` — One Piece catalogue (catches IN_STOCK transitions).
 
-Prices are in Swiss Francs (CHF).  Game detection is handled by the engine from
-product names; ``category`` is not available on listing pages.
+Prices are in Swiss Francs (CHF).  ``category`` is not available on listing
+pages, so it carries the **game of the listing** instead: ``"Pokémon"`` /
+``"One Piece"`` for the two per-game catalogues, empty for the mixed-game
+pre-order listing (whose titles are left to the engine's name detection).
+Since ~2026-10-01 the shop titles its products without the game ("ETB - Chaos
+Ascendant FR", "ME05 Nuit Noire - Bundle", "Display - OP-17"), so name
+detection alone dropped 14 sealed products (audit 2026-10-03). The per-game
+catalogues come last, so their game-carrying copy is the one the runner keeps.
+
+Sold-out products stay listed with a "Rupture" badge (9 of the 20 Pokémon
+cards on 2026-10-03), so absence is *not* the sell-out signal and
+``absence_means_unavailable`` stays off: the ~100 products last seen on
+2026-10-01 were deleted from the shop, not hidden.
+
+Sleeves, magazines, single promo cards, DON!! cards and Ichiban Kuji lottery
+tickets share the per-game catalogues with sealed product; :func:`is_excluded`
+drops them on whole title tokens.
 """
 
 from __future__ import annotations
 
+import logging
 import re
 from collections.abc import Iterable
 
 from scraper.base import BaseScraper
+from scraper.filters import normalize
 from scraper.models import Availability, Product
 from scraper.registry import register
 
 SLUG_RE = re.compile(r"/produit/([^/?#]+)")
+
+#: Bounds each listing walk; the largest listing is one page (24/page) today.
+MAX_PAGES = 10
+
+logger = logging.getLogger(__name__)
+
+# Classes the core cannot tell from sealed product, matched on the
+# accent-stripped, lowercased title as whole tokens.
+_EXCLUDED_RE = re.compile(
+    r"\bsleeves?\b|\bproteges?[- ]cartes?\b|\bmagazine\b"
+    r"|\bcartes?\s+promo(?:tionnelles?)?\b|\bpromo(?:tional)?\s+card\b"
+    r"|\bp-\d{3}\b"            # a One Piece promo card number ("P-159")
+    r"|\bichiban\s+kuji\b|^don!!"
+)
+
+
+def is_excluded(name: str) -> bool:
+    """True for an accessory, magazine, single promo card or lottery ticket."""
+    return bool(_EXCLUDED_RE.search(normalize(name)))
 
 
 @register
@@ -31,15 +67,20 @@ class Kyzuna(BaseScraper):
 
     # Pre-orders listing + per-game catalogues so that PREORDER → IN_STOCK
     # transitions are detected when a product graduates from one listing to another.
+    # ``(game label for category, url)`` — the pre-order listing mixes games.
     _list_urls = [
-        "https://kyzuna.store/boutique?preorder=1",
-        "https://kyzuna.store/boutique/pokemon",
-        "https://kyzuna.store/boutique/one-piece",
+        ("", "https://kyzuna.store/boutique?preorder=1"),
+        ("Pokémon", "https://kyzuna.store/boutique/pokemon"),
+        ("One Piece", "https://kyzuna.store/boutique/one-piece"),
     ]
 
     def fetch(self) -> Iterable[Product]:
-        for list_url in self._list_urls:
-            yield from self._scrape_listing(list_url)
+        for category, list_url in self._list_urls:
+            for product in self._scrape_listing(list_url):
+                if is_excluded(product.name):
+                    continue
+                product.category = category
+                yield product
 
     def _scrape_listing(self, list_url: str) -> Iterable[Product]:
         """Paginate through ``list_url`` and yield one Product per card.
@@ -49,13 +90,15 @@ class Kyzuna(BaseScraper):
         next-page link is a reliable stop condition.
         """
         url: str | None = list_url
-        while url:
+        for _ in range(MAX_PAGES):
+            if not url:
+                return
             html = self.get(url)
             soup = self.soup(html)
 
             grid = soup.select_one("div.grid-cols-2")
             if not grid:
-                break
+                return
 
             for block in grid.select(":scope > div"):
                 product = self._parse_block(block)
@@ -65,6 +108,11 @@ class Kyzuna(BaseScraper):
             # Follow the "Suiv. »" link verbatim; never reconstruct the URL.
             next_a = soup.find("a", string=re.compile(r"Suiv"))
             url = self.absolute(next_a["href"]) if next_a else None
+        if url:
+            logger.warning(
+                "[%s] %s hit the %d-page cap; results may be truncated",
+                self.name, list_url, MAX_PAGES,
+            )
 
     def _parse_block(self, block) -> Product | None:
         """Parse a single product card ``<div>`` and return a Product.
