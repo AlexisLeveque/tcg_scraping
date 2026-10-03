@@ -1,3 +1,17 @@
+> **Update 2026-10-03 (coverage audit) — gotcha #1's "small, quantified gap" was ~90
+> products, not 2.** Of the live 400, ~90 sealed Pokémon/One Piece items (40 in stock:
+> displays EV01/02/03/07, ETBs EV08/EB10, the Dracaufeu X and Amphinobi UPCs, 11 battle
+> decks…) carry neither game word in the title, and half of them have no tags either. The
+> plugin now labels a title that names no game from the shop's own set-code / product-line
+> vocabulary (`EV01`, `EB 10`, `ME02.5`, "Elite Trainer Box", "Pokébox", "Coffret Ultra
+> Premium", "Deck de Combat", `-ex`… → "Pokémon"; `OP-02`, `PRB-01` → "One Piece"), writing
+> the bare game name into `category` — still never from tags. Reading the ~33 per-set
+> collections would say the same thing at 33 extra requests a run. Accessories (whatever
+> `classify.extract_product_type` reads as one, plus leading "Poster"/"Tirage encadré") are
+> dropped in the plugin; ~36 were tracked because their title says "Pokémon". Measured on
+> the live catalogue: tracked 188 → 256, 93 newly labelled (all sealed), requests unchanged
+> (2). Known residue: "Coffret Electrode V de Huisi" (no Pokémon-only token).
+
 # Site spec: tcgspeed
 
 - **Base URL:** `https://tcgspeed.com`
