@@ -7,16 +7,19 @@ Three things make this safe to run under the 5-min cron:
 * **Best-effort.** Sending an alarm never raises: a failed webhook is logged
   and swallowed, so the alarm path can't turn a working run into a failed one.
 * **Debounced.** Retailer sites blip constantly (a timeout, a 5xx, a slow
-  CDN) and recover on the next run five minutes later. A site must fail
-  ``min_consecutive_failures`` runs *in a row* before it alarms at all; a
-  single blip is recorded in ``state/.alarms.json`` and forgotten silently
-  when the next run succeeds.
+  CDN, a WAF that sulks for an hour) and recover on their own. A site must
+  have been failing *continuously* for ``min_failing_hours`` before it alarms
+  at all — measured in time, not runs, so a site fetched every 30 min or only
+  in office hours is held to the same bar as a 5-min one. A streak that ends
+  before that is forgotten silently when the next run succeeds, with no
+  "rétabli" either: nobody was told it was down.
 * **Throttled.** A persistently-broken site (e.g. an IP-level block that 403s
   every run) would otherwise alarm 288×/day. We remember each site's last
-  alarm in ``state/.alarms.json`` and re-alert the *same* error at most once
-  per ``throttle_hours``; a *new* or *changed* error alarms immediately (once
-  past the debounce), and a site that starts succeeding again sends a one-off
-  "rétabli" notice — but only if it had actually alarmed.
+  alarm in ``state/.alarms.json`` and re-alert at most once per
+  ``throttle_hours`` *per outage* — a change of error message mid-outage
+  (timeout one run, 503 the next) is the same outage, not a new one. A site
+  that starts succeeding again sends a one-off "rétabli" notice — but only if
+  it had actually alarmed.
 """
 
 from __future__ import annotations
@@ -24,7 +27,6 @@ from __future__ import annotations
 import json
 import logging
 import os
-import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -37,20 +39,6 @@ GREEN = 0x2ECC71  # recovery
 
 USERNAME = "TCG Watch • Alarme"
 _STATE_FILE = ".alarms.json"
-
-# Tokens that vary run-to-run within the *same* failure (timeout seconds, ports,
-# retry counts, URLs carrying a nonce). Stripped before comparing two error
-# messages so a message that only differs in these still counts as one error —
-# otherwise the throttle never engages and the site alarms every run.
-_VOLATILE = re.compile(r"https?://\S+|\d+")
-
-
-def _signature(msg: str) -> str:
-    """Stable throttle key for an error message: drop volatile tokens, collapse
-    whitespace, and cap length. Two messages with the same signature are the
-    'same error' for throttling; a different signature alarms immediately."""
-    return " ".join(_VOLATILE.sub("", msg).split())[:200]
-
 
 def post(
     webhook_url: str | None,
@@ -87,7 +75,8 @@ def dispatch(
     state_dir: Path,
     *,
     throttle_hours: float,
-    min_consecutive_failures: int = 1,
+    min_failing_hours: float = 0.0,
+    now: datetime | None = None,
 ) -> None:
     """Emit debounced+throttled failure alarms for ``errors`` and recovery
     notices for sites that were failing but ran cleanly this time.
@@ -96,32 +85,36 @@ def dispatch(
     ``ran_sites`` is every site actually attempted this run (needed to tell a
     recovery apart from a site that simply wasn't run).
 
-    ``min_consecutive_failures`` is how many runs in a row a site must fail
-    before it alarms (1 = alarm on the first failure). The streak counts
-    *failed runs*, not identical errors: two different errors back to back are
-    still a site that is down twice."""
+    ``min_failing_hours`` is how long a site must have been failing without a
+    single successful run in between before it alarms (0 = alarm on the first
+    failure). The streak is about the *site*, not the message: two different
+    errors back to back are still one outage."""
     if not webhook_url:
         return
 
     tracked = _load(state_dir)
-    now = datetime.now(timezone.utc)
+    now = now or datetime.now(timezone.utc)
     window = timedelta(hours=throttle_hours)
-    threshold = max(1, min_consecutive_failures)
+    threshold = timedelta(hours=max(0.0, min_failing_hours))
 
     for site, msg in errors.items():
         prev = tracked.get(site) or {}
-        sig = _signature(msg)
-        same_error = prev.get("signature") == sig
-        # Streak survives a change of error message; the throttle window does
-        # not (a new symptom is worth re-alerting immediately).
+        # A streak is only "continuous" while failures keep being observed. A
+        # previous failure older than the debounce itself (box off, cron paused,
+        # a site outside its active hours) proves nothing about the time in
+        # between, so it starts a fresh outage rather than letting two isolated
+        # blips days apart add up to "down for 6 hours".
+        last_failed = _parse(prev.get("last_failed"))
+        if last_failed is not None and threshold and now - last_failed > threshold:
+            prev = {}
         failures = int(prev.get("failures") or 0) + 1
-        first_seen = (prev.get("first_seen") or now.isoformat()) if same_error else now.isoformat()
-        last_alerted = prev.get("last_alerted") if same_error else None
+        first_seen = prev.get("first_seen") or now.isoformat()
+        last_alerted = prev.get("last_alerted")
 
         entry = {
             "error": msg,
-            "signature": sig,
             "first_seen": first_seen,
+            "last_failed": now.isoformat(),
             "failures": failures,
             "last_alerted": last_alerted,
         }
@@ -130,14 +123,14 @@ def dispatch(
         # else.
         tracked[site] = entry
 
-        if failures < threshold:
-            continue  # not (yet) a real outage — could be a one-run blip
+        since = _parse(first_seen) or now
+        if now - since < threshold:
+            continue  # not (yet) a real outage — it may well come back alone
 
         last = _parse(last_alerted)
         if last is not None and now - last < window:
-            continue  # same error, still inside the throttle window
+            continue  # already alarmed about this outage, inside the window
 
-        since = _parse(first_seen) or now
         sent = post(
             webhook_url,
             title=f"🚨 {site} en échec",

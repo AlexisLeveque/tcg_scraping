@@ -174,7 +174,7 @@ With one listing per game this cuts both ways: a failed Pokémon request must no
 let the 28 One Piece products stand as "the catalogue" and bury the other 83. The
 runner materialises `fetch()` with `list()`, so a raise part way through discards
 what was already yielded and saves no state; the site fails loudly instead (red
-on the status board, alarm channel after `ALARM_MIN_CONSECUTIVE_FAILURES`).
+on the status board, alarm channel after `ALARM_MIN_FAILING_HOURS`).
 
 This is deliberately stricter than the sibling `lantredepo` / `all4play`
 scrapers, which treat a non-JSON body as the end of pagination — safe only for a

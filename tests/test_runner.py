@@ -1190,20 +1190,31 @@ def test_empty_catalogue_over_a_known_one_is_a_failure(tmp_path, monkeypatch):
 
 
 def test_empty_catalogue_failure_alarms_through_the_debounce(tmp_path, monkeypatch):
-    """The existing alarm path applies unchanged: silent once, alarms on the 2nd."""
+    """The existing alarm path applies unchanged: recorded but silent while
+    under the debounce, alarmed once the streak is old enough."""
     from scraper import alarm
 
     posts: list[str] = []
     monkeypatch.setattr(
         alarm, "post", lambda url, *, title, **kw: posts.append(title) or True
     )
-    monkeypatch.setattr(config, "ALARM_MIN_CONSECUTIVE_FAILURES", 2)
+    monkeypatch.setattr(config, "ALARM_MIN_FAILING_HOURS", 6)
     _absence_scraper([], absence_means_unavailable=False)
     monkeypatch.setattr(config, "STATE_DIR", tmp_path)
     _seed_two(tmp_path)
 
+    def backdate(hours):
+        tracked = alarm._load(tmp_path)
+        start = datetime.now(timezone.utc) - timedelta(hours=hours)
+        tracked[STUB_NAME]["first_seen"] = start.isoformat()
+        alarm._save(tmp_path, tracked)
+
     run(config, sites=[STUB_NAME], dry_run=False, alarm_webhook="http://hook")
     assert posts == []
+    backdate(5.9)  # just under the configured debounce: still silent
+    run(config, sites=[STUB_NAME], dry_run=False, alarm_webhook="http://hook")
+    assert posts == []
+    backdate(6.1)  # just over: the next failing run alarms
     run(config, sites=[STUB_NAME], dry_run=False, alarm_webhook="http://hook")
     assert len(posts) == 1
 

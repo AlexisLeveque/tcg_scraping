@@ -188,7 +188,7 @@ def test_a_present_but_unparseable_price_raises(value):
 
     The thirteen hand-rolled copies this replaced all called int() unguarded,
     so a shop serving decimal prices or a corrupted price field failed the site
-    — red on the status board, alarmed after ALARM_MIN_CONSECUTIVE_FAILURES.
+    — red on the status board, alarmed after ALARM_MIN_FAILING_HOURS.
     Swallowing it instead would leave every product on the site silently
     priceless (no price events, no deal detection, no per-booster line) while
     everything still looked healthy.
