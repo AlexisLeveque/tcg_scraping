@@ -1,5 +1,18 @@
 # Site spec: konobacards
 
+> **Update 2026-10-03 (coverage audit).** "Every product title is game-prefixed" no longer
+> holds: the « Nos reprises » shelf (`pokemon-nos-reprises` 187, `one-piece-nos-reprises` 293,
+> second-hand sealed product) titles products without the game ("Battle Heart Tin: Pokebox
+> Pikachu EX", 580 €), and so does at least one deck ("Deck combat Miraidon Ex"), so the
+> searches below never saw them. The scraper now reads one category listing per game first —
+> `category=124,187` (Pokémon) and `category=129,293` (One Piece), game label folded into
+> `category` — then the two searches, kept for uncategorised products (the Nuit Noire
+> pre-orders were only ever found by search); dedup on id, **10 requests/run** (was 5), all
+> with `_fields=` + `orderby=id`. Accessory leaf terms (`classeurs`, `sleeves`,
+> `sleeves-accessoires`, `tapis-accessoires-one-piece`, and the `accessoires-generaux`
+> leaves) are now dropped in the plugin — but not `livrets`, which holds sealed One Piece
+> Premium Card Collections.
+
 - **Base URL:** `https://www.konobacards.fr`
 - **Listing URL(s):** WooCommerce Store API text search, 1 query per game (no category
   discovery needed):
