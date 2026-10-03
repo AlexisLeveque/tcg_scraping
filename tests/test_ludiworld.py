@@ -150,6 +150,7 @@ def test_non_sealed_default_categories_are_excluded():
         "/cartes-a-l-unite-one-piece-tcg/62131-collection-45-communes-op09.html",
         "/accessoires-one-piece-tcg/51111-tapis-de-jeu-et-boite-de-rangement.html",
         "/tous-nos-jeux-en-stock/70855-traitres-a-bord-one-piece.html",
+        "/tout-nos-jeux-en-stock/1-jeu-de-societe.html",
         "/ultra-pro/70885-deck-box-illustree-alcove-flip.html",
     ):
         assert Ludiworld._is_excluded(base + path), path

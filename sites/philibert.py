@@ -20,7 +20,10 @@ raises: a page with no product cards (an Akamai interstitial served as 200, an
 error page), a missing paginator, or running into :data:`MAX_PAGES` all raise
 rather than end the listing early, since a truncated run would otherwise mark
 every product past the gap as sold out. An HTTP error (the 403 of a live block)
-already raises from ``self.get``.
+already raises from ``self.get``. The one empty page accepted is a first page
+that is recognisably the shop's own category template with a zero product
+count: with sold-out items hidden, a fully sold-out category looks like that,
+and it must record its products as sold out rather than fail the whole site.
 """
 
 from __future__ import annotations
@@ -80,7 +83,9 @@ class Philibert(BaseScraper):
         last page (absent otherwise).
 
         Strict, because of ``absence_means_unavailable``: a page with no
-        product cards, a page with no paginator at all, and the page cap each
+        product cards (other than a first page that is recognisably the shop's
+        own empty category, see :meth:`_is_empty_category_page`), a page with
+        no paginator at all, and the page cap each
         raise ``ValueError`` instead of ending the listing — the paginator is
         rendered on every page including a single-page listing, so its absence
         means this is not the page we asked for.
@@ -92,6 +97,12 @@ class Philibert(BaseScraper):
 
             blocks = soup.select("div.product-card")
             if not blocks:
+                # A category whose products are *all* sold out is a real empty
+                # page here (sold-out items are hidden), and must end the
+                # listing — raising would fail the whole site every run and
+                # never record those products as sold out.
+                if page == 1 and self._is_empty_category_page(soup):
+                    return
                 raise ValueError(
                     f"philibert: no product cards on page {page} of {url} — "
                     "refusing a partial catalogue (absence_means_unavailable)"
@@ -114,6 +125,30 @@ class Philibert(BaseScraper):
             f"philibert: {url} hit the {MAX_PAGES}-page cap — refusing a "
             "possibly truncated catalogue"
         )
+
+    @staticmethod
+    def _is_empty_category_page(soup) -> bool:
+        """True for the shop's own category template, rendered with no products.
+
+        No legitimately empty page has been observed, so this rests on
+        structure seen on every normal listing (fixtures, 2026-10-03 live):
+        ``<body id="category">``, the ``h1.category-header__title`` category
+        header, and the ``#cat-filter-total-products`` counter. An Akamai block
+        or interstitial carries none of them. The page counts as empty only if
+        the template is there **and** the counter, when rendered, reads 0 — a
+        template claiming products while showing no cards is a rendering fault
+        and still raises. (Assumption: an empty category keeps this template;
+        if Philibert renders it otherwise, the site fails loudly, which is the
+        safe direction.)
+        """
+        if soup.select_one("body#category") is None:
+            return False
+        if soup.select_one("h1.category-header__title") is None:
+            return False
+        counter = soup.select_one("#cat-filter-total-products")
+        if counter is None:
+            return True
+        return counter.get_text(strip=True) == "0"
 
     def _parse_block(self, block, game: Game, category: str) -> Product | None:
         title_tag = block.select_one("p.product-card__content-title a.product-card__title")

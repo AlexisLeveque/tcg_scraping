@@ -145,6 +145,52 @@ def test_fetch_raises_on_a_page_without_product_cards():
         list(scraper.fetch())
 
 
+def _emptied_category(filename: str, counter: str) -> str:
+    """A real category page with every product card removed (all sold out)."""
+    soup = Philibert(http=None).soup(
+        (FIXTURES / filename).read_text(encoding="utf-8")
+    )
+    for card in soup.select("div.product-card"):
+        card.decompose()
+    soup.select_one("#cat-filter-total-products").string = counter
+    return str(soup)
+
+
+def test_a_fully_sold_out_category_is_an_empty_listing_not_a_failure():
+    """Sold-out items are hidden, so an all-sold-out category renders empty.
+
+    Raising there would fail the site every run (Pokémon alerts lost) and the
+    One Piece products would never be recorded as sold out.
+    """
+    empty_op = _emptied_category("philibert_one_piece.html", "0")
+    scraper = _scraper_serving({"/fr/15860-one-piece-le-jeu-de-cartes?p=1": empty_op})
+    products = list(scraper.fetch())
+    assert len(products) == 48 + 48 + 4
+    assert all(p.game == Game.POKEMON for p in products)
+
+
+def test_category_template_claiming_products_without_cards_still_raises():
+    broken = _emptied_category("philibert_one_piece.html", "17")
+    scraper = _scraper_serving({"/fr/15860-one-piece-le-jeu-de-cartes?p=1": broken})
+    with pytest.raises(ValueError, match="no product cards"):
+        list(scraper.fetch())
+
+
+def test_an_interstitial_on_page_one_still_raises():
+    scraper = _scraper_serving(
+        {"/fr/15860-one-piece-le-jeu-de-cartes?p=1": "<html><body>Access Denied</body></html>"}
+    )
+    with pytest.raises(ValueError, match="no product cards"):
+        list(scraper.fetch())
+
+
+def test_an_empty_later_page_still_raises_even_with_the_template():
+    empty_p2 = _emptied_category("philibert_pokemon_p2.html", "0")
+    scraper = _scraper_serving({"/fr/212-pokemon?p=2": empty_p2})
+    with pytest.raises(ValueError, match="no product cards"):
+        list(scraper.fetch())
+
+
 def test_fetch_raises_when_the_paginator_is_missing():
     page1 = (FIXTURES / "philibert.html").read_text(encoding="utf-8")
     stripped = page1.replace("paginator-item__next", "paginator-item__gone")

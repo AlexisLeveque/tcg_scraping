@@ -99,6 +99,7 @@ EXCLUDED_CATEGORY_SLUGS = frozenset(
         "top-loader",
         "tournois",
         "tous-nos-jeux-en-stock",
+        "tout-nos-jeux-en-stock",  # the shop spells it both ways
         "ultimate-guard",
         "ultra-pro",
     }
