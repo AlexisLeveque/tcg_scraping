@@ -24,7 +24,10 @@ Two layers — keep them separate.
   - `render.py` — **optional** headless-browser capability (Playwright), for the rare
     JS-rendered site whose data only exists after JS runs. Lazy-imported, so CI and
     every requests-only site are unaffected; raises `RenderUnavailable` when the browser
-    is absent (the scraper then warns + yields nothing). Only `sites/play_in.py` uses it —
+    is absent (the scraper then warns + yields nothing — which the empty-catalogue guard
+    turns red once the site has state), and `RenderBlocked` when the page is a Cloudflare
+    challenge instead (detected only to be *reported*, never worked around; play-in then
+    fails with « challenge Cloudflare »). Only `sites/play_in.py` uses it —
     prefer `requests` for everything else. Install per `requirements-headless.txt`.
   - **Browser-TLS fetching** (`BaseScraper.impersonate`, implemented in `http.py`) —
     for a site whose CDN fingerprints the *TLS handshake* and refuses urllib3
@@ -1049,6 +1052,15 @@ every `pytest` / `--dry-run` fails until you link it. First command after enteri
   not every 5-min run, and posts a one-off "rétabli" notice when it recovers. State in
   `state/.alarms.json`. Best-effort: a failed alarm send never breaks the run. Unset ⇒
   alarms are logged only.
+  **An empty catalogue is a failure** (2026-10-03): a `fetch()` that returns 0 products
+  while `state/<name>.json` holds at least one raises `runner.EmptyCatalogue` before diff
+  and save — no events, no state write (so `absence_means_unavailable` cannot rewrite the
+  catalogue OUT_OF_STOCK and then alert it all as `BACK_IN_STOCK`), red board, debounced
+  alarm. Stale selectors and anti-bot pages both look like this, and reading them green
+  hid givet for six weeks and play-in for three days. A first run (no state) is exempt;
+  `--dry-run` is not (it writes nothing anyway, and is how a fix is verified). A shop that
+  is *legitimately* empty must raise `SiteClosed` (`sites/hakucards.py`) — never add an
+  exemption list.
 
 ## Status / transparency channel
 
@@ -1091,7 +1103,9 @@ so they cannot deadlock.
 and that is the retry. **Spacing is not a cure for an active 429 outbreak**: once a block is
 live, stop probing and let the IP idle, because every diagnostic sweep degrades the next
 one. **Group queue time is excluded from a site's recorded duration**, so queueing behind
-peers can't corrupt the scheduler's estimates.
+peers can't corrupt the scheduler's estimates — and *only* that: the per-host gap is the
+site's own pacing and stays in (until 2026-10-03 both were subtracted, so every paginated
+site under-recorded its wall time).
 
 Rules that keep this safe — worth knowing before touching the runner or writing a scraper:
 - **A `fetch()` runs on a worker thread.** Anything a scraper touches must be either its own
