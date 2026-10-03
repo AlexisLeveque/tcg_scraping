@@ -1,5 +1,14 @@
 # Site spec: figuyatta
 
+> **Update 2026-10-03 (coverage audit).** The two leaf listings below (422/423) are **not**
+> the whole Pokémon/OP catalogue: the shop files many sealed products under the parent
+> `Cartes / TCG` (id 101) *alone* (SV11B/SV11W and M1S/M1L JP displays, Premium Trainer Box
+> M1, File Sets, Special Premium Collection…). The scraper now reads `category=101` (~485
+> products, 5 pages, with `_fields=…,add_to_cart,tags` and `orderby=id`) and lets the
+> keyword gate drop the other games in it. Loose single cards ("One Piece – Carte Usopp
+> OP11-003 JP (Round One)", "Luffy Ichibankuji op13-001 JP") are now dropped in the plugin.
+> Backordered imports show "Ajouter au panier" and are read `IN_STOCK` (orderable now).
+
 - **Base URL:** `https://www.figuyatta.com`
 - **Listing URL(s):** WooCommerce Store API, filtered by category id — one request per
   target-game category (no HTML pages involved):

@@ -18,15 +18,16 @@ def _load_products():
 
 def _parse_all():
     scraper = CardLabTcg(http=None)
-    return [scraper._parse_product(p) for p in _load_products()]
+    parsed = (scraper._parse_product(p) for p in _load_products())
+    return [p for p in parsed if p is not None]
 
 
-def test_parses_every_product_no_filtering():
-    # The plugin never filters by keyword/game — that's the core's job. All
-    # 244 fixture products have a stable id, so none should be skipped.
-    products = _parse_all()
-    assert len(products) == 244
-    assert all(p is not None for p in products)
+def test_parses_every_sealed_product():
+    # The plugin never filters by keyword/game — that's the core's job. Of the
+    # 244 fixture products, the 57 single cards and Elite Lab Bags are the only
+    # ones dropped: a class the core cannot tell apart (2026-10-03 audit).
+    assert len(_load_products()) == 244
+    assert len(_parse_all()) == 187
 
 
 def test_game_classification_matches_recon_counts():
@@ -35,10 +36,12 @@ def test_game_classification_matches_recon_counts():
     one_piece = sum(1 for p in products if p.category.startswith("One Piece"))
     unattributed = sum(1 for p in products if p.category == "")
 
-    assert pokemon == 157
-    assert one_piece == 53
-    # 5 Yu-Gi-Oh! + 29 genuinely unclassifiable titles, per specs/cardlabtcg.md.
-    assert unattributed == 34
+    assert pokemon == 135
+    assert one_piece == 34
+    # 5 Yu-Gi-Oh! + the house "Booster Mystère" boxes and a few titles no rule
+    # reaches. (157/53/34 before the singles were dropped and the "Poke-Lab"
+    # vendor started answering for unattributed Pokémon stock.)
+    assert unattributed == 18
 
 
 def test_availability_cross_tab():
@@ -51,11 +54,11 @@ def test_availability_cross_tab():
     for p in products:
         counts[p.availability] += 1
 
-    assert counts[Availability.PREORDER] == 17
-    assert counts[Availability.IN_STOCK] == 41
-    assert counts[Availability.COMING_SOON] == 32
-    assert counts[Availability.OUT_OF_STOCK] == 154
-    assert sum(counts.values()) == 244
+    assert counts[Availability.PREORDER] == 10
+    assert counts[Availability.IN_STOCK] == 38
+    assert counts[Availability.COMING_SOON] == 15
+    assert counts[Availability.OUT_OF_STOCK] == 124
+    assert sum(counts.values()) == 187
 
 
 def test_past_release_date_is_not_a_preorder_tell():
@@ -73,7 +76,7 @@ def test_release_string_is_a_date_not_a_paragraph():
     # Product.snapshot() stores that verbatim for the Discord embed.
     products = _parse_all()
     with_release = [p for p in products if p.release]
-    assert len(with_release) == 52
+    assert len(with_release) == 44
     for p in with_release:
         assert "\n" not in p.release
         assert len(p.release) <= 60
@@ -86,8 +89,8 @@ def test_language_is_read_for_imports():
     langs = {}
     for p in products:
         langs[p.language] = langs.get(p.language, 0) + 1
-    assert langs.get("jp") == 62
-    assert langs.get("cn") == 22
+    assert langs.get("jp") == 60
+    assert langs.get("cn") == 20
     assert langs.get("fr") == 17
 
     # The signal is the explicit "Langue :" spec line, never a bare "Japon" -
@@ -101,9 +104,10 @@ def test_eb_codes_stay_one_piece_but_pokemon_eb_does_not():
     # EB is One Piece's Extra Booster AND Pokemon's Epee & Bouclier. All seven
     # EB titles on this store are One Piece Extra Boosters, and four of them
     # carry no other One Piece token - so the code cannot simply be dropped.
+    # (Three of the seven are single cards, now dropped by the plugin.)
     products = _parse_all()
     eb = [p for p in products if "EB0" in p.name or "EB1" in p.name]
-    assert len(eb) == 7
+    assert len(eb) == 4
     for p in eb:
         assert p.category.startswith("One Piece"), p.name
 
@@ -115,19 +119,20 @@ def test_eb_codes_stay_one_piece_but_pokemon_eb_does_not():
 
 def test_single_variant_product_fields():
     scraper = CardLabTcg(http=None)
-    p = next(x for x in _load_products() if x["id"] == 16286775738703)
+    p = next(x for x in _load_products() if x["id"] == 16283480457551)
     product = scraper._parse_product(p)
 
-    assert product.id == "16286775738703"
-    assert product.name == "Kaido OP17-062 SP Keisuke Itakagi Baki"
+    assert product.id == "16283480457551"
+    assert product.name == "One Piece Saikyo JUMP 2026 Luffy / Ace / Whitebeard SET"
     assert product.url == (
-        "https://cardlabtcg.com/products/kaido-op17-062-sp-keisuke-itakagi-baki"
+        "https://cardlabtcg.com/products/"
+        "one-piece-saikyo-jump-2026-luffy-ace-whitebeard-set"
     )
+    assert product.price == "49.90 €"
     assert product.category.startswith("One Piece")
     # available: true + pre-order wording in body_html -> PREORDER.
     assert product.availability == Availability.PREORDER
-    assert product.release is not None
-    assert "septembre" in product.release.lower()
+    assert product.release == "Expédition prévue Fin Août 2026"
 
 
 def test_title_with_no_game_keyword_still_gets_a_game_category():
@@ -149,20 +154,19 @@ def test_title_with_no_game_keyword_still_gets_a_game_category():
 
 
 def test_multi_variant_product_takes_cheapest_orderable_variant():
-    """variants[0] would lie here: the first variant is sold out at 59.90 €,
+    """variants[0] would lie here: the first variant is sold out at 144.90 €,
 
-    the second (also sold out) is 169.90 €, and only the third — "x1 Carte
-    avec magazine" at 69.90 € — is orderable. cheapest_orderable_price must
-    pick that one, and the product must read as available.
+    and only the second, at 149.90 €, is orderable. cheapest_orderable_price
+    must pick that one, and the product must read as available.
     """
     scraper = CardLabTcg(http=None)
-    p = next(x for x in _load_products() if x["id"] == 16058394771791)
+    p = next(x for x in _load_products() if x["id"] == 15589841305935)
     variants = p["variants"]
     assert variants[0]["available"] is False
-    assert variants[0]["price"] == "59.90"
+    assert variants[0]["price"] == "144.90"
 
     product = scraper._parse_product(p)
-    assert product.price == "69.90 €"
+    assert product.price == "149.90 €"
     assert product.availability in (Availability.IN_STOCK, Availability.PREORDER)
 
 
@@ -189,3 +193,83 @@ def test_yugioh_products_are_yielded_but_uncategorized():
         product = scraper._parse_product(products[product_id])
         assert product is not None
         assert product.category == ""
+
+
+# --- 2026-10-03 coverage audit -------------------------------------------------
+
+# A slice of the live root catalogue: Pokémon stock whose title and body name
+# no game (vendor "Poke-Lab™"), single cards in the shapes the shop writes them,
+# an Elite Lab Bag, and sealed products that must survive the singles rule.
+COVERAGE = Path(__file__).parent.parent / "fixtures" / "cardlabtcg_coverage.json"
+
+
+def _coverage():
+    scraper = CardLabTcg(http=None)
+    raw = json.loads(COVERAGE.read_text())["products"]
+    parsed = (scraper._parse_product(p) for p in raw)
+    return {p.name: p for p in parsed if p is not None}
+
+
+def _tracked(products):
+    import config
+    from scraper.filters import is_target
+
+    return {
+        p.name for p in products
+        if is_target(p, config.KEYWORDS, config.EXCLUDE_KEYWORDS)
+    }
+
+
+def test_pokelab_vendor_attributes_untitled_pokemon_stock():
+    products = _coverage()
+    tracked = _tracked(products.values())
+    for name in (
+        # In stock on the day of the audit, and never tracked until then.
+        "Display Sun & Moon Dream Come True (Set A)",
+        "Display Sun & Moon All Stars Collection (Set A)",
+        "Booster Super Electric Breaker",
+        'Display Shadow Of The Blue Sea "Lost Origin"',
+        # A CardLab-vendor title, attributed by its product-line keyword.
+        "Premium Trainer Box Mega",
+    ):
+        assert name in tracked, name
+        assert products[name].category.startswith("Pokémon")
+    # The vendor only answers when nothing else did, and never for Yu-Gi-Oh!
+    # or the shop's own mystery boxes (vendor "CardLab™").
+    yugioh = "Display Japonaise Yu-Gi-Oh! Limit Over Collection - The Heroes"
+    assert products[yugioh].category == ""
+    assert products["Booster Mystère"].category == ""
+
+
+def test_single_cards_and_bags_are_dropped():
+    names = set(_coverage())
+    for name in (
+        "Lugia 142/103 30TH M6a",                     # classify's card number
+        "Pikachu ex 131/M-P Futuristic Rare 30TH",    # promo number
+        "Charizard No.006 Base Set",
+        "Mewtwo de Rocket Exclusif ELB™ - SAR",       # trailing rarity
+        "Baggy P-084 Gołd SP",                        # One Piece promo
+        'Elite Lab Bag™ "Card Edition"',
+    ):
+        assert name not in names, name
+    for name in (
+        "Display Mega Dream ex - M2a",
+        "Deck Set Premium 30th Celebration Noctali & Mentali - Japonais",
+        'ELB 01 - Elite Lab Box™ "Rocket Edition" - Vague 2',
+    ):
+        assert name in names, name
+
+
+def test_singles_rule_is_the_plugins_own_not_classify():
+    # `classify` describes products and never selects them (CLAUDE.md,
+    # "Product classification"): the exclusion is local token rules.
+    import inspect
+
+    import sites.cardlabtcg as module
+    from sites.cardlabtcg import _is_single_or_bag
+
+    assert "from scraper.classify import" not in inspect.getsource(module)
+    assert _is_single_or_bag("Lugia 142/103 30TH M6a")
+    assert _is_single_or_bag("Monkey D. Luffy Manga OP05-119")
+    assert not _is_single_or_bag("Display SV8 Super Electric Breaker")
+    assert not _is_single_or_bag("Booster EB04 - Egghead Crisis")

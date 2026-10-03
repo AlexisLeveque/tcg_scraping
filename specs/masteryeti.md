@@ -1,5 +1,20 @@
 # Site spec: masteryeti
 
+> **2026-10-03 — the game listings moved to the WooCommerce Store API.** The
+> 2-page Pokémon cap below ("pre-orders don't depend on page depth") held for
+> pre-orders but left 338 of 388 Pokémon products — 16 in stock — never seen,
+> and no older product could ever alert a restock. The scraper now reads
+> `/wp-json/wc/store/v1/products?category=86` (Pokémon, 388, 4 pages) and
+> `category=241` (One Piece TCG, 67, 1 page) at `per_page=100`,
+> `orderby=id&order=asc`, `_fields=` the shared set + `add_to_cart`. The
+> `précommandes` catch-all stays HTML (1 request) because the plugin's release
+> text exists only there. **6 requests/run** (was 7). Ids are the same post ids
+> (`data-product_id` = Store API `id`). Pre-order tell on the API: the
+> `precommandes` term or an `add_to_cart.text` of "Précommander…", then
+> `is_in_stock` splits PREORDER / COMING_SOON. Measured: `is_in_stock` agrees
+> with the loop button on all 455 products (false ⇔ "Lire la suite"). Prices
+> now read `"40,00 €"` (was `"40,00€"`) — same amount, so no alert.
+
 - **Base URL:** `https://masteryeti.fr` (no `www` — see gotcha #1 below; `https://www.masteryeti.fr` 301-redirects to this bare domain on every path tested, so using the bare domain saves one round trip per request)
 - **Listing URL(s):**
   - `https://masteryeti.fr/categorie-produit/precommandes/` — site-wide pre-order catch-all category (any game/product type). 12 products, 1 page today. **Primary source for the COMING_SOON/PREORDER states**, whichever game they belong to.

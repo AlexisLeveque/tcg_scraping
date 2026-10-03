@@ -1,0 +1,2265 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#7c3aed">
+        <link rel="icon" type="image/jpeg" href="https://kyzuna.store/assets/img/favicon_custom.jpeg">
+        <title>Pokémon TCG — Kyzuna | Boutique Orbe, Suisse</title>
+    <meta name="description" content="Tous les produits Pokémon disponibles chez Kyzuna, boutique spécialisée TCG à Orbe (Vaud). Expédition en Suisse.">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="https://kyzuna.store/boutique/pokemon">    
+    <!-- Open Graph (réseaux sociaux) -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Kyzuna — Boutique TCG Suisse">
+    <meta property="og:description" content="Découvrez notre boutique spécialisée TCG à Orbe : Pokémon, One Piece, Lorcana et plus. Commandez en ligne ou venez nous rendre visite !">
+    <meta property="og:url" content="https://kyzuna.store/boutique/pokemon">        <meta property="og:locale" content="fr_CH">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Kyzuna — Boutique TCG Suisse">
+    <meta name="twitter:description" content="Découvrez notre boutique spécialisée TCG à Orbe : Pokémon, One Piece, Lorcana et plus. Commandez en ligne ou venez nous rendre visite !">
+    
+    <!-- Schema.org JSON-LD (fiche boutique structurée) -->
+        <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "Store",
+        "name": "Kyzuna SARL",
+        "description": "Boutique suisse sp\u00e9cialis\u00e9e dans les cartes \u00e0 collectionner (TCG) \u00e0 Orbe, Vaud. Pok\u00e9mon, One Piece, Lorcana,  et bien plus.  Venez aussi d\u00e9couvrir notre espace tatouage!",
+        "url": "https://kyzuna.store",
+        "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Grand-Rue 21",
+            "addressLocality": "Orbe",
+            "postalCode": "1350",
+            "addressRegion": "Vaud",
+            "addressCountry": "CH"
+        },
+        "geo": {
+            "@type": "GeoCoordinates",
+            "latitude": 46.7245,
+            "longitude": 6.5326
+        },
+                "telephone": "+41764291890",
+                "openingHoursSpecification": [
+            {
+                "@type": "OpeningHoursSpecification",
+                "dayOfWeek": ["Tuesday","Wednesday","Thursday","Friday"],
+                "opens": "10:00",
+                "closes": "17:30"
+            },
+            {
+                "@type": "OpeningHoursSpecification",
+                "dayOfWeek": "Saturday",
+                "opens": "10:00",
+                "closes": "17:30"
+            }
+        ],
+                "priceRange": "$$",
+                        "logo": "https:\/\/kyzuna.store\/assets\/img\/logo\/logo_1779979605.png",
+        "image": "https:\/\/kyzuna.store\/assets\/img\/logo\/logo_1779979605.png",
+                        "sameAs": ["https:\/\/instagram.com\/kyzuna.store"],
+                "currenciesAccepted": "CHF",
+        "paymentAccepted": "Cash, Credit Card, Twint",
+        "areaServed": ["CH", "FR"]
+    }
+    </script>
+    
+    <!-- Preconnect CDN externes -->
+    <link rel="preconnect" href="https://cdn.tailwindcss.com">
+    <link rel="preconnect" href="https://unpkg.com">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        kyzuna: {
+                            50: '#fdf4ff',
+                            100: '#fae8ff',
+                            200: '#f5d0fe',
+                            300: '#f0abfc',
+                            400: '#e879f9',
+                            500: '#d946ef',
+                            600: '#c026d3',
+                            700: '#a21caf',
+                            800: '#86198f',
+                            900: '#701a75',
+                            950: '#4a044e'
+                        },
+                        dark: {
+                            50: '#f8fafc',
+                            100: '#f1f5f9',
+                            200: '#e2e8f0',
+                            300: '#cbd5e1',
+                            400: '#94a3b8',
+                            500: '#64748b',
+                            600: '#475569',
+                            700: '#334155',
+                            800: '#1e293b',
+                            850: '#172033',
+                            900: '#0f172a',
+                            950: '#020617'
+                        }
+                    },
+                    fontFamily: {
+                        display: ['Outfit', 'sans-serif'],
+                        body: ['DM Sans', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace']
+                    }
+                }
+            },
+            plugins: []
+        }
+    </script>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Outfit:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Outfit:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+        <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&family=Bebas+Neue:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --color-primary: #7c3aed;
+            --color-primary-dark: #6d28d9;
+            --font-body: 'Poppins', sans-serif;
+            --font-display: 'Bebas Neue', sans-serif;
+            --font-size-base: 15px;
+            --font-size-h1: 2.25rem;
+            --font-size-h2: 1.88rem;
+            --font-size-h3: 1.5rem;
+            --border-radius: 0.5rem;
+            --products-cols: 4;
+        }
+        * { font-family: var(--font-body); font-size: var(--font-size-base); }
+        h1, h2, h3, h4, h5, h6, .font-display { font-family: var(--font-display); }
+        h1 { font-size: var(--font-size-h1) !important; }
+        h2 { font-size: var(--font-size-h2) !important; }
+        h3 { font-size: var(--font-size-h3) !important; }
+        .rounded, .rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl { border-radius: var(--border-radius) !important; }
+        .bg-kyzuna-600 { background-color: var(--color-primary) !important; }
+        .hover\:bg-kyzuna-700:hover { background-color: var(--color-primary-dark) !important; }
+        .text-kyzuna-400 { color: var(--color-primary) !important; }
+        .border-kyzuna-600 { border-color: var(--color-primary) !important; }
+        
+        /* Scrollbar custom */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #4a044e; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #701a75; }
+        
+        /* Glow effect */
+        .kyzuna-glow {
+            box-shadow: 0 0 20px rgba(192, 38, 211, 0.15), 0 0 60px rgba(192, 38, 211, 0.05);
+        }
+        .kyzuna-glow-strong {
+            box-shadow: 0 0 30px rgba(192, 38, 211, 0.3), 0 0 80px rgba(192, 38, 211, 0.1);
+        }
+        
+        /* Gradient text */
+        .text-kyzuna-gradient {
+            background: linear-gradient(135deg, #e879f9, var(--color-primary), var(--color-primary-dark));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            text-rendering: optimizeLegibility;
+        }
+        
+        /* Noise texture overlay */
+        .noise-bg::before {
+            content: '';
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+            pointer-events: none;
+            z-index: 0;
+        }
+        
+        /* Toast animations */
+        @keyframes slideInRight {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        @keyframes slideOutRight {
+            from { transform: translateX(0); opacity: 1; }
+            to { transform: translateX(100%); opacity: 0; }
+        }
+        .toast-enter { animation: slideInRight 0.3s ease-out; }
+        .toast-exit { animation: slideOutRight 0.3s ease-in forwards; }
+        
+        /* Spinner */
+        @keyframes spin-slow { to { transform: rotate(360deg); } }
+        .animate-spin-slow { animation: spin-slow 1.5s linear infinite; }
+
+        /* Fix zoom iOS Safari sur les inputs (font-size < 16px déclenche le zoom) */
+        @media screen and (max-width: 767px) {
+            input, select, textarea { font-size: 16px !important; }
+        }
+
+            </style>
+</head>
+<body class="bg-dark-950 text-dark-200 noise-bg min-h-screen flex flex-col">
+    
+    <!-- Toast container -->
+    <div id="toast-container" class="fixed top-4 right-4 z-[9999] flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+    
+    <!-- Loading overlay -->
+    <div id="loading-overlay" class="fixed inset-0 bg-dark-950/80 backdrop-blur-sm z-[9998] hidden items-center justify-center">
+        <div class="flex flex-col items-center gap-4">
+            <div class="w-12 h-12 border-4 border-kyzuna-600/30 border-t-kyzuna-500 rounded-full animate-spin-slow"></div>
+            <span class="text-dark-300 text-sm font-medium">Chargement...</span>
+        </div>
+    </div>
+
+<nav class="sticky top-0 z-50 bg-dark-950/90 backdrop-blur-xl border-b border-dark-800/50"
+     >
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex items-center justify-between h-16">
+
+            <!-- Logo -->
+            <a href="https://kyzuna.store/" class="flex items-center gap-3 group shrink-0">
+                                    <img src="https://kyzuna.store/assets/img/logo/logo_1779979605.png"
+                         alt="KYZUNA" style="height:90px; max-width:180px; object-fit:contain;" fetchpriority="high">
+                            </a>
+
+            <!-- Navigation desktop -->
+            <div class="hidden md:flex items-center gap-0.5">
+                <!-- Catégories dynamiques avec dropdown au survol -->
+                                <div class="relative group/cat">
+                    <a href="https://kyzuna.store/boutique/pokemon"
+                       class="flex items-center gap-1 px-3 py-2 text-sm font-medium text-dark-300 hover:text-white rounded-lg hover:bg-dark-800/50 transition-all select-none">
+                        Pokémon                                                <i data-lucide="chevron-down" class="w-3 h-3 text-dark-500 transition-transform duration-200 group-hover/cat:rotate-180"></i>
+                                            </a>
+                                        <div class="absolute top-full left-0 pt-1.5 opacity-0 invisible translate-y-1 group-hover/cat:opacity-100 group-hover/cat:visible group-hover/cat:translate-y-0 transition-all duration-150 ease-out z-50">
+                        <div class="bg-dark-900 border border-dark-700/60 rounded-xl shadow-2xl shadow-black/50 py-1.5 min-w-[190px]">
+                            <a href="https://kyzuna.store/boutique/pokemon"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span>Tout voir</span>
+                            </a>
+                            <div class="my-1.5 border-t border-dark-800/60"></div>
+                                                        <a href="https://kyzuna.store/boutique/pokemon-boosters-a-lunite"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Boosters à l&#039;unité                            </a>
+                                                        <a href="https://kyzuna.store/boutique/deck"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Deck                            </a>
+                                                        <a href="https://kyzuna.store/boutique/pokemon-display"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Display                            </a>
+                                                        <a href="https://kyzuna.store/boutique/pokemon-divers-classeur-poster-etc"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Divers ( classeur, poster, etc...)                            </a>
+                                                        <a href="https://kyzuna.store/boutique/pokemon-etb"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                ETB                            </a>
+                                                        <a href="https://kyzuna.store/boutique/pokemon-tins"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Tins                            </a>
+                                                        <a href="https://kyzuna.store/boutique/pokemon-tripack"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Tripack                            </a>
+                                                        <a href="https://kyzuna.store/boutique/pokemon-upc"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                UPC                            </a>
+                                                    </div>
+                    </div>
+                                    </div>
+                                <div class="relative group/cat">
+                    <a href="https://kyzuna.store/boutique/one-piece"
+                       class="flex items-center gap-1 px-3 py-2 text-sm font-medium text-dark-300 hover:text-white rounded-lg hover:bg-dark-800/50 transition-all select-none">
+                        One Piece                                                <i data-lucide="chevron-down" class="w-3 h-3 text-dark-500 transition-transform duration-200 group-hover/cat:rotate-180"></i>
+                                            </a>
+                                        <div class="absolute top-full left-0 pt-1.5 opacity-0 invisible translate-y-1 group-hover/cat:opacity-100 group-hover/cat:visible group-hover/cat:translate-y-0 transition-all duration-150 ease-out z-50">
+                        <div class="bg-dark-900 border border-dark-700/60 rounded-xl shadow-2xl shadow-black/50 py-1.5 min-w-[190px]">
+                            <a href="https://kyzuna.store/boutique/one-piece"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span>Tout voir</span>
+                            </a>
+                            <div class="my-1.5 border-t border-dark-800/60"></div>
+                                                        <a href="https://kyzuna.store/boutique/one-piece-boosters-a-lunite"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Boosters à l&#039;unité                            </a>
+                                                        <a href="https://kyzuna.store/boutique/one-piece-deck"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Deck                            </a>
+                                                        <a href="https://kyzuna.store/boutique/one-piece-display"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Display                            </a>
+                                                        <a href="https://kyzuna.store/boutique/one-piece-divers"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Divers                            </a>
+                                                        <a href="https://kyzuna.store/boutique/one-piece-double-packs"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Double packs                            </a>
+                                                        <a href="https://kyzuna.store/boutique/one-piece-tins"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Tins                            </a>
+                                                    </div>
+                    </div>
+                                    </div>
+                                <div class="relative group/cat">
+                    <a href="https://kyzuna.store/boutique/autres-tcg"
+                       class="flex items-center gap-1 px-3 py-2 text-sm font-medium text-dark-300 hover:text-white rounded-lg hover:bg-dark-800/50 transition-all select-none">
+                        Autres TCG                                                <i data-lucide="chevron-down" class="w-3 h-3 text-dark-500 transition-transform duration-200 group-hover/cat:rotate-180"></i>
+                                            </a>
+                                        <div class="absolute top-full left-0 pt-1.5 opacity-0 invisible translate-y-1 group-hover/cat:opacity-100 group-hover/cat:visible group-hover/cat:translate-y-0 transition-all duration-150 ease-out z-50">
+                        <div class="bg-dark-900 border border-dark-700/60 rounded-xl shadow-2xl shadow-black/50 py-1.5 min-w-[190px]">
+                            <a href="https://kyzuna.store/boutique/autres-tcg"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span>Tout voir</span>
+                            </a>
+                            <div class="my-1.5 border-t border-dark-800/60"></div>
+                                                        <a href="https://kyzuna.store/boutique/autres-tcg-dragon-ball-super-card-game-fusion-world"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Dragon Ball Super Card Game Fusion World                            </a>
+                                                        <a href="https://kyzuna.store/boutique/autres-tcg-gundam-card-game"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Gundam Card Game                            </a>
+                                                        <a href="https://kyzuna.store/boutique/kayou"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Kayou                            </a>
+                                                        <a href="https://kyzuna.store/boutique/autres-tcg-lorcana"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Lorcana                            </a>
+                                                        <a href="https://kyzuna.store/boutique/magic-realite-fracturee"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Magic Réalité Fracturée                            </a>
+                                                        <a href="https://kyzuna.store/boutique/autres-tcg-magic-x-final-fantasy"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Magic x Final Fantasy                            </a>
+                                                        <a href="https://kyzuna.store/boutique/magic-x-le-hobbit"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Magic x Le Hobbit                            </a>
+                                                        <a href="https://kyzuna.store/boutique/magic-x-reality-fracture"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Magic X Reality Fracture                            </a>
+                                                        <a href="https://kyzuna.store/boutique/autres-tcg-magic-x-spider-man"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Magic x Spider-Man                            </a>
+                                                        <a href="https://kyzuna.store/boutique/autres-tcg-naruto-mythos-tcg"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Naruto Mythos TCG                            </a>
+                                                        <a href="https://kyzuna.store/boutique/autres-tcg-riftbound"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Riftbound                            </a>
+                                                        <a href="https://kyzuna.store/boutique/yu-gi-oh"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Yu-Gi-Oh!                            </a>
+                                                    </div>
+                    </div>
+                                    </div>
+                                <div class="relative group/cat">
+                    <a href="https://kyzuna.store/boutique/accessoires"
+                       class="flex items-center gap-1 px-3 py-2 text-sm font-medium text-dark-300 hover:text-white rounded-lg hover:bg-dark-800/50 transition-all select-none">
+                        Accessoires                                                <i data-lucide="chevron-down" class="w-3 h-3 text-dark-500 transition-transform duration-200 group-hover/cat:rotate-180"></i>
+                                            </a>
+                                        <div class="absolute top-full left-0 pt-1.5 opacity-0 invisible translate-y-1 group-hover/cat:opacity-100 group-hover/cat:visible group-hover/cat:translate-y-0 transition-all duration-150 ease-out z-50">
+                        <div class="bg-dark-900 border border-dark-700/60 rounded-xl shadow-2xl shadow-black/50 py-1.5 min-w-[190px]">
+                            <a href="https://kyzuna.store/boutique/accessoires"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span>Tout voir</span>
+                            </a>
+                            <div class="my-1.5 border-t border-dark-800/60"></div>
+                                                        <a href="https://kyzuna.store/boutique/accessoires-classeurs-et-binders"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Classeurs et Binders                            </a>
+                                                        <a href="https://kyzuna.store/boutique/accessoires-deck-box"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Deck Box                            </a>
+                                                        <a href="https://kyzuna.store/boutique/accessoires-divers"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Divers                            </a>
+                                                        <a href="https://kyzuna.store/boutique/accessoires-sleeves"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Sleeves                            </a>
+                                                    </div>
+                    </div>
+                                    </div>
+                                <div class="relative group/cat">
+                    <a href="https://kyzuna.store/boutique/goodies"
+                       class="flex items-center gap-1 px-3 py-2 text-sm font-medium text-dark-300 hover:text-white rounded-lg hover:bg-dark-800/50 transition-all select-none">
+                        Goodies                                                <i data-lucide="chevron-down" class="w-3 h-3 text-dark-500 transition-transform duration-200 group-hover/cat:rotate-180"></i>
+                                            </a>
+                                        <div class="absolute top-full left-0 pt-1.5 opacity-0 invisible translate-y-1 group-hover/cat:opacity-100 group-hover/cat:visible group-hover/cat:translate-y-0 transition-all duration-150 ease-out z-50">
+                        <div class="bg-dark-900 border border-dark-700/60 rounded-xl shadow-2xl shadow-black/50 py-1.5 min-w-[190px]">
+                            <a href="https://kyzuna.store/boutique/goodies"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span>Tout voir</span>
+                            </a>
+                            <div class="my-1.5 border-t border-dark-800/60"></div>
+                                                        <a href="https://kyzuna.store/boutique/autres"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Autres                            </a>
+                                                        <a href="https://kyzuna.store/boutique/goodies-bombes-de-bain"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Bombes de bain                            </a>
+                                                        <a href="https://kyzuna.store/boutique/goodies-figurine-langbowang"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Figurine Langbowang                            </a>
+                                                        <a href="https://kyzuna.store/boutique/goodies-figurines-funism"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Figurines Funism                            </a>
+                                                        <a href="https://kyzuna.store/boutique/goodies-figurines-funko-pop"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Figurines Funko Pop                            </a>
+                                                        <a href="https://kyzuna.store/boutique/goodies-figurines-re-ment"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Figurines Re-Ment                            </a>
+                                                        <a href="https://kyzuna.store/boutique/goodies-ichiban-kuji"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Ichiban Kuji                            </a>
+                                                        <a href="https://kyzuna.store/boutique/goodies-nanoblocks"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Nanoblocks                            </a>
+                                                        <a href="https://kyzuna.store/boutique/goodies-peluches"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Peluches                            </a>
+                                                        <a href="https://kyzuna.store/boutique/goodies-porte-clefs"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Porte-clefs                            </a>
+                                                        <a href="https://kyzuna.store/boutique/goodies-puzzle"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Puzzle                            </a>
+                                                        <a href="https://kyzuna.store/boutique/rentree-des-classes"
+                               class="flex items-center gap-2.5 px-4 py-2 text-sm text-dark-300 hover:text-white hover:bg-dark-800/60 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                                Rentrée des classes                            </a>
+                                                    </div>
+                    </div>
+                                    </div>
+                
+                <a href="https://kyzuna.store/evenements" class="px-3 py-2 text-sm font-medium text-dark-300 hover:text-white rounded-lg hover:bg-dark-800/50 transition-all">Événements</a>
+                <a href="https://kyzuna.store/boutique/cartes" class="px-3 py-2 text-sm font-medium text-dark-300 hover:text-white rounded-lg hover:bg-dark-800/50 transition-all">Cartes</a>
+                <a href="https://kyzuna.store/depot-vente" class="px-3 py-2 text-sm font-medium text-violet-400 hover:text-violet-300 rounded-lg hover:bg-violet-900/20 transition-all flex items-center gap-1.5">
+                    <i data-lucide="tag" class="w-3.5 h-3.5"></i>Dépôt-Vente
+                </a>
+            </div>
+
+            <!-- Actions -->
+            <div class="flex items-center gap-2 shrink-0">
+                <!-- Loupe recherche — desktop uniquement -->
+                <button id="nav-search-btn" onclick="event.stopPropagation(); toggleNavSearch();" class="hidden md:block p-2 text-dark-400 hover:text-white rounded-lg hover:bg-dark-800/50 transition-all" title="Rechercher">
+                    <i data-lucide="search" class="w-5 h-5"></i>
+                </button>
+                <a href="https://kyzuna.store/panier" class="relative p-2 text-dark-400 hover:text-white rounded-lg hover:bg-dark-800/50 transition-all">
+                    <i data-lucide="shopping-bag" class="w-5 h-5"></i>
+                    <span id="cart-count" class="absolute -top-0.5 -right-0.5 w-4 h-4 bg-kyzuna-600 text-white text-[10px] font-bold rounded-full items-center justify-center hidden">0</span>
+                </a>
+                                    <a href="https://kyzuna.store/connexion" class="hidden sm:inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-kyzuna-600 hover:bg-kyzuna-700 rounded-lg transition-all">
+                        <i data-lucide="log-in" class="w-4 h-4"></i>Connexion
+                    </a>
+                    <a href="https://kyzuna.store/connexion" class="sm:hidden p-2 text-dark-400 hover:text-white rounded-lg hover:bg-dark-800/50 transition-all">
+                        <i data-lucide="user" class="w-5 h-5"></i>
+                    </a>
+                                <button id="mobile-menu-btn" onclick="openDrawer()" class="md:hidden p-2 text-dark-400 hover:text-white rounded-lg hover:bg-dark-800/50 transition-all" aria-label="Menu" type="button">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="pointer-events-none"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Panneau recherche desktop -->
+    <div id="nav-search-panel" class="hidden border-t border-dark-800/50 bg-dark-950/98 backdrop-blur-xl">
+        <div class="max-w-2xl mx-auto px-4 py-3">
+            <form action="https://kyzuna.store/boutique" method="GET" class="relative" id="nav-search-form" onsubmit="return navSearchSubmit(event)">
+                <i data-lucide="search" class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-dark-500 pointer-events-none"></i>
+                <input type="text" name="q" id="nav-search-input"
+                    placeholder="Rechercher un produit, une carte, une extension…"
+                    autocomplete="off"
+                    class="w-full pl-12 pr-12 py-3 bg-dark-800/60 border border-dark-700/50 rounded-xl text-white placeholder-dark-500 outline-none focus:border-kyzuna-600/50 transition-all text-sm">
+                <button type="button" onclick="toggleNavSearch()" class="absolute right-4 top-1/2 -translate-y-1/2 text-dark-500 hover:text-white transition-colors">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </form>
+            <!-- Suggestions -->
+            <div id="nav-search-suggestions" class="hidden mt-2 bg-dark-900 border border-dark-700/60 rounded-xl overflow-hidden shadow-2xl shadow-black/60"></div>
+        </div>
+    </div>
+
+</nav>
+
+<!-- ── DRAWER MOBILE (hors nav, couvre tout l'écran) ─────────────────────── -->
+<!-- Overlay -->
+<div id="drawer-overlay" onclick="closeDrawer()"
+     class="md:hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-[60] opacity-0 pointer-events-none transition-opacity duration-300"></div>
+
+<!-- Panneau glissant depuis la gauche -->
+<div id="mobile-drawer"
+     class="md:hidden fixed top-0 left-0 h-full w-[80vw] max-w-[320px] bg-dark-950 z-[70] flex flex-col shadow-2xl -translate-x-full transition-transform duration-300 ease-out">
+
+    <!-- Header drawer -->
+    <div class="flex items-center justify-between px-5 py-4 border-b border-dark-800/60">
+        <span class="text-lg font-display font-black text-kyzuna-gradient">
+            KYZUNA        </span>
+        <button onclick="closeDrawer()" type="button" class="p-1.5 text-dark-400 hover:text-white rounded-lg hover:bg-dark-800/50 transition-all">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="pointer-events-none"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+    </div>
+
+    <!-- Contenu scrollable -->
+    <div class="flex-1 overflow-y-auto py-3 px-3">
+
+        <!-- Recherche -->
+        <form action="https://kyzuna.store/boutique" method="GET" class="flex gap-2 mb-4 px-1">
+            <div class="relative flex-1">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="absolute left-3 top-1/2 -translate-y-1/2 text-dark-500 pointer-events-none"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input type="text" name="q" placeholder="Rechercher…"
+                    class="w-full pl-9 pr-3 py-2.5 bg-dark-800/70 border border-dark-700/50 rounded-xl text-sm text-white placeholder-dark-500 outline-none focus:border-kyzuna-600/50 transition-all">
+            </div>
+            <button type="submit" class="px-3 py-2 bg-kyzuna-600 text-white text-sm font-medium rounded-xl">OK</button>
+        </form>
+
+        <!-- Catégories -->
+        <p class="text-[10px] font-bold uppercase tracking-widest text-dark-600 px-2 mb-2">Catégories</p>
+        <div class="space-y-0.5">
+                                    <div>
+                <button onclick="toggleDrawerCat(0)" type="button"
+                        class="w-full flex items-center justify-between px-3 py-3 text-sm font-medium text-dark-200 rounded-xl hover:bg-dark-800/60 transition-all text-left">
+                    <span>Pokémon</span>
+                    <svg id="drw-chevron-0" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-dark-500 shrink-0 transition-transform duration-200 pointer-events-none"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                <div id="drw-cat-0" class="hidden pl-3 pb-1 space-y-0.5">
+                    <a href="https://kyzuna.store/boutique/pokemon"
+                       class="block px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        Tout voir
+                    </a>
+                                        <a href="https://kyzuna.store/boutique/pokemon-boosters-a-lunite"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Boosters à l&#039;unité                    </a>
+                                        <a href="https://kyzuna.store/boutique/deck"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Deck                    </a>
+                                        <a href="https://kyzuna.store/boutique/pokemon-display"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Display                    </a>
+                                        <a href="https://kyzuna.store/boutique/pokemon-divers-classeur-poster-etc"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Divers ( classeur, poster, etc...)                    </a>
+                                        <a href="https://kyzuna.store/boutique/pokemon-etb"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        ETB                    </a>
+                                        <a href="https://kyzuna.store/boutique/pokemon-tins"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Tins                    </a>
+                                        <a href="https://kyzuna.store/boutique/pokemon-tripack"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Tripack                    </a>
+                                        <a href="https://kyzuna.store/boutique/pokemon-upc"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        UPC                    </a>
+                                    </div>
+            </div>
+                                                <div>
+                <button onclick="toggleDrawerCat(1)" type="button"
+                        class="w-full flex items-center justify-between px-3 py-3 text-sm font-medium text-dark-200 rounded-xl hover:bg-dark-800/60 transition-all text-left">
+                    <span>One Piece</span>
+                    <svg id="drw-chevron-1" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-dark-500 shrink-0 transition-transform duration-200 pointer-events-none"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                <div id="drw-cat-1" class="hidden pl-3 pb-1 space-y-0.5">
+                    <a href="https://kyzuna.store/boutique/one-piece"
+                       class="block px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        Tout voir
+                    </a>
+                                        <a href="https://kyzuna.store/boutique/one-piece-boosters-a-lunite"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Boosters à l&#039;unité                    </a>
+                                        <a href="https://kyzuna.store/boutique/one-piece-deck"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Deck                    </a>
+                                        <a href="https://kyzuna.store/boutique/one-piece-display"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Display                    </a>
+                                        <a href="https://kyzuna.store/boutique/one-piece-divers"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Divers                    </a>
+                                        <a href="https://kyzuna.store/boutique/one-piece-double-packs"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Double packs                    </a>
+                                        <a href="https://kyzuna.store/boutique/one-piece-tins"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Tins                    </a>
+                                    </div>
+            </div>
+                                                <div>
+                <button onclick="toggleDrawerCat(2)" type="button"
+                        class="w-full flex items-center justify-between px-3 py-3 text-sm font-medium text-dark-200 rounded-xl hover:bg-dark-800/60 transition-all text-left">
+                    <span>Autres TCG</span>
+                    <svg id="drw-chevron-2" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-dark-500 shrink-0 transition-transform duration-200 pointer-events-none"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                <div id="drw-cat-2" class="hidden pl-3 pb-1 space-y-0.5">
+                    <a href="https://kyzuna.store/boutique/autres-tcg"
+                       class="block px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        Tout voir
+                    </a>
+                                        <a href="https://kyzuna.store/boutique/autres-tcg-dragon-ball-super-card-game-fusion-world"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Dragon Ball Super Card Game Fusion World                    </a>
+                                        <a href="https://kyzuna.store/boutique/autres-tcg-gundam-card-game"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Gundam Card Game                    </a>
+                                        <a href="https://kyzuna.store/boutique/kayou"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Kayou                    </a>
+                                        <a href="https://kyzuna.store/boutique/autres-tcg-lorcana"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Lorcana                    </a>
+                                        <a href="https://kyzuna.store/boutique/magic-realite-fracturee"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Magic Réalité Fracturée                    </a>
+                                        <a href="https://kyzuna.store/boutique/autres-tcg-magic-x-final-fantasy"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Magic x Final Fantasy                    </a>
+                                        <a href="https://kyzuna.store/boutique/magic-x-le-hobbit"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Magic x Le Hobbit                    </a>
+                                        <a href="https://kyzuna.store/boutique/magic-x-reality-fracture"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Magic X Reality Fracture                    </a>
+                                        <a href="https://kyzuna.store/boutique/autres-tcg-magic-x-spider-man"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Magic x Spider-Man                    </a>
+                                        <a href="https://kyzuna.store/boutique/autres-tcg-naruto-mythos-tcg"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Naruto Mythos TCG                    </a>
+                                        <a href="https://kyzuna.store/boutique/autres-tcg-riftbound"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Riftbound                    </a>
+                                        <a href="https://kyzuna.store/boutique/yu-gi-oh"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Yu-Gi-Oh!                    </a>
+                                    </div>
+            </div>
+                                                <div>
+                <button onclick="toggleDrawerCat(3)" type="button"
+                        class="w-full flex items-center justify-between px-3 py-3 text-sm font-medium text-dark-200 rounded-xl hover:bg-dark-800/60 transition-all text-left">
+                    <span>Accessoires</span>
+                    <svg id="drw-chevron-3" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-dark-500 shrink-0 transition-transform duration-200 pointer-events-none"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                <div id="drw-cat-3" class="hidden pl-3 pb-1 space-y-0.5">
+                    <a href="https://kyzuna.store/boutique/accessoires"
+                       class="block px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        Tout voir
+                    </a>
+                                        <a href="https://kyzuna.store/boutique/accessoires-classeurs-et-binders"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Classeurs et Binders                    </a>
+                                        <a href="https://kyzuna.store/boutique/accessoires-deck-box"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Deck Box                    </a>
+                                        <a href="https://kyzuna.store/boutique/accessoires-divers"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Divers                    </a>
+                                        <a href="https://kyzuna.store/boutique/accessoires-sleeves"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Sleeves                    </a>
+                                    </div>
+            </div>
+                                                <div>
+                <button onclick="toggleDrawerCat(4)" type="button"
+                        class="w-full flex items-center justify-between px-3 py-3 text-sm font-medium text-dark-200 rounded-xl hover:bg-dark-800/60 transition-all text-left">
+                    <span>Goodies</span>
+                    <svg id="drw-chevron-4" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-dark-500 shrink-0 transition-transform duration-200 pointer-events-none"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                <div id="drw-cat-4" class="hidden pl-3 pb-1 space-y-0.5">
+                    <a href="https://kyzuna.store/boutique/goodies"
+                       class="block px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        Tout voir
+                    </a>
+                                        <a href="https://kyzuna.store/boutique/autres"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Autres                    </a>
+                                        <a href="https://kyzuna.store/boutique/goodies-bombes-de-bain"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Bombes de bain                    </a>
+                                        <a href="https://kyzuna.store/boutique/goodies-figurine-langbowang"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Figurine Langbowang                    </a>
+                                        <a href="https://kyzuna.store/boutique/goodies-figurines-funism"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Figurines Funism                    </a>
+                                        <a href="https://kyzuna.store/boutique/goodies-figurines-funko-pop"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Figurines Funko Pop                    </a>
+                                        <a href="https://kyzuna.store/boutique/goodies-figurines-re-ment"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Figurines Re-Ment                    </a>
+                                        <a href="https://kyzuna.store/boutique/goodies-ichiban-kuji"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Ichiban Kuji                    </a>
+                                        <a href="https://kyzuna.store/boutique/goodies-nanoblocks"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Nanoblocks                    </a>
+                                        <a href="https://kyzuna.store/boutique/goodies-peluches"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Peluches                    </a>
+                                        <a href="https://kyzuna.store/boutique/goodies-porte-clefs"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Porte-clefs                    </a>
+                                        <a href="https://kyzuna.store/boutique/goodies-puzzle"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Puzzle                    </a>
+                                        <a href="https://kyzuna.store/boutique/rentree-des-classes"
+                       class="flex items-center gap-2 px-3 py-2.5 text-sm text-dark-400 hover:text-white rounded-xl hover:bg-dark-800/50 transition-all">
+                        <span class="w-1.5 h-1.5 rounded-full bg-dark-600 shrink-0"></span>
+                        Rentrée des classes                    </a>
+                                    </div>
+            </div>
+                                </div>
+
+        <!-- Autres liens -->
+        <div class="mt-4 pt-3 border-t border-dark-800/50 space-y-0.5">
+            <a href="https://kyzuna.store/evenements"
+               class="block px-3 py-3 text-base font-semibold text-dark-200 hover:text-white rounded-xl hover:bg-dark-800/60 transition-all">
+                Événements
+            </a>
+            <a href="https://kyzuna.store/boutique/cartes"
+               class="block px-3 py-3 text-base font-semibold text-dark-200 hover:text-white rounded-xl hover:bg-dark-800/60 transition-all">
+                Cartes
+            </a>
+            <a href="https://kyzuna.store/depot-vente"
+               class="flex items-center gap-2 px-3 py-3 text-base font-semibold text-violet-400 hover:text-violet-300 rounded-xl hover:bg-violet-900/20 transition-all">
+                <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="pointer-events-none"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+                Dépôt-Vente
+            </a>
+        </div>
+
+        <!-- Compte -->
+        <div class="mt-4 pt-3 border-t border-dark-800/50 space-y-0.5">
+                                </div>
+    </div>
+</div>
+
+<script>
+// ── Drawer mobile ─────────────────────────────────────────────
+var _drawerOpen = false;
+function openDrawer() {
+    if (_drawerOpen) return;
+    _drawerOpen = true;
+    var btn = document.getElementById('mobile-menu-btn');
+    if (btn) btn.setAttribute('disabled', 'disabled');
+    document.getElementById('mobile-drawer').style.transform = 'translateX(0)';
+    document.getElementById('drawer-overlay').style.opacity = '1';
+    document.getElementById('drawer-overlay').style.pointerEvents = 'auto';
+    document.body.style.overflow = 'hidden';
+}
+function closeDrawer() {
+    if (!_drawerOpen) return;
+    _drawerOpen = false;
+    document.getElementById('mobile-drawer').style.transform = 'translateX(-100%)';
+    document.getElementById('drawer-overlay').style.opacity = '0';
+    document.getElementById('drawer-overlay').style.pointerEvents = 'none';
+    document.body.style.overflow = '';
+    setTimeout(function() {
+        var btn = document.getElementById('mobile-menu-btn');
+        if (btn) btn.removeAttribute('disabled');
+    }, 320);
+}
+function toggleDrawerCat(i) {
+    var sub     = document.getElementById('drw-cat-' + i);
+    var chevron = document.getElementById('drw-chevron-' + i);
+    sub.classList.toggle('hidden');
+    chevron.style.transform = sub.classList.contains('hidden') ? '' : 'rotate(180deg)';
+}
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') closeDrawer();
+});
+
+// ── Recherche avec suggestions ────────────────────────────────
+var _searchTimer = null;
+var _searchActive = -1; // index suggestion sélectionnée au clavier
+
+function toggleNavSearch() {
+    var panel = document.getElementById('nav-search-panel');
+    var isHidden = panel.classList.toggle('hidden');
+    if (!isHidden) {
+        setTimeout(function(){ document.getElementById('nav-search-input')?.focus(); }, 50);
+    } else {
+        hideSuggestions();
+    }
+}
+
+function navSearchSubmit(e) {
+    var val = document.getElementById('nav-search-input').value.trim();
+    if (!val) { e.preventDefault(); return false; }
+    hideSuggestions();
+    return true;
+}
+
+function hideSuggestions() {
+    var box = document.getElementById('nav-search-suggestions');
+    box.classList.add('hidden');
+    box.innerHTML = '';
+    _searchActive = -1;
+}
+
+document.getElementById('nav-search-input')?.addEventListener('input', function() {
+    clearTimeout(_searchTimer);
+    var q = this.value.trim();
+    if (q.length < 2) { hideSuggestions(); return; }
+    _searchTimer = setTimeout(function() { fetchSuggestions(q); }, 220);
+});
+
+document.getElementById('nav-search-input')?.addEventListener('keydown', function(e) {
+    var items = document.querySelectorAll('#nav-search-suggestions .search-item');
+    if (!items.length) return;
+    if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        _searchActive = Math.min(_searchActive + 1, items.length - 1);
+        highlightItem(items);
+    } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        _searchActive = Math.max(_searchActive - 1, -1);
+        highlightItem(items);
+    } else if (e.key === 'Enter' && _searchActive >= 0) {
+        e.preventDefault();
+        items[_searchActive].click();
+    }
+});
+
+function highlightItem(items) {
+    items.forEach(function(el, i) {
+        el.classList.toggle('bg-dark-800/70', i === _searchActive);
+    });
+}
+
+function fetchSuggestions(q) {
+    var base = (typeof window.KYZUNA_BASE !== 'undefined') ? window.KYZUNA_BASE : '';
+    fetch(base + '/api/search?q=' + encodeURIComponent(q))
+        .then(function(r){ return r.json(); })
+        .then(function(json) {
+            var box = document.getElementById('nav-search-suggestions');
+            if (!json.success || !json.data.length) {
+                box.innerHTML = '<div class="px-4 py-5 text-sm text-dark-500 text-center">Aucun résultat pour "<span class="text-dark-300">' + escHtml(q) + '</span>"</div>';
+                box.classList.remove('hidden');
+                return;
+            }
+            var html = '';
+            json.data.forEach(function(p) {
+                var base2 = (typeof window.KYZUNA_BASE !== 'undefined') ? window.KYZUNA_BASE : '';
+                var badge = p.is_preorder == 1 ? '<span class="text-[10px] px-1.5 py-0.5 rounded-md bg-orange-500/20 text-orange-400 font-medium ml-1">Précommande</span>' : '';
+                var oldPrice = p.compare_fmt ? '<span class="text-xs text-dark-500 line-through ml-1">' + escHtml(p.compare_fmt) + '</span>' : '';
+                html += '<a href="' + base2 + '/produit/' + escHtml(p.slug) + '" class="search-item flex items-center gap-3 px-4 py-3 hover:bg-dark-800/70 transition-all cursor-pointer border-b border-dark-800/40 last:border-0">'
+                    + '<img src="' + escHtml(p.image) + '" alt="" class="w-10 h-10 rounded-lg object-cover flex-shrink-0 bg-dark-800">'
+                    + '<div class="flex-1 min-w-0">'
+                    +   '<div class="text-sm font-medium text-white truncate">' + escHtml(p.name) + badge + '</div>'
+                    +   '<div class="text-xs text-dark-400 truncate">' + escHtml(p.category_name || '') + '</div>'
+                    + '</div>'
+                    + '<div class="text-sm font-semibold text-kyzuna-400 flex-shrink-0">' + escHtml(p.price_fmt) + oldPrice + '</div>'
+                    + '</a>';
+            });
+            // Lien "Voir tous les résultats"
+            html += '<a href="' + ((typeof window.KYZUNA_BASE !== 'undefined') ? window.KYZUNA_BASE : '') + '/boutique?q=' + encodeURIComponent(q) + '" class="flex items-center justify-center gap-2 px-4 py-3 text-sm text-kyzuna-400 hover:text-kyzuna-300 hover:bg-dark-800/40 transition-all">'
+                  + '<i data-lucide="arrow-right" class="w-4 h-4"></i>Voir tous les résultats pour "' + escHtml(q) + '"</a>';
+            box.innerHTML = html;
+            box.classList.remove('hidden');
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+            _searchActive = -1;
+        })
+        .catch(function() {});
+}
+
+function escHtml(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// Fermer avec Escape ou clic en dehors
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        document.getElementById('nav-search-panel')?.classList.add('hidden');
+        hideSuggestions();
+    }
+});
+document.addEventListener('click', function(e) {
+    var panel = document.getElementById('nav-search-panel');
+    var btn = document.getElementById('nav-search-btn');
+    if (panel && !panel.contains(e.target) && !(btn && btn.contains(e.target))) {
+        panel.classList.add('hidden');
+        hideSuggestions();
+    }
+});
+</script>
+
+<main class="flex-1">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <!-- Header -->
+        <div class="flex flex-col gap-4 mb-8">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                    <h1 class="text-2xl sm:text-3xl font-display font-bold text-white">
+                        Pokémon                    </h1>
+                    <p class="text-sm text-dark-400 mt-1">20 produits</p>
+                </div>
+                <!-- Barre de recherche -->
+                <form method="GET" action="https://kyzuna.store/boutique" class="relative w-full sm:w-72">
+                    <input type="hidden" name="cat" value="pokemon">                                                            <input type="text" name="q" value=""
+                           placeholder="Rechercher..."
+                           class="w-full pl-9 pr-4 py-2.5 bg-dark-800/50 border border-dark-700/50 rounded-xl text-white text-sm placeholder-dark-500 focus:outline-none focus:border-kyzuna-600/50 transition-all">
+                    <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-dark-500 pointer-events-none"></i>
+                </form>
+            </div>
+
+            <!-- Pills tri + toggle stock -->
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- Pills de tri -->
+                                <a href="https://kyzuna.store/boutique?page=boutique&cat=pokemon&sort=newest"
+                   class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border transition-all whitespace-nowrap
+                          bg-kyzuna-600 border-kyzuna-500 text-white">
+                                            <i data-lucide="check" class="w-3 h-3"></i>
+                                        Plus récent                </a>
+                                <a href="https://kyzuna.store/boutique?page=boutique&cat=pokemon&sort=price-asc"
+                   class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border transition-all whitespace-nowrap
+                          bg-dark-800/50 border-dark-700/50 text-dark-400 hover:text-white hover:border-dark-600">
+                                            <i data-lucide="trending-up" class="w-3 h-3"></i>
+                                        Prix croissant                </a>
+                                <a href="https://kyzuna.store/boutique?page=boutique&cat=pokemon&sort=price-desc"
+                   class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border transition-all whitespace-nowrap
+                          bg-dark-800/50 border-dark-700/50 text-dark-400 hover:text-white hover:border-dark-600">
+                                            <i data-lucide="trending-down" class="w-3 h-3"></i>
+                                        Prix décroissant                </a>
+                                <a href="https://kyzuna.store/boutique?page=boutique&cat=pokemon&sort=name"
+                   class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border transition-all whitespace-nowrap
+                          bg-dark-800/50 border-dark-700/50 text-dark-400 hover:text-white hover:border-dark-600">
+                                            <i data-lucide="a-large-small" class="w-3 h-3"></i>
+                                        Nom A–Z                </a>
+                
+                <div class="w-px h-5 bg-dark-700/60 mx-1"></div>
+
+                <!-- Toggle En stock -->
+                                <a href="https://kyzuna.store/boutique?page=boutique&cat=pokemon&stock=1"
+                   class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border transition-all whitespace-nowrap
+                          bg-dark-800/50 border-dark-700/50 text-dark-400 hover:text-white hover:border-dark-600">
+                                        En stock
+                </a>
+            </div>
+        </div>
+        
+        <div class="flex flex-col lg:flex-row gap-8">
+            
+            <!-- Sidebar filtre -->
+            <aside class="lg:w-56 flex-shrink-0">
+                <div class="sticky top-20 space-y-6">
+                    <div>
+                        <h3 class="text-xs font-display font-bold uppercase tracking-wider text-dark-400 mb-3">Catégories</h3>
+                        <ul class="space-y-1">
+                                                            <!-- Vue filtrée : retour + catégorie active + ses sous-catégories -->
+                                <li>
+                                    <a href="https://kyzuna.store/boutique" class="flex items-center gap-2 px-3 py-2 text-sm rounded-lg text-dark-400 hover:text-white hover:bg-dark-800/50 transition-all">
+                                        <i data-lucide="arrow-left" class="w-3.5 h-3.5 shrink-0"></i>
+                                        Toutes les catégories
+                                    </a>
+                                </li>
+                                                                                                                                <li>
+                                    <span class="block px-3 py-2 text-sm rounded-lg bg-kyzuna-600/10 text-kyzuna-400 font-medium">
+                                        Pokémon                                    </span>
+                                </li>
+                                                                                                <li class="pt-1">
+                                    <ul class="space-y-0.5 pl-3 border-l border-dark-800/50">
+                                                                                <li>
+                                            <a href="https://kyzuna.store/boutique/pokemon-tripack" class="block px-3 py-1.5 text-sm rounded-lg transition-all text-dark-400 hover:text-white hover:bg-dark-800/50">
+                                                Tripack                                            </a>
+                                        </li>
+                                                                                <li>
+                                            <a href="https://kyzuna.store/boutique/deck" class="block px-3 py-1.5 text-sm rounded-lg transition-all text-dark-400 hover:text-white hover:bg-dark-800/50">
+                                                Deck                                            </a>
+                                        </li>
+                                                                                <li>
+                                            <a href="https://kyzuna.store/boutique/pokemon-boosters-a-lunite" class="block px-3 py-1.5 text-sm rounded-lg transition-all text-dark-400 hover:text-white hover:bg-dark-800/50">
+                                                Boosters à l&#039;unité                                            </a>
+                                        </li>
+                                                                                <li>
+                                            <a href="https://kyzuna.store/boutique/pokemon-display" class="block px-3 py-1.5 text-sm rounded-lg transition-all text-dark-400 hover:text-white hover:bg-dark-800/50">
+                                                Display                                            </a>
+                                        </li>
+                                                                                <li>
+                                            <a href="https://kyzuna.store/boutique/pokemon-divers-classeur-poster-etc" class="block px-3 py-1.5 text-sm rounded-lg transition-all text-dark-400 hover:text-white hover:bg-dark-800/50">
+                                                Divers ( classeur, poster, etc...)                                            </a>
+                                        </li>
+                                                                                <li>
+                                            <a href="https://kyzuna.store/boutique/pokemon-etb" class="block px-3 py-1.5 text-sm rounded-lg transition-all text-dark-400 hover:text-white hover:bg-dark-800/50">
+                                                ETB                                            </a>
+                                        </li>
+                                                                                <li>
+                                            <a href="https://kyzuna.store/boutique/pokemon-tins" class="block px-3 py-1.5 text-sm rounded-lg transition-all text-dark-400 hover:text-white hover:bg-dark-800/50">
+                                                Tins                                            </a>
+                                        </li>
+                                                                                <li>
+                                            <a href="https://kyzuna.store/boutique/pokemon-upc" class="block px-3 py-1.5 text-sm rounded-lg transition-all text-dark-400 hover:text-white hover:bg-dark-800/50">
+                                                UPC                                            </a>
+                                        </li>
+                                                                            </ul>
+                                </li>
+                                                                                        <li class="pt-2 border-t border-dark-800/30">
+                                <a href="https://kyzuna.store/boutique?preorder=1" class="block px-3 py-2 text-sm rounded-lg transition-all text-dark-400 hover:text-white hover:bg-dark-800/50">
+                                    Précommandes
+                                </a>
+                            </li>
+
+                        </ul>
+                    </div>
+                </div>
+            </aside>
+            
+            <!-- Grille produits -->
+            <div class="flex-1">
+                                <div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+                                            
+<div class="group relative bg-dark-900/50 border border-dark-800/50 rounded-2xl overflow-hidden hover:border-kyzuna-600/30 transition-all flex flex-col">
+    <!-- Badges -->
+    <div class="absolute top-2 left-2 z-10 flex flex-col gap-1.5">
+                                    <span class="px-2 py-0.5 text-white text-[10px] font-bold uppercase tracking-wider rounded-md" style="background-color:#CF2113;">Derniers</span>
+            </div>
+    
+    <!-- Image -->
+    <a href="https://kyzuna.store/produit/booster-gempack-vol-5" class="block aspect-square bg-dark-800/50 overflow-hidden relative">
+                <img src="https://kyzuna.store/img/products/booster-gempack-vol-5-1789039537.jpg?v=5&w=320"
+             srcset="https://kyzuna.store/img/products/booster-gempack-vol-5-1789039537.jpg?v=5&w=240 240w, https://kyzuna.store/img/products/booster-gempack-vol-5-1789039537.jpg?v=5&w=320 320w, https://kyzuna.store/img/products/booster-gempack-vol-5-1789039537.jpg?v=5&w=480 480w"
+             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+             alt="Booster - Gempack VOL.5"
+             class="w-full h-full object-contain p-4 transition-transform duration-300 group-hover:scale-105"
+             loading="lazy"
+             decoding="async"
+             width="320" height="320">
+            </a>
+    
+    <!-- Infos -->
+    <div class="p-3 sm:p-4 flex flex-col flex-1">
+
+        <a href="https://kyzuna.store/produit/booster-gempack-vol-5" class="block mt-1">
+            <h3 class="text-sm font-semibold text-dark-100 line-clamp-2 group-hover:text-white transition-colors">Booster - Gempack VOL.5</h3>
+        </a>
+        
+                    <div class="mt-1.5">
+                <span class="text-sm">🇨🇳</span>            </div>
+                
+                
+        <div class="mt-auto pt-3 flex items-center justify-between gap-2">
+            <div>
+                                <span class="text-base font-display font-bold text-white">4.00 CHF</span>
+                            </div>
+            
+                            <button onclick="addToCart(666)" class="w-10 h-10 flex items-center justify-center bg-kyzuna-600 hover:bg-kyzuna-700 text-white rounded-xl transition-all shrink-0" title="Ajouter au panier">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                </button>
+                    </div>
+    </div>
+</div>
+                                            
+<div class="group relative bg-dark-900/50 border border-dark-800/50 rounded-2xl overflow-hidden hover:border-kyzuna-600/30 transition-all flex flex-col">
+    <!-- Badges -->
+    <div class="absolute top-2 left-2 z-10 flex flex-col gap-1.5">
+                            </div>
+    
+    <!-- Image -->
+    <a href="https://kyzuna.store/produit/booster-gempack-vol-4" class="block aspect-square bg-dark-800/50 overflow-hidden relative">
+                <img src="https://kyzuna.store/img/products/booster-gempack-vol-4-1789039158.jpg?v=5&w=320"
+             srcset="https://kyzuna.store/img/products/booster-gempack-vol-4-1789039158.jpg?v=5&w=240 240w, https://kyzuna.store/img/products/booster-gempack-vol-4-1789039158.jpg?v=5&w=320 320w, https://kyzuna.store/img/products/booster-gempack-vol-4-1789039158.jpg?v=5&w=480 480w"
+             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+             alt="Booster - Gempack Vol.4"
+             class="w-full h-full object-contain p-4 transition-transform duration-300 group-hover:scale-105"
+             loading="lazy"
+             decoding="async"
+             width="320" height="320">
+            </a>
+    
+    <!-- Infos -->
+    <div class="p-3 sm:p-4 flex flex-col flex-1">
+
+        <a href="https://kyzuna.store/produit/booster-gempack-vol-4" class="block mt-1">
+            <h3 class="text-sm font-semibold text-dark-100 line-clamp-2 group-hover:text-white transition-colors">Booster - Gempack Vol.4</h3>
+        </a>
+        
+                    <div class="mt-1.5">
+                <span class="text-sm">🇨🇳</span>            </div>
+                
+                
+        <div class="mt-auto pt-3 flex items-center justify-between gap-2">
+            <div>
+                                <span class="text-base font-display font-bold text-white">4.00 CHF</span>
+                            </div>
+            
+                            <button onclick="addToCart(665)" class="w-10 h-10 flex items-center justify-center bg-kyzuna-600 hover:bg-kyzuna-700 text-white rounded-xl transition-all shrink-0" title="Ajouter au panier">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                </button>
+                    </div>
+    </div>
+</div>
+                                            
+<div class="group relative bg-dark-900/50 border border-dark-800/50 rounded-2xl overflow-hidden hover:border-kyzuna-600/30 transition-all flex flex-col">
+    <!-- Badges -->
+    <div class="absolute top-2 left-2 z-10 flex flex-col gap-1.5">
+                            </div>
+    
+    <!-- Image -->
+    <a href="https://kyzuna.store/produit/pokemon-tin-me05" class="block aspect-square bg-dark-800/50 overflow-hidden relative">
+                <img src="https://kyzuna.store/img/products/pokemon-tin-me05-1788253962.webp?v=5&w=320"
+             srcset="https://kyzuna.store/img/products/pokemon-tin-me05-1788253962.webp?v=5&w=240 240w, https://kyzuna.store/img/products/pokemon-tin-me05-1788253962.webp?v=5&w=320 320w, https://kyzuna.store/img/products/pokemon-tin-me05-1788253962.webp?v=5&w=480 480w"
+             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+             alt="Pokémon Tin - ME05"
+             class="w-full h-full object-contain p-4 transition-transform duration-300 group-hover:scale-105"
+             loading="lazy"
+             decoding="async"
+             width="320" height="320">
+            </a>
+    
+    <!-- Infos -->
+    <div class="p-3 sm:p-4 flex flex-col flex-1">
+
+        <a href="https://kyzuna.store/produit/pokemon-tin-me05" class="block mt-1">
+            <h3 class="text-sm font-semibold text-dark-100 line-clamp-2 group-hover:text-white transition-colors">Pokémon Tin - ME05</h3>
+        </a>
+        
+                    <div class="mt-1.5">
+                <span class="text-sm">🇫🇷</span>            </div>
+                
+                
+        <div class="mt-auto pt-3 flex items-center justify-between gap-2">
+            <div>
+                                <span class="text-base font-display font-bold text-white">30.00 CHF</span>
+                            </div>
+            
+                            <button onclick="addToCart(639)" class="w-10 h-10 flex items-center justify-center bg-kyzuna-600 hover:bg-kyzuna-700 text-white rounded-xl transition-all shrink-0" title="Ajouter au panier">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                </button>
+                    </div>
+    </div>
+</div>
+                                            
+<div class="group relative bg-dark-900/50 border border-dark-800/50 rounded-2xl overflow-hidden hover:border-kyzuna-600/30 transition-all flex flex-col">
+    <!-- Badges -->
+    <div class="absolute top-2 left-2 z-10 flex flex-col gap-1.5">
+                            </div>
+    
+    <!-- Image -->
+    <a href="https://kyzuna.store/produit/ichiban-kuji-vol-1-30th-anniversaire" class="block aspect-square bg-dark-800/50 overflow-hidden relative">
+                <img src="https://kyzuna.store/img/products/ichiban-kuji-vol-1-30th-anniversaire-1782809557.webp?v=5&w=320"
+             srcset="https://kyzuna.store/img/products/ichiban-kuji-vol-1-30th-anniversaire-1782809557.webp?v=5&w=240 240w, https://kyzuna.store/img/products/ichiban-kuji-vol-1-30th-anniversaire-1782809557.webp?v=5&w=320 320w, https://kyzuna.store/img/products/ichiban-kuji-vol-1-30th-anniversaire-1782809557.webp?v=5&w=480 480w"
+             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+             alt="Ichiban Kuji VOL.1 - 30th Anniversaire"
+             class="w-full h-full object-contain p-4 transition-transform duration-300 group-hover:scale-105"
+             loading="lazy"
+             decoding="async"
+             width="320" height="320">
+            </a>
+    
+    <!-- Infos -->
+    <div class="p-3 sm:p-4 flex flex-col flex-1">
+
+        <a href="https://kyzuna.store/produit/ichiban-kuji-vol-1-30th-anniversaire" class="block mt-1">
+            <h3 class="text-sm font-semibold text-dark-100 line-clamp-2 group-hover:text-white transition-colors">Ichiban Kuji VOL.1 - 30th Anniversaire</h3>
+        </a>
+        
+                    <div class="mt-1.5">
+                <span class="text-sm">🇫🇷</span>            </div>
+                
+                
+        <div class="mt-auto pt-3 flex items-center justify-between gap-2">
+            <div>
+                                <span class="text-base font-display font-bold text-white">20.00 CHF</span>
+                            </div>
+            
+                            <button onclick="addToCart(524)" class="w-10 h-10 flex items-center justify-center bg-kyzuna-600 hover:bg-kyzuna-700 text-white rounded-xl transition-all shrink-0" title="Ajouter au panier">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                </button>
+                    </div>
+    </div>
+</div>
+                                            
+<div class="group relative bg-dark-900/50 border border-dark-800/50 rounded-2xl overflow-hidden hover:border-kyzuna-600/30 transition-all flex flex-col">
+    <!-- Badges -->
+    <div class="absolute top-2 left-2 z-10 flex flex-col gap-1.5">
+                            </div>
+    
+    <!-- Image -->
+    <a href="https://kyzuna.store/produit/coffret-premiers-partenaires-serie-2" class="block aspect-square bg-dark-800/50 overflow-hidden relative">
+                <img src="https://kyzuna.store/img/products/coffret-premiers-partenaires-serie-2-1781774646.webp?v=5&w=320"
+             srcset="https://kyzuna.store/img/products/coffret-premiers-partenaires-serie-2-1781774646.webp?v=5&w=240 240w, https://kyzuna.store/img/products/coffret-premiers-partenaires-serie-2-1781774646.webp?v=5&w=320 320w, https://kyzuna.store/img/products/coffret-premiers-partenaires-serie-2-1781774646.webp?v=5&w=480 480w"
+             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+             alt="Coffret - Premiers Partenaires -  Série 2"
+             class="w-full h-full object-contain p-4 transition-transform duration-300 group-hover:scale-105"
+             loading="lazy"
+             decoding="async"
+             width="320" height="320">
+            </a>
+    
+    <!-- Infos -->
+    <div class="p-3 sm:p-4 flex flex-col flex-1">
+
+        <a href="https://kyzuna.store/produit/coffret-premiers-partenaires-serie-2" class="block mt-1">
+            <h3 class="text-sm font-semibold text-dark-100 line-clamp-2 group-hover:text-white transition-colors">Coffret - Premiers Partenaires -  Série 2</h3>
+        </a>
+        
+                    <div class="mt-1.5">
+                <span class="text-sm">🌐</span>            </div>
+                
+                
+        <div class="mt-auto pt-3 flex items-center justify-between gap-2">
+            <div>
+                                    <span class="text-[10px] text-dark-500">dès</span>
+                                <span class="text-base font-display font-bold text-white">21.00 CHF</span>
+                            </div>
+            
+                            <a href="https://kyzuna.store/produit/coffret-premiers-partenaires-serie-2" class="flex items-center gap-1.5 px-3 py-2 bg-kyzuna-600 hover:bg-kyzuna-700 text-white rounded-xl transition-all text-xs font-semibold whitespace-nowrap">
+                    <i data-lucide="chevrons-up-down" class="w-3.5 h-3.5 shrink-0"></i>
+                    2 options                </a>
+                    </div>
+    </div>
+</div>
+                                            
+<div class="group relative bg-dark-900/50 border border-dark-800/50 rounded-2xl overflow-hidden hover:border-kyzuna-600/30 transition-all flex flex-col">
+    <!-- Badges -->
+    <div class="absolute top-2 left-2 z-10 flex flex-col gap-1.5">
+                            </div>
+    
+    <!-- Image -->
+    <a href="https://kyzuna.store/produit/me05-nuit-noire-bundle" class="block aspect-square bg-dark-800/50 overflow-hidden relative">
+                <img src="https://kyzuna.store/img/products/me05-nuit-noire-bundle-1781773539.webp?v=5&w=320"
+             srcset="https://kyzuna.store/img/products/me05-nuit-noire-bundle-1781773539.webp?v=5&w=240 240w, https://kyzuna.store/img/products/me05-nuit-noire-bundle-1781773539.webp?v=5&w=320 320w, https://kyzuna.store/img/products/me05-nuit-noire-bundle-1781773539.webp?v=5&w=480 480w"
+             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+             alt="ME05 Nuit Noire - Bundle"
+             class="w-full h-full object-contain p-4 transition-transform duration-300 group-hover:scale-105"
+             loading="lazy"
+             decoding="async"
+             width="320" height="320">
+            </a>
+    
+    <!-- Infos -->
+    <div class="p-3 sm:p-4 flex flex-col flex-1">
+
+        <a href="https://kyzuna.store/produit/me05-nuit-noire-bundle" class="block mt-1">
+            <h3 class="text-sm font-semibold text-dark-100 line-clamp-2 group-hover:text-white transition-colors">ME05 Nuit Noire - Bundle</h3>
+        </a>
+        
+                    <div class="mt-1.5">
+                <span class="text-sm">🇫🇷</span>            </div>
+                
+                
+        <div class="mt-auto pt-3 flex items-center justify-between gap-2">
+            <div>
+                                <span class="text-base font-display font-bold text-white">35.00 CHF</span>
+                            </div>
+            
+                            <button onclick="addToCart(512)" class="w-10 h-10 flex items-center justify-center bg-kyzuna-600 hover:bg-kyzuna-700 text-white rounded-xl transition-all shrink-0" title="Ajouter au panier">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                </button>
+                    </div>
+    </div>
+</div>
+                                            
+<div class="group relative bg-dark-900/50 border border-dark-800/50 rounded-2xl overflow-hidden hover:border-kyzuna-600/30 transition-all flex flex-col">
+    <!-- Badges -->
+    <div class="absolute top-2 left-2 z-10 flex flex-col gap-1.5">
+                            </div>
+    
+    <!-- Image -->
+    <a href="https://kyzuna.store/produit/deck-mon-premier-combat" class="block aspect-square bg-dark-800/50 overflow-hidden relative">
+                <img src="https://kyzuna.store/img/products/deck-mon-premier-combat-1781260529.jpg?v=5&w=320"
+             srcset="https://kyzuna.store/img/products/deck-mon-premier-combat-1781260529.jpg?v=5&w=240 240w, https://kyzuna.store/img/products/deck-mon-premier-combat-1781260529.jpg?v=5&w=320 320w, https://kyzuna.store/img/products/deck-mon-premier-combat-1781260529.jpg?v=5&w=480 480w"
+             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+             alt="Deck - Mon premier combat"
+             class="w-full h-full object-contain p-4 transition-transform duration-300 group-hover:scale-105"
+             loading="lazy"
+             decoding="async"
+             width="320" height="320">
+            </a>
+    
+    <!-- Infos -->
+    <div class="p-3 sm:p-4 flex flex-col flex-1">
+
+        <a href="https://kyzuna.store/produit/deck-mon-premier-combat" class="block mt-1">
+            <h3 class="text-sm font-semibold text-dark-100 line-clamp-2 group-hover:text-white transition-colors">Deck - Mon premier combat</h3>
+        </a>
+        
+                    <div class="mt-1.5">
+                <span class="text-sm">🇫🇷</span>            </div>
+                
+                
+        <div class="mt-auto pt-3 flex items-center justify-between gap-2">
+            <div>
+                                <span class="text-base font-display font-bold text-white">13.00 CHF</span>
+                            </div>
+            
+                            <button onclick="addToCart(509)" class="w-10 h-10 flex items-center justify-center bg-kyzuna-600 hover:bg-kyzuna-700 text-white rounded-xl transition-all shrink-0" title="Ajouter au panier">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                </button>
+                    </div>
+    </div>
+</div>
+                                            
+<div class="group relative bg-dark-900/50 border border-dark-800/50 rounded-2xl overflow-hidden hover:border-kyzuna-600/30 transition-all flex flex-col">
+    <!-- Badges -->
+    <div class="absolute top-2 left-2 z-10 flex flex-col gap-1.5">
+                                    <span class="px-2 py-0.5 text-white text-[10px] font-bold uppercase tracking-wider rounded-md" style="background-color:#CF2113;">Derniers</span>
+            </div>
+    
+    <!-- Image -->
+    <a href="https://kyzuna.store/produit/mini-tin-illumis" class="block aspect-square bg-dark-800/50 overflow-hidden relative">
+                <img src="https://kyzuna.store/img/products/mini-tin-illumis-1780480741.jpg?v=5&w=320"
+             srcset="https://kyzuna.store/img/products/mini-tin-illumis-1780480741.jpg?v=5&w=240 240w, https://kyzuna.store/img/products/mini-tin-illumis-1780480741.jpg?v=5&w=320 320w, https://kyzuna.store/img/products/mini-tin-illumis-1780480741.jpg?v=5&w=480 480w"
+             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+             alt="Mini tin - Illumis"
+             class="w-full h-full object-contain p-4 transition-transform duration-300 group-hover:scale-105"
+             loading="lazy"
+             decoding="async"
+             width="320" height="320">
+            </a>
+    
+    <!-- Infos -->
+    <div class="p-3 sm:p-4 flex flex-col flex-1">
+
+        <a href="https://kyzuna.store/produit/mini-tin-illumis" class="block mt-1">
+            <h3 class="text-sm font-semibold text-dark-100 line-clamp-2 group-hover:text-white transition-colors">Mini tin - Illumis</h3>
+        </a>
+        
+                    <div class="mt-1.5">
+                <span class="text-sm">🇫🇷</span>            </div>
+                
+                
+        <div class="mt-auto pt-3 flex items-center justify-between gap-2">
+            <div>
+                                    <span class="text-[10px] text-dark-500">dès</span>
+                                <span class="text-base font-display font-bold text-white">14.00 CHF</span>
+                            </div>
+            
+                            <a href="https://kyzuna.store/produit/mini-tin-illumis" class="flex items-center gap-1.5 px-3 py-2 bg-kyzuna-600 hover:bg-kyzuna-700 text-white rounded-xl transition-all text-xs font-semibold whitespace-nowrap">
+                    <i data-lucide="chevrons-up-down" class="w-3.5 h-3.5 shrink-0"></i>
+                    2 options                </a>
+                    </div>
+    </div>
+</div>
+                                            
+<div class="group relative bg-dark-900/50 border border-dark-800/50 rounded-2xl overflow-hidden hover:border-kyzuna-600/30 transition-all flex flex-col">
+    <!-- Badges -->
+    <div class="absolute top-2 left-2 z-10 flex flex-col gap-1.5">
+                                    <span class="px-2 py-0.5 text-white text-[10px] font-bold uppercase tracking-wider rounded-md" style="background-color:#CF2113;">Derniers</span>
+            </div>
+    
+    <!-- Image -->
+    <a href="https://kyzuna.store/produit/sleeves-team-rocket" class="block aspect-square bg-dark-800/50 overflow-hidden relative">
+                <img src="https://kyzuna.store/img/products/sleeves-team-rocket-1777974856.webp?v=5&w=320"
+             srcset="https://kyzuna.store/img/products/sleeves-team-rocket-1777974856.webp?v=5&w=240 240w, https://kyzuna.store/img/products/sleeves-team-rocket-1777974856.webp?v=5&w=320 320w, https://kyzuna.store/img/products/sleeves-team-rocket-1777974856.webp?v=5&w=480 480w"
+             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+             alt="Sleeves - Team Rocket"
+             class="w-full h-full object-contain p-4 transition-transform duration-300 group-hover:scale-105"
+             loading="lazy"
+             decoding="async"
+             width="320" height="320">
+            </a>
+    
+    <!-- Infos -->
+    <div class="p-3 sm:p-4 flex flex-col flex-1">
+
+        <a href="https://kyzuna.store/produit/sleeves-team-rocket" class="block mt-1">
+            <h3 class="text-sm font-semibold text-dark-100 line-clamp-2 group-hover:text-white transition-colors">Sleeves - Team Rocket</h3>
+        </a>
+        
+                    <div class="mt-1.5">
+                <span class="text-sm">🇫🇷</span>            </div>
+                
+                
+        <div class="mt-auto pt-3 flex items-center justify-between gap-2">
+            <div>
+                                <span class="text-base font-display font-bold text-white">10.90 CHF</span>
+                            </div>
+            
+                            <button onclick="addToCart(396)" class="w-10 h-10 flex items-center justify-center bg-kyzuna-600 hover:bg-kyzuna-700 text-white rounded-xl transition-all shrink-0" title="Ajouter au panier">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                </button>
+                    </div>
+    </div>
+</div>
+                                            
+<div class="group relative bg-dark-900/50 border border-dark-800/50 rounded-2xl overflow-hidden hover:border-kyzuna-600/30 transition-all flex flex-col">
+    <!-- Badges -->
+    <div class="absolute top-2 left-2 z-10 flex flex-col gap-1.5">
+                                    <span class="px-2 py-0.5 text-white text-[10px] font-bold uppercase tracking-wider rounded-md" style="background-color:#CF2113;">Derniers</span>
+            </div>
+    
+    <!-- Image -->
+    <a href="https://kyzuna.store/produit/etb-chaos-ascendant-fr" class="block aspect-square bg-dark-800/50 overflow-hidden relative">
+                <img src="https://kyzuna.store/img/products/etb-chaos-ascendant-fr.jpg?v=5&w=320"
+             srcset="https://kyzuna.store/img/products/etb-chaos-ascendant-fr.jpg?v=5&w=240 240w, https://kyzuna.store/img/products/etb-chaos-ascendant-fr.jpg?v=5&w=320 320w, https://kyzuna.store/img/products/etb-chaos-ascendant-fr.jpg?v=5&w=480 480w"
+             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+             alt="ETB - Chaos Ascendant FR"
+             class="w-full h-full object-contain p-4 transition-transform duration-300 group-hover:scale-105"
+             loading="lazy"
+             decoding="async"
+             width="320" height="320">
+            </a>
+    
+    <!-- Infos -->
+    <div class="p-3 sm:p-4 flex flex-col flex-1">
+
+        <a href="https://kyzuna.store/produit/etb-chaos-ascendant-fr" class="block mt-1">
+            <h3 class="text-sm font-semibold text-dark-100 line-clamp-2 group-hover:text-white transition-colors">ETB - Chaos Ascendant FR</h3>
+        </a>
+        
+                    <div class="mt-1.5">
+                <span class="text-sm">🇫🇷</span>            </div>
+                
+                
+        <div class="mt-auto pt-3 flex items-center justify-between gap-2">
+            <div>
+                                <span class="text-base font-display font-bold text-white">70.00 CHF</span>
+                            </div>
+            
+                            <button onclick="addToCart(366)" class="w-10 h-10 flex items-center justify-center bg-kyzuna-600 hover:bg-kyzuna-700 text-white rounded-xl transition-all shrink-0" title="Ajouter au panier">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                </button>
+                    </div>
+    </div>
+</div>
+                                            
+<div class="group relative bg-dark-900/50 border border-dark-800/50 rounded-2xl overflow-hidden hover:border-kyzuna-600/30 transition-all flex flex-col">
+    <!-- Badges -->
+    <div class="absolute top-2 left-2 z-10 flex flex-col gap-1.5">
+                                    <span class="px-2 py-0.5 text-white text-[10px] font-bold uppercase tracking-wider rounded-md" style="background-color:#CF2113;">Derniers</span>
+            </div>
+    
+    <!-- Image -->
+    <a href="https://kyzuna.store/produit/pokemon-etb-equilibre-parfait" class="block aspect-square bg-dark-800/50 overflow-hidden relative">
+                <img src="https://kyzuna.store/img/products/pokemon-etb-equilibre-parfait.png?v=5&w=320"
+             srcset="https://kyzuna.store/img/products/pokemon-etb-equilibre-parfait.png?v=5&w=240 240w, https://kyzuna.store/img/products/pokemon-etb-equilibre-parfait.png?v=5&w=320 320w, https://kyzuna.store/img/products/pokemon-etb-equilibre-parfait.png?v=5&w=480 480w"
+             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+             alt="Pokémon - ETB - Equilibre Parfait"
+             class="w-full h-full object-contain p-4 transition-transform duration-300 group-hover:scale-105"
+             loading="lazy"
+             decoding="async"
+             width="320" height="320">
+            </a>
+    
+    <!-- Infos -->
+    <div class="p-3 sm:p-4 flex flex-col flex-1">
+
+        <a href="https://kyzuna.store/produit/pokemon-etb-equilibre-parfait" class="block mt-1">
+            <h3 class="text-sm font-semibold text-dark-100 line-clamp-2 group-hover:text-white transition-colors">Pokémon - ETB - Equilibre Parfait</h3>
+        </a>
+        
+                    <div class="mt-1.5">
+                <span class="text-sm">🇫🇷</span>            </div>
+                
+                
+        <div class="mt-auto pt-3 flex items-center justify-between gap-2">
+            <div>
+                                <span class="text-base font-display font-bold text-white">70.00 CHF</span>
+                            </div>
+            
+                            <button onclick="addToCart(318)" class="w-10 h-10 flex items-center justify-center bg-kyzuna-600 hover:bg-kyzuna-700 text-white rounded-xl transition-all shrink-0" title="Ajouter au panier">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                </button>
+                    </div>
+    </div>
+</div>
+                                            
+<div class="group relative bg-dark-900/50 border border-dark-800/50 rounded-2xl overflow-hidden hover:border-kyzuna-600/30 transition-all flex flex-col">
+    <!-- Badges -->
+    <div class="absolute top-2 left-2 z-10 flex flex-col gap-1.5">
+                                    <span class="px-2 py-0.5 bg-dark-700/90 text-dark-300 text-[10px] font-bold uppercase tracking-wider rounded-md">Rupture</span>
+            </div>
+    
+    <!-- Image -->
+    <a href="https://kyzuna.store/produit/booster-a-l-unite-30-ans" class="block aspect-square bg-dark-800/50 overflow-hidden relative">
+                <img src="https://kyzuna.store/img/products/booster-a-l-unite-30-ans-1790864441.webp?v=5&w=320"
+             srcset="https://kyzuna.store/img/products/booster-a-l-unite-30-ans-1790864441.webp?v=5&w=240 240w, https://kyzuna.store/img/products/booster-a-l-unite-30-ans-1790864441.webp?v=5&w=320 320w, https://kyzuna.store/img/products/booster-a-l-unite-30-ans-1790864441.webp?v=5&w=480 480w"
+             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+             alt="Booster à l&#039;unité - 30 ans"
+             class="w-full h-full object-contain p-4 transition-transform duration-300 opacity-40 grayscale group-hover:scale-105"
+             loading="lazy"
+             decoding="async"
+             width="320" height="320">
+            </a>
+    
+    <!-- Infos -->
+    <div class="p-3 sm:p-4 flex flex-col flex-1">
+
+        <a href="https://kyzuna.store/produit/booster-a-l-unite-30-ans" class="block mt-1">
+            <h3 class="text-sm font-semibold text-dark-100 line-clamp-2 group-hover:text-white transition-colors">Booster à l&#039;unité - 30 ans</h3>
+        </a>
+        
+                    <div class="mt-1.5">
+                <span class="text-sm">🇫🇷</span>            </div>
+                
+                
+        <div class="mt-auto pt-3 flex items-center justify-between gap-2">
+            <div>
+                                <span class="text-base font-display font-bold text-white">7.00 CHF</span>
+                            </div>
+            
+                    </div>
+    </div>
+</div>
+                                            
+<div class="group relative bg-dark-900/50 border border-dark-800/50 rounded-2xl overflow-hidden hover:border-kyzuna-600/30 transition-all flex flex-col">
+    <!-- Badges -->
+    <div class="absolute top-2 left-2 z-10 flex flex-col gap-1.5">
+                                    <span class="px-2 py-0.5 bg-dark-700/90 text-dark-300 text-[10px] font-bold uppercase tracking-wider rounded-md">Rupture</span>
+            </div>
+    
+    <!-- Image -->
+    <a href="https://kyzuna.store/produit/bundle-30-ans" class="block aspect-square bg-dark-800/50 overflow-hidden relative">
+                <img src="https://kyzuna.store/img/products/bundle-30-ans-1790864340.jpg?v=5&w=320"
+             srcset="https://kyzuna.store/img/products/bundle-30-ans-1790864340.jpg?v=5&w=240 240w, https://kyzuna.store/img/products/bundle-30-ans-1790864340.jpg?v=5&w=320 320w, https://kyzuna.store/img/products/bundle-30-ans-1790864340.jpg?v=5&w=480 480w"
+             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+             alt="Bundle - 30 ans"
+             class="w-full h-full object-contain p-4 transition-transform duration-300 opacity-40 grayscale group-hover:scale-105"
+             loading="lazy"
+             decoding="async"
+             width="320" height="320">
+            </a>
+    
+    <!-- Infos -->
+    <div class="p-3 sm:p-4 flex flex-col flex-1">
+
+        <a href="https://kyzuna.store/produit/bundle-30-ans" class="block mt-1">
+            <h3 class="text-sm font-semibold text-dark-100 line-clamp-2 group-hover:text-white transition-colors">Bundle - 30 ans</h3>
+        </a>
+        
+                    <div class="mt-1.5">
+                <span class="text-sm">🇫🇷</span>            </div>
+                
+                
+        <div class="mt-auto pt-3 flex items-center justify-between gap-2">
+            <div>
+                                <span class="text-base font-display font-bold text-white">42.00 CHF</span>
+                            </div>
+            
+                    </div>
+    </div>
+</div>
+                                            
+<div class="group relative bg-dark-900/50 border border-dark-800/50 rounded-2xl overflow-hidden hover:border-kyzuna-600/30 transition-all flex flex-col">
+    <!-- Badges -->
+    <div class="absolute top-2 left-2 z-10 flex flex-col gap-1.5">
+                                    <span class="px-2 py-0.5 bg-dark-700/90 text-dark-300 text-[10px] font-bold uppercase tracking-wider rounded-md">Rupture</span>
+            </div>
+    
+    <!-- Image -->
+    <a href="https://kyzuna.store/produit/mini-tin-30-ans-pokemon" class="block aspect-square bg-dark-800/50 overflow-hidden relative">
+                <img src="https://kyzuna.store/img/products/mini-tin-30-ans-pokemon-1790864122.jpg?v=5&w=320"
+             srcset="https://kyzuna.store/img/products/mini-tin-30-ans-pokemon-1790864122.jpg?v=5&w=240 240w, https://kyzuna.store/img/products/mini-tin-30-ans-pokemon-1790864122.jpg?v=5&w=320 320w, https://kyzuna.store/img/products/mini-tin-30-ans-pokemon-1790864122.jpg?v=5&w=480 480w"
+             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+             alt="Mini-Tin - 30 ans Pokémon"
+             class="w-full h-full object-contain p-4 transition-transform duration-300 opacity-40 grayscale group-hover:scale-105"
+             loading="lazy"
+             decoding="async"
+             width="320" height="320">
+            </a>
+    
+    <!-- Infos -->
+    <div class="p-3 sm:p-4 flex flex-col flex-1">
+
+        <a href="https://kyzuna.store/produit/mini-tin-30-ans-pokemon" class="block mt-1">
+            <h3 class="text-sm font-semibold text-dark-100 line-clamp-2 group-hover:text-white transition-colors">Mini-Tin - 30 ans Pokémon</h3>
+        </a>
+        
+                    <div class="mt-1.5">
+                <span class="text-sm">🇫🇷</span>            </div>
+                
+                
+        <div class="mt-auto pt-3 flex items-center justify-between gap-2">
+            <div>
+                                <span class="text-base font-display font-bold text-white">15.00 CHF</span>
+                            </div>
+            
+                    </div>
+    </div>
+</div>
+                                            
+<div class="group relative bg-dark-900/50 border border-dark-800/50 rounded-2xl overflow-hidden hover:border-kyzuna-600/30 transition-all flex flex-col">
+    <!-- Badges -->
+    <div class="absolute top-2 left-2 z-10 flex flex-col gap-1.5">
+                                    <span class="px-2 py-0.5 bg-dark-700/90 text-dark-300 text-[10px] font-bold uppercase tracking-wider rounded-md">Rupture</span>
+            </div>
+    
+    <!-- Image -->
+    <a href="https://kyzuna.store/produit/booster-scortching-skies" class="block aspect-square bg-dark-800/50 overflow-hidden relative">
+                <img src="https://kyzuna.store/img/products/booster-a-l-unite-scortching-skies-1789038710.jpg?v=5&w=320"
+             srcset="https://kyzuna.store/img/products/booster-a-l-unite-scortching-skies-1789038710.jpg?v=5&w=240 240w, https://kyzuna.store/img/products/booster-a-l-unite-scortching-skies-1789038710.jpg?v=5&w=320 320w, https://kyzuna.store/img/products/booster-a-l-unite-scortching-skies-1789038710.jpg?v=5&w=480 480w"
+             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+             alt="Booster - Scortching Skies"
+             class="w-full h-full object-contain p-4 transition-transform duration-300 opacity-40 grayscale group-hover:scale-105"
+             loading="lazy"
+             decoding="async"
+             width="320" height="320">
+            </a>
+    
+    <!-- Infos -->
+    <div class="p-3 sm:p-4 flex flex-col flex-1">
+
+        <a href="https://kyzuna.store/produit/booster-scortching-skies" class="block mt-1">
+            <h3 class="text-sm font-semibold text-dark-100 line-clamp-2 group-hover:text-white transition-colors">Booster - Scortching Skies</h3>
+        </a>
+        
+                    <div class="mt-1.5">
+                <span class="text-sm">🇨🇳</span>            </div>
+                
+                
+        <div class="mt-auto pt-3 flex items-center justify-between gap-2">
+            <div>
+                                <span class="text-base font-display font-bold text-white">4.00 CHF</span>
+                            </div>
+            
+                    </div>
+    </div>
+</div>
+                                            
+<div class="group relative bg-dark-900/50 border border-dark-800/50 rounded-2xl overflow-hidden hover:border-kyzuna-600/30 transition-all flex flex-col">
+    <!-- Badges -->
+    <div class="absolute top-2 left-2 z-10 flex flex-col gap-1.5">
+                                    <span class="px-2 py-0.5 bg-dark-700/90 text-dark-300 text-[10px] font-bold uppercase tracking-wider rounded-md">Rupture</span>
+            </div>
+    
+    <!-- Image -->
+    <a href="https://kyzuna.store/produit/coffret-me2-5-heros-transcendants-ex" class="block aspect-square bg-dark-800/50 overflow-hidden relative">
+                <img src="https://kyzuna.store/img/products/coffret-me2-5-heros-transcendants-ex-1785931475.jpg?v=5&w=320"
+             srcset="https://kyzuna.store/img/products/coffret-me2-5-heros-transcendants-ex-1785931475.jpg?v=5&w=240 240w, https://kyzuna.store/img/products/coffret-me2-5-heros-transcendants-ex-1785931475.jpg?v=5&w=320 320w, https://kyzuna.store/img/products/coffret-me2-5-heros-transcendants-ex-1785931475.jpg?v=5&w=480 480w"
+             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+             alt="Coffret ME2.5 Héros Transcendants ex"
+             class="w-full h-full object-contain p-4 transition-transform duration-300 opacity-40 grayscale group-hover:scale-105"
+             loading="lazy"
+             decoding="async"
+             width="320" height="320">
+            </a>
+    
+    <!-- Infos -->
+    <div class="p-3 sm:p-4 flex flex-col flex-1">
+
+        <a href="https://kyzuna.store/produit/coffret-me2-5-heros-transcendants-ex" class="block mt-1">
+            <h3 class="text-sm font-semibold text-dark-100 line-clamp-2 group-hover:text-white transition-colors">Coffret ME2.5 Héros Transcendants ex</h3>
+        </a>
+        
+                    <div class="mt-1.5">
+                <span class="text-sm">🇫🇷</span>            </div>
+                
+                
+        <div class="mt-auto pt-3 flex items-center justify-between gap-2">
+            <div>
+                                    <span class="text-[10px] text-dark-500">dès</span>
+                                <span class="text-base font-display font-bold text-white">30.00 CHF</span>
+                            </div>
+            
+                            <a href="https://kyzuna.store/produit/coffret-me2-5-heros-transcendants-ex" class="flex items-center gap-1.5 px-3 py-2 bg-kyzuna-600 hover:bg-kyzuna-700 text-white rounded-xl transition-all text-xs font-semibold whitespace-nowrap">
+                    <i data-lucide="chevrons-up-down" class="w-3.5 h-3.5 shrink-0"></i>
+                    3 options                </a>
+                    </div>
+    </div>
+</div>
+                                            
+<div class="group relative bg-dark-900/50 border border-dark-800/50 rounded-2xl overflow-hidden hover:border-kyzuna-600/30 transition-all flex flex-col">
+    <!-- Badges -->
+    <div class="absolute top-2 left-2 z-10 flex flex-col gap-1.5">
+                                    <span class="px-2 py-0.5 bg-dark-700/90 text-dark-300 text-[10px] font-bold uppercase tracking-wider rounded-md">Rupture</span>
+            </div>
+    
+    <!-- Image -->
+    <a href="https://kyzuna.store/produit/etb-me05-nuit-noire" class="block aspect-square bg-dark-800/50 overflow-hidden relative">
+                <img src="https://kyzuna.store/img/products/etb-nuit-noire-1781772789.webp?v=5&w=320"
+             srcset="https://kyzuna.store/img/products/etb-nuit-noire-1781772789.webp?v=5&w=240 240w, https://kyzuna.store/img/products/etb-nuit-noire-1781772789.webp?v=5&w=320 320w, https://kyzuna.store/img/products/etb-nuit-noire-1781772789.webp?v=5&w=480 480w"
+             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+             alt="ETB - ME05 Nuit Noire"
+             class="w-full h-full object-contain p-4 transition-transform duration-300 opacity-40 grayscale group-hover:scale-105"
+             loading="lazy"
+             decoding="async"
+             width="320" height="320">
+            </a>
+    
+    <!-- Infos -->
+    <div class="p-3 sm:p-4 flex flex-col flex-1">
+
+        <a href="https://kyzuna.store/produit/etb-me05-nuit-noire" class="block mt-1">
+            <h3 class="text-sm font-semibold text-dark-100 line-clamp-2 group-hover:text-white transition-colors">ETB - ME05 Nuit Noire</h3>
+        </a>
+        
+                    <div class="mt-1.5">
+                <span class="text-sm">🇫🇷</span>            </div>
+                
+                
+        <div class="mt-auto pt-3 flex items-center justify-between gap-2">
+            <div>
+                                <span class="text-base font-display font-bold text-white">70.00 CHF</span>
+                            </div>
+            
+                    </div>
+    </div>
+</div>
+                                            
+<div class="group relative bg-dark-900/50 border border-dark-800/50 rounded-2xl overflow-hidden hover:border-kyzuna-600/30 transition-all flex flex-col">
+    <!-- Badges -->
+    <div class="absolute top-2 left-2 z-10 flex flex-col gap-1.5">
+                                    <span class="px-2 py-0.5 bg-dark-700/90 text-dark-300 text-[10px] font-bold uppercase tracking-wider rounded-md">Rupture</span>
+            </div>
+    
+    <!-- Image -->
+    <a href="https://kyzuna.store/produit/coffret-pokemon-day-2026" class="block aspect-square bg-dark-800/50 overflow-hidden relative">
+                <img src="https://kyzuna.store/img/products/coffret-pokemon-day-2026-1778144167.jpg?v=5&w=320"
+             srcset="https://kyzuna.store/img/products/coffret-pokemon-day-2026-1778144167.jpg?v=5&w=240 240w, https://kyzuna.store/img/products/coffret-pokemon-day-2026-1778144167.jpg?v=5&w=320 320w, https://kyzuna.store/img/products/coffret-pokemon-day-2026-1778144167.jpg?v=5&w=480 480w"
+             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+             alt="Coffret pokémon day 2026"
+             class="w-full h-full object-contain p-4 transition-transform duration-300 opacity-40 grayscale group-hover:scale-105"
+             loading="lazy"
+             decoding="async"
+             width="320" height="320">
+            </a>
+    
+    <!-- Infos -->
+    <div class="p-3 sm:p-4 flex flex-col flex-1">
+
+        <a href="https://kyzuna.store/produit/coffret-pokemon-day-2026" class="block mt-1">
+            <h3 class="text-sm font-semibold text-dark-100 line-clamp-2 group-hover:text-white transition-colors">Coffret pokémon day 2026</h3>
+        </a>
+        
+                    <div class="mt-1.5">
+                <span class="text-sm">🇫🇷</span>            </div>
+                
+                
+        <div class="mt-auto pt-3 flex items-center justify-between gap-2">
+            <div>
+                                <span class="text-base font-display font-bold text-white">25.00 CHF</span>
+                            </div>
+            
+                    </div>
+    </div>
+</div>
+                                            
+<div class="group relative bg-dark-900/50 border border-dark-800/50 rounded-2xl overflow-hidden hover:border-kyzuna-600/30 transition-all flex flex-col">
+    <!-- Badges -->
+    <div class="absolute top-2 left-2 z-10 flex flex-col gap-1.5">
+                                    <span class="px-2 py-0.5 bg-dark-700/90 text-dark-300 text-[10px] font-bold uppercase tracking-wider rounded-md">Rupture</span>
+            </div>
+    
+    <!-- Image -->
+    <a href="https://kyzuna.store/produit/coffret-premiers-partenaires-serie-1" class="block aspect-square bg-dark-800/50 overflow-hidden relative">
+                <img src="https://kyzuna.store/img/products/coffret-collection-illustration-premiers-partenaires-serie-1-1777974646.jpg?v=5&w=320"
+             srcset="https://kyzuna.store/img/products/coffret-collection-illustration-premiers-partenaires-serie-1-1777974646.jpg?v=5&w=240 240w, https://kyzuna.store/img/products/coffret-collection-illustration-premiers-partenaires-serie-1-1777974646.jpg?v=5&w=320 320w, https://kyzuna.store/img/products/coffret-collection-illustration-premiers-partenaires-serie-1-1777974646.jpg?v=5&w=480 480w"
+             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+             alt="Coffret - Premiers Partenaires - Série 1"
+             class="w-full h-full object-contain p-4 transition-transform duration-300 opacity-40 grayscale group-hover:scale-105"
+             loading="lazy"
+             decoding="async"
+             width="320" height="320">
+            </a>
+    
+    <!-- Infos -->
+    <div class="p-3 sm:p-4 flex flex-col flex-1">
+
+        <a href="https://kyzuna.store/produit/coffret-premiers-partenaires-serie-1" class="block mt-1">
+            <h3 class="text-sm font-semibold text-dark-100 line-clamp-2 group-hover:text-white transition-colors">Coffret - Premiers Partenaires - Série 1</h3>
+        </a>
+        
+                    <div class="mt-1.5">
+                <span class="text-sm">🌐</span>            </div>
+                
+                
+        <div class="mt-auto pt-3 flex items-center justify-between gap-2">
+            <div>
+                                    <span class="text-[10px] text-dark-500">dès</span>
+                                <span class="text-base font-display font-bold text-white">21.00 CHF</span>
+                            </div>
+            
+                            <a href="https://kyzuna.store/produit/coffret-premiers-partenaires-serie-1" class="flex items-center gap-1.5 px-3 py-2 bg-kyzuna-600 hover:bg-kyzuna-700 text-white rounded-xl transition-all text-xs font-semibold whitespace-nowrap">
+                    <i data-lucide="chevrons-up-down" class="w-3.5 h-3.5 shrink-0"></i>
+                    2 options                </a>
+                    </div>
+    </div>
+</div>
+                                            
+<div class="group relative bg-dark-900/50 border border-dark-800/50 rounded-2xl overflow-hidden hover:border-kyzuna-600/30 transition-all flex flex-col">
+    <!-- Badges -->
+    <div class="absolute top-2 left-2 z-10 flex flex-col gap-1.5">
+                                    <span class="px-2 py-0.5 bg-dark-700/90 text-dark-300 text-[10px] font-bold uppercase tracking-wider rounded-md">Rupture</span>
+            </div>
+    
+    <!-- Image -->
+    <a href="https://kyzuna.store/produit/booster-a-lunite-sv10-glory-of-team-rocket" class="block aspect-square bg-dark-800/50 overflow-hidden relative">
+                <img src="https://kyzuna.store/img/products/booster-a-lunite-sv10-glory-of-team-rocket.jpeg?v=5&w=320"
+             srcset="https://kyzuna.store/img/products/booster-a-lunite-sv10-glory-of-team-rocket.jpeg?v=5&w=240 240w, https://kyzuna.store/img/products/booster-a-lunite-sv10-glory-of-team-rocket.jpeg?v=5&w=320 320w, https://kyzuna.store/img/products/booster-a-lunite-sv10-glory-of-team-rocket.jpeg?v=5&w=480 480w"
+             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+             alt="Booster à l&#039;unité SV10 Glory Of Team Rocket"
+             class="w-full h-full object-contain p-4 transition-transform duration-300 opacity-40 grayscale group-hover:scale-105"
+             loading="lazy"
+             decoding="async"
+             width="320" height="320">
+            </a>
+    
+    <!-- Infos -->
+    <div class="p-3 sm:p-4 flex flex-col flex-1">
+
+        <a href="https://kyzuna.store/produit/booster-a-lunite-sv10-glory-of-team-rocket" class="block mt-1">
+            <h3 class="text-sm font-semibold text-dark-100 line-clamp-2 group-hover:text-white transition-colors">Booster à l&#039;unité SV10 Glory Of Team Rocket</h3>
+        </a>
+        
+                    <div class="mt-1.5">
+                <span class="text-sm">🇫🇷</span>            </div>
+                
+                
+        <div class="mt-auto pt-3 flex items-center justify-between gap-2">
+            <div>
+                                <span class="text-base font-display font-bold text-white">4.00 CHF</span>
+                            </div>
+            
+                    </div>
+    </div>
+</div>
+                                    </div>
+                
+                <!-- Pagination -->
+                                
+                            </div>
+        </div>
+    </div>
+</main>
+
+<script type="application/ld+json">
+{
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+        {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Accueil",
+            "item": "https://kyzuna.store/"
+        },
+        {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "Boutique",
+            "item": "https://kyzuna.store/boutique"
+        },
+        {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "Pokémon",
+            "item": "https://kyzuna.store/boutique/pokemon"
+        }
+    ]
+}</script>
+<script type="application/ld+json">
+{
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    "name": "Pokémon — Kyzuna",
+    "description": "Tous les produits Pokémon disponibles chez Kyzuna, boutique spécialisée TCG à Orbe (Vaud). Expédition en Suisse.",
+    "url": "https://kyzuna.store/boutique/pokemon",
+    "breadcrumb": {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Accueil",
+                "item": "https://kyzuna.store/"
+            },
+            {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Boutique",
+                "item": "https://kyzuna.store/boutique"
+            },
+            {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "Pokémon",
+                "item": "https://kyzuna.store/boutique/pokemon"
+            }
+        ]
+    }
+}</script>
+
+<!-- ===== CARROUSEL AVIS GOOGLE ===== -->
+<section class="border-t border-dark-800/50 bg-dark-950 py-14 overflow-hidden" id="reviews-section" style="display:none;">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-8 text-center">
+        <div class="inline-flex items-center gap-2 px-3 py-1.5 bg-amber-500/10 border border-amber-500/20 rounded-full mb-3">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>
+            <span class="text-xs font-semibold text-amber-400 uppercase tracking-wider">Avis Google</span>
+        </div>
+        <h2 class="text-2xl sm:text-3xl font-display font-bold text-white">Ce que disent nos clients</h2>
+        <div class="flex items-center justify-center gap-1.5 mt-2" id="reviews-header-stars">
+            <!-- Rempli dynamiquement -->
+        </div>
+    </div>
+
+    <!-- Slider -->
+    <div class="relative">
+        <div id="reviews-track" class="flex gap-5 transition-transform duration-500 ease-in-out px-4 sm:px-8" style="will-change:transform;">
+            <!-- Cartes remplies dynamiquement -->
+        </div>
+        <!-- Contrôles -->
+        <div class="flex items-center justify-center gap-3 mt-8">
+            <button onclick="reviewsSlide(-1)" class="p-2.5 bg-dark-800/50 hover:bg-dark-700/50 border border-dark-700/50 hover:border-kyzuna-600/30 text-dark-400 hover:text-white rounded-xl transition-all">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <div id="reviews-dots" class="flex items-center gap-1.5"></div>
+            <button onclick="reviewsSlide(1)" class="p-2.5 bg-dark-800/50 hover:bg-dark-700/50 border border-dark-700/50 hover:border-kyzuna-600/30 text-dark-400 hover:text-white rounded-xl transition-all">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </button>
+        </div>
+    </div>
+</section>
+
+<script>
+(function() {
+    var _rIndex = 0, _rTotal = 0, _rAutoTimer = null;
+    var GOOGLE_LOGO = '<svg class="w-5 h-5 opacity-60" viewBox="0 0 24 24" fill="currentColor"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>';
+
+    function stars(n, size) {
+        size = size || 'w-4 h-4';
+        var s = '';
+        for (var i = 1; i <= 5; i++) {
+            s += '<svg class="' + size + ' ' + (i <= n ? 'text-amber-400' : 'text-dark-700') + '" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>';
+        }
+        return s;
+    }
+
+    function escH(s) {
+        return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    function buildCard(r) {
+        var initials = escH((r.author||'?').charAt(0).toUpperCase());
+        var hasPhoto = r.photo && r.photo.indexOf('http') === 0;
+        var avatar = hasPhoto
+            ? '<img src="' + escH(r.photo) + '" alt="Photo de ' + escH(r.author || '') + '" class="w-9 h-9 rounded-full object-cover flex-shrink-0">'
+            : '<div class="w-9 h-9 rounded-full bg-gradient-to-br from-kyzuna-600 to-kyzuna-800 flex items-center justify-center flex-shrink-0"><span class="text-sm font-bold text-white">' + initials + '</span></div>';
+        var text = r.text ? '"' + escH(r.text) + '"' : '<em class="text-dark-600">Pas de commentaire</em>';
+        var link = r.url ? ' href="' + escH(r.url) + '" target="_blank" rel="noopener"' : '';
+        return '<div class="reviews-slide flex-shrink-0 w-80 sm:w-96 bg-dark-900/60 border border-dark-800/50 hover:border-kyzuna-600/20 rounded-2xl p-6 space-y-4 transition-all">'
+            + '<div class="flex items-center gap-0.5">' + stars(r.rating) + '</div>'
+            + '<p class="text-sm text-dark-300 leading-relaxed line-clamp-4">' + text + '</p>'
+            + '<div class="flex items-center gap-3 pt-1 border-t border-dark-800/50">'
+            +   avatar
+            +   '<div><a' + link + ' class="text-sm font-semibold text-white hover:text-kyzuna-400 transition-colors">' + escH(r.author) + '</a>'
+            +   '<p class="text-[11px] text-dark-500">' + escH(r.relative) + '</p></div>'
+            +   '<div class="ml-auto flex-shrink-0">' + GOOGLE_LOGO + '</div>'
+            + '</div></div>';
+    }
+
+    function buildDots(total, visible) {
+        var dc = document.getElementById('reviews-dots');
+        if (!dc) return;
+        var pages = Math.max(1, total - visible + 1);
+        dc.innerHTML = '';
+        for (var i = 0; i < pages; i++) {
+            (function(idx){
+                var d = document.createElement('button');
+                d.className = 'h-2 rounded-full transition-all ' + (idx === _rIndex ? 'bg-kyzuna-500 w-5' : 'bg-dark-700 w-2 hover:bg-dark-600');
+                d.onclick = function() { _rIndex = idx; updateSlider(); };
+                dc.appendChild(d);
+            })(i);
+        }
+    }
+
+    function visibleCount() {
+        return window.innerWidth >= 1280 ? 3 : (window.innerWidth >= 768 ? 2 : 1);
+    }
+
+    function updateSlider() {
+        var track = document.getElementById('reviews-track');
+        var slides = track ? track.querySelectorAll('.reviews-slide') : [];
+        if (!slides.length) return;
+        var vc = visibleCount();
+        var max = Math.max(0, slides.length - vc);
+        _rIndex = Math.max(0, Math.min(_rIndex, max));
+        var slideWidth = slides[0].offsetWidth + 20;
+        track.style.transform = 'translateX(-' + (_rIndex * slideWidth) + 'px)';
+        buildDots(slides.length, vc);
+    }
+
+    window.reviewsSlide = function(dir) {
+        var track = document.getElementById('reviews-track');
+        var slides = track ? track.querySelectorAll('.reviews-slide') : [];
+        var vc = visibleCount();
+        var max = Math.max(0, slides.length - vc);
+        _rIndex = Math.max(0, Math.min(_rIndex + dir, max));
+        updateSlider();
+    };
+
+    window.addEventListener('resize', updateSlider);
+
+    function startAutoSlide(total) {
+        _rAutoTimer = setInterval(function() {
+            var vc = visibleCount();
+            var max = Math.max(0, total - vc);
+            _rIndex = _rIndex >= max ? 0 : _rIndex + 1;
+            updateSlider();
+        }, 5000);
+    }
+
+    // Charger les avis depuis notre endpoint (avec cache)
+    var base = window.KYZUNA_BASE || '';
+    fetch(base + '/api/google-reviews.php')
+        .then(function(r){ return r.json(); })
+        .then(function(json) {
+            if (!json.success || !json.data.reviews.length) return;
+            var data = json.data;
+            var section = document.getElementById('reviews-section');
+            var track   = document.getElementById('reviews-track');
+            var header  = document.getElementById('reviews-header-stars');
+
+            // Header : note globale
+            if (header) {
+                var ratingRounded = Math.round(data.rating * 10) / 10;
+                header.innerHTML = stars(Math.round(data.rating), 'w-5 h-5')
+                    + '<span class="ml-2 text-sm font-semibold text-white">' + ratingRounded.toFixed(1) + '</span>'
+                    + '<span class="text-sm text-dark-500 ml-1">— ' + data.total + ' avis</span>';
+            }
+
+            // Cartes
+            if (track) {
+                track.innerHTML = data.reviews.map(buildCard).join('');
+            }
+
+            // Afficher la section
+            if (section) section.style.display = '';
+
+            updateSlider();
+            startAutoSlide(data.reviews.length);
+        })
+        .catch(function(){});
+})();
+</script>
+
+    <!-- Footer -->
+    <footer class="mt-auto border-t border-dark-800/50 bg-dark-950">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+                
+                <!-- Marque -->
+                <div class="sm:col-span-2 lg:col-span-1">
+                                            <img src="https://kyzuna.store/assets/img/logo/logo_1779979605.png"
+                             alt="KYZUNA" style="height:90px; max-width:180px; object-fit:contain;" class="mb-1" loading="lazy">
+                                                            <p class="mt-3 text-sm text-dark-400 leading-relaxed">Boutique TCG à Orbe, Vaud — Suisse</p>
+                                        <div class="flex items-center gap-3 mt-4">
+                                                                                            </div>
+                </div>
+                
+                <!-- Navigation -->
+                <div>
+                    <h4 class="text-xs font-display font-bold uppercase tracking-wider text-dark-400 mb-4">Boutique</h4>
+                    <ul class="space-y-2.5">
+                        <li><a href="https://kyzuna.store/boutique/pokemon" class="text-sm text-dark-400 hover:text-kyzuna-400 transition-colors">Pokémon</a></li>
+                        <li><a href="https://kyzuna.store/boutique/one-piece" class="text-sm text-dark-400 hover:text-kyzuna-400 transition-colors">One Piece</a></li>
+                        <li><a href="https://kyzuna.store/boutique/autres-tcg" class="text-sm text-dark-400 hover:text-kyzuna-400 transition-colors">Autres TCG</a></li>
+                        <li><a href="https://kyzuna.store/boutique/accessoires" class="text-sm text-dark-400 hover:text-kyzuna-400 transition-colors">Accessoires</a></li>
+                        <li><a href="https://kyzuna.store/boutique/goodies" class="text-sm text-dark-400 hover:text-kyzuna-400 transition-colors">Goodies</a></li>
+
+                    </ul>
+                </div>
+                
+                <!-- Infos -->
+                <div>
+                    <h4 class="text-xs font-display font-bold uppercase tracking-wider text-dark-400 mb-4">Informations</h4>
+                    <ul class="space-y-2.5">
+                        <li><a href="https://kyzuna.store/contact" class="text-sm text-dark-400 hover:text-kyzuna-400 transition-colors">Contact</a></li>
+                        <li><a href="https://kyzuna.store/mentions-legales" class="text-sm text-dark-400 hover:text-kyzuna-400 transition-colors">Mentions légales</a></li>
+                        <li><a href="https://kyzuna.store/conditions-utilisation" class="text-sm text-dark-400 hover:text-kyzuna-400 transition-colors">Conditions d'utilisation</a></li>
+                        <li><a href="https://kyzuna.store/confidentialite" class="text-sm text-dark-400 hover:text-kyzuna-400 transition-colors">Confidentialité</a></li>
+                    </ul>
+                </div>
+                
+                <!-- Contact -->
+                <div>
+                    <h4 class="text-xs font-display font-bold uppercase tracking-wider text-dark-400 mb-4">Contact</h4>
+                    <ul class="space-y-2.5">
+                        <li class="flex items-start gap-2 text-sm text-dark-400">
+                            <i data-lucide="map-pin" class="w-4 h-4 mt-0.5 flex-shrink-0 text-dark-500"></i>
+                            Grand-Rue 21, 1350 Orbe, Vaud, Suisse                        </li>
+
+                                                                        <li class="flex items-center gap-2 text-sm text-dark-400">
+                            <i data-lucide="phone" class="w-4 h-4 flex-shrink-0 text-dark-500"></i>
+                            <a href="tel:+41764291890" class="hover:text-kyzuna-400 transition-colors">+41764291890</a>
+                        </li>
+                                                <li class="flex items-center gap-2 text-sm text-dark-400">
+                            <i data-lucide="mail" class="w-4 h-4 flex-shrink-0 text-dark-500"></i>
+                            <a href="mailto:contact@kyzuna.store" class="hover:text-kyzuna-400 transition-colors">contact@kyzuna.store</a>
+                        </li>
+                                                <li class="flex items-center gap-2 text-sm text-dark-400">
+                            <svg class="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="ig-grad-ft2" cx="30%" cy="107%" r="150%"><stop offset="0%" stop-color="#fdf497"/><stop offset="5%" stop-color="#fdf497"/><stop offset="45%" stop-color="#fd5949"/><stop offset="60%" stop-color="#d6249f"/><stop offset="90%" stop-color="#285AEB"/></radialGradient></defs><rect x="2" y="2" width="20" height="20" rx="6" fill="url(#ig-grad-ft2)"/><circle cx="12" cy="12" r="4.5" stroke="white" stroke-width="1.8" fill="none"/><circle cx="17" cy="7" r="1" fill="white"/></svg>
+                            <a href="https://instagram.com/kyzuna.store" target="_blank" rel="noopener" class="hover:text-kyzuna-400 transition-colors">Instagram</a>
+                        </li>
+                                            </ul>
+                </div>
+            </div>
+            
+            <!-- Bottom -->
+            <div class="mt-10 pt-6 border-t border-dark-800/30 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <p class="text-xs text-dark-500">&copy; 2026 Kyzuna SARL — Tous droits réservés</p>
+                <p class="text-xs text-dark-600">Orbe, Canton de Vaud, Suisse</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- App JS -->
+    <script>window.KYZUNA_BASE = 'https://kyzuna.store';</script>
+    <script src="https://kyzuna.store/assets/js/app.js?v=1790700175"></script>
+    <script>
+        // Init Lucide icons
+        lucide.createIcons();
+
+        // Mobile menu toggle
+        const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+        const mobileMenu = document.getElementById('mobile-menu');
+        if (mobileMenuBtn && mobileMenu) {
+            mobileMenuBtn.addEventListener('click', () => {
+                mobileMenu.classList.toggle('hidden');
+            });
+        }
+
+        // Carousel auto des images produit dans les listes
+        window._cardCarousels = new Map();
+
+        function runCardCarousel(container) {
+            const raw = container.getAttribute('data-images');
+            if (!raw) return;
+
+            let images;
+            try { images = JSON.parse(raw); } catch(e) { return; }
+            if (!images || images.length <= 1) return;
+
+            let idx = parseInt(container.getAttribute('data-index') || '1', 10);
+            const imgEl = container.querySelector('img');
+            if (!imgEl) return;
+
+            const timer = setInterval(() => {
+                idx = (idx + 1) % images.length;
+                container.setAttribute('data-index', String(idx));
+                imgEl.style.opacity = '1';
+                imgEl.style.transition = 'opacity 0.3s ease';
+                imgEl.style.opacity = '1';
+                setTimeout(() => {
+                    imgEl.src = images[idx];
+                    imgEl.srcset = '';
+                    imgEl.style.opacity = '1';
+                }, 300);
+            }, 2000);
+
+            window._cardCarousels.set(container, timer);
+        }
+
+        // Démarrer tous les carousels visibles au chargement
+        function initCardCarousels() {
+            document.querySelectorAll('.card-carousel-images[data-running="1"]').forEach(function(container) {
+                if (!window._cardCarousels.has(container)) {
+                    runCardCarousel(container);
+                }
+            });
+        }
+
+        // Observer les nouvelles cartes ajoutées au DOM (pagination, filtres)
+        if (window.MutationObserver) {
+            const gridObserver = new MutationObserver(function(mutations) {
+                let shouldInit = false;
+                mutations.forEach(function(m) {
+                    m.addedNodes.forEach(function(node) {
+                        if (node.nodeType === 1 && (node.classList?.contains('card-carousel-images') || node.querySelector?.('.card-carousel-images'))) {
+                            shouldInit = true;
+                        }
+                    });
+                });
+                if (shouldInit) initCardCarousels();
+            });
+            const productGrids = document.querySelectorAll('[class*="grid"]');
+            productGrids.forEach(function(grid) {
+                gridObserver.observe(grid, { childList: true, subtree: true });
+            });
+        }
+
+        // Init au chargement
+        document.addEventListener('DOMContentLoaded', initCardCarousels);
+    </script>
+</body>
+</html>

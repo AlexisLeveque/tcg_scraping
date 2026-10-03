@@ -11,9 +11,24 @@ like "ace" inside "Emeralda") and writes the result into ``category``, which is
 what ``filters.is_target`` and the deal rules actually read. See
 specs/cardlabtcg.md for the full evidence and the validated classifier.
 
-Every product is yielded regardless of whether the classifier could attribute
-a game — Yu-Gi-Oh! products and the residual unclassified ones simply fail the
-game-keyword gate downstream and are never tracked. The plugin never filters.
+Every sealed product is yielded regardless of whether the classifier could
+attribute a game — Yu-Gi-Oh! products and the residual unclassified ones simply
+fail the game-keyword gate downstream and are never tracked.
+
+Two additions from the 2026-10-03 coverage audit:
+
+- **The shop's own vendor is a game signal.** Pokémon stock is published under
+  the vendor "Poke-Lab™" (63 products, every one of them Pokémon), and 13 of
+  those had a title and body the classifier could not attribute — the in-stock
+  "Display Sun & Moon Dream Come True / All Stars Collection" and "Booster Super
+  Electric Breaker" among them. When the classifier finds no game, that vendor
+  answers for it. ("Premium Trainer Box", the 14th, joins the keyword list.)
+- **Single cards and Elite Lab Bags are dropped** — a class the core cannot tell
+  from sealed stock, ~50 of them tracked. A single is read by the plugin's own
+  token rules (``classify`` describes products, it never selects them): a card
+  number ("142/103", "OP05-119"), a grading token, and the shapes this shop
+  writes its promos in ("131/M-P", "P-084", "No.006", a trailing "- SAR"/"- AR"
+  rarity).
 """
 
 from __future__ import annotations
@@ -39,7 +54,7 @@ _POKEMON_KEYWORDS = [
     "collect 151", "elite lab", "gem pack", "carddass", "etb", "151",
     "evolutions prismatiques", "rivalites destinees", "flamme blanche",
     "foudre noire", "fable nebuleuse", "hero transcendants",
-    "heros transcendants", "flammes fantasmagoriques",
+    "heros transcendants", "flammes fantasmagoriques", "premium trainer box",
 ]
 _POKEMON_NAMES = [
     "pikachu", "charizard", "dracaufeu", "mewtwo", "mew", "zekrom",
@@ -115,6 +130,34 @@ _TYPE_KEYWORDS = [
     ("case", "Case"),
     ("carte", "Carte"),
 ]
+
+
+# The vendor the shop publishes its Pokémon stock under ("Poke-Lab™", once
+# "Poke-Lab"): 63 products on 2026-10-03, all Pokémon. One Piece and Yu-Gi-Oh!
+# share the generic "CardLab™" vendor, so only this one carries a game.
+_POKEMON_VENDOR_RE = re.compile(r"^poke\W?lab\b")
+
+# The shapes this shop writes a single card in, as tokens — the plugin's own
+# rule (`classify` describes products, it never selects them):
+# - a card number: "Lugia 142/103", "Monkey D. Luffy Manga OP05-119";
+# - a grading token: "PSA 10";
+# - a promo number: "Pikachu ex 131/M-P", "Victini ex BWR 288/SV-P",
+#   "Baggy P-084 Gold SP", "Charizard No.006 Base Set";
+# - a trailing rarity: "Mewtwo de Rocket Exclusif ELB - SAR".
+_SINGLE_RE = re.compile(
+    r"(?<!\d)\d{1,3}/\d{2,3}(?!\d)|(?<![a-z0-9])[a-z]{1,4}-?\d{1,3}-\d{2,3}(?![a-z0-9])"
+    r"|\b(?:psa|bgs|cgc)\s*\d"
+    r"|\b\d{1,3}/[a-z]{1,4}-p\b|\bp-\d{3}\b|\bno\.\s?\d{1,3}\b"
+    r"|\W(?:sar|ar|sr|ur|sp)\s*$"
+)
+# The shop's bag accessory ("Elite Lab Bag™ \"Card Edition\"").
+_BAG_RE = re.compile(r"\belite lab bag\b")
+
+
+def _is_single_or_bag(title: str) -> bool:
+    """True for a single card or a bag — a class the core cannot tell apart."""
+    norm = normalize(title)
+    return bool(_SINGLE_RE.search(norm) or _BAG_RE.search(norm))
 
 
 def _detect_game(title: str, body: str) -> str | None:
@@ -218,10 +261,16 @@ class CardLabTcg(BaseScraper):
         price = cheapest_orderable_price(variants)
 
         title = (p.get("title") or "").strip()
+        if _is_single_or_bag(title):
+            return None
         body_html = p.get("body_html") or ""
         body = _text(body_html)
 
         game = _detect_game(title, body)
+        if game is None and _POKEMON_VENDOR_RE.search(
+            normalize(p.get("vendor") or "")
+        ) and not _YUGIOH_RE.search(normalize(title)):
+            game = "Pokémon"
         if game is None:
             category = ""  # no game token -> correctly untracked by is_target
         else:

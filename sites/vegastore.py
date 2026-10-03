@@ -1,12 +1,20 @@
-"""VegaStore scraper — Shopify JSON API, ten hand-picked collections.
+"""VegaStore scraper — Shopify JSON API, fourteen hand-picked collections.
 
 Unlike UltraJeux (HTML scraping), VegaStore is powered by Shopify and exposes a
-clean ``products.json`` endpoint per collection — no HTML parsing needed. Ten
-single-game, sealed-product-type collections are hardcoded (see the site spec's
-"Request budget" for why exactly these ten, and why broader collections like
-``tous_nos_produits`` or merch collections like ``goodies`` are deliberately
-excluded): together they're the minimal covering set for Pokémon/One Piece
-sealed TCG products, each already single-game, at one request per collection.
+clean ``products.json`` endpoint per collection — no HTML parsing needed.
+Fourteen single-game, sealed-product collections are hardcoded (see the site
+spec's "Request budget", and why broader collections like ``tous_nos_produits``
+or merch collections like ``goodies`` are deliberately excluded), at one request
+per collection. The shop's collections are hand-curated and overlap little, so
+each one is there for products no other listing carries — the 2026-10-03
+coverage audit found the French sealed catalogue (``carte_pokemon_francaises``,
+158 products) had never been read at all.
+
+Two things the plugin does beyond parsing, both measured on that collection:
+the Pokémon collections carry their game into ``category`` for the products that
+name none themselves (empty tags, title without "Pokémon"), and single/graded
+cards — product type "Carte à l'unité" — are dropped, a class the central filter
+cannot tell from sealed stock.
 
 This store has no "coming soon / no price yet" placeholder like UltraJeux's
 "Prix Bientôt Disponible" — every product always carries a real numeric price.
@@ -38,6 +46,24 @@ RELEASE_RE = re.compile(
     re.I,
 )
 
+# Either game's name, read the way `filters.is_target` reads it (accent-folded).
+_GAME_RE = re.compile(r"\bpokemon\b|\bone\W*piece\b")
+
+# `carte_pokemon_francaises` mixes 16 single and graded cards in with its
+# sealed stock, all typed "Carte à l'unité" — as are three "Deck prêt à jouer
+# de 40 cartes" battle decks, which are sealed product and are kept on their
+# `deck` token. Matched on the whole type, never a substring.
+_SINGLE_TYPE = "carte a l'unite"
+_DECK_RE = re.compile(r"\bdecks?\b")
+
+
+def _is_single_card(p: dict) -> bool:
+    """True for a single/graded card — a class the core cannot tell apart."""
+    if normalize((p.get("product_type") or "").strip()) != _SINGLE_TYPE:
+        return False
+    return not _DECK_RE.search(normalize(p.get("title") or ""))
+
+
 # Month names come from `scraper.dates_fr`; its `is_future` is deliberately
 # NOT reused here — it requires an explicit year, while this store's dominant
 # form is a bare "DD <mois>" needing the no-rollover policy documented on
@@ -58,37 +84,65 @@ class VegaStore(BaseScraper):
     # contaminated by probing) but it costs nothing — see CLAUDE.md.
     impersonate = "chrome"
 
-    # Hand-picked, single-game, sealed-product collections (see spec's
-    # "Request budget" for why these 10 — and only these 10 — are fetched).
-    # Note the preserved typo `deck-de-comnbat` and the underscore in
-    # `carte_pokemon_japonaises` — both are the site's real handles (sic).
-    _collections = [
+    # Hand-picked sealed-product collections (see the spec's "Request budget"),
+    # each mapped to the game label it carries into ``category`` — or ``None``
+    # to leave the game to the product's own title/tags. Note the preserved
+    # typo `deck-de-comnbat` and the underscores in `carte_pokemon_japonaises`
+    # / `carte_pokemon_francaises` — all the site's real handles (sic).
+    #
+    # The Pokémon collections are labelled because the shop does not reliably
+    # tag them: "Pokébox - Méga Puissances FR" (in stock, in `booster` and
+    # `coffret-pokemon`) and the four "Pack … 30 ans" have empty tags and no
+    # game word in the title, so the central keyword gate dropped them. The
+    # One Piece collections stay unlabelled: `booster-display-japonais` holds a
+    # stray Pokémon display, which a forced label would mis-file.
+    _collections: dict[str, str | None] = {
         # Pokémon
-        "booster", "coffret-pokemon", "coffret-dresseur-delite-pokemon",
-        "display-pokemon", "carte_pokemon_japonaises", "deck-de-comnbat",
+        "booster": "Pokémon",
+        "coffret-pokemon": "Pokémon",
+        "coffret-dresseur-delite-pokemon": "Pokémon",
+        "display-pokemon": "Pokémon",
+        "carte_pokemon_japonaises": "Pokémon",
+        "deck-de-comnbat": "Pokémon",
+        # Added 2026-10-03 (coverage audit): the shop files most of its French
+        # sealed stock — displays, ~20 ETBs, UPCs, tripacks — under
+        # `carte_pokemon_francaises` alone, so none of it was ever read; each
+        # of the other three held products found in no other listing.
+        "carte_pokemon_francaises": "Pokémon",
+        "displays-cases-fr": "Pokémon",
+        "boosters-bundle-fr-cn-jpn": "Pokémon",
+        "30-ans-pokemon": "Pokémon",
         # One Piece
-        "blister-booster-one-piece", "displays-one-piece-fr",
-        "coffrets-decks-one-piece-fr-en", "booster-display-japonais",
-    ]
+        "blister-booster-one-piece": None,
+        "displays-one-piece-fr": None,
+        "coffrets-decks-one-piece-fr-en": None,
+        "booster-display-japonais": None,
+    }
 
     def fetch(self) -> Iterable[Product]:
-        for handle in self._collections:
-            yield from self._scrape_collection(handle)
+        for handle, game_label in self._collections.items():
+            yield from self._scrape_collection(handle, game_label)
 
-    def _scrape_collection(self, handle: str) -> Iterable[Product]:
+    def _scrape_collection(
+        self, handle: str, game_label: str | None
+    ) -> Iterable[Product]:
         """Fetch, paginate, and parse one collection's products.json.
 
         The guarded pagination loop (page cap + non-JSON handling) lives in the
         shared ``scraper.shopify`` helper; here we just parse each raw product.
         """
         for p in iter_collection_products(self, handle):
-            product = self._parse_product(p)
+            product = self._parse_product(p, game_label)
             if product is not None:
                 yield product
 
-    def _parse_product(self, p: dict) -> Product | None:
+    def _parse_product(
+        self, p: dict, game_label: str | None = None
+    ) -> Product | None:
         product_id = str(p.get("id") or "")
         if not product_id:
+            return None
+        if _is_single_card(p):
             return None
         variants = p.get("variants") or []
         if not variants:
@@ -107,6 +161,13 @@ class VegaStore(BaseScraper):
 
         tags = p.get("tags") or []
         category = ", ".join(tags) if tags else p.get("product_type", "")
+        # Only when the product does not already name its game: an untagged
+        # item gets its collection's label, a tagged one keeps its category
+        # exactly as before.
+        if game_label and not _GAME_RE.search(
+            normalize(f"{p.get('title') or ''} {category}")
+        ):
+            category = f"{game_label}, {category}" if category else game_label
 
         return Product(
             id=product_id,

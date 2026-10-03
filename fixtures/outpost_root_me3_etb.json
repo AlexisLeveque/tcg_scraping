@@ -1,0 +1,143 @@
+{
+ "products": [
+  {
+   "id": 10867401851214,
+   "title": "Pokémon – ME3 – Perfect Order Elite Trainer Box – EN",
+   "handle": "pokemon-me3-etb-perfect-order-en",
+   "body_html": "<p><strong>Secret Powers Awaken!</strong></p><p>Get ready to play and collect with the <strong>Mega Evolution—Perfect Order Elite Trainer Box</strong>.</p><p><strong>Contents:</strong></p><ul>\n<li>9 Mega Evolution—Perfect Order booster packs</li>\n<li>1 full-art foil promo card featuring <strong>Tyrunt</strong>\n</li>\n<li>65 card sleeves</li>\n<li>40 Pokémon TCG Energy cards</li>\n<li>Player’s guide</li>\n<li>6 damage-counter dice</li>\n<li>1 competition-legal coin-flip die</li>\n<li>1 plastic coin</li>\n<li>Collector’s box with 6 dividers</li>\n<li>Pokémon TCG Live code card</li>\n</ul>",
+   "published_at": "2026-01-15T11:31:36+01:00",
+   "created_at": "2026-01-15T11:23:33+01:00",
+   "updated_at": "2026-10-03T14:22:08+02:00",
+   "vendor": "OutpostBrussels",
+   "product_type": "Pokemon",
+   "tags": [
+    "Anglais",
+    "crazy",
+    "elite-trainer-box",
+    "EN",
+    "etb",
+    "FLAG",
+    "ME03",
+    "me3",
+    "perfect-order",
+    "pokemon",
+    "pokemon-tcg",
+    "sealed",
+    "welcome"
+   ],
+   "variants": [
+    {
+     "id": 55264245711182,
+     "title": "Default Title",
+     "option1": "Default Title",
+     "option2": null,
+     "option3": null,
+     "sku": null,
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": true,
+     "price": "74.99",
+     "grams": 0,
+     "compare_at_price": null,
+     "position": 1,
+     "product_id": 10867401851214,
+     "created_at": "2026-01-15T11:23:33+01:00",
+     "updated_at": "2026-10-03T14:22:08+02:00"
+    }
+   ],
+   "images": [
+    {
+     "id": 70422188097870,
+     "created_at": "2026-01-15T11:28:48+01:00",
+     "position": 1,
+     "updated_at": "2026-01-15T11:28:52+01:00",
+     "product_id": 10867401851214,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0274/7154/4387/files/pokemon-me3-etb.jpg?v=1768472932",
+     "width": 470,
+     "height": 470
+    }
+   ],
+   "options": [
+    {
+     "name": "Title",
+     "position": 1,
+     "values": [
+      "Default Title"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 10867401818446,
+   "title": "Pokémon – ME3 – Coffret Dresseur d’Élite Équilibre Parfait – FR",
+   "handle": "pokemon-me3-etb-equilibre-parfait-fr",
+   "body_html": "<p><strong>Des pouvoirs secrets émergent !</strong></p><p>Plongez dans l’extension <strong>Méga-Évolution – Équilibre Parfait</strong> avec un coffret complet pour jouer et collectionner.</p><p><strong>Contenu :</strong></p><ul>\n<li>9 boosters Méga-Évolution – Équilibre Parfait</li>\n<li>1 carte promo brillante entièrement illustrée de <strong>Ptyranidur</strong>\n</li>\n<li>65 protège-cartes</li>\n<li>40 cartes Énergie</li>\n<li>1 guide de jeu</li>\n<li>6 dés marqueurs de dégâts</li>\n<li>1 dé lancer de pièce autorisé en compétition</li>\n<li>1 pièce en plastique</li>\n<li>1 coffret de rangement avec 6 séparateurs</li>\n<li>1 carte à code Pokémon TCG Live</li>\n</ul>",
+   "published_at": "2026-01-15T11:31:36+01:00",
+   "created_at": "2026-01-15T11:23:32+01:00",
+   "updated_at": "2026-10-03T14:22:08+02:00",
+   "vendor": "OutpostBrussels",
+   "product_type": "Pokemon",
+   "tags": [
+    "coffret",
+    "crazy",
+    "elite-trainer-box",
+    "equilibre-parfait",
+    "etb",
+    "FLAG",
+    "FR",
+    "Français",
+    "ME03",
+    "me3",
+    "pokemon",
+    "pokemon-tcg",
+    "scelle",
+    "welcome"
+   ],
+   "variants": [
+    {
+     "id": 55264245645646,
+     "title": "Default Title",
+     "option1": "Default Title",
+     "option2": null,
+     "option3": null,
+     "sku": null,
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": true,
+     "price": "62.99",
+     "grams": 0,
+     "compare_at_price": null,
+     "position": 1,
+     "product_id": 10867401818446,
+     "created_at": "2026-01-15T11:23:32+01:00",
+     "updated_at": "2026-10-03T14:22:08+02:00"
+    }
+   ],
+   "images": [
+    {
+     "id": 70422188458318,
+     "created_at": "2026-01-15T11:29:00+01:00",
+     "position": 1,
+     "updated_at": "2026-01-15T11:29:04+01:00",
+     "product_id": 10867401818446,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0274/7154/4387/files/pokemon-me3-etb-fr.jpg?v=1768472944",
+     "width": 470,
+     "height": 470
+    }
+   ],
+   "options": [
+    {
+     "name": "Title",
+     "position": 1,
+     "values": [
+      "Default Title"
+     ]
+    }
+   ]
+  }
+ ]
+}

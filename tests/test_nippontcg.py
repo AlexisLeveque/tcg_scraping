@@ -1,12 +1,23 @@
 import re
 from pathlib import Path
 
+import config
+from scraper.classify import extract_language
+from scraper.filters import is_french_product, is_target
 from scraper.models import Availability
-from sites.nippontcg import MAX_PAGES, NipponTCG
+from sites.nippontcg import MAX_PAGES, NipponTCG, is_excluded
 
 FIXTURE_COFFRETS = Path(__file__).resolve().parent.parent / "fixtures" / "nippontcg.html"
 FIXTURE_DISPLAYS = (
     Path(__file__).resolve().parent.parent / "fixtures" / "nippontcg_displays.html"
+)
+# Live 2026-10-03: the /nos-displays parent (JP + the new CN category) and the
+# One Piece coffrets child read for game attribution.
+FIXTURE_NOS_DISPLAYS = (
+    Path(__file__).resolve().parent.parent / "fixtures" / "nippontcg_nos_displays.html"
+)
+FIXTURE_ONE_PIECE = (
+    Path(__file__).resolve().parent.parent / "fixtures" / "nippontcg_one_piece.html"
 )
 
 
@@ -133,19 +144,81 @@ class _RecordingHttp:
         return self.bodies.pop(0) if self.bodies else ""
 
 
-def test_fetch_covers_both_listings_in_two_requests():
-    """The whole catalogue is 2 requests — the run happens 288x/day."""
-    http = _RecordingHttp(
-        [
-            FIXTURE_COFFRETS.read_text(encoding="utf-8"),
-            FIXTURE_DISPLAYS.read_text(encoding="utf-8"),
-        ]
-    )
+def _three_listings():
+    """Game child, coffrets parent, displays parent — the order fetch asks."""
+    return [
+        FIXTURE_ONE_PIECE.read_text(encoding="utf-8"),
+        FIXTURE_COFFRETS.read_text(encoding="utf-8"),
+        FIXTURE_NOS_DISPLAYS.read_text(encoding="utf-8"),
+    ]
+
+
+def test_fetch_covers_the_catalogue_in_three_requests():
+    """2 parents + 1 game child — the run happens 288x/day."""
+    http = _RecordingHttp(_three_listings())
     products = list(NipponTCG(http=http).fetch())
 
-    assert len(http.urls) == 2
-    assert len(products) == 206
-    assert len({p.id for p in products}) == 206
+    assert len(http.urls) == 3
+    assert "/one-piece?" in http.urls[0]
+    assert "/nos-displays?" in http.urls[2]
+    assert products
+    assert all(not is_excluded(p.name) for p in products)
+
+
+def test_chinese_displays_are_covered():
+    """/displays-chinois appeared after recon; /nos-displays is its parent.
+
+    The 2026-10-03 audit found these 10 never seen, two of them pre-orders.
+    """
+    http = _RecordingHttp(_three_listings())
+    by_id = {p.id: p for p in NipponTCG(http=http).fetch()}
+    chinese = {"255", "275", "296", "297", "298", "313", "314", "279", "284", "319"}
+    assert chinese <= set(by_id)
+    for pid in chinese:
+        p = by_id[pid]
+        assert extract_language(p.name) == "cn"
+        assert not is_french_product(p)
+        assert is_target(p, config.KEYWORDS, config.EXCLUDE_KEYWORDS)
+    assert by_id["284"].availability == Availability.PREORDER  # CSV9.5C
+    assert by_id["319"].availability == Availability.PREORDER  # 30th C
+
+
+def test_one_piece_titles_without_the_game_get_it_from_the_listing():
+    """"Premium Card Collection …" / "Shanks Starter Deck ST-23" never say "One
+    Piece"; they were fetched and dropped by is_target until 2026-10-03."""
+    http = _RecordingHttp(_three_listings())
+    by_id = {p.id: p for p in NipponTCG(http=http).fetch()}
+    for pid in ("340", "339", "288", "245", "244", "223", "202", "154", "152", "150", "149"):
+        p = by_id[pid]
+        assert "One Piece" in p.category
+        assert is_target(p, config.KEYWORDS, config.EXCLUDE_KEYWORDS), p.name
+    # The type half of category survives for pack-count typing and display.
+    assert by_id["288"].category == "Coffrets & Éditions Spéciales (One Piece)"
+    assert by_id["340"].category == "Précommandes (One Piece)"
+    # A product the child does not list keeps its plain category.
+    assert "One Piece" not in by_id["269"].category  # ETB Chaos Ascendant
+
+
+def test_singles_figurines_and_magazines_are_dropped():
+    http = _RecordingHttp(_three_listings())
+    ids = {p.id for p in NipponTCG(http=http).fetch()}
+    for pid in ("173", "229", "238", "142", "246", "235", "266", "332", "295"):
+        assert pid not in ids
+    # Multi-card promo packs and sealed coffrets stay.
+    for pid in ("192", "305", "312", "139"):
+        assert pid in ids
+
+
+def test_is_excluded_matches_tokens():
+    assert is_excluded("One Piece – Tournament Promo Pack Vol.1 Franky (Édition JP) – 1 Carte")
+    assert is_excluded("Zapétrel de Mashynn 232/SV-P - Carte Promo Pokémon Japonaise Scellée")
+    assert is_excluded("ONE PIECE Magazine Hors-Série Vol.20 (Weekly Shonen Jump)")
+    assert is_excluded("Pokémon 151 Dream Painting Vol.1 - Blind Box Figurine Chinoise")
+    assert is_excluded("Pokémon 30th Celebration (M6a) : Lot Complet 30 Cartes Pikachu")
+    # "11 cartes" is not "1 carte"; a figurine inside a coffret is sealed.
+    assert not is_excluded("Starter Deck EX ST-30 - 11 Cartes - One Piece")
+    assert not is_excluded("Coffret Collector Dracaufeu (Charizard) - Figurine 30th Celebration")
+    assert not is_excluded("One Piece – Promotion Pack Vol.1 : Edward Newgate (Édition JP) – 3 Cartes")
 
 
 def test_every_request_carries_the_mandatory_q_param():
@@ -156,12 +229,7 @@ def test_every_request_carries_the_mandatory_q_param():
     would take the whole site to zero products rather than failing loudly on
     one listing. This guards the single most non-obvious finding in the spec.
     """
-    http = _RecordingHttp(
-        [
-            FIXTURE_COFFRETS.read_text(encoding="utf-8"),
-            FIXTURE_DISPLAYS.read_text(encoding="utf-8"),
-        ]
-    )
+    http = _RecordingHttp(_three_listings())
     list(NipponTCG(http=http).fetch())
 
     assert http.urls, "no requests were made"
@@ -183,6 +251,7 @@ def _armed_first_page() -> str:
 def _single_listing(http) -> NipponTCG:
     scraper = NipponTCG(http=http)
     scraper._list_urls = [scraper._list_urls[0]]
+    scraper._game_urls = []
     return scraper
 
 
@@ -220,8 +289,9 @@ def test_pagination_stops_when_a_page_contributes_no_new_ids():
     # still has bodies left, so stopping here is the dedup check, not exhaustion.
     assert len(http.urls) == 2
     assert http.bodies, "the walk stopped because the stub ran out, not on its own"
-    assert len(products) == 115
-    assert len({p.id for p in products}) == 115
+    kept = sum(not is_excluded(p.name) for p in _parse_fixture(FIXTURE_COFFRETS))
+    assert len(products) == kept
+    assert len({p.id for p in products}) == kept
 
 
 def test_pagination_is_bounded_by_max_pages():
@@ -248,7 +318,8 @@ def test_pagination_is_bounded_by_max_pages():
 
     # Page 1 plus pages 2..MAX_PAGES — never unbounded.
     assert len(http.urls) == MAX_PAGES
-    assert len(products) == 115 * MAX_PAGES
+    kept = sum(not is_excluded(p.name) for p in _parse_fixture(FIXTURE_COFFRETS))
+    assert len(products) == kept * MAX_PAGES
     assert len({p.id for p in products}) == len(products)
 
 
