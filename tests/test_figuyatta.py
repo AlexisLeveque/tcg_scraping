@@ -27,15 +27,16 @@ def _products():
     return _parse(_load(CATALOGUE))
 
 
-def test_fixture_parses_all_38_products():
-    # 26 Pokémon TCG + 12 One Piece Card Game, matching X-WP-Total at recon.
-    assert len(_products()) == 38
+def test_fixture_parses_all_38_products_but_the_single_card():
+    # 26 Pokémon TCG + 12 One Piece Card Game, matching X-WP-Total at recon,
+    # less "Luffy Ichibankuji op13-001 JP" — a single card.
+    assert len(_products()) == 37
 
 
 def test_no_duplicate_ids():
     products = _products()
     ids = [p.id for p in products]
-    assert len(ids) == len(set(ids)) == 38
+    assert len(ids) == len(set(ids)) == 37
 
 
 def test_in_stock_product_fields():
@@ -88,7 +89,7 @@ def test_availability_counts_match_recon():
     for p in _products():
         counts[p.availability] = counts.get(p.availability, 0) + 1
     assert counts.get(Availability.IN_STOCK, 0) == 10
-    assert counts.get(Availability.OUT_OF_STOCK, 0) == 26
+    assert counts.get(Availability.OUT_OF_STOCK, 0) == 25  # + 1 single, dropped
     assert counts.get(Availability.COMING_SOON, 0) == 2
     assert counts.get(Availability.PREORDER, 0) == 0
 
@@ -100,6 +101,8 @@ def test_availability_matches_the_raw_signals_for_every_product():
     scraper = Figuyatta(http=None)
     for raw in raws:
         product = scraper._parse_item(raw)
+        if product is None:  # the single card
+            continue
         is_in_stock = bool(raw["is_in_stock"])
         is_preorder = (raw.get("add_to_cart") or {}).get("text") == "Précommander"
         minor = (raw.get("prices") or {}).get("price")
@@ -136,6 +139,7 @@ def test_language_defaults_to_none_when_no_language_tag():
         "images": [],
         "categories": [],
         "tags": [],
+        "add_to_cart": {"text": "Ajouter au panier"},
     }
     p = scraper._parse_item(raw)
     assert p.language is None
@@ -165,7 +169,8 @@ def test_name_html_entities_are_unescaped():
     raws = {raw["id"]: raw for raw in _load(CATALOGUE)}
     products = {int(p.id): p for p in _products()}
     entity_ids = [
-        rid for rid, raw in raws.items() if "&#8211;" in raw["name"] or "&#8217;" in raw["name"]
+        rid for rid, raw in raws.items()
+        if ("&#8211;" in raw["name"] or "&#8217;" in raw["name"]) and rid in products
     ]
     assert entity_ids  # sanity: fixture does contain entities
     for rid in entity_ids:
@@ -186,6 +191,7 @@ def test_no_price_maps_to_coming_soon():
         "images": [],
         "categories": [],
         "tags": [],
+        "add_to_cart": {"text": "Ajouter au panier"},
     }
     p = scraper._parse_item(raw)
     assert p.price is None
@@ -214,98 +220,111 @@ def test_product_without_image_or_category_is_still_parsed():
         "images": [],
         "categories": [],
         "tags": [],
+        "add_to_cart": {"text": "Ajouter au panier"},
     }
     p = scraper._parse_item(raw)
     assert p.image_url is None
     assert p.category == ""
 
 
-def _paginated_fake_get(calls: list[str]):
-    """Serve the real fixture split by category, the way the live API
-    paginates (both fit on a single page today: 26 and 12 items)."""
-    catalogue = _load(CATALOGUE)
-    by_category = {422: [], 423: []}
-    for item in catalogue:
-        for cat in item.get("categories", []):
-            if cat.get("id") in by_category:
-                by_category[cat["id"]].append(item)
+def test_trimmed_response_missing_the_preorder_field_raises():
+    """`add_to_cart` is a hand-added `_fields` entry the availability depends
+    on: read with `.get()`, a response that dropped it would grade every
+    pre-order IN_STOCK while the fetch looked fine. It must fail loudly."""
+    import pytest
+
+    scraper = Figuyatta(http=None)
+    raw = {
+        "id": 4,
+        "name": "Pokémon – Display",
+        "permalink": "https://www.figuyatta.com/produit/x/",
+        "prices": {"price": "1000"},
+        "is_in_stock": True,
+        "images": [],
+        "categories": [],
+        "tags": [],
+    }
+    with pytest.raises(KeyError):
+        scraper._parse_item(raw)
+
+
+# --- the live TCG-section listing (category=101), captured 2026-10-03 with the
+# scraper's exact `_fields` -------------------------------------------------
+
+CARTES_PAGES = [FIXTURES / f"figuyatta_cartes_p{n}.json" for n in range(1, 6)]
+
+
+def _cartes_by_page() -> dict[int, list[dict]]:
+    return {n: _load(path) for n, path in enumerate(CARTES_PAGES, start=1)}
+
+
+def _cartes_products():
+    items = [item for page in _cartes_by_page().values() for item in page]
+    return {p.id: p for p in _parse(items)}
+
+
+def test_sealed_products_filed_only_under_the_parent_category_are_covered():
+    """Before 2026-10-03 the scraper read the per-game leaves 422/423 only,
+    and these (all orderable, filed under `Cartes / TCG` alone) never showed."""
+    import config
+    from scraper.filters import is_target
+
+    products = _cartes_products()
+    for pid in ("46244", "46245", "51476", "51477", "51650", "51651", "51652", "34561"):
+        p = products[pid]
+        assert p.category == "Cartes / TCG"
+        assert p.availability == Availability.IN_STOCK  # backordered, "Ajouter au panier"
+        assert is_target(p, config.KEYWORDS, config.EXCLUDE_KEYWORDS), p.name
+    assert "Black Bolt" in products["46244"].name
+
+
+def test_other_games_in_the_section_are_left_to_the_keyword_gate():
+    import config
+    from scraper.filters import is_target
+
+    products = _cartes_products()
+    tracked = [p for p in products.values() if is_target(p, config.KEYWORDS, config.EXCLUDE_KEYWORDS)]
+    assert not any("Hololive" in p.name or "Weiss Schwarz" in p.name for p in tracked)
+    assert len(tracked) < len(products)
+
+
+def test_single_cards_are_dropped_but_products_containing_a_card_are_kept():
+    raws = {
+        item["id"]: item for page in _cartes_by_page().values() for item in page
+    }
+    products = _cartes_products()
+    singles = (69725, 69925, 70225, 70903, 70904, 70905, 70906, 71243, 71244, 71245)
+    for rid in singles:
+        assert rid in raws  # live in the listing...
+        assert str(rid) not in products  # ...and dropped
+    # A sealed product that *includes* a card, and a promo pack, are kept.
+    assert "63321" in products  # "Coffret Pokémon Day 26 (3 boosters + Carte exclu)"
+    assert "69469" in products  # "One Piece Chopper's 1 (livre + carte promo)"
+    assert "71452" in products  # "Saikyo Jump Promo Pack 2026"
+    assert "70841" in products  # "Display Decks ST31-36 FR" — not a card number
+
+
+def test_fetch_reads_the_whole_section_in_five_requests(monkeypatch):
+    """Request budget: category=101 (~485 products) at 100/page -> 5 requests
+    (was 2: one page each for 422 and 423)."""
+    scraper = Figuyatta(http=None)
+    by_page = _cartes_by_page()
+    calls: list[str] = []
 
     def fake_get(url, **kwargs):
         calls.append(url)
-        category_id = 422 if "category=422" in url else 423
         page = int(re.search(r"[?&]page=(\d+)", url).group(1))
-        return json.dumps(by_category[category_id] if page == 1 else [])
-
-    return fake_get
-
-
-def test_fetch_paginates_both_categories_to_completion(monkeypatch):
-    scraper = Figuyatta(http=None)
-    calls: list[str] = []
-    monkeypatch.setattr(scraper, "get", _paginated_fake_get(calls))
-
-    products = list(scraper.fetch())
-
-    assert len(products) == 38
-    assert len({p.id for p in products}) == 38
-
-
-def test_fetch_costs_exactly_two_requests(monkeypatch):
-    """Request budget from the spec: 1 page for category=422 + 1 page for
-    category=423 -> 2 requests/run."""
-    scraper = Figuyatta(http=None)
-    calls: list[str] = []
-    monkeypatch.setattr(scraper, "get", _paginated_fake_get(calls))
-
-    list(scraper.fetch())
-
-    assert len(calls) == 2
-    assert sum("category=422" in u for u in calls) == 1
-    assert sum("category=423" in u for u in calls) == 1
-    assert all("per_page=100" in u for u in calls)
-
-
-def test_a_full_page_is_followed_by_a_second_request(monkeypatch):
-    """Both categories fit on one page today, so the continuation path would
-    otherwise never run: a category that grows past per_page must be followed
-    to its second page instead of being silently truncated at 100."""
-    scraper = Figuyatta(http=None)
-    calls: list[str] = []
-    # 100 distinct items on page 1 (a full page => "there may be more"),
-    # 3 on page 2 (a short page => the end).
-    def _items(start: int, count: int) -> list[dict]:
-        return [
-            {
-                "id": start + i,
-                "name": f"Pokémon – Display {start + i}",
-                "permalink": f"https://www.figuyatta.com/produit/p{start + i}/",
-                "prices": {"price": "1000"},
-                "is_in_stock": True,
-                "images": [],
-                "categories": [],
-                "tags": [],
-            }
-            for i in range(count)
-        ]
-
-    def fake_get(url, **kwargs):
-        calls.append(url)
-        page = int(re.search(r"[?&]page=(\d+)", url).group(1))
-        if "category=422" in url:
-            return json.dumps(_items(1000 * page, 100 if page == 1 else 3))
-        return json.dumps([])
+        return json.dumps(by_page.get(page, []))
 
     monkeypatch.setattr(scraper, "get", fake_get)
-
     products = list(scraper.fetch())
 
-    # Category 422: page 1 (100) + page 2 (3) then stops. Category 423: 1 page.
-    assert [u for u in calls if "category=422" in u] == [
-        f"{scraper.base_url}/wp-json/wc/store/v1/products"
-        f"?category=422&per_page=100&page={n}"
-        for n in (1, 2)
-    ]
-    assert len(products) == 103
+    assert len(calls) == 5
+    assert all("category=101" in u for u in calls)
+    assert all("per_page=100" in u and "orderby=id&order=asc" in u for u in calls)
+    assert all("add_to_cart" in u and "tags" in u and "images" in u for u in calls)
+    ids = [p.id for p in products]
+    assert len(ids) == len(set(ids)) == len(_cartes_products())
 
 
 def test_pagination_is_bounded_when_endpoint_ignores_page(monkeypatch, caplog):
@@ -323,6 +342,7 @@ def test_pagination_is_bounded_when_endpoint_ignores_page(monkeypatch, caplog):
                 "images": [],
                 "categories": [],
                 "tags": [],
+                "add_to_cart": {"text": "Ajouter au panier"},
             }
             for i in range(1, woocommerce.PAGE_SIZE + 1)
         ]
@@ -336,34 +356,39 @@ def test_pagination_is_bounded_when_endpoint_ignores_page(monkeypatch, caplog):
     monkeypatch.setattr(scraper, "get", fake_get)
 
     with caplog.at_level("WARNING"):
-        products = list(scraper.fetch())
+        list(scraper.fetch())
 
-    # Both categories stop at the cap rather than looping forever.
-    assert len(calls) == 2 * woocommerce.MAX_PAGES
-    assert len(products) == 2 * woocommerce.MAX_PAGES * woocommerce.PAGE_SIZE
+    assert len(calls) == woocommerce.MAX_PAGES
     assert "page cap" in caplog.text
 
 
-def test_non_json_response_ends_that_category_without_raising(monkeypatch, caplog):
-    """A Cloudflare/HTML error page must not raise out of fetch(): the runner
-    materialises fetch() with list(), so an exception would discard every
-    product already yielded, not just the failed page."""
+def test_non_json_response_ends_the_listing_without_raising(monkeypatch, caplog):
+    """A Cloudflare/HTML error page must not raise out of fetch() mid-listing:
+    the runner materialises fetch() with list(), so an exception would discard
+    every product already yielded, not just the failed page."""
     scraper = Figuyatta(http=None)
-    calls: list[str] = []
-    good = _paginated_fake_get(calls)
+    by_page = _cartes_by_page()
 
     def fake_get(url, **kwargs):
-        # The Pokémon category breaks; One Piece is unaffected.
-        if "category=422" in url:
-            calls.append(url)
+        page = int(re.search(r"[?&]page=(\d+)", url).group(1))
+        if page == 2:
             return "<html>Attention Required! | Cloudflare</html>"
-        return good(url, **kwargs)
+        return json.dumps(by_page.get(page, []))
 
     monkeypatch.setattr(scraper, "get", fake_get)
 
     with caplog.at_level("WARNING"):
         products = list(scraper.fetch())
 
-    # The 12 One Piece products still come through despite the broken category.
-    assert len(products) == 12
+    assert len(products) == len(_parse(by_page[1]))
     assert "non-JSON" in caplog.text
+
+
+def test_empty_first_page_raises(monkeypatch):
+    import pytest
+
+    scraper = Figuyatta(http=None)
+    monkeypatch.setattr(scraper, "get", lambda url, **kw: "[]")
+    with pytest.raises(ValueError, match="empty catalogue"):
+        list(scraper.fetch())
+

@@ -1149,14 +1149,14 @@ def test_site_closed_leaves_the_catalogue_untouched(tmp_path, monkeypatch):
     assert saved["2"]["availability"] == "in_stock"
 
 
-def test_yielding_nothing_would_have_flooded_on_reopen(tmp_path, monkeypatch):
-    """Why SiteClosed exists rather than an empty yield.
+def test_yielding_nothing_no_longer_floods_on_reopen(tmp_path, monkeypatch):
+    """The failure SiteClosed was invented against, now closed from the core too.
 
-    Same scraper, same flag, but the closure expressed as "no products" instead:
-    the runner reads every previously-seen product as missing and rewrites it
-    OUT_OF_STOCK, so re-opening would alert the entire catalogue at once as
-    BACK_IN_STOCK. This test pins the behaviour SiteClosed is there to avoid —
-    if it ever starts agreeing with the test above, the guard has been lost.
+    Same scraper, same flag, but the closure expressed as "no products" instead.
+    Before 2026-10-03 the runner read every previously-seen product as missing
+    and rewrote it OUT_OF_STOCK, so re-opening alerted the entire catalogue at
+    once as BACK_IN_STOCK. An empty catalogue over a non-empty state is now a
+    failed run, raised before the state-writing block, so nothing is rewritten.
     """
     _absence_scraper([], absence_means_unavailable=True)
     monkeypatch.setattr(config, "STATE_DIR", tmp_path)
@@ -1165,8 +1165,116 @@ def test_yielding_nothing_would_have_flooded_on_reopen(tmp_path, monkeypatch):
     run(config, sites=[STUB_NAME], dry_run=False)
 
     saved = StateStore(tmp_path).load(STUB_NAME)
+    assert saved["1"]["availability"] == "in_stock"
+    assert saved["2"]["availability"] == "in_stock"
+
+
+# --- empty catalogue -------------------------------------------------------
+# A site that returns 0 products while its state holds some is broken (stale
+# selectors, a re-themed shop, an anti-bot page) — givet went six weeks and
+# play-in three days reading green. It must fail like any other broken site.
+
+
+def test_empty_catalogue_over_a_known_one_is_a_failure(tmp_path, monkeypatch):
+    _absence_scraper([], absence_means_unavailable=False)
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    _seed_two(tmp_path)
+
+    result = run(config, sites=[STUB_NAME], dry_run=False)
+
+    assert "catalogue vide" in result.errors[STUB_NAME]
+    assert "2" in result.errors[STUB_NAME]  # how many the state knew
+    assert result.events == []
+    [report] = result.reports
+    assert report.error is not None
+
+
+def test_empty_catalogue_failure_alarms_through_the_debounce(tmp_path, monkeypatch):
+    """The existing alarm path applies unchanged: silent once, alarms on the 2nd."""
+    from scraper import alarm
+
+    posts: list[str] = []
+    monkeypatch.setattr(
+        alarm, "post", lambda url, *, title, **kw: posts.append(title) or True
+    )
+    monkeypatch.setattr(config, "ALARM_MIN_CONSECUTIVE_FAILURES", 2)
+    _absence_scraper([], absence_means_unavailable=False)
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    _seed_two(tmp_path)
+
+    run(config, sites=[STUB_NAME], dry_run=False, alarm_webhook="http://hook")
+    assert posts == []
+    run(config, sites=[STUB_NAME], dry_run=False, alarm_webhook="http://hook")
+    assert len(posts) == 1
+
+
+def test_empty_first_run_is_not_a_failure(tmp_path, monkeypatch):
+    """No state ⇒ nothing to compare with; a brand-new empty site stays quiet."""
+    _absence_scraper([], absence_means_unavailable=False)
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+
+    result = run(config, sites=[STUB_NAME], dry_run=False)
+
+    assert result.errors == {}
+
+
+def test_empty_catalogue_over_an_empty_state_is_not_a_failure(tmp_path, monkeypatch):
+    """A state file that never held a product gives no reason to expect one."""
+    _absence_scraper([], absence_means_unavailable=False)
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    StateStore(tmp_path).save(STUB_NAME, {})
+
+    result = run(config, sites=[STUB_NAME], dry_run=False)
+
+    assert result.errors == {}
+
+
+def test_empty_catalogue_fails_under_dry_run_too(tmp_path, monkeypatch):
+    """A dry-run is how a fix is verified; a green "fetched 0" there would pass
+    a broken fix. It writes nothing either way."""
+    _absence_scraper([], absence_means_unavailable=True)
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    _seed_two(tmp_path)
+
+    result = run(config, sites=[STUB_NAME], dry_run=True)
+
+    assert STUB_NAME in result.errors
+    assert StateStore(tmp_path).load(STUB_NAME)["1"]["availability"] == "in_stock"
+
+
+def test_empty_catalogue_ok_records_every_product_closed(tmp_path, monkeypatch):
+    """pokecop: "no invitation open" is real content. The empty run must pass
+    and mark everything closed, or the next re-opening diffs equal and is lost."""
+    stub = _absence_scraper([], absence_means_unavailable=True)
+    stub.empty_catalogue_ok = True
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    _seed_two(tmp_path)
+
+    result = run(config, sites=[STUB_NAME], dry_run=False)
+
+    assert result.errors == {}
+    saved = StateStore(tmp_path).load(STUB_NAME)
     assert saved["1"]["availability"] == "out_of_stock"
     assert saved["2"]["availability"] == "out_of_stock"
+
+
+def test_pokecop_opts_out_of_the_empty_catalogue_guard():
+    from sites.pokecop import Pokecop
+
+    assert Pokecop.empty_catalogue_ok
+    assert Pokecop.absence_means_unavailable
+
+
+def test_a_partial_catalogue_is_not_an_empty_one(tmp_path, monkeypatch):
+    """One product back is a real catalogue: absence semantics apply as before."""
+    _absence_scraper(_still_here(), absence_means_unavailable=True)
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    _seed_two(tmp_path)
+
+    result = run(config, sites=[STUB_NAME], dry_run=False)
+
+    assert result.errors == {}
+    assert StateStore(tmp_path).load(STUB_NAME)["2"]["availability"] == "out_of_stock"
 
 
 def test_site_closed_emits_no_events(tmp_path, monkeypatch):

@@ -1,0 +1,147 @@
+{
+ "products": [
+  {
+   "id": 15665360109916,
+   "title": "Pokébox - Méga Puissances FR",
+   "handle": "pokebox-mega-puissances-fr",
+   "body_html": "<p><strong>Les Pokémon-ex Méga-Évolution infligent de lourds dégâts !</strong></p>\n<p><br></p>\n<p>Certains des Pokémon-ex Méga-Évolution les plus féroces sont là pour montrer leur puissance ! Avec cette boîte, vous pouvez choisir les ailes majestueuses de Méga-Dracolosse-ex, le regard terrifiant de Méga-Darkrai-ex ou les réflexes éclairs de Méga-Zeraora-ex. Chacun de ces Poékmon possède des attaques puissantes qui feront crouler votre adversaire sous les dégâts. Vous obtiendrez également quatre boosters du JCC Pokémon contenant davantage de Pokémon.</p>\n<p><strong><br></strong></p>\n<p><strong>La boîte Méga Puissances du JCC pokémon contient :</strong></p>\n<ul>\n<li>1 carte promo brillante de Méga-Dracolosse-ex, de Méga-Darkrai-ex ou de Méga-Zeraora-ex</li>\n<li>4 boosters du JCC Pokémon</li>\n<li>1 carte à code pour le<span> </span><em>JCC Pokémon Live</em>\n</li>\n</ul>",
+   "published_at": "2026-07-08T08:50:36+02:00",
+   "created_at": "2026-07-08T08:50:35+02:00",
+   "updated_at": "2026-10-03T15:00:03+02:00",
+   "vendor": "pokemon",
+   "product_type": "pokebox",
+   "tags": [],
+   "variants": [
+    {
+     "id": 58224935371100,
+     "title": "Default Title",
+     "option1": "Default Title",
+     "option2": null,
+     "option3": null,
+     "sku": null,
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": true,
+     "price": "29.99",
+     "grams": 250,
+     "compare_at_price": null,
+     "position": 1,
+     "product_id": 15665360109916,
+     "created_at": "2026-07-08T08:50:35+02:00",
+     "updated_at": "2026-10-03T15:00:03+02:00"
+    }
+   ],
+   "images": [
+    {
+     "id": 82337082769756,
+     "created_at": "2026-07-08T08:50:15+02:00",
+     "position": 1,
+     "updated_at": "2026-07-08T08:50:19+02:00",
+     "product_id": 15665360109916,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0810/5053/4236/files/1cc64c9048122f64280318ad5acd44cf1c316778_P11450_3D_Mega_Forces_Tins_MZeraora_ex_Front_FR_1436x1882_24812fe.webp?v=1783493419",
+     "width": 686,
+     "height": 900
+    },
+    {
+     "id": 82337082835292,
+     "created_at": "2026-07-08T08:50:15+02:00",
+     "position": 2,
+     "updated_at": "2026-07-08T08:50:19+02:00",
+     "product_id": 15665360109916,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0810/5053/4236/files/374a48977d66196dea54c05c32b90113710dad08_P11450_3D_Mega_Forces_Tins_Front_FR.webp?v=1783493419",
+     "width": 2047,
+     "height": 900
+    },
+    {
+     "id": 82337082736988,
+     "created_at": "2026-07-08T08:50:15+02:00",
+     "position": 3,
+     "updated_at": "2026-07-08T08:50:18+02:00",
+     "product_id": 15665360109916,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0810/5053/4236/files/624aa822593f6c01388d356d8416db827e5493b9_P11450_3D_Mega_Forces_Tins_MDarkrai_ex_Front_FR_1436x1882_24812fe.webp?v=1783493418",
+     "width": 686,
+     "height": 900
+    },
+    {
+     "id": 82337082802524,
+     "created_at": "2026-07-08T08:50:15+02:00",
+     "position": 4,
+     "updated_at": "2026-07-08T08:50:17+02:00",
+     "product_id": 15665360109916,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0810/5053/4236/files/205ddb7cfa8049740de23e45db48adc68ac50477_P11450_3D_Mega_Forces_Tins_MDragonite_ex_Front_FR_1436x1882_24812fe.webp?v=1783493417",
+     "width": 686,
+     "height": 900
+    }
+   ],
+   "options": [
+    {
+     "name": "Title",
+     "position": 1,
+     "values": [
+      "Default Title"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 15793805132124,
+   "title": "Pack Duopack 30 ans",
+   "handle": "pack-duopack-30-ans",
+   "body_html": "<p>1 duopack 30 ans et 1 Duopack mascarade &amp; EV01</p>\n<p>Prix de vente 30.99</p>\n<p><span>code promo : vegastore30ans</span></p>\n<p>⚠️ tout soupçon de bot ou d’usage d’application entraînera une annulation ⚠️</p>",
+   "published_at": "2026-09-13T21:00:08+02:00",
+   "created_at": "2026-09-02T12:29:22+02:00",
+   "updated_at": "2026-10-03T15:08:07+02:00",
+   "vendor": "VegaStore",
+   "product_type": "",
+   "tags": [],
+   "variants": [
+    {
+     "id": 58913680130396,
+     "title": "Default Title",
+     "option1": "Default Title",
+     "option2": null,
+     "option3": null,
+     "sku": null,
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": false,
+     "price": "99999.00",
+     "grams": 0,
+     "compare_at_price": null,
+     "position": 1,
+     "product_id": 15793805132124,
+     "created_at": "2026-09-02T12:29:22+02:00",
+     "updated_at": "2026-10-03T15:08:07+02:00"
+    }
+   ],
+   "images": [
+    {
+     "id": 83954301731164,
+     "created_at": "2026-09-02T12:30:39+02:00",
+     "position": 1,
+     "updated_at": "2026-09-02T12:30:43+02:00",
+     "product_id": 15793805132124,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0810/5053/4236/files/784747472_3458643930981203_7309653393339747923_n_12c0100f-89cb-436d-867c-fe861b34275b.png?v=1788345043",
+     "width": 1254,
+     "height": 1254
+    }
+   ],
+   "options": [
+    {
+     "name": "Title",
+     "position": 1,
+     "values": [
+      "Default Title"
+     ]
+    }
+   ]
+  }
+ ]
+}

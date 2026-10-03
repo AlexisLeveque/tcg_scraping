@@ -314,3 +314,26 @@ and the yielding pass rather than fetching it twice.)
       One Piece pages + 1 `/preorder` page), pagination stops on missing
       `<link rel="next">` rather than an empty-page/page-count heuristic, and no
       dynamically-discovered URLs are fetched (none are used in this plan).
+
+## Update 2026-10-03 — Japanese tree, excluded classes, page cap
+
+The coverage audit of 2026-10-03 found three things this spec got wrong or did not cover:
+
+- **"Two per-game listings cover the catalogue" no longer holds.** The separate
+  "Produits & Cartes en Japonais" tree (`/produits-cartes-en-japonais/…`) is a child of
+  neither listing: 25 Pokémon JP booster boxes (M4, M3, M1L orderable) and 11 One Piece
+  JP ones (OP16 orderable) were never fetched. The scraper now also reads six *sealed*
+  sub-categories of it — Pokémon `boites-de-booster-…`, `booster-…`, `coffrets-…`,
+  `deck-…`; One Piece `…-boite-de-booster`, `…-booster` — never the parents, whose
+  binders/deck boxes/playmats/sleeves are pure excess. Products from them carry
+  `language="jp"` and the branch's game label as `category`. One page each today
+  (52/page), so ~15 requests/run instead of 9. Dry-run 2026-10-03: 374 fetched,
+  351 tracked, 81 of them Japanese.
+- **Excess.** The per-game listings mix in ~120 graded cards and accessories. The block
+  carries no category, so `sites/fantasysphere.py:is_excluded` drops them on title
+  tokens (graded: `carte gradée`, `[PSA`/`[BGS`; accessory: protège-cartes, sleeves,
+  portfolio, classeur, binder, deck box, playmat, tapis de jeu, sound loader, Ultra Pro),
+  unless a sealed-container word is also present. Checked against every fantasysphere row
+  in `history.db`: all 111 rows typed accessory/single/other-merch drop, no sealed-typed
+  row does.
+- **Pagination cap.** `MAX_PAGES = 15` now bounds the `rel="next"` walk (warns when hit).
