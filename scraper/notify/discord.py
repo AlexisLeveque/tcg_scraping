@@ -100,6 +100,7 @@ SITE_NAMES: dict[str, str] = {
     "lemaitredejeux": "Le Maître de Jeux",
     "lerepairedelexie": "Le Repaire de Lexie",
     "lerepaireducollectionneur": "Le Repaire du Collectionneur",
+    "lesdesgivres": "Les Dés Givrés",
     "ludisphere": "Ludisphere",
     "ludiworld": "LudiWorld",
     "masterset": "MasterSet",
