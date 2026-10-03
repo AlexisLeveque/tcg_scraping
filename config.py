@@ -120,8 +120,20 @@ SITES: list[str] = [
     # instead of plain requests — the ONLY such site. The cron box must have the
     # browser installed (.venv/bin/pip install playwright && .venv/bin/python -m
     # playwright install --with-deps chromium); if it's absent the scraper logs a
-    # warning and yields nothing (the run still succeeds). See specs/play-in.md.
-    "play-in",
+    # warning and yields nothing — which, once the site has state, the runner
+    # now fails as an empty catalogue. See specs/play-in.md.
+    # "play-in" PAUSED 2026-10-03 → re-try ~2026-10-10. Since 2026-09-30 ~10:00
+    # UTC every navigation gets Cloudflare's interactive Turnstile ("Un
+    # instant…" / "Vérifiez que vous êtes humain", logs/play-in-fail-*.html)
+    # instead of the catalogue; the last product seen in history.db is
+    # 2026-09-30T09:58 UTC. Not a site change (no new URL or markup — the page
+    # is never served) and not something to work around: the scraper now
+    # raises "challenge Cloudflare" on it rather than reporting a green 0.
+    # Paused because each run spent 6 Chromium navigations (3 attempts × 2
+    # games) every 5 minutes against the challenge, which if the block is on
+    # the box's IP is the very traffic that keeps it up. Re-try with ONE
+    # `run.py --site play-in --dry-run`: still a challenge → leave it paused;
+    # products back → uncomment (state is kept; that is the whole re-enable).
     # philibert sits behind Akamai Bot Manager and has been IP-blocked twice
     # (2026-07-05, 2026-07-27) by too flat a cadence, so it is NOT fetched every
     # run. Two knobs below hold it back: SITE_MIN_INTERVAL (a randomized ~25–35

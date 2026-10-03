@@ -90,6 +90,11 @@
   `curl` with a browser UA got clean `200`s on every request made during this recon (no 403 / JS
   challenge triggered) — Cloudflare is present as CDN/beacon only, not actively blocking `requests`-style
   fetches at recon volume.
+  **No longer true (note 2026-10-03):** since 2026-09-30 ~10:00 UTC Cloudflare serves an interactive
+  Turnstile challenge ("Un instant…", `_cf_chl_opt`, `cf-turnstile-response`) to the headless browser on
+  every navigation, and a plain `curl` gets `403 cf-mitigated: challenge` (audit 2026-10-03). The scraper
+  now detects it (`render.RenderBlocked`) and fails with « challenge Cloudflare »; the site is paused in
+  `config.SITES`. Whether the block targets the box's IP or everyone is unverified.
 - **Games covered & how distinguished:** each product's GraphQL object carries
   `family.transName` (e.g. `"Pokémon"`, `"One Piece"`) and `category.transName` (e.g. `"Booster Pokémon
   français"`); the `/fr/gamme/<id>/<slug>` URL path also encodes the family. Sitemap slug-matching found
