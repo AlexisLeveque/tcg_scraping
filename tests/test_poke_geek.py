@@ -321,23 +321,34 @@ def _fake_store(monkeypatch, pages: dict[str, list[dict]]):
     return scraper, urls
 
 
-def test_fetch_reads_the_root_head_once_and_no_longer_nouveautes_restock(monkeypatch):
+def test_fetch_reads_only_the_heads_of_the_new_listing_feeds(monkeypatch):
     """`nouveautes-restock` grew to 4482 products, ~4000 of them singles: 18 of
-    25 requests a run (audit 2026-10-03). The new-listing net is now one page of
-    the newest-first root listing — one request even when that page is full."""
-    full_root = [_shopify_product(i, f"Carte {i}", "Carte Pokémon") for i in range(250)]
-    full_root[0] = _shopify_product(999, "Display Pokémon Nouveauté – Japonais")
-    scraper, urls = _fake_store(monkeypatch, {"/products.json": full_root})
+    25 requests a run (audit 2026-10-03). The new-listing net is now page 1 of
+    the newest-first root listing and page 1 of `nouveautes-restock` (whose
+    head stays sealed while singles pile up at its tail) — one request each,
+    even when the page is full."""
+    def full(first_id, first_title):
+        page = [_shopify_product(first_id * 1000 + i, f"Carte {i}", "Carte Pokémon")
+                for i in range(250)]
+        page[0] = _shopify_product(first_id, first_title)
+        return page
+
+    scraper, urls = _fake_store(monkeypatch, {
+        "/products.json": full(998, "Display Pokémon Nouveauté – Japonais"),
+        "/collections/nouveautes-restock/products.json":
+            full(999, "Booster Pokémon Prochain Set – Japonais"),
+    })
 
     products = list(scraper.fetch())
 
-    root_urls = [u for u in urls if "/collections/" not in u]
-    assert root_urls == [f"{scraper.base_url}/products.json?limit=250&page=1"]
-    assert not any("nouveautes-restock" in u for u in urls)
-    # One request per (single-page, here empty) collection, plus the root head.
-    assert len(urls) == 1 + len(sites_poke_geek._COLLECTIONS)
-    # The unfiled new listing is caught; the 249 singles are dropped.
-    assert [p.id for p in products] == ["999"]
+    base = scraper.base_url
+    assert [u for u in urls if "page=1" not in u] == []
+    assert f"{base}/products.json?limit=250&page=1" in urls
+    assert f"{base}/collections/nouveautes-restock/products.json?limit=250&page=1" in urls
+    # One request per (single-page, here empty) collection, plus the two heads.
+    assert len(urls) == 2 + len(sites_poke_geek._COLLECTIONS)
+    # Both unfiled new listings are caught; the singles are dropped.
+    assert sorted(p.id for p in products) == ["998", "999"]
 
 
 def test_import_language_beats_the_root_head(monkeypatch):

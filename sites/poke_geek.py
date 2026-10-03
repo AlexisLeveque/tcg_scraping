@@ -3,8 +3,9 @@
 The store carries **7300+ products** (2026-10-03), the overwhelming majority of
 them single cards (``cartes`` alone is 5342), so a root ``/products.json`` crawl
 would cost 30 requests/run to return mostly items we never alert on. Instead we
-read the **newest page** of the root listing plus twelve targeted collections,
-**14 requests/run** — see ``_COLLECTIONS`` and ``specs/poke_geek.md`` "Request
+read the **first page** of the root listing and of ``nouveautes-restock`` (the
+new-listing net) plus eleven targeted collections, **15 requests/run** — see
+``_NEWEST_PAGES``, ``_COLLECTIONS`` and ``specs/poke_geek.md`` "Request
 budget".
 
 **``category`` is ``product_type`` verbatim — no game label is injected.**
@@ -50,29 +51,40 @@ from scraper.shopify import (
     parse_common_fields,
 )
 
-# Pages of the root `/products.json` read each run, as the new-listing safety
-# net. The root listing is ordered newest-published first (measured 2026-10-03:
-# strictly descending `published_at` over the whole first page), so its head is
-# where a listing the merchant has not yet filed into a sealed collection shows
-# up — the brand-new listing this project exists to catch first. One page is the
-# whole budget: the singles it also returns are dropped by product_type.
+# The safety net for listings the merchant has not yet filed into a sealed
+# collection — the brand-new listing this project exists to catch first — is
+# two *heads*, one request each, because each one fails where the other holds:
 #
-# Caveat worth knowing: during a bulk single-card import the head can be all
-# singles (on 2026-10-03 it was 246 "Carte Pokémon" of 250, from the
-# 2026-09-28..30 import), and a sealed listing published *before* such a burst
-# is then pushed off it. The targeted collections below are what cover it then.
+# - **Page 1 of the root `/products.json`**, ordered newest-published first
+#   (measured 2026-10-03: strictly descending `published_at` over the whole
+#   page). It sees anything the moment it is published, filed anywhere or
+#   nowhere. Its failure: a bulk single-card import buries it — that day it
+#   was 246 "Carte Pokémon" of 250 (the 2026-09-28..30 import).
+# - **Page 1 of `nouveautes-restock`**, the merchant's own "Nouveautés &
+#   Restock" shelf. Its order is the merchant's (manual or best-selling — it is
+#   neither created- nor published-ordered, and `sort_by` is ignored by
+#   products.json), but the ~4000 singles filed into it sit at the *tail*
+#   (page 18 = 230 singles of 232) while its head stays sealed: 245 of 250
+#   non-singles that day, and 12 of the 15 sealed products that only this
+#   collection carried were on page 1. So it holds through a singles burst;
+#   its failure is a new product the merchant has not promoted to the top.
+#
+# Reading the whole of `nouveautes-restock` (18 pages) is what this replaced.
 _NEWEST_PAGES = 1
+_NEWS_HANDLE = "nouveautes-restock"
+_NEWS_PAGES = 1
 
 # The collections scraped, as (handle, language) in fetch order.
 #
-# Until 2026-10-03 the safety net was `nouveautes-restock`, which the merchant
-# grew from 453 to 4482 products by filing ~4000 single cards into it: 18 of
-# the run's 25 requests (~35 MB, ~170 s) for 47 products of its own, 32 of them
+# Until 2026-10-03 `nouveautes-restock` was read in full, and the merchant grew
+# it from 453 to 4482 products by filing ~4000 single cards into it: 18 of the
+# run's 25 requests (~35 MB, ~170 s) for 47 products of its own, 32 of them
 # accessories. The 15 sealed products it alone carried are each in one of the
 # five supplementary collections below (checked id by id against that day's
-# tracked set: no sealed product lost), and the root head above replaces it as
-# the net. `restocks-recents` / `derniers-produits` / `precommande` were
-# measured and rejected — see specs/poke_geek.md "Request budget".
+# tracked set: no sealed product lost), so its head (above) is now only the
+# net. `restocks-recents` / `derniers-produits` were measured and rejected —
+# see specs/poke_geek.md "Request budget"; `precommande` (16 items that day)
+# held no Pokémon/One Piece product the sealed collections did not.
 #
 # **The language is the collection's, and that is why the order matters.** The
 # four import collections are single-language *by construction*, which is a
@@ -213,12 +225,12 @@ class PokeGeek(BaseScraper):
     def fetch(self) -> Iterable[Product]:
         """Fetch each collection and yield one Product per item, deduped by id.
 
-        Items overlap heavily between the root head, the supplementary
+        Items overlap heavily between the two heads, the supplementary
         collections and the sealed ones, so accumulate by id and let the last
         listing win. Every *product* field is a property of the item itself, so
         it parses identically whichever endpoint served it; the one thing that
-        differs is the **language**, which the listing supplies. The root head
-        is read first and the four single-language import collections last in
+        differs is the **language**, which the listing supplies. The two heads
+        are read first and the four single-language import collections last in
         ``_COLLECTIONS``, so their explicit language beats the ``None`` from the
         mixed feeds they overlap.
 
@@ -240,6 +252,12 @@ class PokeGeek(BaseScraper):
         each listing's requests are made only when it is iterated."""
         yield (
             iter_collection_products(self, max_pages=_NEWEST_PAGES, head_only=True),
+            None,
+        )
+        yield (
+            iter_collection_products(
+                self, _NEWS_HANDLE, max_pages=_NEWS_PAGES, head_only=True
+            ),
             None,
         )
         for handle, language in _COLLECTIONS:
