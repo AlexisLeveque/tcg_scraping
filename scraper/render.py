@@ -15,7 +15,16 @@ functions here, never at module import time, so the core engine, the test suite,
 CI, and every requests-only site keep working with Playwright absent. A scraper
 that needs rendering should catch :class:`RenderUnavailable` and degrade
 gracefully (yield nothing + a one-line warning) rather than crash the run — see
-``sites/play-in.py``.
+``sites/play-in.py``. (Since 2026-10-03 the runner fails a site whose fetch
+comes back empty while its state still holds products, so on a box that has
+scraped the site before, a browser that went missing alarms rather than going
+quiet; on a box that never had it, nothing changes.)
+
+A page that never delivers its data because the CDN served an **anti-bot
+challenge** instead (Cloudflare's "Un instant…" / Turnstile interstitial) is a
+different failure: :meth:`Session.capture` raises :class:`RenderBlocked` for
+it, so the scraper can stop retrying and fail loudly. Nothing here attempts to
+solve or evade a challenge — detecting it is only so it is *reported* as one.
 
 Install on a machine that will actually run a JS-rendered site (e.g. the cron
 box)::
@@ -52,6 +61,31 @@ class RenderUnavailable(RuntimeError):
     (e.g. missing system libraries). Callers should catch this and skip
     gracefully so a box without a browser never turns a run red.
     """
+
+
+class RenderBlocked(RuntimeError):
+    """The page answered with an anti-bot challenge instead of the site.
+
+    Raised by :meth:`Session.capture` when an ``until``-gated wait times out
+    and the final page is a Cloudflare challenge interstitial. Unlike
+    :class:`RenderUnavailable` this is **not** to be skipped quietly: the box
+    is fine, the site is refusing us, and that must reach the alarm channel.
+    Retrying the navigation straight away does not help (play-in, 2026-09-30:
+    every attempt on every game hit the same Turnstile for days), so callers
+    should stop rather than spend more navigations on it.
+    """
+
+
+# Markers only Cloudflare's challenge interstitial carries. `_cf_chl_opt` is
+# the challenge page's own bootstrap object and `/cdn-cgi/challenge-platform/`
+# the script it loads; a normal Cloudflare-fronted page has neither (its
+# analytics beacon is `cloudflareinsights.com`, and it is not matched here).
+_CHALLENGE_MARKERS = ("_cf_chl_opt", "/cdn-cgi/challenge-platform/")
+
+
+def is_challenge_page(html: str | None) -> bool:
+    """True if ``html`` is a Cloudflare challenge interstitial (see above)."""
+    return bool(html) and any(m in html for m in _CHALLENGE_MARKERS)
 
 
 @dataclass
@@ -114,6 +148,9 @@ class Session:
         best-effort screenshot (``<path>.png``) are dumped there before the page
         closes — so an operator can tell a real block (e.g. a Cloudflare
         challenge) from slow hydration. Never raises on the diagnostic path.
+
+        Raises :class:`RenderBlocked` when such a timed-out wait ended on a
+        Cloudflare challenge page (whether or not a diagnostic was asked for).
         """
         captured: list[Captured] = []
 
@@ -149,11 +186,32 @@ class Session:
                 while waited < timeout_ms and not until(captured):
                     page.wait_for_timeout(poll_ms)
                     waited += poll_ms
-                if diagnostic_path and not until(captured):
-                    self._save_diagnostic(page, diagnostic_path)
+                if not until(captured):
+                    if diagnostic_path:
+                        self._save_diagnostic(page, diagnostic_path)
+                    if is_challenge_page(self._content(page)):
+                        raise RenderBlocked(
+                            f"Cloudflare challenge served instead of {url} "
+                            f"(title={self._title(page)!r})"
+                        )
         finally:
             page.close()
         return captured
+
+    @staticmethod
+    def _content(page) -> str | None:
+        try:
+            return page.content()
+        except Exception:  # a page torn down mid-read is "unknown", not a block
+            logger.debug("page content read failed", exc_info=True)
+            return None
+
+    @staticmethod
+    def _title(page) -> str:
+        try:
+            return page.title()
+        except Exception:
+            return "?"
 
     @staticmethod
     def _save_diagnostic(page, path_base: str) -> None:

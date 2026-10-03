@@ -25,6 +25,14 @@ then re-encoded), so every string field is repaired with :func:`_fix`.
 If Playwright / Chromium is not available on the host, ``fetch()`` logs one
 warning and yields nothing (the run continues) — the cron box must have the
 browser installed (see ``scraper/render.py`` and ``specs/play-in.md``).
+
+If **no** game's catalogue could be captured, ``fetch()`` raises instead of
+yielding nothing, so the run is a failure and the debounced alarm fires. A game
+whose page is a Cloudflare challenge (``render.RenderBlocked``) is not retried:
+since 2026-09-30 play-in has served an interactive Turnstile to the box on every
+navigation, and before this the site retried it 3× per game every 5 minutes and
+reported a green "fetched 0" for days. The challenge is reported, never
+worked around. One game captured and the other not still yields the first.
 """
 
 from __future__ import annotations
@@ -41,7 +49,7 @@ from pathlib import Path
 from scraper.base import BaseScraper
 from scraper.models import Availability, Game, Product
 from scraper.registry import register
-from scraper.render import RenderUnavailable, browser_session
+from scraper.render import RenderBlocked, RenderUnavailable, browser_session
 
 logger = logging.getLogger(__name__)
 
@@ -209,10 +217,45 @@ class PlayIn(BaseScraper):
     def fetch(self) -> Iterable[Product]:
         try:
             with browser_session(user_agent=_USER_AGENT) as browser:
-                for url in self._catalogue_urls:
-                    yield from self._fetch_game_with_retry(browser, url)
+                yield from self._fetch_all(browser)
         except RenderUnavailable as exc:
             logger.warning("[play-in] headless rendering unavailable, skipping: %s", exc)
+
+    def _fetch_all(self, browser) -> Iterable[Product]:
+        """Every game in turn; raise if not one of them produced a product.
+
+        A warning and an empty yield is what a missing catalogue used to cost,
+        and the runner read it as a successful run of a shop with no stock — so
+        the Turnstile of 2026-09-30 went three days without an alarm. Raising
+        here names the cause on the status board and in the alarm; the runner's
+        own empty-catalogue guard would catch it too, but only as "0 produit".
+        """
+        any_product = False
+        blocked: list[str] = []
+        for url in self._catalogue_urls:
+            try:
+                for product in self._fetch_game_with_retry(browser, url):
+                    any_product = True
+                    yield product
+            except RenderBlocked:
+                blocked.append(url)
+        if any_product:
+            if blocked:
+                logger.warning(
+                    "[play-in] Cloudflare challenge on %s; other games captured",
+                    ", ".join(blocked),
+                )
+            return
+        if blocked:
+            raise RuntimeError(
+                f"challenge Cloudflare (Turnstile) sur {len(blocked)} catalogue(s) "
+                f"sur {len(self._catalogue_urls)} — site inaccessible au navigateur "
+                "headless (diagnostic : logs/play-in-fail-*.html)"
+            )
+        raise RuntimeError(
+            "aucun catalogue capturé (0 produit sur "
+            f"{len(self._catalogue_urls)} jeux) — voir logs/play-in-fail-*.html"
+        )
 
     def _fetch_game_with_retry(self, browser, url: str) -> Iterable[Product]:
         """Fetch one game in an isolated context, retrying on any failure.
@@ -222,11 +265,19 @@ class PlayIn(BaseScraper):
         transient error mid-navigation; both are treated the same — warn and
         retry (up to ``_MAX_ATTEMPTS``), then move on. One flaky game must never
         abort the other (or the run).
+
+        A Cloudflare challenge (``RenderBlocked``) is the exception: it is
+        re-raised at once, because it is not the flaky ~5% — reloading lands on
+        the same interstitial, and every retry is one more navigation spent
+        against a site that is refusing us.
         """
         for attempt in range(1, _MAX_ATTEMPTS + 1):
             try:
                 with browser.session() as session:
                     products = list(self._fetch_game(session, url))
+            except RenderBlocked as exc:
+                logger.warning("[play-in] %s", exc)
+                raise
             except Exception as exc:  # transient browser/navigation failure
                 logger.warning("[play-in] fetch error for %s: %s", url, exc)
                 products = []
