@@ -69,6 +69,7 @@ SITES: list[str] = [
     "pika_boutique",
     "hasardludique",
     "destocktcg",
+    "troll2jeux",
     # "dracaugames" PAUSED 2026-09-14 → re-enable ~2026-09-21. Its ME05.5
     # "30ᵉ Anniversaire" pre-orders (release 16/09) flap sold-out ↔ available
     # as the pre-order allocation drips back, so the same four products fired
