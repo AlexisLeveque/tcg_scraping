@@ -7,6 +7,12 @@
   - New releases: `https://www.ultrajeux.com/cat.php?cat=0&jeu=0&nouveaute=1`
     (318 products, 16 pages, as of 2026-06-30)
   - These correspond to the "Précommandes" and "Nouveautés" nav links in the site header.
+  - *Superseded 2026-10-03:* the scraper now reads, per game (`jeu=4` Pokémon,
+    `jeu=1031` One Piece), `preco=1` and `nouveaute=1` to the end plus the first 3
+    pages of the game's whole catalogue (`cat.php?cat=0&jeu=N`, sorted newest
+    release first) — ~11 requests instead of ~23, and products that left the
+    nouveautés window stay refreshed for a while. Accessory product types are
+    dropped in the plugin. See the `sites/ultrajeux.py` docstring.
 - **Rendering:** Server-rendered HTML. Product names, prices, release dates, and
   images are all present in the raw HTML response. No JS rendering, no XHR/JSON API,
   no `__NEXT_DATA__`, no `application/ld+json` blocks. A plain `requests` fetch
@@ -126,6 +132,13 @@ is not authoritative — use the **text** of the `<b>` tag instead.
 | numeric | `"Disponible"` (bare) | `IN_STOCK` | green span; no date |
 | numeric | `"Indisponible"` | `OUT_OF_STOCK` | red span |
 | numeric | absent or other | `PREORDER` | safe default on `preco=1` page |
+
+*Added 2026-10-03:* `"Disponible en Magasin"` (in-store stock only) → `OUT_OF_STOCK`.
+Verified on the live product page (produit-33282): two Paris shops "Disponible", no
+add-to-cart, only "Alertez-moi !". More generally a tile whose `p.selecteur` offers
+the "Alertez-moi !" button and no `input[type=submit]` ("Ajouter") cannot be ordered
+online: a dated release text then maps to `COMING_SOON`, anything else to
+`OUT_OF_STOCK`. The rows above apply only to tiles with a cart.
 
 **On the `preco=1` (preorders) listing**, only `COMING_SOON` and `PREORDER` appear
 in practice. `IN_STOCK` and `OUT_OF_STOCK` are encountered on the `nouveaute=1`
