@@ -294,3 +294,16 @@ def test_event_ticket_typed_as_sealed_is_dropped():
     names = {p.name for p in _parse_fixture(TYPE_FIXTURE, Game.OTHER)}
     assert not any("Avant-premeir" in n for n in names)
     assert len(names) == 12
+
+
+def test_a_sealed_avant_premiere_kit_on_a_tag_listing_is_kept():
+    # "Avant-première" also names sealed pre-release kits; only the event
+    # ticket on the cross-game product-type listing is dropped.
+    scraper = IronShop(http=None)
+    soup = scraper.soup(POKEMON_FIXTURE.read_text(encoding="utf-8"))
+    card = soup.select_one(f"{GRID_SELECTOR} li.product-card")
+    card.select_one("h3 a[href]").string = "Kit Avant-Première Pokémon ME05 - FR"
+    product = scraper._parse_card(card, Game.POKEMON, False)
+    assert product is not None
+    assert product.name == "Kit Avant-Première Pokémon ME05 - FR"
+    assert scraper._parse_card(card, Game.OTHER, False) is None

@@ -49,7 +49,9 @@ bound to a game: the runner reads the game off the title, as it does for every
 site without a per-listing game, and the Lorcana/Riftbound rows fall to the
 keyword gate. One entry there is not a product but an event ticket ("One Piece
 OP15 Avant-premeir", filed in the shop's ``tcg-event-avant-premier``
-collection), and is dropped on its ``avant-première`` token. Still out of
+collection), and is dropped on its ``avant-première`` token — on this listing
+only: a sealed "Kit Avant-Première" filed under a game's ``scellé`` tag is a
+product, and stays. Still out of
 reach: "Pokemon Académie de Combat", which has neither a tag nor a type.
 
 Note ``products.json`` does **not** accept the tag path (it 404s), and neither
@@ -140,7 +142,9 @@ PREORDER_WORDS = ("prevente", "precommande")
 
 # A pre-release event ticket, which the shop types "TCG - Scellé" like its
 # sealed stock ("One Piece OP15  Avant-premeir" — sic, in the shop's
-# `tcg-event-avant-premier` collection). Matched as a token, typo included.
+# `tcg-event-avant-premier` collection). Matched as a token, typo included,
+# and only on the cross-game product-type listing: "avant-première" also names
+# sealed pre-release kits, which the tag listings carry as products.
 _EVENT_RE = re.compile(r"\bavant\W?prem")
 
 
@@ -226,8 +230,8 @@ class IronShop(BaseScraper):
             return None
 
         name = title_tag.get_text(strip=True)
-        if _EVENT_RE.search(normalize(name)):
-            return None
+        if game is Game.OTHER and _EVENT_RE.search(normalize(name)):
+            return None  # an event ticket on the product-type listing
 
         # The merchant's vendor/product-type line, absent on every Pokémon card
         # — hence the game label, which is what keeps those products matching
