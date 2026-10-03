@@ -1,27 +1,32 @@
 """LectorShop — Shopify ``products.json`` JSON API, store-wide root.
 
-The whole published catalogue (239 products) fits on page 1 of the store-wide
-root ``/products.json`` — no per-collection request is needed at all. Recon
+The whole published catalogue (239 products at recon, 283 on 2026-10-03, so
+two pages now) is read from the store-wide root ``/products.json`` — no
+per-collection request is needed at all. Recon
 confirmed every sampled collection (``pokemon-fr``, ``one-piece``,
 ``japonais``, ``scelle-recent``, ``scelle-vintage``) is a strict subset of the
 root feed, and there is no separate pre-order collection here: pre-order
 state is a per-product signal (title marker + ``available``), not collection
 membership, unlike ``sites/kairyu.py``'s ``precommandes``. See
-``specs/lectorshop.md`` "Request budget" — **1 request/run**.
+``specs/lectorshop.md`` "Request budget" — **1 request/page, 2 today**.
 
 **Both Pokémon and One Piece are sold**, alongside Lorcana / Riftbound /
 Naruto Kayou / accessories (dropped by central ``config.KEYWORDS``/
 ``GAME_KEYWORDS``). Game detection relies entirely on the product **title**
 — ``vendor`` is always the single string ``"LECTOR"`` (the shop's own name,
 useless for game detection) and ``tags`` are too sparse (only 116/239
-products tagged) to help. A known, accepted gap: 3/239 products are genuine
-Pokémon sealed product whose title carries no game word and whose
-``product_type``/``tags`` are empty either (set-coded names like
-``"Mini Tins EB12.5 Zenith Suprême - Epée et Bouclier - Français - Scellé"``)
-— they will not reach central keyword filtering. Not fixed here per
-``ADDING_A_SITE.md``: a scraper yields everything it finds and lets central
-filtering decide; a per-site set-code allowlist would be fragile and out of
-scope for ``fetch()``.
+products tagged) to help. Titles that imply their game without naming it are labelled (2026-10-03
+coverage audit): 5 sealed Pokémon products, 2 of them in stock ("Booster - SV9a -
+Heat Wave Arena - Scellé - Japonais"), carry no game word, empty tags and a
+generic ``product_type``. When a title names no game, a Pokémon set code
+(``SV8``, ``EV4``, ``EB12.5``) or product line ("Coffret Dresseur d'Elite",
+"Epée et Bouclier") prepends "Pokémon" to ``category`` — the bare game name,
+so the type the shop wrote still follows it. A title that also carries a One
+Piece code is left alone.
+
+Single and graded cards ("Cartes - Pokémon - Gengar - PSA 10") and accessories
+("Protection acrylique magnétique pour ETB Pokémon") are dropped in the plugin,
+read by ``classify.extract_product_type`` — a class the core cannot tell apart.
 
 **Availability: a literal ``[PRECOMMANDE]`` title prefix marks a pre-order**
 (the only bracketed marker across all 239 titles), crossed with Shopify's
@@ -53,6 +58,8 @@ import re
 from collections.abc import Iterable
 
 from scraper.base import BaseScraper
+from scraper.classify import ProductType, extract_product_type
+from scraper.filters import normalize
 from scraper.models import Availability, Product
 from scraper.registry import register
 from scraper.shopify import iter_collection_products, parse_common_fields
@@ -64,6 +71,28 @@ from scraper.shopify import iter_collection_products, parse_common_fields
 _RELEASE_RE = re.compile(
     r"exp[ée]di(?:tion|[ée]es?)[^<]{0,40}?partir du\s*:?\s*([^<.\n]*?\d{4})", re.I
 )
+
+# Either game's name, read the way `filters.is_target` reads it (accent-folded).
+_GAME_RE = re.compile(r"\bpokemon\b|\bone\W*piece\b")
+# A Pokémon set code or product line, as whole tokens. `EB` is also One
+# Piece's Extra Booster, hence the One Piece guard below.
+_POKEMON_RE = re.compile(
+    r"\b(?:sv|ev|eb|me)\s?\d{1,2}(?:[.,]\d)?[a-z]?\b"
+    r"|\bcoffret dresseur\b|\belite trainer box\b"
+    r"|\bepee et bouclier\b|\becarlate et violet\b"
+)
+_ONE_PIECE_RE = re.compile(r"\b(?:op|prb|st)\W?\d{2}\b")
+
+# Classes the core cannot tell from sealed stock.
+_DROPPED_TYPES = (ProductType.SINGLE, ProductType.ACCESSORY)
+
+
+def _game_label(title: str) -> str | None:
+    """"Pokémon" for a title that implies it without naming a game, else None."""
+    norm = normalize(title)
+    if _GAME_RE.search(norm) or _ONE_PIECE_RE.search(norm):
+        return None
+    return "Pokémon" if _POKEMON_RE.search(norm) else None
 
 
 @register
@@ -80,7 +109,7 @@ class LectorShop(BaseScraper):
 
     def fetch(self) -> Iterable[Product]:
         # handle=None reads the store-wide root /products.json — the whole
-        # published catalogue (239 products) fits on page 1 today; see
+        # published catalogue (283 products, two pages, on 2026-10-03); see
         # specs/lectorshop.md "Request budget".
         for p in iter_collection_products(self, None):
             product = self._parse_product(p)
@@ -90,6 +119,8 @@ class LectorShop(BaseScraper):
     def _parse_product(self, p: dict) -> Product | None:
         common = parse_common_fields(p, self.base_url)
         if common is None:
+            return None
+        if extract_product_type(normalize(common.title)) in _DROPPED_TYPES:
             return None
 
         variants = p.get("variants") or []
@@ -116,5 +147,14 @@ class LectorShop(BaseScraper):
             release=release,
             availability=availability,
             image_url=common.image_url,
-            category=common.category,  # product_type; empty on ~34%, harmless
+            category=self._category(common.title, common.category),
         )
+
+    @staticmethod
+    def _category(title: str, product_type: str) -> str:
+        """``product_type`` (empty on ~34%, harmless), led by the game when the
+        title implies one without naming it."""
+        label = _game_label(title)
+        if label is None:
+            return product_type
+        return f"{label}, {product_type}" if product_type else label

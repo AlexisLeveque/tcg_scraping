@@ -35,8 +35,11 @@ def _by_id(product_id: str):
     return next(p for p in _parse_all() if p.id == product_id)
 
 
-def test_parses_all_products():
-    assert len(_parse_all()) == 239
+def test_parses_all_sealed_products():
+    # 239 products; two graded singles and three accessories are dropped in
+    # the plugin (2026-10-03 audit).
+    assert len(_load_raw()) == 239
+    assert len(_parse_all()) == 234
 
 
 def test_ids_are_unique():
@@ -94,3 +97,50 @@ def test_no_precommande_marker_and_unavailable_is_out_of_stock():
     )
     p = _by_id(str(raw["id"]))
     assert p.availability is Availability.OUT_OF_STOCK
+
+
+# --- 2026-10-03 coverage audit -------------------------------------------------
+
+# A slice of the live root catalogue: five sealed Pokémon products whose title
+# names no game (empty tags, generic product_type), a graded single, an
+# accessory, and two titles that must not be labelled.
+COVERAGE = FIXTURE.parent / "lectorshop_coverage.json"
+
+
+def _coverage() -> dict:
+    scraper = LectorShop(http=None)
+    raw = json.loads(COVERAGE.read_bytes())["products"]
+    parsed = (scraper._parse_product(r) for r in raw)
+    return {p.name: p for p in parsed if p is not None}
+
+
+def test_titles_implying_pokemon_are_labelled_and_tracked():
+    import config
+    from scraper.filters import is_target
+
+    products = _coverage()
+    for name in (
+        "Booster - SV9a - Heat Wave Arena - Scellé - Japonais",
+        "Booster - SV8 - Super Electric Breaker - Scellé - Japonais",
+        "Display SV8 Super Electric Breaker - Scellé - Japonais",
+        "Mini Tins EB12.5 Zenith Suprême - Epée et Bouclier - Français - Scellé",
+        "Coffret Dresseur d'Elite EV4 Faille Paradoxe - Rugit-Lune - Scellé - Français",
+    ):
+        p = products[name]
+        assert p.category.startswith("Pokémon"), name
+        assert is_target(p, config.KEYWORDS, config.EXCLUDE_KEYWORDS), name
+    # The shop's own product_type still follows the label.
+    heat_wave = products["Booster - SV9a - Heat Wave Arena - Scellé - Japonais"]
+    assert heat_wave.category == "Pokémon, Booster"
+    assert heat_wave.availability is Availability.IN_STOCK
+    # Another game, and a title that already names its game: untouched.
+    lorcana = "Display - Lorcana - Givresort - Chapitre 10 - Scellé - Français"
+    assert products[lorcana].category == "Display"
+    op13 = "Blister - One Piece - Successeurs - OP13 - Scellé - Français"
+    assert not products[op13].category.startswith("Pokémon")
+
+
+def test_graded_singles_and_accessories_are_dropped():
+    names = set(_coverage())
+    assert "Cartes - Pokémon - Gengar - PSA 10 - CBB3C - Chinois" not in names
+    assert "Protection acrylique magnétique pour ETB Pokémon" not in names
