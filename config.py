@@ -151,6 +151,7 @@ SITES: list[str] = [
     "eldartcg",
     "lantredepo",
     "lerepairedelexie",
+    "nexthobby",
     "fantasysphere",
     "lecercledujeu",
     # "lecoindesbarons" PAUSED 2026-09-17 → re-check ~2026-10-17. Cloudflare
