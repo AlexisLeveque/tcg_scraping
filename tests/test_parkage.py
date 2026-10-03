@@ -1,8 +1,10 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from scraper.models import Availability, Game
-from sites.parkage import Parkage
+from sites.parkage import MAX_PAGES, Parkage
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
 POKEMON_FIXTURE = FIXTURES / "parkage_pokemon.json"
@@ -78,3 +80,60 @@ def test_zero_price_maps_to_none():
     products = _parse_fixture(ONE_PIECE_FIXTURE, Game.ONE_PIECE)
     p = next(p for p in products if p.id == "1116908")
     assert p.price is None
+
+
+# --- pagination (2026-10-03: offset=0 alone hid 400+ Pokémon sealed products) --
+
+POKEMON_PAGE2_FIXTURE = FIXTURES / "parkage_pokemon_page2.json"  # offset=100
+POKEMON_LAST_FIXTURE = FIXTURES / "parkage_pokemon_last_page.json"  # offset=500, 12 items
+
+
+class _FakeHttp:
+    def __init__(self, pages: dict[int, Path]):
+        self.pages = pages
+        self.calls: list[str] = []
+
+    def get_json(self, url, **_):
+        self.calls.append(url)
+        offset = int(url.rsplit("offset=", 1)[1])
+        if "category_id=4&" in url and offset in self.pages:
+            return json.loads(self.pages[offset].read_text())
+        # One Piece: a single short page.
+        return json.loads(POKEMON_LAST_FIXTURE.read_text())
+
+
+def test_fetch_pages_by_offset_until_a_short_page():
+    http = _FakeHttp({
+        0: POKEMON_FIXTURE,
+        100: POKEMON_PAGE2_FIXTURE,
+        200: POKEMON_LAST_FIXTURE,
+    })
+    products = list(Parkage(http=http).fetch())
+    assert [c.split("?", 1)[1] for c in http.calls] == [
+        "category_id=4&type=sealed&limit=100&offset=0",
+        "category_id=4&type=sealed&limit=100&offset=100",
+        "category_id=4&type=sealed&limit=100&offset=200",
+        "category_id=9883&type=sealed&limit=100&offset=0",
+    ]
+    ids = {p.id for p in products}
+    # Past the first 100: the ME03 FR display the audit found missing.
+    me03 = next(p for p in products if p.id == "1120595")
+    assert "ME03" in me03.name and me03.game == Game.POKEMON
+    # The One Piece page repeats the Pokémon last page's ids: deduped, not
+    # yielded twice.
+    assert len(products) == len(ids)
+
+
+def test_page_cap_stops_a_runaway_walk():
+    http = _FakeHttp({i * 100: POKEMON_FIXTURE for i in range(50)})
+    list(Parkage(http=http).fetch())
+    assert sum("category_id=4&" in c for c in http.calls) == MAX_PAGES
+
+
+def test_empty_first_page_raises():
+    class _Empty:
+        def get_json(self, url, **_):
+            return {"data": {"list": [], "count": -1}}
+
+    with pytest.raises(ValueError, match="no products on the first page"):
+        list(Parkage(http=_Empty()).fetch())

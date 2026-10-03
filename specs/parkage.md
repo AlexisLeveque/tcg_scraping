@@ -1,5 +1,18 @@
 # Site spec: parkage
 
+> **2026-10-03 — the "offset=0 is enough" budget below was wrong.** A pre-order
+> scraper also has to see restocks and price moves on products already released,
+> and the top 100 hid most of the catalogue: the audit found 111 orderable
+> sealed products never tracked (ME03 display FR, ME02.5 ETB FR…), plus ~107
+> products frozen in state after sliding out of the window. The scraper now
+> walks `offset` at `limit=100` until a short page (`MAX_PAGES = 10`), with
+> **`type=sealed`**, which the API honours server-side (verified live: One
+> Piece `offset=100` answers 22 sealed instead of 22 sealed + 78 `unite`
+> singles). Measured 2026-10-03: Pokémon 512 sealed (6 pages), One Piece 122
+> (2 pages) — **8 requests/run** (was 2), all to `back.parkage.com`. The
+> default sort is in fact newest-*created* first (`created_date`), not
+> `preorder_date`.
+
 - **Base URL:** https://www.parkage.com/fr
 - **Listing URL(s):** JSON API — see below. (`/fr/pokemon` and `/fr/boosters-pokemon` etc.
   are HTML pages but are client-side rendered category hubs with no products in the raw
