@@ -14,6 +14,13 @@ Pre-order state comes from a ``[PRECOMMANDE]`` title prefix, with
 (``PREORDER``). No live Pokémon/One-Piece product exercises the open branch
 today (spec gotcha #3), though the mechanism is proven live elsewhere on the
 same store — it is the forward-looking mapping for the next real pre-order.
+
+**Merchandise is dropped at the source** (2026-10-03). The ``pokemon``
+collection also holds the store's caps, plushies, POP figures, Re-Ment blind
+boxes, socks, a mug and binders, ~50 tracked items no pre-order alert is for.
+The store files them under its own tags (``PD`` — *produits dérivés* —,
+``figurine``, ``vetement``, ``rangements``), which is the signal used; the
+handful it left untagged are caught by title tokens. See :func:`_is_merch`.
 """
 
 from __future__ import annotations
@@ -32,6 +39,40 @@ RELEASE_RE = re.compile(
     r"Date de sortie[^0-9]{0,40}?(\d{1,2}[/\-.]\d{1,2}[/\-.]\d{2,4})", re.I
 )
 PREORDER_MARK = "precommande"  # matched via normalize() against the title
+
+# Scoping out a product class the core cannot distinguish (merchandise), the
+# way `sites/japondemande.py` drops singles — never a second
+# `filters.is_target`. The store's own tags first, compared accent-stripped and
+# lowercased. Deliberately *not* "accessoires": it also tags the sealed
+# "Portfolio + Booster", and the figurine coffrets ("Coffret Collection avec
+# figurine Méga-Lucario ex") are tagged "coffrets", never "figurine".
+_MERCH_TAGS = frozenset(
+    {
+        "pd",  # produits dérivés: plushies, POP figures, Re-Ment, caps, mug
+        "figurine",
+        "figurine poke",
+        "peluche poke",
+        "vetement",
+        "vetement poke",
+        "rangements",  # "Binder 12 cases"
+    }
+)
+# The few merch items the store left untagged, by whole-token title match.
+# "tapis de jeu" is a playmat (one ships with a single promo card, no booster).
+_MERCH_TITLE_RE = re.compile(r"\b(?:carte[- ]cadeau|magnet|blind box|tapis de jeu)\b")
+
+
+def _is_merch(title: str, tags: list[str]) -> bool:
+    """True for merchandise rather than a TCG product.
+
+    Verified on 2026-10-03 against the full live ``pokemon`` + ``one-piece-tcg``
+    collections (711 products) and every masterset row in ``state/history.db``:
+    46 items match — caps, plushies, figures, socks, a mug, binders, a gift
+    card, a magnet, a figure blind box and two playmats — and no sealed product.
+    """
+    if any(normalize(t).strip() in _MERCH_TAGS for t in tags):
+        return True
+    return bool(_MERCH_TITLE_RE.search(normalize(title)))
 
 logger = logging.getLogger(__name__)
 
@@ -89,11 +130,14 @@ class Masterset(BaseScraper):
     def _parse_product(self, p: dict, category: str) -> Product | None:
         """Parse a single Shopify product dict and return a Product.
 
-        Returns ``None`` when no stable ``id`` can be derived or when the
-        product has no variants (malformed API response).
+        Returns ``None`` when no stable ``id`` can be derived, when the
+        product has no variants (malformed API response), or when it is
+        merchandise (:func:`_is_merch`).
         """
         product_id = str(p.get("id") or "")
         if not product_id:
+            return None
+        if _is_merch(p.get("title") or "", p.get("tags") or []):
             return None
         variants = p.get("variants") or []
         if not variants:

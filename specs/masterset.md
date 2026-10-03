@@ -45,6 +45,12 @@ Confirmed counts at recon time:
 
 ## Request budget
 
+> **Update 2026-10-03:** the `pokemon` collection also carries merchandise (caps, plushies,
+> POP figures, Re-Ment blind boxes, socks, a mug, binders) — ~46 tracked items. The plugin
+> now drops them on the store's own tags (`PD`, `figurine`, `vetement`, `rangements`…) plus a
+> few title tokens for the untagged ones (gift card, magnet, figure blind box, playmats).
+> See `sites/masterset.py::_is_merch`.
+
 - **Listings to fetch per run:** the site's own 2 master, single-game category collections
   (`pokemon`, `one-piece-tcg`). This is the minimal covering set — every Pokémon or One Piece
   sealed product, single, or accessory tagged into a game-specific collection on the store
