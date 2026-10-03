@@ -178,3 +178,11 @@ def test_pagination_is_bounded(caplog):
     assert list(scraper._scrape_listing("https://kyzuna.store/boutique/pokemon")) == []
     assert len(http.urls) == kyzuna_module.MAX_PAGES
     assert "page cap" in caplog.text
+
+
+def test_a_preorder_don_card_is_excluded_but_a_set_naming_don_is_kept():
+    """The shop prefixes pre-order titles with a bracketed tag; a DON!! card
+    behind it is still a single. A sealed set naming DON!! further on is not."""
+    assert is_excluded("[Précommande] DON!! Card Monkey D. Luffy")
+    assert is_excluded("[PRECOMMANDE] DON!! Card")
+    assert not is_excluded("One Piece Premium Card Collection - DON!! Card Set")

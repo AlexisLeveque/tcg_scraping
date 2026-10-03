@@ -51,7 +51,10 @@ _EXCLUDED_RE = re.compile(
     r"\bsleeves?\b|\bproteges?[- ]cartes?\b|\bmagazine\b"
     r"|\bcartes?\s+promo(?:tionnelles?)?\b|\bpromo(?:tional)?\s+card\b"
     r"|\bp-\d{3}\b"            # a One Piece promo card number ("P-159")
-    r"|\bichiban\s+kuji\b|^don!!"
+    # A DON!! card leads its title, after any bracketed tag the shop prefixes
+    # ("[Précommande] DON!! Card …"); anchored so a sealed set that merely
+    # names DON!! cards further on is kept.
+    r"|\bichiban\s+kuji\b|^(?:\[[^\]]*\]\s*)*don!!"
 )
 
 

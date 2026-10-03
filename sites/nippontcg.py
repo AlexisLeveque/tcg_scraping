@@ -17,9 +17,10 @@ Spéciales", "Nos Displays", "Précommandes") — **plus the game** for every
 product the shop files under its One Piece coffrets child (``/one-piece``, one
 extra request): "Premium Card Collection …", "Shanks Starter Deck ST-23" and
 nine other One Piece titles never name the game, and were fetched and then
-dropped by ``filters.is_target`` until 2026-10-03. The child only *annotates*;
-coverage still comes from the parents, so a product the child misses keeps its
-title-based detection rather than vanishing.
+dropped by ``filters.is_target`` until 2026-10-03. The child mainly
+*annotates* — coverage comes from the parents, so a product the child misses
+keeps its title-based detection — but a product only the child lists
+(mis-filed at the parent) is yielded too, rather than lost.
 
 Single promo cards, figurines, blind boxes, magazines and guides share the
 coffrets listing with sealed product; :func:`is_excluded` drops them on whole
@@ -90,8 +91,8 @@ class NipponTCG(BaseScraper):
         "https://www.nippontcg.fr/nos-displays",
     ]
 
-    # Per-game children read only to put the game into ``category`` — see the
-    # module docstring. ``(game label, url)``.
+    # Per-game children: they put the game into ``category``, and add what
+    # only they list — see the module docstring. ``(game label, url)``.
     _game_urls = [
         ("One Piece", "https://www.nippontcg.fr/one-piece"),
     ]
