@@ -4,7 +4,8 @@ Nine hardcoded collections (one request each): two site-curated pre-order feeds
 (``bientot-en-precommande`` / ``precommandes-en-cours``) plus seven "released
 sealed goods" collections a pre-order item graduates into once it ships — the
 seventh, ``cartes-francaises`` (added 2026-10-03), is the only one carrying the
-French products.
+French products — a language shelf rather than a released one, so its reading
+is only a fallback for products no other collection lists.
 Availability is derived primarily from which collection a product came from,
 backed up by whether *any* Shopify variant is ``available``. The site is One
 Piece only, and its titles rarely say so, so the game rides on the category —
@@ -34,8 +35,11 @@ _COLLECTIONS = [
     ("premium-card-collection-et-cartes-promotionnelles", "released"),
     # The French stock (ST-23→28 FR starter decks, OP09/10/11/PRB01 FR blisters,
     # DP07) lives here and in no other listing above; added 2026-10-03 after the
-    # coverage audit found all 11 untracked. Sealed only, no singles.
-    ("cartes-francaises", "released"),
+    # coverage audit found all 11 untracked. Sealed only, no singles. It is a
+    # *language* shelf, not a "released" one — a French pre-order sits here
+    # too — so its stock-only reading is a fallback: it never overrides what a
+    # pre-order feed or a released collection says (see fetch()).
+    ("cartes-francaises", "fallback"),
 ]
 
 # ``product_type`` values that say nothing useful — dropped from the category so
@@ -85,6 +89,10 @@ class OnePieceCards(BaseScraper):
                 if product is None:
                     continue
                 previous = best.get(product.id)
+                if kind == "fallback":
+                    if previous is None:
+                        best[product.id] = product
+                    continue
                 if previous is None or _orderability(product) > _orderability(previous):
                     best[product.id] = product
         yield from best.values()
@@ -109,7 +117,7 @@ class OnePieceCards(BaseScraper):
             availability = Availability.COMING_SOON
         elif kind == "preorder":
             availability = Availability.PREORDER if available else Availability.COMING_SOON
-        else:  # released
+        else:  # released, or the fallback language shelf
             availability = Availability.IN_STOCK if available else Availability.OUT_OF_STOCK
 
         tags = {str(t).lower() for t in p.get("tags") or []}

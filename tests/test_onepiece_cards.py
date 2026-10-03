@@ -184,3 +184,23 @@ def test_french_products_parse_as_tracked_french_sealed():
         assert p.language == "fr"
         assert p.category.startswith("One Piece")
         assert is_target(p, config.KEYWORDS, config.EXCLUDE_KEYWORDS)
+
+
+def test_french_shelf_never_overrides_a_preorder_feed(monkeypatch):
+    """`cartes-francaises` is a language shelf, not a released one: a French
+    pre-order listed there *and* in `precommandes-en-cours` stays a PREORDER,
+    so its later release can fire RELEASED."""
+    data = json.loads(FRANCAISES_FIXTURE.read_text())
+    item = data["products"][0]
+    for v in item["variants"]:
+        v["available"] = True
+    scraper = OnePieceCards(http=None)
+
+    def fake_get_json(url, **kwargs):
+        if "/precommandes-en-cours/" in url or "/cartes-francaises/" in url:
+            return {"products": [item]}
+        return {"products": []}
+
+    monkeypatch.setattr(scraper, "get_json", fake_get_json)
+    [product] = list(scraper.fetch())
+    assert product.availability == Availability.PREORDER

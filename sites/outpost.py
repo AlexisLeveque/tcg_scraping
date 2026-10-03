@@ -5,7 +5,7 @@ Outpost Brussels (outpostbrussels.be) is a Shopify storefront; the
 parsing, matching the approach in ``sites/ludisphere.py``.
 
 The whole catalogue is read from the store-wide root ``/products.json``
-(~1,100 products, 5 requests/run) and the central filter keeps what is
+(~1,850 products, 8 requests/run) and the central filter keeps what is
 Pokémon/One Piece.
 
 Until 2026-10-03 this read three collections (``precommande-pokemon``,
@@ -51,7 +51,7 @@ class Outpost(BaseScraper):
     impersonate = "chrome"
 
     def fetch(self) -> Iterable[Product]:
-        """Read the store-wide root ``/products.json`` (~1,100 products, 5 pages).
+        """Read the store-wide root ``/products.json`` (~1,850 products, 8 pages).
 
         Every game the shop sells comes back; the central keyword gate keeps
         the Pokémon/One Piece ones, fed by ``category = product_type`` ("Pokemon",
