@@ -5,6 +5,22 @@ superset of its own subcategories (see ``specs/philibert.md``), so only the
 parent URLs are fetched. Server-rendered PrestaShop HTML; no JSON API exists
 at the listing level (only per product-detail page), so we parse the
 category listing markup directly.
+
+**Sold-out products are hidden, so absence is the sell-out signal**
+(``absence_means_unavailable``, verified live 2026-10-03). The full catalogue
+that day was 172 products and **none** was out of stock; the 28 products state
+still carried as in-stock / pre-order were simply gone from the listings, and
+the two product pages probed (ETB ME05 Nuit Noire 177323, OP13 display 163428)
+no longer exist — they redirect to their category listing. Without the flag a
+restock at the old price diffed equal to the stale snapshot and alerted
+nothing.
+
+The flag's contract is that ``fetch()`` returns the **complete** catalogue or
+raises: a page with no product cards (an Akamai interstitial served as 200, an
+error page), a missing paginator, or running into :data:`MAX_PAGES` all raise
+rather than end the listing early, since a truncated run would otherwise mark
+every product past the gap as sold out. An HTTP error (the 403 of a live block)
+already raises from ``self.get``.
 """
 
 from __future__ import annotations
@@ -17,6 +33,11 @@ from scraper.models import Availability, Game, Product
 from scraper.registry import register
 
 PRODUCT_ID_RE = re.compile(r"/(\d+)-")
+
+# Pages per listing (48 products each). Pokémon is 3 pages today, One Piece 1.
+# Reaching the cap raises: under absence_means_unavailable a truncated
+# catalogue would read as a mass sell-out.
+MAX_PAGES = 8
 
 
 @register
@@ -33,6 +54,10 @@ class Philibert(BaseScraper):
     # goes too: SITE_MIN_INTERVAL + SITE_ACTIVE_HOURS in config.py (2026-08-05:
     # ~25–35 min, Mon–Fri 08–18h).
     impersonate = "chrome"
+
+    # The shop hides sold-out products: see the module docstring for the
+    # evidence and for why fetch() raises on every kind of partial read.
+    absence_means_unavailable = True
 
     # (category path, game, static category label) — both are parent categories,
     # confirmed supersets of their respective subcategories (see spec).
@@ -52,17 +77,25 @@ class Philibert(BaseScraper):
         one extra page to confirm an empty result — this keeps the run at the
         budgeted 4 requests (3 Pokémon pages + 1 One Piece page) instead of 6.
         The paginator's own "next" link carries ``aria-disabled="true"`` on the
-        last page (absent otherwise); the empty-blocks check is kept as a
-        safety net in case that markup ever changes.
+        last page (absent otherwise).
+
+        Strict, because of ``absence_means_unavailable``: a page with no
+        product cards, a page with no paginator at all, and the page cap each
+        raise ``ValueError`` instead of ending the listing — the paginator is
+        rendered on every page including a single-page listing, so its absence
+        means this is not the page we asked for.
         """
-        page = 1
-        while True:
-            html = self.get(f"{self.base_url}{path}?p={page}")
+        url = f"{self.base_url}{path}"
+        for page in range(1, MAX_PAGES + 1):
+            html = self.get(f"{url}?p={page}")
             soup = self.soup(html)
 
             blocks = soup.select("div.product-card")
             if not blocks:
-                break
+                raise ValueError(
+                    f"philibert: no product cards on page {page} of {url} — "
+                    "refusing a partial catalogue (absence_means_unavailable)"
+                )
 
             for block in blocks:
                 product = self._parse_block(block, game, category)
@@ -70,9 +103,17 @@ class Philibert(BaseScraper):
                     yield product
 
             next_link = soup.select_one("a.paginator-item__next")
-            if not next_link or next_link.get("aria-disabled") == "true":
-                break
-            page += 1
+            if next_link is None:
+                raise ValueError(
+                    f"philibert: no paginator on page {page} of {url} — cannot "
+                    "tell the last page from a truncated one"
+                )
+            if next_link.get("aria-disabled") == "true":
+                return
+        raise ValueError(
+            f"philibert: {url} hit the {MAX_PAGES}-page cap — refusing a "
+            "possibly truncated catalogue"
+        )
 
     def _parse_block(self, block, game: Game, category: str) -> Product | None:
         title_tag = block.select_one("p.product-card__content-title a.product-card__title")
