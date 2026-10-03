@@ -151,7 +151,7 @@ class DeuxNains(BaseScraper):
         for the two game listings: neither is ever empty (32 and 23 products),
         so an empty one is a broken query or a cold cache, and failing loudly
         shows the site red on the status board and alarms after
-        ``ALARM_MIN_CONSECUTIVE_FAILURES`` runs instead of quietly dropping a
+        ``ALARM_MIN_FAILING_HOURS`` of failure instead of quietly dropping a
         game's whole catalogue for a run.
 
         The pre-order listing is exempt, because "no pre-orders open right now"

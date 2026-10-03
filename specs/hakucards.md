@@ -74,7 +74,7 @@ the closed state as "no products right now" and yield nothing quietly — **neve
     ("hakucards is currently closed (password gate) — 0 products") and return/yield
     nothing; else: re-raise` — so a genuine, unrelated failure still reaches the runner's
     per-site exception handler (and eventually the ops alarm via
-    `ALARM_MIN_CONSECUTIVE_FAILURES`), while the routine, owner-driven closed state does
+    `ALARM_MIN_FAILING_HOURS`), while the routine, owner-driven closed state does
     not count against it.
   - If a future change swaps away from `impersonate = "chrome"` for this site, re-verify
     which exception class actually gets raised — `requests.exceptions.HTTPError` also

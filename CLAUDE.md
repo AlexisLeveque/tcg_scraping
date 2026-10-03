@@ -1045,11 +1045,15 @@ every `pytest` / `--dry-run` fails until you link it. First command after enteri
 - **Operational alarm** — `DISCORD_WEBHOOK_ALARM` (optional) is a *separate* channel for
   when the scraper itself breaks (a site's `fetch()` errors, or the whole run crashes),
   not product alerts. Dispatched from `scraper/alarm.py`; **debounced** via
-  `config.ALARM_MIN_CONSECUTIVE_FAILURES` (default 2) — a site must fail that many runs
-  *in a row* before it alarms, so the routine once-a-day blip that fixes itself on the
-  next run stays silent (no failure alert, and no "rétabli" either); and **throttled** via
-  `config.ALARM_THROTTLE_HOURS` (default 6h) so a persistently-failing site alarms once,
-  not every 5-min run, and posts a one-off "rétabli" notice when it recovers. State in
+  `config.ALARM_MIN_FAILING_HOURS` (default **6h**, since 2026-10-04; it was "2 failed
+  runs in a row" before) — a site must have failed *continuously*, with no successful run
+  in between, for that long before it alarms, so an outage that fixes itself within the
+  afternoon stays silent (no failure alert, and no "rétabli" either). Time, not a run
+  count, so a sparse site (`philibert`, `pokecop`) is held to the same bar. The status
+  board still goes red from the first failure; the alarm is for "this will not fix
+  itself". **Throttled** via `config.ALARM_THROTTLE_HOURS` (default 6h) *per outage* —
+  a change of error message mid-outage does not re-alarm — and a one-off "rétabli"
+  notice is posted when a site that did alarm recovers. State in
   `state/.alarms.json`. Best-effort: a failed alarm send never breaks the run. Unset ⇒
   alarms are logged only.
   **An empty catalogue is a failure** (2026-10-03): a `fetch()` that returns 0 products

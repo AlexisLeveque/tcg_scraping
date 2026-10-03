@@ -37,7 +37,7 @@ sold-out products makes absence the out-of-stock signal, so the runner records
 any product missing from a run as ``OUT_OF_STOCK``. A silently-truncated
 response would then mark the shortfall sold out and alert the lot as
 ``BACK_IN_STOCK`` next run — so those sites must fail loudly (red on the status
-board, alarm after ``ALARM_MIN_CONSECUTIVE_FAILURES`` runs) rather than yield a
+board, alarm after ``ALARM_MIN_FAILING_HOURS``) rather than yield a
 partial catalogue. ``strict=True`` raises on everything above; ``strict=False``
 logs and stops paginating, which is only safe where the site's state does not
 depend on the catalogue being complete.
