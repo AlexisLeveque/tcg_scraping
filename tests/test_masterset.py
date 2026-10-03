@@ -4,7 +4,7 @@ from pathlib import Path
 
 from scraper.filters import normalize
 from scraper.models import Availability
-from sites.masterset import Masterset
+from sites.masterset import Masterset, _is_merch
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
 POKEMON_P1 = FIXTURES / "masterset_pokemon_p1.json"
@@ -42,13 +42,14 @@ def _one_piece_products():
 
 
 def test_pokemon_fixtures_parse_all_products_across_three_pages():
-    # 250 (page 1) + 250 (page 2) + 81 (page 3, < 250 -> stop) = 581 total.
-    assert len(_pokemon_products()) == 581
+    # 250 (page 1) + 250 (page 2) + 81 (page 3, < 250 -> stop) = 581 raw
+    # products, of which 44 are merchandise (caps, plushies, figures, ...).
+    assert len(_pokemon_products()) == 581 - 44
 
 
 def test_one_piece_fixture_parses_all_products():
-    # Single page, 104 < 250 -> stop after page 1.
-    assert len(_one_piece_products()) == 104
+    # Single page, 104 < 250 -> stop after page 1; 2 of them are playmats.
+    assert len(_one_piece_products()) == 104 - 2
 
 
 def test_availability_matches_the_raw_signals_for_every_product():
@@ -66,6 +67,9 @@ def test_availability_matches_the_raw_signals_for_every_product():
     seen = Counter()
     for raw, category in raws:
         product = scraper._parse_product(raw, category)
+        if _is_merch(raw["title"], raw["tags"]):
+            assert product is None, raw["title"]
+            continue
         available = bool(raw["variants"][0].get("available"))
         is_preorder = "precommande" in normalize(raw["title"])
         if is_preorder:
@@ -200,3 +204,56 @@ def test_fetch_dedupes_same_run_duplicate_ids(monkeypatch):
     # not silently retagged by the One Piece pass — a wrong category here would
     # route the product to the wrong Discord channel.
     assert products[0].category == "Pokémon"
+
+
+def _raw(title: str, tags: list[str]) -> dict:
+    return {
+        "id": 9,
+        "title": title,
+        "handle": "x",
+        "tags": tags,
+        "variants": [{"price": "20.00", "available": True}],
+    }
+
+
+def test_merch_is_dropped_on_the_store_tags():
+    """~50 tracked items were caps, plushies, figures and the like (audit
+    2026-10-03); the store tags them, and that is what is read."""
+    scraper = Masterset(http=None)
+    for title, tags in [
+        ("Casquette Pokemon Ronflex", ["PD", "pokemon", "vetement", "vetement poké"]),
+        ("Pokémon Peluche Carapuce avec écharpe 20 cm", ["PD", "pokemon"]),
+        ("Pokemon Figurine - POP - 9cm - GIVRALI", ["figurine poké", "PD", "pokemon"]),
+        ("Re-Ment - Lot de 6 boîtes mystères - Pokémon Pocket Bonsai 3", ["figurine", "pokemon"]),
+        ("Pokémon - Binder 12 cases - Aquali", ["accessoires", "pokemon", "rangements"]),
+    ]:
+        assert scraper._parse_product(_raw(title, tags), "Pokémon") is None, title
+
+
+def test_untagged_merch_is_dropped_on_title_tokens():
+    scraper = Masterset(http=None)
+    for title, tags in [
+        ("Carte-cadeau MASTERSET", ["pokemon", "tcg"]),
+        ("Pokemon [Chinois] - Magnet Collect - 151 Journey", ["cn", "pokemon"]),
+        ("Pokémon [Chinois] - Blind box 151C Figure set", ["cn", "coffrets", "pokemon"]),
+        ("One Piece CG - Tapis de Jeu + 1 Carte Promo - Limited Edition Vol.3", ["op", "tcg"]),
+    ]:
+        assert scraper._parse_product(_raw(title, tags), "Pokémon") is None, title
+
+
+def test_sealed_products_near_the_merch_rules_are_kept():
+    """A figure coffret is tagged "coffrets", and "accessoires" also tags a
+    sealed portfolio with a booster, so neither may count as merch."""
+    scraper = Masterset(http=None)
+    for title, tags in [
+        ("Coffret Collection avec figurine Méga-Lucario ex", ["coffrets", "pokemon"]),
+        ("Coffret 4 boosters - 1 figurine - Arceus V", ["coffrets", "pokemon"]),
+        ("Pokémon - Portfolio Pikachu + Booster - ME01 Méga-Évolution", ["accessoires", "binder", "pokemon"]),
+        ("POKEMON - Calendrier des fêtes 2024", ["coffrets", "pokemon"]),
+        # A coffret carrying a playmat is a coffret (review): the "coffrets"
+        # tag and the sealed container both outrank "tapis de jeu".
+        ("Coffret Ultra Premium Amphinobi EX - 16 Boosters + Tapis de jeu", ["coffrets", "pokemon"]),
+        ("Pokémon - Collection Tapis de jeu", ["coffrets", "pokemon"]),
+        ("Pokémon - Coffret Tapis de jeu avec 6 boosters", ["pokemon"]),
+    ]:
+        assert scraper._parse_product(_raw(title, tags), "Pokémon") is not None, title

@@ -9,6 +9,14 @@ tag and a "Date de sortie" parsed out of ``body_html`` — with
 ``variants[0]["available"]`` deciding pending (``COMING_SOON``) vs open
 (``PREORDER``). No live product exercises the open branch today (spec gotcha
 #1); it is the forward-looking mapping for the next real pre-order.
+
+**Single cards and accessories are dropped at the source** (2026-10-03). Both
+master collections are catch-alls that also hold the store's sleeves, playmats,
+deck boxes and One Piece singles, and every one of them names its game, so the
+central keyword filter tracked them all: 218 of the 396 tracked products. The
+store gives no usable signal for the class (``product_type`` is just the game,
+and the tags are hand-typed and missing on some sleeves), so the plugin reads
+two token rules off the title — see :func:`_is_out_of_scope`.
 """
 
 from __future__ import annotations
@@ -36,6 +44,47 @@ RELEASE_RE = re.compile(
 # The store's pre-order tag, accent-stripped: staff tag by hand, so match it
 # through `normalize` rather than requiring the exact "précommande" spelling.
 PREORDER_TAG = "precommande"
+
+# Scoping out a product class the core cannot distinguish, the way
+# `sites/japondemande.py` drops singles — never a second `filters.is_target`.
+# Both rules read the accent-stripped title and match whole tokens.
+#
+# A single carries its collector number: "Carte Boa Hancock OP16-032 (SR/AA)",
+# "Carte Ryuma P-072", and one without the word "Carte" at all ("Lightning
+# Dragon OP15-077"). A sealed product names its set as "OP-16" / "OP16" /
+# "[IB-09]", never with a three-digit card number, so the number is the tell.
+_CARD_NUMBER_RE = re.compile(r"\b(?:op|st|eb|prb)\d{2}-\d{3}\b|\bp-\d{3}\b")
+# Accessory nouns, as this store writes them. Deliberately absent: "classeur"
+# (the Pokémon "Collection Classeur" is a sealed coffret with boosters inside)
+# and "portfolio" (sold here as "Portfolio + Booster"). "deck box" needs both
+# words, so a "Deck de démarrage" is untouched.
+_ACCESSORY_RE = re.compile(
+    r"\b(?:sleeves?|proteges?[- ]cartes?|playmats?|tapis|deck ?box|storage box|etuis?)\b"
+)
+# A title naming a sealed container is a sealed product, whatever else it
+# names, and always stays: "Coffret Ultra Premium ... 16 Boosters + Tapis",
+# "Coffret Collection Premium Tapis de jeu avec 6 boosters", "Coffret
+# Illustration Rare Metal Deck Box Set", "Portfolio + Booster". The one
+# exception is a container the accessory is *for* — "Étui de protection pour
+# booster box", "Protection ... pour Display" — hence the "pour"/"for" guard.
+_SEALED_RE = re.compile(
+    r"(?<!\bpour )(?<!\bfor )"
+    r"\b(?:boosters?|coffrets?|displays?|etb|elite trainer box|bundles?|"
+    r"tripacks?|duopacks?|blisters?|collection premium|premium collection)\b"
+)
+
+
+def _is_out_of_scope(title: str) -> bool:
+    """True for a single card or an accessory, unless it names a sealed container.
+
+    Verified against every gamesavenue row in ``state/history.db`` (495, all
+    time) on 2026-10-03: it drops the 88 singles, 4 numbered promo singles and
+    128 accessories (incl. a dice case and a storage box), and no sealed row.
+    """
+    t = normalize(title)
+    if _SEALED_RE.search(t):
+        return False
+    return bool(_CARD_NUMBER_RE.search(t) or _ACCESSORY_RE.search(t))
 
 
 @register
@@ -80,11 +129,14 @@ class GamesAvenue(BaseScraper):
     def _parse_product(self, p: dict) -> Product | None:
         """Parse a single Shopify product dict and return a Product.
 
-        Returns ``None`` when no stable ``id`` can be derived or when the
-        product has no variants (malformed API response).
+        Returns ``None`` when no stable ``id`` can be derived, when the
+        product has no variants (malformed API response), or when it is a
+        single card or an accessory (:func:`_is_out_of_scope`).
         """
         product_id = str(p.get("id") or "")
         if not product_id:
+            return None
+        if _is_out_of_scope(p.get("title") or ""):
             return None
         variants = p.get("variants") or []
         if not variants:

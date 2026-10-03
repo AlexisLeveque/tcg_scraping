@@ -45,6 +45,13 @@ Confirmed counts at recon time:
 
 ## Request budget
 
+> **Update 2026-10-03:** the two master collections are catch-alls, so the plugin now drops
+> single cards (collector number `OP16-032` / `P-072` in the title) and booster-less
+> accessories (sleeves, protège-cartes, playmat, deck box, storage box, étui) itself — 218
+> of the 396 tracked products were those. `product_type` is only the game here and the tags
+> are hand-typed (some sleeves carry none, singles carry the set code), so the rule is on
+> title tokens. See `sites/gamesavenue.py::_is_out_of_scope`.
+
 - **Listings to fetch per run:** the site's own 2 master, single-game category collections
   (`pokemon`, `one-piece-1`). This is the minimal covering set: every Pokémon or One Piece
   sealed product, single, or accessory on the store lives under one of these two (verified —

@@ -14,6 +14,13 @@ Pre-order state comes from a ``[PRECOMMANDE]`` title prefix, with
 (``PREORDER``). No live Pokémon/One-Piece product exercises the open branch
 today (spec gotcha #3), though the mechanism is proven live elsewhere on the
 same store — it is the forward-looking mapping for the next real pre-order.
+
+**Merchandise is dropped at the source** (2026-10-03). The ``pokemon``
+collection also holds the store's caps, plushies, POP figures, Re-Ment blind
+boxes, socks, a mug and binders, ~50 tracked items no pre-order alert is for.
+The store files them under its own tags (``PD`` — *produits dérivés* —,
+``figurine``, ``vetement``, ``rangements``), which is the signal used; the
+handful it left untagged are caught by title tokens. See :func:`_is_merch`.
 """
 
 from __future__ import annotations
@@ -32,6 +39,57 @@ RELEASE_RE = re.compile(
     r"Date de sortie[^0-9]{0,40}?(\d{1,2}[/\-.]\d{1,2}[/\-.]\d{2,4})", re.I
 )
 PREORDER_MARK = "precommande"  # matched via normalize() against the title
+
+# Scoping out a product class the core cannot distinguish (merchandise), the
+# way `sites/japondemande.py` drops singles — never a second
+# `filters.is_target`. The store's own tags first, compared accent-stripped and
+# lowercased. Deliberately *not* "accessoires": it also tags the sealed
+# "Portfolio + Booster", and the figurine coffrets ("Coffret Collection avec
+# figurine Méga-Lucario ex") are tagged "coffrets", never "figurine".
+_MERCH_TAGS = frozenset(
+    {
+        "pd",  # produits dérivés: plushies, POP figures, Re-Ment, caps, mug
+        "figurine",
+        "figurine poke",
+        "peluche poke",
+        "vetement",
+        "vetement poke",
+        "rangements",  # "Binder 12 cases"
+    }
+)
+# The few merch items the store left untagged, by whole-token title match.
+# These three name the object itself, so they hold even under the "coffrets"
+# tag the store put on the figure blind box ("Blind box 151C Figure set").
+_MERCH_TITLE_RE = re.compile(r"\b(?:carte[- ]cadeau|magnet|blind box)\b")
+# A playmat (one ships with a single promo card, no booster). Unlike the three
+# above, a coffret can carry one ("Coffret ... 16 Boosters + Tapis de jeu"), so
+# it yields to the store's "coffrets" tag as well as to a sealed container.
+_PLAYMAT_RE = re.compile(r"\btapis de jeu\b")
+# A title naming a sealed container is a sealed product, whatever else it names
+# or is tagged — the same rule as `sites/gamesavenue.py`, including the guard
+# for a container an accessory is *for* ("pour booster box").
+_SEALED_RE = re.compile(
+    r"(?<!\bpour )(?<!\bfor )"
+    r"\b(?:boosters?|coffrets?|displays?|etb|elite trainer box|bundles?|"
+    r"tripacks?|duopacks?|blisters?|collection premium|premium collection)\b"
+)
+
+
+def _is_merch(title: str, tags: list[str]) -> bool:
+    """True for merchandise rather than a TCG product.
+
+    Verified on 2026-10-03 against the full live ``pokemon`` + ``one-piece-tcg``
+    collections (711 products) and every masterset row in ``state/history.db``:
+    46 items match — caps, plushies, figures, socks, a mug, binders, a gift
+    card, a magnet, a figure blind box and two playmats — and no sealed product.
+    """
+    t = normalize(title)
+    if _SEALED_RE.search(t):
+        return False
+    norm_tags = {normalize(tag).strip() for tag in tags}
+    if norm_tags & _MERCH_TAGS or _MERCH_TITLE_RE.search(t):
+        return True
+    return bool(_PLAYMAT_RE.search(t)) and "coffrets" not in norm_tags
 
 logger = logging.getLogger(__name__)
 
@@ -89,11 +147,14 @@ class Masterset(BaseScraper):
     def _parse_product(self, p: dict, category: str) -> Product | None:
         """Parse a single Shopify product dict and return a Product.
 
-        Returns ``None`` when no stable ``id`` can be derived or when the
-        product has no variants (malformed API response).
+        Returns ``None`` when no stable ``id`` can be derived, when the
+        product has no variants (malformed API response), or when it is
+        merchandise (:func:`_is_merch`).
         """
         product_id = str(p.get("id") or "")
         if not product_id:
+            return None
+        if _is_merch(p.get("title") or "", p.get("tags") or []):
             return None
         variants = p.get("variants") or []
         if not variants:

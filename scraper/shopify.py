@@ -206,6 +206,7 @@ def iter_collection_products(
     strict: bool = False,
     page_size: int = PAGE_SIZE,
     max_pages: int = MAX_PAGES,
+    head_only: bool = False,
 ) -> Iterable[dict]:
     """Yield raw Shopify product dicts from a ``products.json`` endpoint.
 
@@ -240,7 +241,15 @@ def iter_collection_products(
     :class:`~scraper.base.SiteClosed`, which the runner abandons the run on
     without writing state. ``strict`` and ``SiteClosed`` are the two halves of
     the same contract: nothing incomplete is ever mistaken for a full catalogue.
+
+    ``head_only=True`` is the one deliberate exception: the caller wants only
+    the first ``max_pages`` pages — the root ``/products.json`` lists newest
+    first, so its head is a cheap new-listings feed (``sites/poke_geek.py``) —
+    and reaching the cap is the plan, not a truncation, so it is not logged.
+    It cannot be combined with ``strict``, whose whole point is the opposite.
     """
+    if head_only and strict:
+        raise ValueError("head_only reads a partial listing; strict forbids one")
     where = f"collection {handle}" if handle else "root catalogue"
     path = f"/collections/{handle}/products.json" if handle else "/products.json"
 
@@ -274,6 +283,8 @@ def iter_collection_products(
         yield from products
         if len(products) < page_size:
             return
+    if head_only:
+        return
     fail(
         f"{where} hit the {max_pages}-page cap",
         "results may be truncated",
