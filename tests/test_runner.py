@@ -1242,6 +1242,29 @@ def test_empty_catalogue_fails_under_dry_run_too(tmp_path, monkeypatch):
     assert StateStore(tmp_path).load(STUB_NAME)["1"]["availability"] == "in_stock"
 
 
+def test_empty_catalogue_ok_records_every_product_closed(tmp_path, monkeypatch):
+    """pokecop: "no invitation open" is real content. The empty run must pass
+    and mark everything closed, or the next re-opening diffs equal and is lost."""
+    stub = _absence_scraper([], absence_means_unavailable=True)
+    stub.empty_catalogue_ok = True
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    _seed_two(tmp_path)
+
+    result = run(config, sites=[STUB_NAME], dry_run=False)
+
+    assert result.errors == {}
+    saved = StateStore(tmp_path).load(STUB_NAME)
+    assert saved["1"]["availability"] == "out_of_stock"
+    assert saved["2"]["availability"] == "out_of_stock"
+
+
+def test_pokecop_opts_out_of_the_empty_catalogue_guard():
+    from sites.pokecop import Pokecop
+
+    assert Pokecop.empty_catalogue_ok
+    assert Pokecop.absence_means_unavailable
+
+
 def test_a_partial_catalogue_is_not_an_empty_one(tmp_path, monkeypatch):
     """One product back is a real catalogue: absence semantics apply as before."""
     _absence_scraper(_still_here(), absence_means_unavailable=True)

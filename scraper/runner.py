@@ -315,10 +315,12 @@ def _run_one(
     # A first run (no state) is left alone: there is nothing to compare with.
     # A shop that is *legitimately* empty for a while must say so with
     # SiteClosed (sites/hakucards.py), which fetch() raises before we get here —
-    # never with an exemption list. Not exempt under --dry-run: it writes
+    # never with an exemption list — or, when "nothing right now" is the
+    # site's real content rather than a closure, with `empty_catalogue_ok`
+    # (pokecop: no Amazon invitation open). Not exempt under --dry-run: it writes
     # nothing anyway, and a dry-run is how a fix is verified, so a green
     # "fetched 0" there would let a broken fix pass for a working one.
-    if not products and previous:
+    if not products and previous and not scraper.empty_catalogue_ok:
         raise EmptyCatalogue(
             f"catalogue vide : 0 produit récupéré alors que l'état en connaît "
             f"{len(previous)} — sélecteurs périmés, blocage anti-bot ou panne du site"

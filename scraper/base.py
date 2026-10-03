@@ -112,6 +112,15 @@ class BaseScraper(ABC):
     #: product (``pokecop``'s Amazon invitations) — so it never appears on the
     #: price website as a retailer or fills the review queue.
     record_history: bool = True
+    #: Whether an empty ``fetch()`` is a legitimate answer for this site. Off by
+    #: default: the runner fails a run that returns nothing while the state knows
+    #: products (``runner.EmptyCatalogue``), since a stale selector or an anti-bot
+    #: page looks exactly like that. On only for a site whose ``fetch()`` already
+    #: validates the payload and whose *content* can genuinely be empty — pokecop
+    #: yields only the invitations open right now, and "none open" is real. Such a
+    #: site must also mean it the other way: with ``absence_means_unavailable``,
+    #: the empty run is what records every invitation as closed.
+    empty_catalogue_ok: bool = False
 
     def __init__(self, http: HttpClient):
         self.http = http
