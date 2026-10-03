@@ -290,3 +290,27 @@ class NipponTCG(BaseScraper):
       `displays-japonais`, each `?q=1&resultsPerPage=300`, no pagination triggered) — and
       confirm every request that carries `page=` or `resultsPerPage=` also carries `q=`,
       or the site 404s it
+
+## Update 2026-10-03 — Chinese displays, game attribution, excluded classes
+
+Three statements above no longer hold (coverage audit of 2026-10-03):
+
+- **"2 listings are the minimal covering set."** A *Displays Chinois* category
+  (`/displays-chinois`, 10 Pokémon CN displays, two of them pre-orders) appeared after
+  recon and is not a child of `/displays-japonais`. Both are children of
+  **`/nos-displays`**, which now replaces `/displays-japonais` — verified live: 112
+  products, a strict superset of every id the old fixture listed. Still one request.
+  Language comes from the titles ("Chinois/Chinoise" → `cn` in `classify`).
+- **"Every title spells out its own game."** Eleven One Piece titles do not ("Premium
+  Card Collection …", "Shanks Starter Deck ST-23", "Starter Deck EX Luffy & Ace ST-30",
+  "Bandai Card Games Fest 23-24 Edition") and were dropped by `is_target`. The
+  per-game child `/one-piece` (93 products) is now read **for annotation only**: an id
+  it lists gets `" (One Piece)"` appended to its `category`, keeping the type half for
+  pack-count typing. Coverage still comes from the parents. **3 requests/run** (was 2).
+- **Excess.** Single promo cards ("– 1 Carte", "Carte Promo", "Promo Card"), complete
+  card sets ("Lot/Set complet"), magazines, guides, blind boxes, playmats and loose
+  figurines are dropped by `sites/nippontcg.py:is_excluded` on whole title tokens
+  (a figurine inside a coffret stays). Multi-card promo packs stay — they are sealed.
+  42 of the 186 then-tracked products dropped.
+
+Dry-run 2026-10-03: `fetched 202, 166 tracked` (was 236 / 186).
