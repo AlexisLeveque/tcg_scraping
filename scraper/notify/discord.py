@@ -132,6 +132,7 @@ SITE_NAMES: dict[str, str] = {
     "tcgspeed": "TCGSpeed",
     "thal_tcg": "Thal-TCG",
     "tradingcardsxxx": "TradingCardsXXX",
+    "troll2jeux": "Troll2Jeux",
     "ultrajeux": "UltraJeux",
     "vcollect": "Vcollect",
     "vegastore": "VegaStore",
