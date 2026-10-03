@@ -4,6 +4,10 @@ Fixtures were captured from the Shopify ``products.json`` API:
   - fixtures/outpost_precommande_pokemon.json  (collections/precommande-pokemon)
   - fixtures/outpost_one_piece.json            (collections/one-piece-1)
   - fixtures/outpost_pokemon_catalog.json      (collections/pokemon, sample page)
+  - fixtures/outpost_root_me3_etb.json         (the two ME3 ETBs, 2026-10-03)
+
+The scraper now reads the root ``/products.json``; every endpoint serves the
+same product shape, so the collection captures remain valid parse fixtures.
 
 All tests call ``_parse_product()`` directly — no network access is required.
 """
@@ -40,7 +44,8 @@ def test_parses_all_precommande_pokemon_products():
 
 def test_parses_all_one_piece_products():
     products = _load(ONE_PIECE)
-    assert len(products) == 67
+    # 67 in the fixture, one of which is an "Accessories"-typed acrylic case.
+    assert len(products) == 66
 
 
 def test_parses_all_pokemon_catalog_products():
@@ -147,56 +152,69 @@ def test_product_with_no_variants_returns_none():
     assert scraper._parse_product(bad) is None
 
 
-def test_fetch_dedupes_same_run_duplicate_ids(monkeypatch):
-    """Gotcha #1: if an id appears in both listings this run, the *later*
-    listing (catalogue) wins over the earlier one (precommande listing)."""
+def test_fetch_reads_the_root_catalogue_paginated_and_deduped(monkeypatch):
+    """The shop's `pokemon` collection stopped holding every Pokémon product
+    (2026-10-03: the in-stock ME3 ETBs, 19 "30e Anniversaire" items), so the
+    whole catalogue is read from the root /products.json instead. A full page
+    is followed by the next; an id served twice (a page boundary shifting
+    mid-read) is yielded once, last wins."""
     scraper = Outpost(http=None)
+    me3 = json.loads((FIXTURES / "outpost_root_me3_etb.json").read_text(encoding="utf-8"))
 
-    duplicate_id = 111
-    preorder_payload = {
-        "products": [
-            {
-                "id": duplicate_id,
-                "title": "Duplicate Product (preorder view)",
-                "handle": "duplicate-product",
-                "body_html": "",
-                "product_type": "Pokemon",
-                "tags": ["Preorder"],
-                "variants": [{"price": "29.99", "available": False}],
-                "images": [],
-            }
-        ]
-    }
-    catalog_payload = {
-        "products": [
-            {
-                "id": duplicate_id,
-                "title": "Duplicate Product (catalogue view)",
-                "handle": "duplicate-product",
-                "body_html": "",
-                "product_type": "Pokemon",
-                "tags": [],
-                "variants": [{"price": "29.99", "available": True}],
-                "images": [],
-            }
-        ]
-    }
-    empty_payload = {"products": []}
+    def row(i, available=False):
+        return {
+            "id": i, "title": f"Item {i}", "handle": f"item-{i}", "body_html": "",
+            "product_type": "Magic", "tags": [],
+            "variants": [{"price": "9.99", "available": available}], "images": [],
+        }
+
+    page1 = [row(i) for i in range(1, 251)]
+    page2 = me3["products"] + [row(250, available=True)]
+    calls: list[str] = []
 
     def fake_get(url, **kwargs):
-        if "precommande-pokemon" in url and "page=1" in url:
-            return json.dumps(preorder_payload)
-        if "/pokemon/" in url and "page=1" in url:
-            return json.dumps(catalog_payload)
-        return json.dumps(empty_payload)
+        calls.append(url)
+        if "page=1" in url:
+            return json.dumps({"products": page1})
+        if "page=2" in url:
+            return json.dumps({"products": page2})
+        return json.dumps({"products": []})
 
     monkeypatch.setattr(scraper, "get", fake_get)
-
     products = list(scraper.fetch())
-    assert len(products) == 1
-    assert products[0].id == str(duplicate_id)
-    assert products[0].name == "Duplicate Product (catalogue view)"
-    assert products[0].availability == Availability.IN_STOCK
+
+    assert [u.split("?")[0] for u in calls] == [f"{Outpost.base_url}/products.json"] * 2
+    assert len(products) == 252
+    dup = next(p for p in products if p.id == "250")
+    assert dup.availability == Availability.IN_STOCK
+
+
+def test_accessory_shelf_is_dropped():
+    """The root catalogue serves accessories too; one named "Pokémon - …"
+    would pass the keyword gate, so the "Accessories" type is dropped."""
+    scraper = Outpost(http=None)
+    raw = {
+        "id": 333,
+        "title": "Pokémon - Arkane Shield - Protection Acrylique ETB EU/US Anti UV",
+        "handle": "arkane-etb", "body_html": "", "product_type": "Accessories",
+        "tags": [], "variants": [{"price": "24.99", "available": True}], "images": [],
+    }
+    assert scraper._parse_product(raw) is None
+    assert scraper._parse_product({**raw, "product_type": "Pokemon"}) is not None
+
+
+def test_me3_etbs_from_the_root_catalogue_are_tracked():
+    """The two in-stock ME3 ETBs the old collections never served are kept by
+    the central gate (FR and EN alike)."""
+    import config
+    from scraper.filters import is_target
+
+    products = _load(FIXTURES / "outpost_root_me3_etb.json")
+    assert len(products) == 2
+    for p in products:
+        assert p.availability == Availability.IN_STOCK
+        assert p.category == "Pokemon"
+        assert is_target(p, config.KEYWORDS, config.EXCLUDE_KEYWORDS)
 
 
 def test_pending_preorder_opening_fires_preorder_open_event():

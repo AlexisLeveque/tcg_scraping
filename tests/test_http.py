@@ -398,6 +398,24 @@ def test_throttle_wait_is_tallied_per_thread(monkeypatch):
     assert seen == [0.0]  # another worker's tally is its own
 
 
+def test_own_host_pacing_is_not_tallied_as_queue_time(monkeypatch):
+    """Only *group* queueing is excluded from a site's recorded duration.
+
+    The per-host gap is the site's own pacing — a paginated site really does
+    take its page count in RATE_LIMIT_DELAY — so subtracting it made every
+    paginated site record less than its wall time and the slowest-first
+    scheduler under-rank exactly the slow ones.
+    """
+    clock = _fake_clock(monkeypatch)
+    client = HttpClient(rate_limit_delay=5.0)
+
+    client._throttle("https://shop-a.example/page/1")
+    client._throttle("https://shop-a.example/page/2")
+
+    assert clock.waits == [5.0]  # the gap was really slept...
+    assert client.throttle_wait() == 0.0  # ...and stays in the site's duration
+
+
 def test_session_is_per_thread():
     """Each thread gets its own Session, configured identically.
 

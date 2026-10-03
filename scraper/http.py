@@ -193,8 +193,10 @@ class HttpClient:
         if group and group_delay > 0:
             self._note_wait(self._wait(self._clock(f"group:{group}"), group_delay))
         if self.rate_limit_delay > 0:
-            host = self._clock(urlsplit(url).netloc.lower())
-            self._note_wait(self._wait(host, self.rate_limit_delay))
+            # Not tallied: the per-host gap is this site's *own* pacing (a
+            # 30-page site really does take ~30s longer), so it belongs in its
+            # recorded duration — see the accounting note below.
+            self._wait(self._clock(urlsplit(url).netloc.lower()), self.rate_limit_delay)
 
     # --- throttle-wait accounting -----------------------------------------
     # The runner records how long each site took and feeds it to the
@@ -204,14 +206,21 @@ class HttpClient:
     # e.g. `vcollect` (~0.2s of real fetching) recording tens of seconds and
     # then being dispatched ahead of `play-in`, the exact inversion the
     # slowest-first heuristic exists to prevent. So each worker thread tallies
-    # its own throttle sleeping and the runner subtracts it.
+    # its sleeping on a **group** clock and the runner subtracts it.
+    #
+    # Only the group clock. The per-host gap is the opposite case: one site per
+    # host, so nothing queues there but the site's own previous request, and
+    # that sleep is a real property of the site (ultrajeux's pagination costs
+    # its page count in RATE_LIMIT_DELAY every run). Until 2026-10-03 both were
+    # tallied, so every paginated site recorded less than its wall time and
+    # the scheduler under-ranked exactly the slow ones.
 
     def _note_wait(self, seconds: float) -> None:
         if seconds:
             self._local.waited = getattr(self._local, "waited", 0.0) + seconds
 
     def throttle_wait(self) -> float:
-        """Seconds this thread has spent sleeping in the throttle."""
+        """Seconds this thread has spent queued on a throttle-group clock."""
         return getattr(self._local, "waited", 0.0)
 
     # --- browser-TLS transport (optional) ----------------------------------

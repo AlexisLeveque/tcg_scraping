@@ -1,5 +1,24 @@
 # Site spec: vegastore
 
+> **Update 2026-10-03 (coverage audit) — the "minimal covering set" below was not
+> covering.** The shop files most of its French sealed Pokémon stock (displays, ~20
+> ETBs, UPCs, tripacks, pokébox…) under `carte_pokemon_francaises` (158 products), a
+> collection none of the 10 handles overlapped beyond ~20 items; `30-ans-pokemon`,
+> `displays-cases-fr` and `boosters-bundle-fr-cn-jpn` likewise each held products
+> found in no other listing. The scraper now reads **14 collections (14 requests)**.
+> Two further corrections: (1) gotcha #4's "accepted gap" was not small — the
+> in-stock "Pokébox - Méga Puissances FR" and the four "Pack … 30 ans" have empty
+> tags, so every Pokémon collection now prepends "Pokémon" to `category` when the
+> product names no game itself (One Piece collections are left alone, since
+> `booster-display-japonais` holds a stray Pokémon display); (2)
+> `carte_pokemon_francaises` contains 16 single/graded cards typed "Carte à l'unité",
+> which are dropped in the plugin — except three "Deck prêt à jouer de 40 cartes"
+> battle decks the shop typed the same way. The old fetched/tracked gap (171/155) was
+> 5 rows of 3 untracked products ("Pokébox - Méga Puissances FR" and "Bundle ME05 -
+> Nuit Noire", whose tags name no game, each listed in both `booster` and
+> `coffret-pokemon`, plus "Display sv2a 151 Japonais") and 11 same-id duplicate rows
+> across collections, which the runner dedupes.
+
 - **Base URL:** `https://www.vegastore.fr`
 - **Listing URL(s):** 10 Shopify collection JSON endpoints (one request each, no pagination needed — see Request budget). All under `https://www.vegastore.fr/collections/<handle>/products.json?limit=250`:
   - Pokémon: `booster`, `coffret-pokemon`, `coffret-dresseur-delite-pokemon`, `display-pokemon`, `carte_pokemon_japonaises`, `deck-de-comnbat`

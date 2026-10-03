@@ -1,5 +1,18 @@
 # Site spec: hikaru
 
+> **Update 2026-10-03 (coverage audit) — the 3 feeds below do not cover the released
+> Pokémon catalogue.** A Pokémon product leaves `precommandes-pokemon` when it ships and
+> `nouveautes` soon after, so nothing already released was ever tracked: 157 of
+> `display-pokemon`'s 163 products, 47 in stock. Four Pokémon catalogue collections were
+> added, game pinned to Pokémon like `precommandes-pokemon`: `display-pokemon` (JP + FR
+> displays), `coffret-pokemon` (incl. all of `coffret-exclusif-pokemon-japonais`),
+> `booster-pokemon` (JP boosters) and `pokemon-francais` (~400, 2 pages: FR ETBs,
+> tripacks, blisters, displays). The collections are hand-curated and overlap little —
+> measured, each of the four carries 27-95 products none of the others do;
+> `blisters-bundles-packs` adds only 6 more and is left out. **8 requests/run** (was 3),
+> tracked 121 → 671. Three "Set Complet … AR" bundles of single cards ride along in
+> `display-pokemon` and are dropped on their `product_type` ("Cartes à l'Unité …").
+
 - **Base URL:** https://hikarudistribution.com
 - **Listing URL(s):** the store's own 3 pre-picked collections (see "Request budget" —
   no discovery request needed, all 3 handles were found and hardcoded during this recon):

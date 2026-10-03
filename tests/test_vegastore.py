@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+import config
+from scraper.filters import is_target
 from scraper.models import Availability
 from sites.vegastore import RELEASE_RE, VegaStore
 
@@ -67,3 +69,71 @@ def test_release_re_rejects_sortie_de_display_directly():
     assert RELEASE_RE.search("Chinois sortie de display") is None
     assert RELEASE_RE.search("Sortie le 13 Novembre") is not None
     assert RELEASE_RE.search("Disponible le 24/04/2026") is not None
+
+
+# --- 2026-10-03 coverage audit -------------------------------------------------
+
+FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
+# A slice of the live `carte_pokemon_francaises` collection: a display, an ETB,
+# a UPC, a blister, a "Display de 10 Bundles", a battle deck typed as a single,
+# one ungraded and one graded single.
+FRANCAISES_FIXTURE = FIXTURES / "vegastore_francaises.json"
+# Two live products with empty tags and no game word in the title: the in-stock
+# "Pokébox - Méga Puissances FR" (`booster`) and a "Pack … 30 ans".
+UNTAGGED_FIXTURE = FIXTURES / "vegastore_untagged.json"
+
+
+def _parse(path: Path, game_label):
+    scraper = VegaStore(http=None)
+    data = json.loads(path.read_text())
+    return [
+        product
+        for p in data["products"]
+        if (product := scraper._parse_product(p, game_label)) is not None
+    ]
+
+
+def _tracked(products):
+    return [p for p in products if is_target(p, config.KEYWORDS, config.EXCLUDE_KEYWORDS)]
+
+
+def test_french_sealed_collection_is_fetched():
+    # The shop's French sealed stock lives in this collection alone; it was
+    # never in the list, so none of it was ever read.
+    assert VegaStore._collections["carte_pokemon_francaises"] == "Pokémon"
+    assert VegaStore._collections["30-ans-pokemon"] == "Pokémon"
+    assert "displays-cases-fr" in VegaStore._collections
+    assert "boosters-bundle-fr-cn-jpn" in VegaStore._collections
+    # A One Piece listing holds a stray Pokémon display: never force-labelled.
+    assert VegaStore._collections["booster-display-japonais"] is None
+
+
+def test_single_and_graded_cards_are_dropped_but_battle_decks_kept():
+    names = {p.name for p in _parse(FRANCAISES_FIXTURE, "Pokémon")}
+    # "Carte à l'unité": an ungraded and a graded single — dropped.
+    assert not any(n.startswith("Carte Pokémon") for n in names)
+    # Same product type, but a sealed 40-card battle deck — kept.
+    assert "Deck prêt à jouer de 40 cartes - Vrombotor Stamp SVP008" in names
+    assert "Display Faille Paradoxe EV04 x36 Booster FR" in names
+    assert "Coffret Pokémon Dresseur d'élite - ME2.5 - Héros Transcendants" in names
+    assert len(names) == 6
+
+
+def test_untagged_pokemon_products_are_tracked_via_collection_label():
+    products = _parse(UNTAGGED_FIXTURE, "Pokémon")
+    assert {p.name for p in _tracked(products)} == {
+        "Pokébox - Méga Puissances FR",
+        "Pack Duopack 30 ans",
+    }
+    pokebox = next(p for p in products if p.name.startswith("Pokébox"))
+    assert pokebox.availability == Availability.IN_STOCK
+    # The label is prepended; the shop's own product_type still follows it.
+    assert pokebox.category == "Pokémon, pokebox"
+    # Without the label (the old behaviour) the gate drops both.
+    assert _tracked(_parse(UNTAGGED_FIXTURE, None)) == []
+
+
+def test_label_leaves_a_tagged_category_untouched():
+    # A product whose tags already name the game keeps its category verbatim.
+    p = next(p for p in _parse(POKEMON_FIXTURE, "Pokémon") if p.id == "15151262105948")
+    assert p.category == "Pokémon"
