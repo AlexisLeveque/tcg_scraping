@@ -1,5 +1,15 @@
 # Site spec: eldartcg
 
+> **Update 2026-10-03 (coverage audit).** Two statements below are no longer the whole
+> story. (1) 159/173 are *not* the complete Pokémon/OP catalogue: the collector shelf
+> « Les pépites d'Eldon » (`category=344`, 151 products, children `pokemon-les-pepites-deldon`
+> 662 / `one-piece-les-pepites-deldon` 663) sits outside both trees and mixes in Yu-Gi-Oh and
+> Magic; most of its products carry only the bare parent term. It is now a third listing
+> (2 pages → **7 requests/run**), game from the child term when present, else from the title
+> (all game-prefixed). (2) Accessories (slugs carrying the `accessoires` token — 435/439 and
+> children) are now excluded in the plugin, so "all TCG + accessories" below now means
+> "all TCG". Listings also gained `_fields=` + `orderby=id&order=asc`.
+
 - **Base URL:** `https://eldartcg.com` (`https://www.eldartcg.com` returns `301` to the bare
   host — call the API on the bare host to avoid the extra hop). Site brand shown in its own
   `<meta description>` is "Cartes Normandes" (a physical/legacy shop name); the domain and
