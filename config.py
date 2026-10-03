@@ -116,6 +116,7 @@ SITES: list[str] = [
     # same from outside — but o2switch does throttle accounts over their
     # resource limits, and it is cheap to hedge against.
     "kairyu",
+    "kiracartes",
     # play-in is JS-rendered: its scraper drives a headless Chromium (Playwright)
     # instead of plain requests — the ONLY such site. The cron box must have the
     # browser installed (.venv/bin/pip install playwright && .venv/bin/python -m

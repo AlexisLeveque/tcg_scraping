@@ -90,6 +90,7 @@ SITE_NAMES: dict[str, str] = {
     "ironshop": "IronShop",
     "japondemande": "Jap'On Demande",
     "kairyu": "Kairyu",
+    "kiracartes": "Kira Cartes",
     "konobacards": "Konoba Cards",
     "kyzuna": "Kyzuna",
     "lantredepo": "L'Antre Dépôt",
