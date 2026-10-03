@@ -120,6 +120,7 @@ SITE_NAMES: dict[str, str] = {
     "plazatcg": "PlazaTCG",
     "poke_geek": "Poke-Geek",
     "pokecop": "Pokecop",
+    "pokemagique": "TanchoCards (ex-PokéMagique)",
     "pokemoms": "PokeMoms",
     "pokemonshop": "PokemonShop",
     "pokuji": "Pokuji",
