@@ -132,6 +132,12 @@ class Pokecop(BaseScraper):
     # because fetch() reads the whole site in one request and raises on any
     # malformed or empty payload rather than yielding a partial list.
     absence_means_unavailable = True
+    # "No invitation open right now" is real content, not a broken fetch:
+    # fetch() raises on an empty or malformed index, and yields nothing only
+    # when every listed supplier is a plain link. That empty run is exactly
+    # what marks the last open invitations closed (above), so the runner's
+    # empty-catalogue guard must not swallow it.
+    empty_catalogue_ok = True
     # Not a shop: these are links to Amazon's product, so they stay off the
     # price website and out of its review queue.
     record_history = False

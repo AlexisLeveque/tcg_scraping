@@ -24,7 +24,10 @@ Two layers — keep them separate.
   - `render.py` — **optional** headless-browser capability (Playwright), for the rare
     JS-rendered site whose data only exists after JS runs. Lazy-imported, so CI and
     every requests-only site are unaffected; raises `RenderUnavailable` when the browser
-    is absent (the scraper then warns + yields nothing). Only `sites/play_in.py` uses it —
+    is absent (the scraper then warns + yields nothing — which the empty-catalogue guard
+    turns red once the site has state), and `RenderBlocked` when the page is a Cloudflare
+    challenge instead (detected only to be *reported*, never worked around; play-in then
+    fails with « challenge Cloudflare »). Only `sites/play_in.py` uses it —
     prefer `requests` for everything else. Install per `requirements-headless.txt`.
   - **Browser-TLS fetching** (`BaseScraper.impersonate`, implemented in `http.py`) —
     for a site whose CDN fingerprints the *TLS handshake* and refuses urllib3
@@ -1049,6 +1052,15 @@ every `pytest` / `--dry-run` fails until you link it. First command after enteri
   not every 5-min run, and posts a one-off "rétabli" notice when it recovers. State in
   `state/.alarms.json`. Best-effort: a failed alarm send never breaks the run. Unset ⇒
   alarms are logged only.
+  **An empty catalogue is a failure** (2026-10-03): a `fetch()` that returns 0 products
+  while `state/<name>.json` holds at least one raises `runner.EmptyCatalogue` before diff
+  and save — no events, no state write (so `absence_means_unavailable` cannot rewrite the
+  catalogue OUT_OF_STOCK and then alert it all as `BACK_IN_STOCK`), red board, debounced
+  alarm. Stale selectors and anti-bot pages both look like this, and reading them green
+  hid givet for six weeks and play-in for three days. A first run (no state) is exempt;
+  `--dry-run` is not (it writes nothing anyway, and is how a fix is verified). A shop that
+  is *legitimately* empty must raise `SiteClosed` (`sites/hakucards.py`) — never add an
+  exemption list.
 
 ## Status / transparency channel
 
@@ -1091,7 +1103,9 @@ so they cannot deadlock.
 and that is the retry. **Spacing is not a cure for an active 429 outbreak**: once a block is
 live, stop probing and let the IP idle, because every diagnostic sweep degrades the next
 one. **Group queue time is excluded from a site's recorded duration**, so queueing behind
-peers can't corrupt the scheduler's estimates.
+peers can't corrupt the scheduler's estimates — and *only* that: the per-host gap is the
+site's own pacing and stays in (until 2026-10-03 both were subtracted, so every paginated
+site under-recorded its wall time).
 
 Rules that keep this safe — worth knowing before touching the runner or writing a scraper:
 - **A `fetch()` runs on a worker thread.** Anything a scraper touches must be either its own
@@ -1164,7 +1178,7 @@ captures the fixture, writes a validated `specs/<name>.md`; recon only) then
 mid-session aren't selectable until the next session; until then run them via a
 general-purpose agent with their instructions embedded.
 
-The full ritual — worktree + venv link, live dry-run verification, the review stop, merge,
+The full ritual — worktree + venv link, live dry-run verification, the self-run code review, merge,
 and cleanup — is the **`/new-scraper`** skill (`.claude/skills/new-scraper/`). Follow it
 rather than reconstructing the steps.
 
@@ -1267,29 +1281,33 @@ Code. Keep it light — just enough to stay safe and reproducible.
 
 A normal request ("add site X", "fix Y", "harden Z") authorizes the change **all the way
 to a merged, clean `main`** — branch → PR → CI → squash-merge → cleanup. The owner is
-asked for input at exactly **two** points, and nowhere else:
-1. **The request itself** — what to build.
-2. **Running `/code-review` and choosing which findings to fix** — the one mid-flow gate.
+asked for input at exactly **one** point — **the request itself** (what to build) — plus
+anything genuinely ambiguous, risky or destructive that surfaces on the way. Code review
+is still a gate, but Claude runs and triages it (below); the owner no longer has to.
 
 Concretely, once a code change is written, run this end-to-end without pausing for
 confirmation between steps:
 - Run `.venv/bin/python -m pytest -q`; it must be green before anything ships.
   (Docs/config-only changes skip the pytest + review gates.)
-- **Stop and ask the owner to run `/code-review` on the working diff.** Claude **cannot**
-  invoke it — the command is marked `disable-model-invocation`, so calling it via the Skill
-  tool just errors out, and there is no workaround (don't try to reimplement it by hand or
-  substitute another agent). So: leave the change uncommitted in the working tree, say
-  plainly that the diff is ready for review and that the owner needs to run `/code-review`
-  themselves, and **wait**. The owner runs it, then says which findings to fix (possibly
-  none). This is the *only* point to stop mid-flow.
-  - If the work is isolated in a worktree (background jobs are), the diff is **not** visible
-    from the owner's own checkout — so say which worktree/branch it is on, and summarise what
-    changed, so the owner knows what they are pointing `/code-review` at.
-  - Do **not** silently skip the gate and merge because the command was unavailable, and do
-    **not** substitute your own read-through *as if* it were the review. Reviewing your own
-    diff and flagging what you noticed is welcome — it just doesn't satisfy this gate or
-    replace the owner running the command.
-- Apply the chosen fixes, re-run pytest, then **close out autonomously**: create a
+- **Run `/code-review` on the working diff yourself** — `Skill(skill="code-review",
+  args="high")`, with the change still uncommitted. It runs forked in the background:
+  wait for its completion notification, do not poll or re-launch it. (Until 2026-10 the
+  built-in skill was `disable-model-invocation` and this step needed the owner; verified
+  invocable again on Claude Code 2.1.288.)
+  - **Triage the findings yourself**: fix every finding that is a real defect (a
+    `CONFIRMED` one, or a `PLAUSIBLE` one you can reproduce or reason through in the
+    code); skip one that is wrong or out of scope, with a one-line reason; fix a cheap
+    cleanup when it is clearly right. Stop and ask the owner **only** for a finding that
+    is really a design decision (it changes behaviour the request did not cover, or the
+    fix has more than one defensible shape) — the "ambiguous" escape hatch above, not a
+    routine pause.
+  - **Record the triage in the PR body** — each finding, fixed / skipped + why — so the
+    owner can audit the call after the fact instead of making it up front.
+  - If the skill errors (made non-invocable again, or a tool failure), **do not skip the
+    gate and do not substitute your own read-through as if it were the review**: fall back
+    to the old flow — leave the diff uncommitted, say which worktree/branch it is on with a
+    summary, ask the owner to run `/code-review`, and wait.
+- Apply the fixes, re-run pytest, then **close out autonomously**: create a
   short-lived branch, commit, push, open the PR, watch CI (`gh pr checks <n> --watch` —
   **`--json` is not a supported flag** on this box; use the plain output, or poll the
   Actions API by head SHA), and **only if green** squash-merge
@@ -1331,7 +1349,7 @@ confirmation between steps:
   branch and worktree in place; there is still work on them.
 
 Do **not** ask "should I commit / open the PR / merge?" between these steps — the request
-already authorized them. Only stop for the two decision points above, or if something
+already authorized them. Only stop for a design-decision review finding, or if something
 genuinely ambiguous, risky, or destructive surfaces. (Overriding the global "commit only
 when asked" default is deliberate here: the request *is* the standing authorization.)
 
@@ -1347,7 +1365,7 @@ durable, knowing, standing authorization to merge autonomously in background ses
 satisfies the "confirm first unless durably authorized" bar, so no per-merge go-ahead is
 needed. The guardrail's other limits still hold: never force-push, never `git push` straight
 to `main` (land changes only via a squash-merged PR whose CI is green), and still stop for
-the two decision points and for anything genuinely ambiguous, risky, or destructive.
+anything genuinely ambiguous, risky, or destructive.
 
 **Commits & branches**
 - One short-lived branch per change (descriptive name, e.g. `alarm-flow`); delete on merge,
