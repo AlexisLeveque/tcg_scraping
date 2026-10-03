@@ -36,10 +36,10 @@ def _by_id(product_id: str):
 
 
 def test_parses_all_sealed_products():
-    # 239 products; two graded singles and three accessories are dropped in
-    # the plugin (2026-10-03 audit).
+    # 239 products; two graded singles, three accessories and six binders are
+    # dropped in the plugin (2026-10-03 audit).
     assert len(_load_raw()) == 239
-    assert len(_parse_all()) == 234
+    assert len(_parse_all()) == 228
 
 
 def test_ids_are_unique():
@@ -144,3 +144,21 @@ def test_graded_singles_and_accessories_are_dropped():
     names = set(_coverage())
     assert "Cartes - Pokémon - Gengar - PSA 10 - CBB3C - Chinois" not in names
     assert "Protection acrylique magnétique pour ETB Pokémon" not in names
+
+
+def test_exclusion_is_the_plugins_own_not_classify():
+    # `classify` describes products and never selects them (CLAUDE.md,
+    # "Product classification"): the exclusion is local token rules.
+    import inspect
+
+    import sites.lectorshop as module
+    from sites.lectorshop import _is_single_or_accessory
+
+    assert "from scraper.classify import" not in inspect.getsource(module)
+    assert _is_single_or_accessory("Cartes - Pokémon - Gengar - PSA 10 - CBB3C - Chinois")
+    assert _is_single_or_accessory("Protection acrylique magnétique pour ETB Pokémon")
+    assert _is_single_or_accessory("TCG COLLECTION - Binder Zip 360 cartes Black")
+    assert not _is_single_or_accessory(
+        "Coffret Dresseur d'Elite EV4 Faille Paradoxe - Rugit-Lune - Scellé - Français"
+    )
+    assert not _is_single_or_accessory("Valisette - Pokémon - Gardevoir et Lucario - Scellé - Français")

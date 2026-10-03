@@ -24,10 +24,11 @@ Two additions from the 2026-10-03 coverage audit:
   Electric Breaker" among them. When the classifier finds no game, that vendor
   answers for it. ("Premium Trainer Box", the 14th, joins the keyword list.)
 - **Single cards and Elite Lab Bags are dropped** — a class the core cannot tell
-  from sealed stock, ~50 of them tracked. A single is what
-  ``classify.extract_product_type`` reads as one (a card number) plus the
-  shapes this shop writes its promos in ("131/M-P", "P-084", "No.006", a
-  trailing "- SAR"/"- AR" rarity).
+  from sealed stock, ~50 of them tracked. A single is read by the plugin's own
+  token rules (``classify`` describes products, it never selects them): a card
+  number ("142/103", "OP05-119"), a grading token, and the shapes this shop
+  writes its promos in ("131/M-P", "P-084", "No.006", a trailing "- SAR"/"- AR"
+  rarity).
 """
 
 from __future__ import annotations
@@ -36,7 +37,6 @@ import re
 from collections.abc import Iterable
 
 from scraper.base import BaseScraper
-from scraper.classify import ProductType, extract_product_type
 from scraper.filters import normalize
 from scraper.models import Availability, Product
 from scraper.registry import register
@@ -137,11 +137,17 @@ _TYPE_KEYWORDS = [
 # share the generic "CardLab™" vendor, so only this one carries a game.
 _POKEMON_VENDOR_RE = re.compile(r"^poke\W?lab\b")
 
-# Promo and card-number shapes `classify` does not read as a single: "Pikachu
-# ex 131/M-P", "Victini ex BWR 288/SV-P", "Baggy P-084 Gold SP", "Charizard
-# No.006 Base Set", "Mewtwo de Rocket Exclusif ELB - SAR" (a trailing rarity).
-_SINGLE_EXTRA_RE = re.compile(
-    r"\b\d{1,3}/[a-z]{1,4}-p\b|\bp-\d{3}\b|\bno\.\s?\d{1,3}\b"
+# The shapes this shop writes a single card in, as tokens — the plugin's own
+# rule (`classify` describes products, it never selects them):
+# - a card number: "Lugia 142/103", "Monkey D. Luffy Manga OP05-119";
+# - a grading token: "PSA 10";
+# - a promo number: "Pikachu ex 131/M-P", "Victini ex BWR 288/SV-P",
+#   "Baggy P-084 Gold SP", "Charizard No.006 Base Set";
+# - a trailing rarity: "Mewtwo de Rocket Exclusif ELB - SAR".
+_SINGLE_RE = re.compile(
+    r"(?<!\d)\d{1,3}/\d{2,3}(?!\d)|(?<![a-z0-9])[a-z]{1,4}-?\d{1,3}-\d{2,3}(?![a-z0-9])"
+    r"|\b(?:psa|bgs|cgc)\s*\d"
+    r"|\b\d{1,3}/[a-z]{1,4}-p\b|\bp-\d{3}\b|\bno\.\s?\d{1,3}\b"
     r"|\W(?:sar|ar|sr|ur|sp)\s*$"
 )
 # The shop's bag accessory ("Elite Lab Bag™ \"Card Edition\"").
@@ -151,11 +157,7 @@ _BAG_RE = re.compile(r"\belite lab bag\b")
 def _is_single_or_bag(title: str) -> bool:
     """True for a single card or a bag — a class the core cannot tell apart."""
     norm = normalize(title)
-    return (
-        extract_product_type(norm) is ProductType.SINGLE
-        or bool(_SINGLE_EXTRA_RE.search(norm))
-        or bool(_BAG_RE.search(norm))
-    )
+    return bool(_SINGLE_RE.search(norm) or _BAG_RE.search(norm))
 
 
 def _detect_game(title: str, body: str) -> str | None:

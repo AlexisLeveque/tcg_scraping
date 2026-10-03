@@ -258,3 +258,18 @@ def test_single_cards_and_bags_are_dropped():
         'ELB 01 - Elite Lab Box™ "Rocket Edition" - Vague 2',
     ):
         assert name in names, name
+
+
+def test_singles_rule_is_the_plugins_own_not_classify():
+    # `classify` describes products and never selects them (CLAUDE.md,
+    # "Product classification"): the exclusion is local token rules.
+    import inspect
+
+    import sites.cardlabtcg as module
+    from sites.cardlabtcg import _is_single_or_bag
+
+    assert "from scraper.classify import" not in inspect.getsource(module)
+    assert _is_single_or_bag("Lugia 142/103 30TH M6a")
+    assert _is_single_or_bag("Monkey D. Luffy Manga OP05-119")
+    assert not _is_single_or_bag("Display SV8 Super Electric Breaker")
+    assert not _is_single_or_bag("Booster EB04 - Egghead Crisis")

@@ -25,8 +25,9 @@ so the type the shop wrote still follows it. A title that also carries a One
 Piece code is left alone.
 
 Single and graded cards ("Cartes - Pokémon - Gengar - PSA 10") and accessories
-("Protection acrylique magnétique pour ETB Pokémon") are dropped in the plugin,
-read by ``classify.extract_product_type`` — a class the core cannot tell apart.
+("Protection acrylique magnétique pour ETB Pokémon") are dropped in the plugin
+— a class the core cannot tell apart — by the plugin's own token rules
+(``classify`` describes products, it never selects them).
 
 **Availability: a literal ``[PRECOMMANDE]`` title prefix marks a pre-order**
 (the only bracketed marker across all 239 titles), crossed with Shopify's
@@ -58,7 +59,6 @@ import re
 from collections.abc import Iterable
 
 from scraper.base import BaseScraper
-from scraper.classify import ProductType, extract_product_type
 from scraper.filters import normalize
 from scraper.models import Availability, Product
 from scraper.registry import register
@@ -83,8 +83,35 @@ _POKEMON_RE = re.compile(
 )
 _ONE_PIECE_RE = re.compile(r"\b(?:op|prb|st)\W?\d{2}\b")
 
-# Classes the core cannot tell from sealed stock.
-_DROPPED_TYPES = (ProductType.SINGLE, ProductType.ACCESSORY)
+# Classes the core cannot tell from sealed stock, read by the plugin's own
+# token rules (`classify` describes products, it never selects them).
+# A single: a grading token ("PSA 10"), a card number ("142/103"), or a set
+# code glued to one ("OP05-119").
+_SINGLE_RE = re.compile(
+    r"\b(?:psa|bgs|cgc|pca)\s*\d|\b\d{1,3}/\d{2,3}\b|\b[a-z]{1,4}-?\d{2}-\d{3}\b"
+)
+# An accessory word, and a sealed product's name. The accessory word *before*
+# the product is the accessory ("Protection acrylique … pour ETB Pokémon").
+_ACCESSORY_RE = re.compile(
+    r"\b(?:protection acrylique|classeur|binder|portfolio|toploaders?|sleeves?"
+    r"|deck\W*box|playmat|tapis de jeu)\b"
+)
+_SEALED_RE = re.compile(
+    r"\b(?:display|boosters?|coffrets?|etb|elite trainer box|tri\W?packs?"
+    r"|bundles?|blisters?|mini\W?tins?|decks?(?!\W*box)|box|valisette)\b"
+)
+
+
+def _is_single_or_accessory(title: str) -> bool:
+    """True for a single/graded card or an accessory."""
+    norm = normalize(title)
+    if _SINGLE_RE.search(norm):
+        return True
+    accessory = _ACCESSORY_RE.search(norm)
+    if accessory is None:
+        return False
+    sealed = _SEALED_RE.search(norm)
+    return sealed is None or accessory.start() < sealed.start()
 
 
 def _game_label(title: str) -> str | None:
@@ -120,7 +147,7 @@ class LectorShop(BaseScraper):
         common = parse_common_fields(p, self.base_url)
         if common is None:
             return None
-        if extract_product_type(normalize(common.title)) in _DROPPED_TYPES:
+        if _is_single_or_accessory(common.title):
             return None
 
         variants = p.get("variants") or []

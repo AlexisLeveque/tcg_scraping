@@ -25,11 +25,11 @@ def _all_products():
 
 def test_both_fixture_pages_parse_all_products():
     # Page 1 has 250 products (the Shopify page-size cap), page 2 has 135
-    # (< 250, last page) = 385 total across the whole "all" collection. 92 of
+    # (< 250, last page) = 385 total across the whole "all" collection. 108 of
     # them are accessories, which the plugin drops (2026-10-03 audit).
     assert len(_load(PAGE1)) == 250
     assert len(_load(PAGE2)) == 135
-    assert len(_all_products()) == 293
+    assert len(_all_products()) == 277
 
 
 def test_in_stock_pokemon_product_fields():
@@ -212,3 +212,23 @@ def test_known_gap_a_title_with_no_code_and_no_product_line_word():
     # Documented residue: nothing in this title is Pokémon-only vocabulary.
     p = _coverage()["Coffret Electrode V de Huisi Version française"]
     assert p.category == ""
+
+
+def test_accessory_rule_is_the_plugins_own_not_classify():
+    # `classify` describes products and never selects them (CLAUDE.md,
+    # "Product classification"): the exclusion is local token rules.
+    import inspect
+
+    import sites.tcgspeed as module
+    from sites.tcgspeed import _is_accessory
+
+    assert "from scraper.classify import" not in inspect.getsource(module)
+    # Accessory word before the sealed product's name, or with none at all.
+    assert _is_accessory("Protection Acrylique pour Elite Trainer Box")
+    assert _is_accessory("Ultimate Guard Boulder 100+ Quandrix – Secrets of Strixhaven")
+    assert _is_accessory("Deck Box Gardevoir")
+    # Sealed product named first, or a booster sold with it.
+    assert not _is_accessory("Coffret Pokémon Collection Classeur EV10.5 Flamme Blanche VF")
+    assert not _is_accessory("Portfolio A4 180 cartes EB12 Tempête Argentée + Booster EB12")
+    assert not _is_accessory("Deck de Combat Deoxys Version française")
+    assert not _is_accessory("Pokémon 30e Anniversaire – Collection Poster – Artikodin")

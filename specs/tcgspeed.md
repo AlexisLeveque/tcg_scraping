@@ -6,9 +6,10 @@
 > vocabulary (`EV01`, `EB 10`, `ME02.5`, "Elite Trainer Box", "Pokébox", "Coffret Ultra
 > Premium", "Deck de Combat", `-ex`… → "Pokémon"; `OP-02`, `PRB-01` → "One Piece"), writing
 > the bare game name into `category` — still never from tags. Reading the ~33 per-set
-> collections would say the same thing at 33 extra requests a run. Accessories (whatever
-> `classify.extract_product_type` reads as one, plus leading "Poster"/"Tirage encadré") are
-> dropped in the plugin; ~36 were tracked because their title says "Pokémon". Measured on
+> collections would say the same thing at 33 extra requests a run. Accessories (an accessory
+> token — portfolio, classeur, sleeves, deck box, protection acrylique… — before any sealed
+> product's name, plus leading "Poster"/"Tirage encadré"; plugin-local token rules, never
+> `classify`) are dropped in the plugin; ~36 were tracked because their title says "Pokémon". Measured on
 > the live catalogue: tracked 188 → 256, 93 newly labelled (all sealed), requests unchanged
 > (2). Known residue: "Coffret Electrode V de Huisi" (no Pokémon-only token).
 

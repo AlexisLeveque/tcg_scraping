@@ -148,8 +148,8 @@ track); `available` decides *which state within that pair*.
    > Breaker", in stock). The plugin now prepends "Pokémon" to `category` when a title
    > names no game but carries a Pokémon set code (`SV8`, `EV4`, `EB12.5`) or product
    > line ("Coffret Dresseur", "Epée et Bouclier"), and no One Piece code. It also drops
-   > graded singles and accessories (`classify.extract_product_type` → `single` /
-   > `accessory`: "Cartes - Pokémon - … - PSA 10", "Protection acrylique … pour ETB",
+   > graded singles and accessories (plugin-local token rules, never `classify`:
+   > "Cartes - Pokémon - … - PSA 10", "Protection acrylique … pour ETB",
    > two binders). Live: tracked 247 → 249 (+5 −3), requests unchanged.
 2. **The `release` regex text is not live state — it can be stale/already-passed.** E.g.
    `"Display - Pokémon - Chaos Ascendants - ME04 - Scellé - Français"` is fully in-stock

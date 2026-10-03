@@ -30,10 +30,11 @@ shop sells, is left alone. Membership of the shop's ~33 per-set collections
 would say the same thing authoritatively, but at 33 extra requests a run.
 
 Accessories are dropped in the plugin — a class the core cannot tell apart, and
-~36 of them were tracked because their title says "Pokémon": whatever
-``classify.extract_product_type`` reads as an accessory (portfolio, classeur,
-sleeves, deck box, protection acrylique, tapis…), plus wall prints and posters
-named as such up front. ``product_type`` is empty on 397/400 products, so it
+~36 of them were tracked because their title says "Pokémon": a title whose
+accessory word (portfolio, classeur, sleeves, deck box, protection acrylique,
+tapis…) comes before any sealed product's name, plus wall prints and posters
+named as such up front. The rule is the plugin's own, on tokens — ``classify``
+describes products, it never selects them. ``product_type`` is empty on 397/400 products, so it
 cannot carry this. A "Portfolio + Booster" pack is sealed product with a booster
 in it and is kept, as is the "Collection Poster" coffret.
 """
@@ -44,7 +45,6 @@ import re
 from collections.abc import Iterable
 
 from scraper.base import BaseScraper
-from scraper.classify import ProductType, extract_product_type
 from scraper.filters import normalize
 from scraper.models import Availability, Product
 from scraper.registry import register
@@ -100,21 +100,42 @@ def _game_label(title: str) -> str | None:
 # with a sealed booster in it — kept. Only a "+" counts: "Protection acrylique
 # pour Bundle 10 Boosters" names what it protects, not what it contains.
 _WITH_BOOSTER_RE = re.compile(r"\+\s*(?:\d+\s*)?boosters?\b")
-# Decoration `classify` has no type for, named as such up front ("Poster
-# Pokemon Pikachu Néon", "Tirage encadré Pokemon Ronflex") — but never the
-# "Pokémon 30e Anniversaire – Collection Poster" coffret, which leads elsewhere.
+# Decoration, named as such up front ("Poster Pokemon Pikachu Néon", "Tirage
+# encadré Pokemon Ronflex") — but never the "Pokémon 30e Anniversaire –
+# Collection Poster" coffret, which leads elsewhere.
 _DECOR_LEAD_RE = re.compile(r"^\W*(?:posters?|tirage encadre|sac\W*valise)\b")
+# The accessory words this shop's titles use, as tokens.
+_ACCESSORY_RE = re.compile(
+    r"\b(?:portfolio|potfolio|portoflio|zipfolio|album|classeur|binder"
+    r"|sleeves?|proteges?\W+cartes|toploaders?|deck\W*box|playmat"
+    r"|tapis de jeu|protection acrylique|feuilles de classeur|boulder"
+    r"|sidewinder)\b"
+)
+# A sealed product's own name. An accessory word *before* it is the accessory
+# ("Protection Acrylique pour Elite Trainer Box"); after it, the sealed
+# product carries the accessory ("Coffret Pokémon Collection Classeur EV10.5").
+# A "deck" followed by "box" is the box, never a deck.
+_SEALED_RE = re.compile(
+    r"\b(?:display|boosters?|coffrets?|coffre|elite trainer box|etb|tri\W?packs?"
+    r"|bi\W?packs?|duopack|bundles?|poke\W?box|decks?(?!\W*box)|blisters?"
+    r"|mini\W?tins?|case|stade)\b"
+)
 
 
 def _is_accessory(title: str) -> bool:
-    """True for an accessory or wall print — a class the core cannot tell apart."""
+    """True for an accessory or wall print — a class the core cannot tell apart.
+
+    An accessory word that comes before any sealed product's name (or with
+    none at all) — unless the title sells a booster with it ("+ Booster").
+    """
     norm = normalize(title)
     if _DECOR_LEAD_RE.search(norm):
         return True
-    return (
-        extract_product_type(norm) is ProductType.ACCESSORY
-        and not _WITH_BOOSTER_RE.search(norm)
-    )
+    accessory = _ACCESSORY_RE.search(norm)
+    if accessory is None or _WITH_BOOSTER_RE.search(norm):
+        return False
+    sealed = _SEALED_RE.search(norm)
+    return sealed is None or accessory.start() < sealed.start()
 
 
 @register

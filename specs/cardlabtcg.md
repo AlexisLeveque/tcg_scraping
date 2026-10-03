@@ -81,7 +81,8 @@ so no page-2 request is even spent once page 1 comes back short.
   attribute (4 in stock: "Display Sun & Moon Dream Come True / All Stars Collection",
   "Booster Super Electric Breaker"), so the plugin uses the vendor when the classifier
   finds no game; "Premium Trainer Box" joins the keyword list. Single cards (~47 live,
-  read by `classify.extract_product_type` plus the shop's promo shapes `131/M-P`,
+  read by plugin-local token rules — a card number `142/103` or `OP05-119`, a grading
+  token, and the shop's promo shapes `131/M-P`,
   `P-084`, `No.006`, trailing `- SAR`) and Elite Lab Bags are now dropped in the
   plugin — they were tracked. Live: tracked 191 → 156, requests unchanged (1).
 - **`tags` is empty for 213/244 products**; the 31 with tags carry idiosyncratic
