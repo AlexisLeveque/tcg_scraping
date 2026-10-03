@@ -83,19 +83,18 @@ can cost 25–35, and this runs 288×/day.
 
 Must be green before anything ships.
 
-## 6. Code review — STOP HERE
+## 6. Code review
 
-**You cannot invoke `/code-review` yourself** — it is marked `disable-model-invocation`, so
-calling it via the Skill tool just errors out. There is no workaround: do not reimplement it
-by hand and do not substitute another agent.
+Run it yourself on the uncommitted diff: `Skill(skill="code-review", args="high")`. It runs
+forked in the background — wait for the completion notification, don't poll or re-launch.
 
-Leave the change **uncommitted** in the working tree, then tell the owner:
-- which worktree and branch the diff is on (it is **not** visible from their own checkout),
-- a short summary of what changed,
-- that it is ready and you are waiting for them to run `/code-review`.
+Triage the findings without asking (rules in CLAUDE.md → "Workflow"): fix real defects,
+skip wrong or out-of-scope ones with a one-line reason, then re-run pytest. Write the
+triage into the PR body. Stop for the owner only if a finding is a genuine design decision.
 
-Then **wait**. This is the only mid-flow stop. When they come back with findings, apply the
-ones they choose and re-run pytest.
+If the skill errors, don't skip the gate and don't substitute your own read-through: leave
+the diff uncommitted, tell the owner which worktree/branch it is on plus a short summary,
+ask them to run `/code-review`, and wait.
 
 ## 7. Ship
 
