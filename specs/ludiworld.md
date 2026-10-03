@@ -100,6 +100,15 @@ availability label. Map anything unrecognised to `Availability.UNKNOWN`.
    and filter for hrefs containing `-serie-op` or matching `/\d+-serie-op\d+`. Scrape each
    discovered URL plus the static starters/coffrets pages. The Pokemon subcategories are more
    stable and can be hardcoded.
+   *Note 2026-10-03:* `/\d+-serie-op\d+` misses `/1092-serie-op-13` (hyphen before the
+   number); the plugin now matches the whole last path segment against
+   `\d+-serie-op-?\d+(-…)?`. `/973-boosters-speciaux-extra-premium-memorial` (EB/PRB
+   boosters) was not covered either and is now a static page;
+   `/1157-anciennes-series-one-piece` holds only single-card lots and is skipped. Products
+   whose default category (first URL segment) is an accessory / figurine / tournament /
+   single-card / board-game shelf are dropped in the plugin. The shop lists sold-out items
+   and *withdraws* others (the product URL then redirects to its category), so
+   `absence_means_unavailable` stays off.
 
 6. **Encoding.** The site declares `charset=utf-8` and `self.get()` (via `requests`) handles
    it correctly. No ISO-8859-1 issue like UltraJeux.

@@ -11,23 +11,43 @@ Three pools of listing URLs are scraped for full coverage:
   only Pokémon / One Piece products.
 - Pokémon sealed-product sub-categories (boosters, coffrets, pokébox, starters) —
   hardcoded, stable URLs that cover the full in-stock / pre-order catalogue.
-- One Piece sub-categories — starters and coffrets are hardcoded; series pages
-  (OP-xx) are discovered dynamically from the One Piece parent category so that
-  newly created series pages are picked up automatically.
+- One Piece sub-categories — starters, coffrets and the Extra/Premium booster
+  shelf are hardcoded; series pages (OP-xx) are discovered dynamically from the
+  One Piece parent category so that newly created series pages are picked up
+  automatically.
 
 Availability is read from the CSS class on ``span.availability span`` (not the
 text, which varies).  The full availability text (which often embeds a shipping or
 release date) is stored in the ``release`` field for the change-detection layer.
+
+Accessories, figurines, tournament entries, single-card lots and board games are
+dropped here, by the product's **default category** — the first path segment of
+its URL (``/accessoires-pokemon/70891-….html``), matched as a whole segment against
+:data:`EXCLUDED_CATEGORY_SLUGS`. Their titles name the game like any booster, so
+the core cannot tell them apart; the shop's own shelf can.
+
+``absence_means_unavailable`` is deliberately **not** set (checked live
+2026-10-03). The shop lists sold-out products ("Rupture de stock", ~19 per run);
+what disappears is either a product rolling out of the ``nouveaux-produits``
+window (most of the "ghosts" in state: sleeves, figurines, events) or a product
+the shop has *withdrawn* — its page then redirects to its category, or to
+``/837-vieux-produit-attente-de-suppression`` (404). Neither is "hidden because
+sold out", and with a rolling window in the mix, absence would mark products
+that are still for sale as sold out.
 """
 
 from __future__ import annotations
 
+import logging
 import re
 from collections.abc import Iterable
+from urllib.parse import urlparse
 
 from scraper.base import BaseScraper
 from scraper.models import Availability, Product
 from scraper.registry import register
+
+logger = logging.getLogger(__name__)
 
 # Regex to extract the numeric product id from a product page URL.
 # Example: "/coffrets/69889-vf-coffret-premium-mega-amphinobi-ex.html" → "69889"
@@ -44,12 +64,48 @@ POKEMON_URLS: list[str] = [
 # One Piece parent category — series URLs are discovered from this page at runtime.
 ONE_PIECE_BASE = "https://www.ludiworld.com/873-one-piece-card-game"
 
-# One Piece static sub-categories (starters and special packs are not series pages
-# and do not match the series-URL pattern, so they are listed explicitly).
+# One Piece static sub-categories (starters, special packs and the Extra /
+# Premium booster shelf are not series pages and do not match the series-URL
+# pattern, so they are listed explicitly). 973 was missing until 2026-10-03: it
+# held an in-stock EB-03 booster no other listing showed.
+# Not listed on purpose: /1157-anciennes-series-one-piece (44 single-card lots
+# and playsets on 2026-10-03, no sealed product) and the single-card shelf.
 ONE_PIECE_STATIC: list[str] = [
     "https://www.ludiworld.com/900-starters-one-piece-tcg",
     "https://www.ludiworld.com/902-coffrets-packs-speciaux-one-piece-tcg",
+    "https://www.ludiworld.com/973-boosters-speciaux-extra-premium-memorial",
 ]
+
+# A series page's slug: "1018-serie-op09", "1069-serie-op012", and — the one the
+# first pattern missed — "1092-serie-op-13". Matched against the whole last path
+# segment, so "serie-op" inside a longer slug cannot pass.
+SERIES_SLUG_RE = re.compile(r"\d+-serie-op-?\d+(?:-[a-z0-9-]+)?")
+
+# Default categories (first URL path segment) of products that are not sealed
+# TCG product: accessories and accessory brands, figurines / mystery minis /
+# merchandise, tournament entries, single-card lots, board games. Whole-segment
+# match only.
+EXCLUDED_CATEGORY_SLUGS = frozenset(
+    {
+        "accessoires-one-piece-tcg",
+        "accessoires-pokemon",
+        "boitiers-et-accessoires-de-presentation",
+        "cartes-a-l-unite-one-piece-tcg",
+        "figurines-jouets",
+        "gachapon-mystery-minis-etc",
+        "jeux-disponibles-sur-commande-fournisseur",
+        "portes-clefs-pins-mugs-stickers-t-shirts",
+        "sacoches-et-malettes",
+        "top-loader",
+        "tournois",
+        "tous-nos-jeux-en-stock",
+        "ultimate-guard",
+        "ultra-pro",
+    }
+)
+
+# Safety cap per listing (the largest, nouveaux-produits, is ~3 pages).
+MAX_PAGES = 10
 
 # New-products listing (paginated).  ``n=120`` requests the maximum page size.
 NEW_PRODUCTS_URL = "https://www.ludiworld.com/nouveaux-produits?n=120"
@@ -69,23 +125,38 @@ class Ludiworld(BaseScraper):
 
     def fetch(self) -> Iterable[Product]:
         # 1. New-products listing — rolling window, paginated.
-        yield from self._scrape_listing(NEW_PRODUCTS_URL)
-
         # 2. Pokémon sealed-product sub-categories.
-        for url in POKEMON_URLS:
-            yield from self._scrape_listing(url)
-
         # 3. One Piece: dynamically discovered series pages + static sub-categories.
-        for url in self._discover_one_piece_series() + ONE_PIECE_STATIC:
-            yield from self._scrape_listing(url)
+        urls = (
+            [NEW_PRODUCTS_URL]
+            + POKEMON_URLS
+            + self._discover_one_piece_series()
+            + ONE_PIECE_STATIC
+        )
+        for url in urls:
+            for product in self._scrape_listing(url):
+                if not self._is_excluded(product.url):
+                    yield product
+
+    @staticmethod
+    def _is_excluded(url: str) -> bool:
+        """True when the product's default category is not sealed TCG product."""
+        segments = [s for s in urlparse(url).path.split("/") if s]
+        return len(segments) >= 2 and segments[0] in EXCLUDED_CATEGORY_SLUGS
+
+    @staticmethod
+    def _is_series_url(href: str) -> bool:
+        """True for a One Piece series category link (whole last path segment)."""
+        segments = [s for s in urlparse(href).path.split("/") if s]
+        return bool(segments) and SERIES_SLUG_RE.fullmatch(segments[-1]) is not None
 
     def _discover_one_piece_series(self) -> list[str]:
         """Fetch the One Piece parent category and return sub-category series URLs.
 
-        Series pages follow the slug pattern ``/\\d+-serie-op\\d+`` (e.g.
-        ``/874-serie-op01-romance-dawn``).  Discovering them at runtime means newly
-        created series categories (OP-15, OP-16, …) are picked up automatically
-        without requiring a code change.
+        Series pages follow the slug pattern :data:`SERIES_SLUG_RE` (e.g.
+        ``/874-serie-op01-romance-dawn``, ``/1092-serie-op-13``).  Discovering
+        them at runtime means newly created series categories (OP-15, OP-16, …)
+        are picked up automatically without requiring a code change.
 
         Each series tile links to the same page twice (image link + title link),
         so the raw selection contains every URL 2×.  Dedupe (order-preserving) so
@@ -97,7 +168,7 @@ class Ludiworld(BaseScraper):
         urls = [
             self.absolute(a["href"])
             for a in soup.select("div#center_column a[href]")
-            if re.search(r"/\d+-serie-op\d+", a.get("href", ""))
+            if self._is_series_url(a.get("href", ""))
         ]
         return list(dict.fromkeys(urls))
 
@@ -107,9 +178,9 @@ class Ludiworld(BaseScraper):
         Pagination uses the ``p`` query parameter.  The stop condition is the
         absence of a child ``<a>`` inside ``li#pagination_next`` — the element is
         always rendered, but its ``<a>`` child is omitted on the last page.
+        Bounded by :data:`MAX_PAGES`.
         """
-        page = 1
-        while True:
+        for page in range(1, MAX_PAGES + 1):
             # Construct the page URL: append ``&p=N`` when the base already has a
             # query string (e.g. nouveaux-produits?n=120), or ``?p=N`` otherwise.
             if page == 1:
@@ -127,7 +198,7 @@ class Ludiworld(BaseScraper):
                 if "display-title" not in b.get("class", [])
             ]
             if not blocks:
-                break
+                return
 
             for block in blocks:
                 product = self._parse_block(block)
@@ -136,8 +207,11 @@ class Ludiworld(BaseScraper):
 
             # Stop when there is no "next page" link.
             if not soup.select_one("#pagination_next a"):
-                break
-            page += 1
+                return
+        logger.warning(
+            "[%s] %s hit the %d-page cap; listing may be truncated",
+            self.name, base_url, MAX_PAGES,
+        )
 
     def _parse_block(self, block) -> Product | None:
         """Parse a single ``li.ajax_block_product`` and return a Product.
