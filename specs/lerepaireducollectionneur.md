@@ -54,9 +54,11 @@ than once per collection in practice.**
 > "Coffret Pokémon 30th Celebration" boxes (Kanto / Johto / Hoenn) are in none of the
 > five collections below; they sit in `coffrets-premium` (37 products, Pokémon only,
 > the shop's permanent premium-box shelf) and `pokemon-30e-anniversaire` (8, this wave
-> only). `coffrets-premium` is now read last, labelled "Pokémon" with no language, and
-> a product it shares with a language collection keeps that collection's copy (first
-> copy wins), since that is where its language is known.
+> only). `coffrets-premium` is now read last, labelled "Pokémon", and a product it shares
+> with a language collection keeps that collection's copy (first copy wins) — live, 34 of
+> its 37 boxes are also in `pokemon-japonais`. A box read only from it takes its language
+> from the product ("Langue : Japonais (JPN)" in the description, else a language word in
+> the title) and stays `None` only when neither says.
 
 - **Listings to fetch per run:** the 5 collections above — 1 request each.
 - **Max page size used:** `limit=250`, Shopify's real cap (the store-wide root

@@ -14,7 +14,13 @@ Pokémon 30th Celebration" boxes (Kanto / Johto / Hoenn) are in none of the
 five, and that Pokémon-only shelf is where the shop files its premium boxes
 for good (``pokemon-30e-anniversaire`` holds them too, but only for this one
 wave). Each collection fits in a single ``products.json`` page (6
-requests/run total).
+requests/run total). Measured live on 2026-10-03, 34 of its 37 boxes are also
+in ``pokemon-japonais`` — whose copy wins, being read first — and the other
+three are those 30th Celebration boxes. A box read only from this shelf takes
+its language from the product itself (the description's "Langue : Japonais
+(JPN)" line, else a language word in the title) and stays ``None`` only when
+neither says: the shelf mixes JP, CN and FR, so no collection default is
+honest, and ``None`` reads as French downstream.
 
 Two things genuinely differ per collection and stay here:
 
@@ -52,7 +58,7 @@ from collections.abc import Iterable
 
 import config
 from scraper.base import BaseScraper
-from scraper.filters import is_card_product
+from scraper.filters import is_card_product, normalize
 from scraper.models import Availability, Product
 from scraper.registry import register
 from scraper.shopify import cheapest_orderable_price, iter_collection_products
@@ -102,7 +108,10 @@ def _clean_release(text: str) -> str:
         return text
     return text[:_RELEASE_MAX].rsplit(" ", 1)[0].rstrip(" ,;:-–—")
 
-# handle -> (category label, Product.language)
+# Sentinel for a collection whose products state their own language.
+READ_LANGUAGE = "?"
+
+# handle -> (category label, Product.language or READ_LANGUAGE)
 _COLLECTIONS: dict[str, tuple[str, str | None]] = {
     "pokemon-francais": ("Pokémon Français", "fr"),
     "pokemon-japonais": ("Pokémon Japonais", "jp"),
@@ -112,12 +121,33 @@ _COLLECTIONS: dict[str, tuple[str, str | None]] = {
     # Shonen/Saikyo Jump tie-ins, NatsuComi event promos) — left None so the
     # central French-default heuristic applies. See spec gotcha.
     "one-piece": ("One Piece", None),
-    # Premium boxes, all Pokémon, mixed JP/CN/FR and mostly also in one of the
-    # four language collections above — which win, being read first (their
-    # language is known). Its own contribution is what none of them carry: the
-    # JP "Coffret Pokémon 30th Celebration" Kanto/Johto/Hoenn boxes.
-    "coffrets-premium": ("Pokémon", None),
+    # Premium boxes, all Pokémon, mixed JP/CN/FR; 34 of 37 are also in
+    # `pokemon-japonais`, whose copy wins (read first). Its own contribution is
+    # the JP "Coffret Pokémon 30th Celebration" Kanto/Johto/Hoenn boxes. The
+    # language is read off each product (see `_product_language`).
+    "coffrets-premium": ("Pokémon", READ_LANGUAGE),
 }
+
+# How the shop states a product's language: an explicit "Langue : Japonais
+# (JPN)" line in the description, else a language word in the title. Words
+# only, matched as tokens — never a bare "Japon", which describes where a set
+# was first released, not what is in the box.
+_LANGUAGE_WORDS = {
+    "japonais": "jp", "japonaise": "jp", "chinois": "cn", "chinoise": "cn",
+    "coreen": "kr", "coreenne": "kr", "francais": "fr", "francaise": "fr",
+    "anglais": "en", "anglaise": "en",
+}
+_LANG_LINE_RE = re.compile(r"\blangue\s*:\s*([a-z]+)")
+_LANG_WORD_RE = re.compile(r"\b(" + "|".join(_LANGUAGE_WORDS) + r")\b")
+
+
+def _product_language(title: str, visible_body: str) -> str | None:
+    """The language the product itself states, or ``None`` when it does not."""
+    m = _LANG_LINE_RE.search(normalize(visible_body))
+    if m and m.group(1) in _LANGUAGE_WORDS:
+        return _LANGUAGE_WORDS[m.group(1)]
+    m = _LANG_WORD_RE.search(normalize(title))
+    return _LANGUAGE_WORDS[m.group(1)] if m else None
 
 
 @register
@@ -181,6 +211,8 @@ class Lerepaireducollectionneur(BaseScraper):
         # BACK_IN_STOCK.
         body = html.unescape(p.get("body_html") or "")
         stripped_body = re.sub(r"<[^>]+>", " ", body)
+        if language == READ_LANGUAGE:
+            language = _product_language(title, stripped_body)
 
         if PREORDER_RE.search(stripped_body):
             availability = (
