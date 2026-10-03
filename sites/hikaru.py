@@ -1,15 +1,22 @@
 """Hikaru Distribution — Shopify ``products.json`` JSON API, no HTML scraping.
 
-Three static, hand-picked collections cover both target games with zero
-pagination overhead — the store carries 3000+ non-target products (accessories,
-TOPPS, graded singles, Riftbound, …), so a site-wide ``/products.json`` crawl
-would cost 12+ requests/run for no gain over these 3 targeted feeds. See
-``specs/hikaru.md`` "Request budget".
+Seven static, hand-picked collections cover both target games — the store
+carries 3000+ non-target products (accessories, TOPPS, graded singles,
+Riftbound, …), so a site-wide ``/products.json`` crawl would cost far more for
+no gain over these targeted feeds. See ``specs/hikaru.md`` "Request budget".
 
 - ``precommandes-pokemon`` (Pokémon-only pre-order pool) — 1 request.
 - ``one-piece-card-game``  (everything One Piece)        — 1 request.
 - ``nouveautes``           (mixed-game new arrivals)     — 1 request; catches
   the PREORDER→IN_STOCK graduation and brand-new in-stock items.
+- ``display-pokemon``, ``coffret-pokemon``, ``booster-pokemon``,
+  ``pokemon-francais`` (the released Pokémon catalogue) — 5 requests. Added
+  2026-10-03: the three feeds above never see a Pokémon product again once it
+  leaves ``nouveautes``, so the whole released catalogue — 157 displays alone,
+  47 in stock — was never tracked, and a restock could never alert.
+
+8 requests/run in all. Single cards that ride along in those listings are
+dropped on their ``product_type`` (see ``_SINGLE_TYPE_RE``).
 
 **``category`` is load-bearing for the two single-game collections.** 80% of
 ``precommandes-pokemon`` titles carry no "pokemon" text — just a set code
@@ -37,6 +44,7 @@ import re
 from collections.abc import Iterable
 
 from scraper.base import BaseScraper
+from scraper.filters import normalize
 from scraper.models import Availability, Game, Product
 from scraper.registry import register
 from scraper.shopify import iter_collection_products, parse_common_fields
@@ -114,11 +122,32 @@ def _game_label_from_tags(tags: list[str]) -> str:
 # the merge never trades away fresher stock state — the only thing that differs
 # is the game, and the single-game parse pins it explicitly (vs. `nouveautes`'
 # tag-derived guess), so we let that pinned parse win by fetching it last.
+#
+# The four Pokémon catalogue listings (added 2026-10-03) cover what is already
+# released, which the pre-order feed never sees again once an item ships: the
+# coverage audit found 157 of `display-pokemon`'s 163 products untracked, 47 of
+# them in stock. The shop's collections are hand-curated and overlap little, so
+# each of the four is there for products none of the others carry (measured
+# that day: display-pokemon 70 — the Japanese displays —, coffret-pokemon 27,
+# booster-pokemon 43, pokemon-francais 95 — the French ETBs, tripacks and
+# displays). `blisters-bundles-packs` was left out: 6 products of its 81 are in
+# none of the four, for one more request on every run.
 _LISTINGS: dict[str, Game | None] = {
     "nouveautes": None,
+    "display-pokemon": Game.POKEMON,
+    "coffret-pokemon": Game.POKEMON,
+    "booster-pokemon": Game.POKEMON,
+    "pokemon-francais": Game.POKEMON,  # ~400 products: 2 pages
     "precommandes-pokemon": Game.POKEMON,
     "one-piece-card-game": Game.ONE_PIECE,
 }
+
+# Single cards ride along in the catalogue listings: `display-pokemon` carries
+# three "Set Complet 12/12 AR" bundles of singles, typed "Cartes à l'Unité
+# <set>". The shop's `product_type` says so outright, so the class is dropped on
+# it — matched on the leading words, never a substring of the title. (A sealed
+# starter deck typed "Carte Pokémon - Japonais" does not match and is kept.)
+_SINGLE_TYPE_RE = re.compile(r"^cartes?\s+a\s+l\W?unite\b")
 
 
 @register
@@ -166,6 +195,8 @@ class Hikaru(BaseScraper):
         """
         common = parse_common_fields(p, self.base_url)
         if common is None:
+            return None
+        if _SINGLE_TYPE_RE.match(normalize(common.category.strip())):
             return None
 
         # Strip tags once — both the pre-order signal and the release date read it.
