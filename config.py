@@ -177,6 +177,7 @@ SITES: list[str] = [
     "thal_tcg",
     "pokecop",
     "lesdesgivres",
+    "ludotrotter",
 ]
 
 # --- what to track ---------------------------------------------------------
