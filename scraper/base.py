@@ -45,6 +45,11 @@ class SiteClosed(Exception):
     ``absence_means_unavailable``'s own contract already demands — that a site
     raise rather than yield a partial list on any fetch problem.
 
+    Since 2026-10-03 the runner also refuses a *wholly* empty yield over a
+    non-empty state (``runner.EmptyCatalogue``), so the flood above can no
+    longer happen — but that path is a **failure** (red board, alarm). A shop
+    that is legitimately empty for a while still has to say so with this.
+
     Reserve it for a *positively identified* closure (here: HTTP 401 on the
     JSON endpoint). Never raise it as a catch-all: a genuine 403, 500 or
     timeout must still reach the runner's per-site handler and alarm, or a
@@ -107,6 +112,15 @@ class BaseScraper(ABC):
     #: product (``pokecop``'s Amazon invitations) — so it never appears on the
     #: price website as a retailer or fills the review queue.
     record_history: bool = True
+    #: Whether an empty ``fetch()`` is a legitimate answer for this site. Off by
+    #: default: the runner fails a run that returns nothing while the state knows
+    #: products (``runner.EmptyCatalogue``), since a stale selector or an anti-bot
+    #: page looks exactly like that. On only for a site whose ``fetch()`` already
+    #: validates the payload and whose *content* can genuinely be empty — pokecop
+    #: yields only the invitations open right now, and "none open" is real. Such a
+    #: site must also mean it the other way: with ``absence_means_unavailable``,
+    #: the empty run is what records every invitation as closed.
+    empty_catalogue_ok: bool = False
 
     def __init__(self, http: HttpClient):
         self.http = http
