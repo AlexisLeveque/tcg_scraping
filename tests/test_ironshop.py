@@ -251,4 +251,46 @@ def test_every_listing_is_percent_encoded_and_game_bound():
     assert all(path.startswith("/collections/") for path in paths)
     assert all(ch.isascii() for path in paths for ch in path)
     games = {game for _, game, _ in IronShop._listings}
-    assert games == {Game.POKEMON, Game.ONE_PIECE}
+    # Game.OTHER: the cross-game product-type listing, read off the title.
+    assert games == {Game.POKEMON, Game.ONE_PIECE, Game.OTHER}
+    assert [game for _, game, _ in IronShop._listings][-1] is Game.OTHER
+
+
+# --- 2026-10-03 coverage audit -------------------------------------------------
+
+# Shopify's `/collections/types?q=TCG - Scellé` page, live: the shop's vintage
+# and Play! boosters carry that product type and no tag at all, so none of the
+# four tag listings ever showed them.
+TYPE_FIXTURE = FIXTURES / "ironshop_type_scelle.html"
+
+
+def test_untagged_vintage_boosters_are_read_from_the_type_listing():
+    import config
+    from scraper.filters import detect_game, is_target
+
+    products = {p.name: p for p in _parse_fixture(TYPE_FIXTURE, Game.OTHER)}
+    tracked = {
+        name for name, p in products.items()
+        if is_target(p, config.KEYWORDS, config.EXCLUDE_KEYWORDS)
+    }
+    for name in (
+        "Booster de Play! Pokémon Packs Récompense Première Série",
+        "Booster de Play! Pokémon Packs Récompense Sixième Série",
+        "Booster de Play! Pokémon Packs Récompense Septième Série",
+        "Booster Pokemon Expension Pack 1996",
+    ):
+        assert name in tracked, name
+        assert products[name].availability is Availability.IN_STOCK
+        # Not bound to a game: the runner reads it off the title.
+        assert products[name].game is Game.OTHER
+        assert detect_game(name, config.GAME_KEYWORDS) is Game.POKEMON
+    # The listing spans games; the others fall to the keyword gate.
+    assert "Lorebook Lorcana Stitch" in products
+    assert "Lorebook Lorcana Stitch" not in tracked
+    assert len(tracked) == 8
+
+
+def test_event_ticket_typed_as_sealed_is_dropped():
+    names = {p.name for p in _parse_fixture(TYPE_FIXTURE, Game.OTHER)}
+    assert not any("Avant-premeir" in n for n in names)
+    assert len(names) == 12
