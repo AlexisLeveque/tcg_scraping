@@ -336,3 +336,36 @@ class BlazingTail(BaseScraper):
 - [ ] Confirm the per-run request count matches the Request budget (1 request:
       `2060-nouveautes?resultsPerPage=300`, no per-type category fetches, no
       duplicate/redundant fetches)
+
+## Update 2026-10-03 — the per-type sealed categories are now read
+
+The "Known trade-off" above materialised (coverage audit 2026-10-03): three products that
+left "Nouveautés" while in stock (Tripack ME04, Blister ME05, OP17 JP) were frozen
+`in_stock` in the state, and displays that never passed through it (OP17 JP, EV02, ME03,
+CSV1-3C, SV7, SV5M) were never tracked. Catching the restock of a sold-out item is the job,
+so the "Redundant listings dropped" decision is reversed. The scraper now reads, after
+`2060-nouveautes`: `1318-booster-pokemon`, `1319-etb-pokemon`, `1320-tripack-pokemon`,
+`1321-display-pokemon`, `1323-upc-pokemon`, `1324-coffret-pokemon`,
+`1344-pokebox-pokemon`, `1325-cartes-pokemon-japonaises`, `1326-cartes-pokemon-chinoises`,
+`1337-deck` and `2059-display-one-piece` (the One Piece sealed category; its parent
+`2057-cartes-one-piece` is 5,117 products, nearly all singles).
+
+- **Same URL shape, same page size.** Every request is `?resultsPerPage=32&page=N`, the
+  shape already proven safe; only the category id varies. Cap 10 pages per listing.
+- **Game in `category`.** Each per-type listing appends its game ("Display Pokémon",
+  "Display One Piece"), so attribution no longer depends on the shop remembering to put
+  the game in the title (today's titles all do; kyzuna's and tcgspeed's stopped).
+  `1337-deck` and `2060-nouveautes` stay unlabelled
+  (mixed or unproven). One entry per id is yielded, the later listing's copy winning,
+  as the runner would.
+- **`1325` is 21,598 products, nearly all Japanese single cards.** The shop lists in-stock
+  products first, and the in-stock sealed JP items (SV7, SV5M, SV6A, SV3, SV4K displays,
+  a starter deck) lead page 1 — so only page 1 is read. Known gap: a JP sealed item that
+  sells out sinks among ~21k singles and is no longer seen (its snapshot is carried).
+- **Excluded classes.** Titles starting with "Carte" (single cards), "Promo Card" and
+  portfolios are dropped on whole tokens.
+- **JSON-LD names are HTML-unescaped** ("D&#039;Azur" reached the name verbatim).
+
+Dry-run 2026-10-03: `fetched 555, 554 tracked` (was 19 / 19). **24 requests/run** (was 1):
+1318 boosters 8 pages, tripacks 3, coffrets 3, displays 2, every other listing 1. Most of
+the added products are long-sold-out or unpriced old sets — they cost requests, not alerts.
