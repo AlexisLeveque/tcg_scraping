@@ -5,6 +5,17 @@ returning the full catalogue in a single page. Both Pokémon and One Piece are
 covered here, so ``game_hint`` is intentionally left unset — the product
 ``category`` string carries enough text (e.g. ``"Pokémon, ETB, Précommandes
 TCG"``) for the core's game detection and the deal-type rules to work from.
+
+The common fields (id, unescaped name and categories, permalink, price, image)
+come from :func:`scraper.woocommerce.parse_common_fields`; what stays here is
+the availability mapping and the release text read off the name.
+
+The host is intermittently unstable (503 bursts, the odd non-JSON page 1). A
+503 that outlives the retries raises out of ``fetch()`` — a failed run, the
+debounced alarm. A non-JSON page ends that listing cleanly (lenient
+``iter_products``); with ``absence_means_unavailable`` off, the products
+missing from such a partial run keep their last snapshot, so nothing is
+falsely marked sold out.
 """
 
 from __future__ import annotations
@@ -15,9 +26,11 @@ from collections.abc import Iterable
 from scraper.base import BaseScraper
 from scraper.models import Availability, Product
 from scraper.registry import register
-from scraper.woocommerce import iter_products
+from scraper.woocommerce import iter_products, parse_common_fields
 
-RELEASE_RE = re.compile(r"[Ss]ortie[^—-]*")
+# The release text ends at the first dash: em, en (the unescaped ``&#8211;``)
+# or hyphen.
+RELEASE_RE = re.compile(r"[Ss]ortie[^—–-]*")
 
 
 @register
@@ -50,42 +63,29 @@ class ShopTcg(BaseScraper):
                 yield product
 
     def _parse_product(self, p: dict) -> Product | None:
-        pid = str(p.get("id") or "")
-        if not pid:
+        # The shared extractor HTML-unescapes the name and category names: the
+        # Store API sends "Luffy &#038; Ace", "d&#8217;Oda", and until
+        # 2026-10-03 this plugin passed them raw into Discord and history.db.
+        # It also formats the price the platform way ("19,90 €", was
+        # "19.90 €") — same amount, so the one-off reformat cannot alert
+        # (diff.is_non_drop_price_change) nor write a history row.
+        common = parse_common_fields(p, self)
+        if common is None:
             return None
 
-        prices = p.get("prices") or {}
-        price = self._format_price(prices)
-
-        m = RELEASE_RE.search(p.get("name", ""))
-        release = m.group(0) if m else None
-
-        images = p.get("images") or []
-        image_url = images[0]["src"] if images else None
-
-        cat_names = [c["name"] for c in p.get("categories", [])]
-        category = ", ".join(cat_names)
+        m = RELEASE_RE.search(common.name)
+        release = m.group(0).strip() if m else None
 
         return Product(
-            id=pid,
-            name=p.get("name", ""),
-            url=self.absolute(p.get("permalink", "")),
-            price=price,
+            id=common.id,
+            name=common.name,
+            url=common.url,
+            price=common.price,
             release=release,
             availability=self._availability(p),
-            image_url=image_url,
-            category=category,
+            image_url=common.image_url,
+            category=common.category,
         )
-
-    @staticmethod
-    def _format_price(prices: dict) -> str | None:
-        raw = prices.get("price")
-        if not raw:
-            return None
-        minor = prices.get("currency_minor_unit", 2)
-        amount = int(raw) / (10**minor)
-        suffix = prices.get("currency_suffix", "")
-        return f"{amount:.2f}{suffix}"
 
     @staticmethod
     def _availability(p: dict) -> Availability:

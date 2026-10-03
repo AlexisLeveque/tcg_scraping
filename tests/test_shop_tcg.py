@@ -33,7 +33,7 @@ def test_in_stock_product_fields():
     products = _parse_fixture(POKEMON_FIXTURE)
     p = next(p for p in products if p.id == "72026")
     assert p.name == "Tripack Pokémon ME04 Chaos Ascendant FR"
-    assert p.price == "19.90 €"
+    assert p.price == "19,90 €"
     assert p.availability == Availability.IN_STOCK
     assert p.url.startswith("https://shop-tcg.fr/product/")
 
@@ -67,4 +67,33 @@ def test_out_of_stock_one_piece_without_precommandes_category():
 def test_price_formatting_from_cents():
     products = _parse_fixture(ONE_PIECE_FIXTURE)
     p = next(p for p in products if p.id == "72263")
-    assert p.price == "29.90 €"
+    assert p.price == "29,90 €"
+
+
+def test_names_and_categories_are_html_unescaped():
+    """The Store API escapes names; they used to reach Discord raw.
+
+    "Starter Deck ST30 — Luffy &#038; Ace …" was tracked and alerted with the
+    entity in it until the plugin moved onto ``parse_common_fields``.
+    """
+    products = _parse_fixture(ONE_PIECE_FIXTURE) + _parse_fixture(POKEMON_FIXTURE)
+    assert not [p.name for p in products if "&#" in p.name or "&amp;" in p.name]
+    assert not [p.category for p in products if "&#" in p.category]
+
+    st30 = next(p for p in products if p.name.startswith("Starter Deck ST30"))
+    assert "Luffy & Ace" in st30.name
+    oda = next(p for p in products if "métallique" in p.name)
+    assert "d’Oda" in oda.name
+
+
+def test_release_stops_at_an_unescaped_en_dash():
+    scraper = ShopTcg(http=None)
+    product = scraper._parse_product(
+        {
+            "id": 1,
+            "name": "Display OP16 &#8211; Sortie le 7 novembre &#8211; FR",
+            "permalink": "https://shop-tcg.fr/product/x/",
+        }
+    )
+    assert product.name == "Display OP16 – Sortie le 7 novembre – FR"
+    assert product.release == "Sortie le 7 novembre"
