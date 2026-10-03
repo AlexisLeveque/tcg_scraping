@@ -232,6 +232,10 @@ def test_singles_and_accessories_are_dropped(title):
     [
         # Sealed products whose title carries an accessory word or a set code.
         'Pokémon ! Portfolio + Booster EV08 "Etincelles Déferlantes" - Version Française',
+        # A sealed container always wins over an accessory word (review).
+        "Pokémon ! Coffret Ultra Premium Amphinobi EX – 16 Boosters + Tapis – Français !",
+        "Pokémon ! Coffret Collection Premium Tapis de jeu avec 6 boosters - Français !",
+        "Pokémon ! Coffret Illustration Rare Metal Deck Box Set - Français !",
         "Pokémon ! Collection Classeur 30e Anniversaire - Français !",
         "One Piece Card Game ! Premium Card Collection Game Fest 23/24 - Anglais !",
         'One Piece ! Deck pour Débutants "ST31" Rouge - Français !',

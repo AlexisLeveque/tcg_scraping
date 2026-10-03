@@ -61,22 +61,30 @@ _CARD_NUMBER_RE = re.compile(r"\b(?:op|st|eb|prb)\d{2}-\d{3}\b|\bp-\d{3}\b")
 _ACCESSORY_RE = re.compile(
     r"\b(?:sleeves?|proteges?[- ]cartes?|playmats?|tapis|deck ?box|storage box|etuis?)\b"
 )
-# An accessory sold with boosters is a sealed product carrying an accessory
-# ("... + Booster"), and stays.
-_WITH_BOOSTERS_RE = re.compile(r"\+\s*(?:\d+\s*)?boosters?\b")
+# A title naming a sealed container is a sealed product, whatever else it
+# names, and always stays: "Coffret Ultra Premium ... 16 Boosters + Tapis",
+# "Coffret Collection Premium Tapis de jeu avec 6 boosters", "Coffret
+# Illustration Rare Metal Deck Box Set", "Portfolio + Booster". The one
+# exception is a container the accessory is *for* — "Étui de protection pour
+# booster box", "Protection ... pour Display" — hence the "pour"/"for" guard.
+_SEALED_RE = re.compile(
+    r"(?<!\bpour )(?<!\bfor )"
+    r"\b(?:boosters?|coffrets?|displays?|etb|elite trainer box|bundles?|"
+    r"tripacks?|duopacks?|blisters?|collection premium|premium collection)\b"
+)
 
 
 def _is_out_of_scope(title: str) -> bool:
-    """True for a single card or a booster-less accessory.
+    """True for a single card or an accessory, unless it names a sealed container.
 
     Verified against every gamesavenue row in ``state/history.db`` (495, all
     time) on 2026-10-03: it drops the 88 singles, 4 numbered promo singles and
     128 accessories (incl. a dice case and a storage box), and no sealed row.
     """
     t = normalize(title)
-    if _CARD_NUMBER_RE.search(t):
-        return True
-    return bool(_ACCESSORY_RE.search(t)) and not _WITH_BOOSTERS_RE.search(t)
+    if _SEALED_RE.search(t):
+        return False
+    return bool(_CARD_NUMBER_RE.search(t) or _ACCESSORY_RE.search(t))
 
 
 @register
