@@ -100,6 +100,26 @@ def test_runaway_endpoint_is_bounded_by_max_pages():
     assert len(products) == MAX_PAGES * PAGE_SIZE
 
 
+def test_head_only_reads_the_first_pages_without_reporting_a_truncation(caplog):
+    # The root listing is newest-first, so its head is a new-listings feed:
+    # stopping at the cap is the plan, and must not log a warning every run.
+    scraper = FakeScraper([_page(PAGE_SIZE)] * 3)
+    with caplog.at_level("WARNING"):
+        products = list(
+            iter_collection_products(scraper, max_pages=1, head_only=True)
+        )
+    assert scraper.urls == ["https://example.test/products.json?limit=250&page=1"]
+    assert len(products) == PAGE_SIZE
+    assert not caplog.records
+
+
+def test_head_only_cannot_be_strict():
+    import pytest
+
+    with pytest.raises(ValueError):
+        list(iter_collection_products(FakeScraper([]), head_only=True, strict=True))
+
+
 # --- cheapest orderable variant --------------------------------------------
 # Shared by the nine multi-variant stores (vcollect, snooop, poke_geek, kairyu,
 # monpokestore, pokemonshop, relictcg, boostrclub, onepiece-cards), each of

@@ -21,6 +21,7 @@ from scraper import dates_fr
 from scraper.deals import deal_info
 from scraper.filters import detect_game, is_french_product, is_target
 from scraper.models import Availability, Game
+import sites.poke_geek as sites_poke_geek
 from sites.poke_geek import PokeGeek
 
 FIXTURE = Path(__file__).resolve().parent.parent / "fixtures" / "poke_geek.json"
@@ -291,3 +292,65 @@ def test_one_piece_card_products_are_kept():
     raw = {**raw, "product_type": "Carte One Piece",
            "title": "One Piece Card Game – Premium Card Collection Best Selection Vol.2"}
     assert PokeGeek(http=None)._parse_product(raw) is not None
+
+
+# --- listings ---------------------------------------------------------------
+
+
+def _shopify_product(pid: int, title: str, product_type: str = "Display Pokémon") -> dict:
+    return {
+        "id": pid,
+        "title": title,
+        "handle": f"p{pid}",
+        "product_type": product_type,
+        "variants": [{"price": "10.00", "available": True}],
+    }
+
+
+def _fake_store(monkeypatch, pages: dict[str, list[dict]]):
+    """A PokeGeek whose ``get`` serves ``pages`` keyed by path, logging URLs."""
+    scraper = PokeGeek(http=None)
+    urls: list[str] = []
+
+    def get(url):
+        urls.append(url)
+        path = url.removeprefix(scraper.base_url).split("?")[0]
+        return json.dumps({"products": pages.get(path, [])})
+
+    monkeypatch.setattr(scraper, "get", get)
+    return scraper, urls
+
+
+def test_fetch_reads_the_root_head_once_and_no_longer_nouveautes_restock(monkeypatch):
+    """`nouveautes-restock` grew to 4482 products, ~4000 of them singles: 18 of
+    25 requests a run (audit 2026-10-03). The new-listing net is now one page of
+    the newest-first root listing — one request even when that page is full."""
+    full_root = [_shopify_product(i, f"Carte {i}", "Carte Pokémon") for i in range(250)]
+    full_root[0] = _shopify_product(999, "Display Pokémon Nouveauté – Japonais")
+    scraper, urls = _fake_store(monkeypatch, {"/products.json": full_root})
+
+    products = list(scraper.fetch())
+
+    root_urls = [u for u in urls if "/collections/" not in u]
+    assert root_urls == [f"{scraper.base_url}/products.json?limit=250&page=1"]
+    assert not any("nouveautes-restock" in u for u in urls)
+    # One request per (single-page, here empty) collection, plus the root head.
+    assert len(urls) == 1 + len(sites_poke_geek._COLLECTIONS)
+    # The unfiled new listing is caught; the 249 singles are dropped.
+    assert [p.id for p in products] == ["999"]
+
+
+def test_import_language_beats_the_root_head(monkeypatch):
+    """The root head is mixed-language, so it is read first and a
+    single-language import collection overrides it (last listing wins)."""
+    item = _shopify_product(7, "Display Pokémon Coréen SV11B")
+    scraper, _ = _fake_store(
+        monkeypatch,
+        {
+            "/products.json": [item],
+            "/collections/booster-japonais-unite/products.json": [item],
+            "/collections/produit-scelle-coreen/products.json": [item],
+        },
+    )
+    (product,) = list(scraper.fetch())
+    assert product.language == "kr"

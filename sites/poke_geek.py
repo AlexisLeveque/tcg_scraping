@@ -1,11 +1,11 @@
 """Poké-Geek scraper — Shopify ``products.json`` JSON API, no HTML scraping.
 
-The store carries **3218 products**, the overwhelming majority of them single
-cards (``cartes`` alone is 1317), so a root ``/products.json`` crawl would cost
-13 requests/run to return mostly items we never alert on. Instead we read seven
-targeted collections for **9 requests/run**, which return 1014 distinct products
-of which 875 pass the central keyword filter — see ``specs/poke_geek.md``
-"Request budget" for the measured comparison against every rejected listing.
+The store carries **7300+ products** (2026-10-03), the overwhelming majority of
+them single cards (``cartes`` alone is 5342), so a root ``/products.json`` crawl
+would cost 30 requests/run to return mostly items we never alert on. Instead we
+read the **newest page** of the root listing plus twelve targeted collections,
+**14 requests/run** — see ``_COLLECTIONS`` and ``specs/poke_geek.md`` "Request
+budget".
 
 **``category`` is ``product_type`` verbatim — no game label is injected.**
 Unlike ``vcollect``/``hikaru``, this store's ``product_type`` is clean,
@@ -50,14 +50,29 @@ from scraper.shopify import (
     parse_common_fields,
 )
 
-# The seven collections scraped, as (handle, language) in fetch order.
+# Pages of the root `/products.json` read each run, as the new-listing safety
+# net. The root listing is ordered newest-published first (measured 2026-10-03:
+# strictly descending `published_at` over the whole first page), so its head is
+# where a listing the merchant has not yet filed into a sealed collection shows
+# up — the brand-new listing this project exists to catch first. One page is the
+# whole budget: the singles it also returns are dropped by product_type.
 #
-# Six cover the sealed catalogue by market; `nouveautes-restock` is the safety
-# net for items the merchant has not yet filed into one of them (live: "Display
-# One Piece EB-04 Egghead Crisis – Japonais"), which is precisely the brand-new
-# listing this project exists to catch first. `restocks-recents` /
-# `derniers-produits` / `precommande` were measured and rejected — see
-# specs/poke_geek.md "Request budget".
+# Caveat worth knowing: during a bulk single-card import the head can be all
+# singles (on 2026-10-03 it was 246 "Carte Pokémon" of 250, from the
+# 2026-09-28..30 import), and a sealed listing published *before* such a burst
+# is then pushed off it. The targeted collections below are what cover it then.
+_NEWEST_PAGES = 1
+
+# The collections scraped, as (handle, language) in fetch order.
+#
+# Until 2026-10-03 the safety net was `nouveautes-restock`, which the merchant
+# grew from 453 to 4482 products by filing ~4000 single cards into it: 18 of
+# the run's 25 requests (~35 MB, ~170 s) for 47 products of its own, 32 of them
+# accessories. The 15 sealed products it alone carried are each in one of the
+# five supplementary collections below (checked id by id against that day's
+# tracked set: no sealed product lost), and the root head above replaces it as
+# the net. `restocks-recents` / `derniers-produits` / `precommande` were
+# measured and rejected — see specs/poke_geek.md "Request budget".
 #
 # **The language is the collection's, and that is why the order matters.** The
 # four import collections are single-language *by construction*, which is a
@@ -65,9 +80,13 @@ from scraper.shopify import (
 # Korean at all, so all 18 Korean displays ("Display Pokémon Coréen SV11B…")
 # would otherwise read as French and become eligible for the French-only curated
 # deal channel. `fetch()` dedupes last-wins, so the language-bearing collections
-# are listed **after** the two mixed feeds they overlap (99 of the 154 Japanese
-# items are also in `nouveautes-restock`) — the same ordering trick as
+# are listed **after** the mixed feeds they overlap — the same ordering trick as
 # `sites/hikaru.py`, for the same reason.
+#
+# The supplementary collections stay `None` even where their name says "JPN":
+# `booster-japonais-unite` also holds FR+JP bundles ("Bundle Team Rocket – EV10
+# FR + SV10 JPN"), so a forced "jp" would be wrong, and every title they carry
+# alone already says "Japonais" for the name heuristic to read.
 #
 # `produits-scelles-fr` deliberately stays `None` rather than claiming "fr": an
 # explicit language *overrides* the name heuristic, so a mistagged import sitting
@@ -79,13 +98,21 @@ from scraper.shopify import (
 # Codes are the ones `scraper.notify.discord._CODE_FLAGS` already knows
 # ("cn"/"kr", not ISO "zh"/"ko"), so each import still renders its flag.
 _COLLECTIONS: tuple[tuple[str, str | None], ...] = (
-    ("one-piece", None),                 # 125 items, 1 page — mixed language
-    ("nouveautes-restock", None),        # 453 items, 2 pages — new + restocks
-    ("produits-scelles-fr", None),       # 479 items, 2 pages — the sealed-FR bulk
-    ("produit-scelle-japonais", "jp"),   # 154 items, 1 page
-    ("produit-scelle-anglais", "en"),    #  57 items, 1 page
+    ("one-piece", None),                 # 156 items, 1 page — mixed language
+    # Supplementary: sealed products the merchant never filed into a market
+    # collection (counts 2026-10-03; what each one alone covers is noted).
+    ("booster-japonais-unite", None),    #  90 items — JP Pokémon boosters (SV2P, SV4K…)
+    ("collections-displays-pokemon-japonais", None),  # 49 — SV9a, MEGA 30e displays
+    ("boosters-one-piece-jpn", None),    #  27 items — JP OP-13 booster
+    ("duopack-tripack-anglais", None),   #   9 items — Battle Styles sleeved booster
+    ("me02-5-heros-transcendants", None),  # 89, 77 of them singles — the ME2.5
+                                         # "Lot de 6 Boosters" and two FR ME2.5
+                                         # items no other listing carries
+    ("produits-scelles-fr", None),       # 526 items, 3 pages — the sealed-FR bulk
+    ("produit-scelle-japonais", "jp"),   # 200 items, 1 page
+    ("produit-scelle-anglais", "en"),    #  77 items, 1 page
     ("produit-scelle-coreen", "kr"),     #  18 items, 1 page
-    ("produit-chinois", "cn"),           #  45 items, 1 page
+    ("produit-chinois", "cn"),           #  47 items, 1 page
 )
 
 # Gift cards are a real, orderable, Pokémon-named product on this store
@@ -186,12 +213,12 @@ class PokeGeek(BaseScraper):
     def fetch(self) -> Iterable[Product]:
         """Fetch each collection and yield one Product per item, deduped by id.
 
-        Items overlap heavily between the sealed collections and
-        ``nouveautes-restock``, so accumulate by id and let the last listing
-        win. Every *product* field is a property of the item itself, so it
-        parses identically whichever endpoint served it; the one thing that
-        differs is the **language**, which the listing supplies. The four
-        single-language import collections are therefore listed last in
+        Items overlap heavily between the root head, the supplementary
+        collections and the sealed ones, so accumulate by id and let the last
+        listing win. Every *product* field is a property of the item itself, so
+        it parses identically whichever endpoint served it; the one thing that
+        differs is the **language**, which the listing supplies. The root head
+        is read first and the four single-language import collections last in
         ``_COLLECTIONS``, so their explicit language beats the ``None`` from the
         mixed feeds they overlap.
 
@@ -201,12 +228,22 @@ class PokeGeek(BaseScraper):
         the site.
         """
         by_id: dict[str, Product] = {}
-        for handle, language in _COLLECTIONS:
-            for raw in iter_collection_products(self, handle):
+        for listing, language in self._listings():
+            for raw in listing:
                 product = self._parse_product(raw, language)
                 if product is not None:
                     by_id[product.id] = product
         yield from by_id.values()
+
+    def _listings(self) -> Iterable[tuple[Iterable[dict], str | None]]:
+        """(raw products, language) per listing, in fetch order — lazily, so
+        each listing's requests are made only when it is iterated."""
+        yield (
+            iter_collection_products(self, max_pages=_NEWEST_PAGES, head_only=True),
+            None,
+        )
+        for handle, language in _COLLECTIONS:
+            yield iter_collection_products(self, handle), language
 
     def _parse_product(self, p: dict, language: str | None = None) -> Product | None:
         """Parse a single Shopify product dict and return a Product.

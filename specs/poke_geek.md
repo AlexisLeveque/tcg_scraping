@@ -21,6 +21,20 @@ session.
 
 ## Request budget — 9 requests/run across 7 collections
 
+> **Update 2026-10-03 — `nouveautes-restock` is no longer read; 14 requests/run.** The
+> merchant filed ~4000 single cards into it (453 → 4482 products, 18 pages, ~35 MB), so it
+> alone cost 18 of the run's 25 requests and ~170 s for 47 products of its own — 32
+> accessories/board games and 15 sealed products. Each of those 15 is in one of five small
+> collections now read instead (`booster-japonais-unite`,
+> `collections-displays-pokemon-japonais`, `boosters-one-piece-jpn`,
+> `duopack-tripack-anglais`, `me02-5-heros-transcendants`), verified id by id against that
+> day's tracked set. The new-listing safety net is now **page 1 of the root
+> `/products.json`**, which is ordered newest-published first (strictly descending
+> `published_at` across the page, measured): one request, read with
+> `iter_collection_products(..., max_pages=1, head_only=True)`. Its weakness: during a bulk
+> single-card import the head is all singles (246/250 that day). Counts below are the
+> original recon's.
+
 The store has **3218 products** in `all`, the overwhelming majority of them **single
 cards** (`cartes` alone is 1317). A root `/products.json` crawl would cost **13
 requests/run** and return mostly singles we never alert on, so we read targeted
