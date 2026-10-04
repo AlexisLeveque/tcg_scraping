@@ -155,6 +155,7 @@ SITES: list[str] = [
     "lectorshop",
     "eldartcg",
     "lantredepo",
+    "uchotaku",
     "lerepairedelexie",
     "nexthobby",
     "pokemagique",
