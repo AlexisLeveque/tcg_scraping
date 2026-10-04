@@ -31,8 +31,10 @@ yielding nothing, so the run is a failure and the debounced alarm fires. A game
 whose page is a Cloudflare challenge (``render.RenderBlocked``) is not retried:
 since 2026-09-30 play-in has served an interactive Turnstile to the box on every
 navigation, and before this the site retried it 3× per game every 5 minutes and
-reported a green "fetched 0" for days. The challenge is reported, never
-worked around. One game captured and the other not still yields the first.
+reported a green "fetched 0" for days. The challenge is reported rather than
+retried blindly; getting past it (a hardened browser — see CLAUDE.md →
+"Scraping philosophy") is the open follow-up. One game captured and the other
+not still yields the first.
 """
 
 from __future__ import annotations

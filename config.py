@@ -132,8 +132,10 @@ SITES: list[str] = [
     # instant…" / "Vérifiez que vous êtes humain", logs/play-in-fail-*.html)
     # instead of the catalogue; the last product seen in history.db is
     # 2026-09-30T09:58 UTC. Not a site change (no new URL or markup — the page
-    # is never served) and not something to work around: the scraper now
-    # raises "challenge Cloudflare" on it rather than reporting a green 0.
+    # is never served). The scraper now raises "challenge Cloudflare" on it
+    # rather than reporting a green 0. Getting past the Turnstile with a
+    # hardened browser is in scope (CLAUDE.md → "Scraping philosophy") and is
+    # the rework to try before simply waiting it out.
     # Paused because each run spent 6 Chromium navigations (3 attempts × 2
     # games) every 5 minutes against the challenge, which if the block is on
     # the box's IP is the very traffic that keeps it up. Re-try with ONE
@@ -162,7 +164,9 @@ SITES: list[str] = [
     # serves a managed JS challenge ("Just a moment…", cf-mitigated: challenge)
     # to the whole site, homepage included, over IPv4 and IPv6, since
     # 2026-09-16 ~15:30, after a day of origin read timeouts. Neither requests
-    # nor curl_cffi can pass it. Before re-enabling, one
+    # nor curl_cffi can pass it; headless Chromium (scraper/render.py) has not
+    # been tried and is the next rung (CLAUDE.md → "Scraping philosophy").
+    # Before re-enabling, one
     # `run.py --site lecoindesbarons --dry-run` shows whether it has lifted;
     # scraper, state and tests are untouched.
     "lemaitredejeux",

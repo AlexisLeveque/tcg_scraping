@@ -106,8 +106,18 @@ installed). Use it only on the sites that need it — every other site should st
 `throttle_group = "shopify"` and `impersonate = "chrome"`, which
 `tests/test_throttle_groups.py` enforces in CI.
 
-If **curl, `requests` and headless Chromium are all refused**, it is an IP-level ban
-instead, and nothing client-side will reach it. The only levers are cadence ones:
+If plain curl is refused too (a JS challenge, "Just a moment…", a proof-of-work page), go up
+a rung rather than giving up: headless Chromium through `scraper/render.py` (see
+`sites/play_in.py`), then a hardened browser, or solving the challenge in Python when it is
+pure computation. Bypassing an anti-bot wall is in scope when it is not too complex — see
+"Scraping philosophy" in `CLAUDE.md`. What never changes is the load: a bypass is a way in,
+not a licence to fetch more.
+
+If **curl, `requests` and headless Chromium are all refused** *and* a normal desktop
+browser on the box's own network is refused too, it is an IP-level ban, and nothing
+client-side will reach it. (If that desktop browser gets in, it is client detection —
+headless gets flagged too — and the hardened-browser rung is the next thing to try; that
+was uchotaku's case.) The only levers are cadence ones:
 `SITE_MIN_INTERVAL` (how often the site is fetched) and `SITE_ACTIVE_HOURS` (which days
 and hours it is fetched at all) in `config.py` — see `philibert`, which uses both.
 

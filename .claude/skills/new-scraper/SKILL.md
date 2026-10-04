@@ -38,8 +38,12 @@ them. In particular, verify any suggested `category` mapping: `category` is read
 game detection and for pack-count typing, so a mapping that omits the game silently drops
 most of the catalogue at the tracking gate.
 
-If recon reports a hard blocker (Cloudflare 403 on all HTML, an IP-level ban), **stop**.
-Report it to the owner for a decision, remove the worktree, and do not implement.
+An anti-bot wall is **not** a stop sign (CLAUDE.md → "Scraping philosophy"): if recon
+found a rung of the bypass ladder that works (`impersonate`, headless via
+`scraper/render.py`, a hardened browser, a solved proof-of-work), implement on that rung.
+**Stop** only when no cheap rung got through, or the block is IP-level (nothing
+client-side reaches that — cadence is the only lever). Then report to the owner with what
+the next rung would cost, remove the worktree, and do not implement until they decide.
 
 ## 3. Implement
 

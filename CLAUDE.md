@@ -7,6 +7,38 @@ out of stock within minutes, so being first to alert is the whole point. Built a
 pluggable framework:
 the core engine is written once; each site is a small plugin.
 
+## Scraping philosophy — polite, not timid
+
+The owner's stance (2026-10-04), which overrides any older wording in specs, comments or
+agent prompts that reads otherwise:
+
+- **Politeness is about load, and it is non-negotiable.** Few requests per run, few
+  requests per day, never a burst: `RATE_LIMIT_DELAY` per host, the Shopify throttle
+  group, `SITE_MIN_INTERVAL` / `SITE_ACTIVE_HOURS` for a site under pressure, the
+  smallest covering set of listings, the biggest page size. The goal is that a shop never
+  notices us — that is what "scraping intelligently" means here.
+- **An anti-bot wall is an engineering problem, not a "keep out" sign.** A Cloudflare /
+  Akamai / custom JS challenge is **not** read as the shop asking not to be scraped, and a
+  site is never set aside *for that reason alone*. Getting past it is in scope whenever it
+  is not too complex to build and keep running. `robots.txt` is the same: read it, honour
+  its pacing hints (crawl-delay), and treat its disallow list as information rather than
+  a veto.
+- **Climb the cheapest rung that works**, and say which one in the spec: browser headers
+  (already the default) → TLS impersonation (`impersonate = "chrome"`, `curl_cffi`) →
+  headless Chromium (`scraper/render.py`) → a hardened browser (stealth patches, headed
+  under Xvfb, reusing a `cf_clearance` cookie across runs) → solving a pure-computation
+  challenge in Python (a JS proof-of-work is just a hash loop). Each rung costs more to
+  run and to maintain, so stop at the first one that gives a stable catalogue.
+- **Where it stops is cost, not principle.** Paid CAPTCHA-solving services, rotating
+  proxies or anything needing a human in the loop is a cost/complexity call for the
+  owner — propose it with the price, don't refuse it and don't build it unasked.
+- **Bypassing never buys volume.** A block earned by *volume* (philibert's Akamai,
+  Shopify's 2026-07-28 IP ban) is not a fingerprint problem: no rung reaches an IP ban,
+  and a bypass that lets us send more traffic is exactly how the next one is earned. The
+  lever there stays cadence. Likewise, when a challenge appears on a site that used to
+  work, first ask whether we earned it (`docs/parallelism-and-throttling.md`) — and stop
+  probing while you decide, since every sweep degrades the next reading.
+
 ## Architecture
 
 Two layers — keep them separate.
@@ -26,8 +58,9 @@ Two layers — keep them separate.
     every requests-only site are unaffected; raises `RenderUnavailable` when the browser
     is absent (the scraper then warns + yields nothing — which the empty-catalogue guard
     turns red once the site has state), and `RenderBlocked` when the page is a Cloudflare
-    challenge instead (detected only to be *reported*, never worked around; play-in then
-    fails with « challenge Cloudflare »). Only `sites/play_in.py` uses it —
+    challenge instead (detected so it fails loudly rather than reading as an empty shop;
+    play-in then fails with « challenge Cloudflare »). It does not *solve* challenges yet —
+    that is an allowed next rung, see "Scraping philosophy" above. Only `sites/play_in.py` uses it —
     prefer `requests` for everything else. Install per `requirements-headless.txt`.
   - **Browser-TLS fetching** (`BaseScraper.impersonate`, implemented in `http.py`) —
     for a site whose CDN fingerprints the *TLS handshake* and refuses urllib3
@@ -1190,7 +1223,9 @@ rather than reconstructing the steps.
 authoritative — including a blocker like a Cloudflare 403 — and do not re-run `curl` to
 verify it or argue with it; it already did the inspection, and re-testing burns requests
 against the target for nothing. If a finding looks wrong, ask the owner rather than
-re-probing. What is *not* authoritative is what the spec *suggests*: a spec mixes the two,
+re-probing. A reported blocker is a *fact about the site*, not a verdict on whether to
+scrape it: recon is expected to have tried the bypass ladder ("Scraping philosophy"
+above), and what matters is which rung, if any, got through. What is *not* authoritative is what the spec *suggests*: a spec mixes the two,
 and on kairyu (2026-07-28) every observation was right while the suggested `category`
 mapping was wrong twice over — it omitted the game, so `filters.is_target` dropped 209 of
 221 real products. Always check a suggested `category` mapping against both its consumers
