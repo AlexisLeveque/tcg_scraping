@@ -126,12 +126,13 @@ def test_fetch_follows_next_and_stops_at_last_page():
     assert len({p.id for p in products}) == len(products) == 12 and products
 
 
-def test_empty_category_is_skipped_not_fatal():
+def test_empty_category_fails_the_run():
+    # one game dark must not hide behind the other's products
     scraper = Ludotrotter(http=None)
     op = "https://ludotrotter.fr/categorie-produit/magasin/cartes/one-piece/"
     scraper.get = lambda url: (b"<ul class='products'></ul>" if url == op else _page(12).encode())
-    products = list(scraper.fetch())
-    assert len(products) == 12 and all(p.game == Game.POKEMON for p in products)
+    with pytest.raises(RuntimeError, match="no li.product"):
+        list(scraper.fetch())
 
 
 def test_fetch_raises_on_empty_linked_page():
@@ -142,3 +143,14 @@ def test_fetch_raises_on_empty_linked_page():
     )
     with pytest.raises(RuntimeError, match="no li.product"):
         list(scraper.fetch())
+
+
+def test_page_cap_logs_instead_of_crashing(monkeypatch, caplog):
+    from sites import ludotrotter
+
+    monkeypatch.setattr(ludotrotter, "MAX_PAGES", 2)
+    scraper = Ludotrotter(http=None)
+    scraper.get = lambda url: _page(12, url + "page/x/").encode()
+    products = list(scraper._scrape_listing("/cat/", Game.POKEMON, "Pokémon"))
+    assert products
+    assert "hit the 2-page cap" in caplog.text

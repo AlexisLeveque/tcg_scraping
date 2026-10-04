@@ -75,22 +75,20 @@ class Ludotrotter(BaseScraper):
 
     def _scrape_listing(self, path: str, game: Game, game_word: str) -> Iterable[Product]:
         """Follow one category's ``a.next`` links and yield one Product per tile."""
-        url = self.absolute(path)
-        for page in range(1, MAX_PAGES + 1):
+        listing = url = self.absolute(path)
+        for _ in range(MAX_PAGES):
             soup = self.soup(self.get(url))
 
             blocks = soup.select("li.product")
             if not blocks:
-                if page == 1:
-                    # An emptied category is not a broken site: the other game
-                    # still scrapes, and a site that returns nothing at all is
-                    # the runner's EmptyCatalogue.
-                    logger.warning("[%s] no products on %s", self.name, url)
-                    return
-                # A page the previous one linked to, holding nothing, is a
-                # markup change or a block page: fail loudly rather than hand
-                # the diff a truncated catalogue.
-                raise RuntimeError(f"[{self.name}] no li.product on {url}")
+                # A markup change or a block page: fail loudly rather than hand
+                # the diff a truncated catalogue. Page 1 included — with two
+                # listings, one game going dark would otherwise hide behind the
+                # other's products, and the runner's EmptyCatalogue never fires.
+                raise RuntimeError(
+                    f"[{self.name}] no li.product on {url} — the listing URL or "
+                    "the tile markup is probably stale, or this is a block page"
+                )
 
             for block in blocks:
                 product = self._parse_block(block, game, game_word)
