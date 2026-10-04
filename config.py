@@ -180,6 +180,7 @@ SITES: list[str] = [
     "pokecop",
     "lesdesgivres",
     "ludotrotter",
+    "ludifolie",
     "variantes",
 ]
 
