@@ -28,6 +28,8 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
+from scraper import hashcash
+
 DEFAULT_USER_AGENT = (
     "Mozilla/5.0 (X11; Linux x86_64; rv:143.0) Gecko/20100101 Firefox/143.0"
 )
@@ -276,13 +278,52 @@ class HttpClient:
         impersonate: str | None = None,
         **kwargs,
     ) -> requests.Response:
-        """GET with throttling, default timeout, and raise_for_status."""
+        """GET with throttling, default timeout, and raise_for_status.
+
+        A hashcash proof-of-work interstitial (:mod:`scraper.hashcash`) is
+        solved transparently, once per call: the pass cookie then lives in this
+        thread's session, so a site's later pages go straight through.
+        """
         self._throttle(url, throttle_group)
         kwargs.setdefault("timeout", self.timeout)
         session = self._impersonate_session(impersonate) if impersonate else self.session
         resp = session.get(url, **kwargs)
+        if hashcash.is_challenge(resp):
+            self._pass_hashcash(session, url, resp, throttle_group, kwargs["timeout"])
+            self._throttle(url, throttle_group)
+            resp = session.get(url, **kwargs)
+            if hashcash.is_challenge(resp):
+                raise hashcash.HashcashError(f"still challenged after solving: {url}")
         resp.raise_for_status()
         return resp
+
+    def _pass_hashcash(self, session, url: str, resp, throttle_group, timeout) -> None:
+        """Solve the challenge ``resp`` carries and post the answer.
+
+        Costs one extra request (the POST) plus the retried GET, both on the
+        host's normal throttle. The wait mirrors the page's own 1.5 s delay.
+
+        The POST takes the *host* clock only, never the throttle group's: the
+        challenge cookie lives 30 s, and queueing behind a busy group could
+        outlast it. It is one request to one host, already paced by the sleep.
+        """
+        challenge = hashcash.parse_cookie(resp.cookies.get(hashcash.COOKIE))
+        started = time.monotonic()
+        solution = hashcash.solve(challenge.prefix)
+        solve_ms = round((time.monotonic() - started) * 1000)
+        remaining = hashcash.MIN_DELAY - (time.monotonic() - started)
+        if remaining > 0:
+            time.sleep(remaining)
+        self._throttle(url)
+        headers = hashcash.submit_headers(
+            challenge, solution, url=url, solve_ms=solve_ms,
+            user_agent=str(session.headers.get("User-Agent") or ""),
+        )
+        answer = session.post(hashcash.submit_url(url), headers=headers, timeout=timeout)
+        if not 200 <= answer.status_code < 300:
+            raise hashcash.HashcashError(
+                f"challenge answer refused ({answer.status_code}) for {url}"
+            )
 
     def get_text(self, url: str, **kwargs) -> str:
         return self.get(url, **kwargs).text
