@@ -23,8 +23,11 @@ quiet; on a box that never had it, nothing changes.)
 A page that never delivers its data because the CDN served an **anti-bot
 challenge** instead (Cloudflare's "Un instant…" / Turnstile interstitial) is a
 different failure: :meth:`Session.capture` raises :class:`RenderBlocked` for
-it, so the scraper can stop retrying and fail loudly. Nothing here attempts to
-solve or evade a challenge — detecting it is only so it is *reported* as one.
+it, so the scraper can stop retrying and fail loudly instead of reading as an
+empty shop. Nothing here *solves* a challenge yet; doing so (stealth patches, a
+headed browser, a reused clearance cookie) is in scope under the project's
+scraping policy — CLAUDE.md → "Scraping philosophy" — and would be the next
+capability to add here.
 
 Install on a machine that will actually run a JS-rendered site (e.g. the cron
 box)::

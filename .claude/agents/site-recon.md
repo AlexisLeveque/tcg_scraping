@@ -44,7 +44,8 @@ Be polite and minimal: a handful of requests, never a crawl.
 1. **Fetch raw HTML** of a listing page with a browser User-Agent and save it as a
    fixture. Use:
    `curl -sL -A "Mozilla/5.0 (X11; Linux x86_64; rv:109.0) Gecko/20100101 Firefox/115.0" "<url>" -o fixtures/<name>.html`
-   Also check `robots.txt` and note any crawl restrictions or rate-limit hints.
+   Also check `robots.txt` and note any crawl restrictions or rate-limit hints — honour a
+   crawl-delay in the request budget; a disallow list is information, not a veto.
 
 2. **Server-rendered vs JS.** Grep the saved HTML for actual product names/prices you
    can see in a browser. If the products are **not** in the raw HTML, the site is
@@ -195,8 +196,16 @@ that flips pending → open, e.g. Shopify variant `available`>`
   requests-per-run and the reasoning behind the minimal covering set. A spec without a
   justified request budget is incomplete — the scraper runs ~288×/day, so this is not
   optional.
-- Keep requests minimal and polite; if the site blocks scraping (Cloudflare, 403,
-  empty HTML), say so plainly and document what would be required instead.
+- Keep requests minimal and polite — that means *load*: a handful of requests, spaced
+  out, never a loop. An anti-bot wall (Cloudflare, Akamai, 403, a JS challenge) is **not**
+  a reason to give up on the site: the owner wants these bypassed when it is not too
+  complex (CLAUDE.md → "Scraping philosophy"). Climb the ladder one rung at a time with a
+  single spaced request each — browser headers → `curl_cffi` with
+  `impersonate="chrome"` → headless Chromium via `scraper/render.py` → a hardened browser
+  (stealth / headed / reused `cf_clearance`) → solving a pure-computation challenge — and
+  record in the spec which rung worked, or exactly what each one returned. If none of the
+  cheap rungs works, say what the next one would cost (code, maintenance, money) so the
+  owner can decide; don't stop at "blocked".
 - End your final message with a short summary: rendering type, whether a clean spec was
   produced, the fixture path, the **estimated requests per run** (from the Request budget),
   and any blocker/risk the user must decide on.
