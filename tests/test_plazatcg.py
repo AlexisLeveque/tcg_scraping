@@ -130,11 +130,13 @@ def test_fetch_paginates_until_no_next_link():
     assert len(s.http.urls) == 3
 
 
-def test_empty_category_is_skipped_not_fatal():
+def test_empty_category_fails_the_run():
+    # one game dark must not hide behind the other's products
     base = "https://plazatcg.com"
     pages = {base + "/3-pokemon": _page([1], False), base + "/5-one-piece": _page([], False)}
     s = PlazaTcg(http=StubHttp(pages))
-    assert [p.id for p in s.fetch()] == ["1"]
+    with pytest.raises(RuntimeError, match="no products on .*5-one-piece"):
+        list(s.fetch())
 
 
 def test_empty_linked_page_raises():

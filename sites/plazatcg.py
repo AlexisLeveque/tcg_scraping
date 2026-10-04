@@ -80,15 +80,15 @@ class PlazaTcg(BaseScraper):
                     soup.select_one("a.next.js-search-link:not(.disabled)") is not None
                 )
                 if not blocks:
-                    if page == 1:
-                        # An emptied category is not a broken site: the other
-                        # game still scrapes, and a site returning nothing at
-                        # all is the runner's EmptyCatalogue.
-                        logger.warning("[%s] no products on %s", self.name, url)
-                        break
-                    # An empty page the previous one linked to: a truncated
-                    # catalogue must not be read as a complete one.
-                    raise RuntimeError(f"plazatcg: no products on {url}")
+                    # A truncated catalogue must not be read as a complete one.
+                    # Page 1 included — with two listings, one game going dark
+                    # would otherwise hide behind the other's products, and the
+                    # runner's EmptyCatalogue never fires.
+                    raise RuntimeError(
+                        f"plazatcg: no products on {url} — the listing URL or the "
+                        "product-miniature markup is probably stale, or this is a "
+                        "block page"
+                    )
                 for block in blocks:
                     product = self._parse_block(block, game, label)
                     if product is None or product.id in seen:
