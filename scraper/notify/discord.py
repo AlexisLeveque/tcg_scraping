@@ -64,6 +64,7 @@ MAX_RETRY_AFTER = 5.0
 SITE_NAMES: dict[str, str] = {
     "2nains": "Les 2 Nains",
     "all4play": "All4Play",
+    "antretemps": "L'Antre Temps",
     "badaboom": "Badaboom Jeux",
     "blazingtail": "BlazingTail",
     "boostrclub": "BoostrClub",
