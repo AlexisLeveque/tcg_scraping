@@ -190,6 +190,7 @@ SITES: list[str] = [
     "variantes",
     "pokemoncarte",
     "lerepairedudragon",
+    "antretemps",
 ]
 
 # --- what to track ---------------------------------------------------------
