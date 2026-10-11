@@ -345,3 +345,29 @@ def test_the_fields_feed_a_product_unchanged():
         id=fields.id, name=fields.name, url=fields.url, price=fields.price
     )
     assert product.id == "5" and product.price == "1,00 €"
+
+
+# --- password-protected products -------------------------------------------
+
+
+def test_a_password_protected_item_is_recorded_as_locked():
+    """The Store API serves a password-protected product as in stock and
+    purchasable; only `is_password_protected` says the cart will refuse it."""
+    body = json.dumps([
+        {"id": 25180, "name": "UPC", "permalink": "/upc", "is_in_stock": True,
+         "is_password_protected": True},
+        {"id": 22981, "name": "ETB", "permalink": "/etb", "is_in_stock": True,
+         "is_password_protected": False},
+        {"id": 3, "name": "old shop", "permalink": "/old"},  # field absent
+    ])
+    scraper = _Stub([body])
+    assert len(list(iter_products(scraper, URL))) == 3
+    assert scraper.locked_ids == {"25180"}
+
+
+def test_the_shared_fields_request_the_lock():
+    """Sites that trim the payload build on FIELDS; without the flag in it the
+    lock is never seen and the product alerts as orderable."""
+    from scraper.woocommerce import FIELDS
+
+    assert "is_password_protected" in FIELDS.split(",")

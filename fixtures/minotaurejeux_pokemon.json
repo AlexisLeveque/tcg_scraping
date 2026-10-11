@@ -56,7 +56,8 @@
     ],
     "is_purchasable": true,
     "is_in_stock": true,
-    "is_on_backorder": false
+    "is_on_backorder": false,
+    "is_password_protected": false
   },
   {
     "id": 22981,
@@ -104,7 +105,8 @@
     ],
     "is_purchasable": true,
     "is_in_stock": true,
-    "is_on_backorder": false
+    "is_on_backorder": false,
+    "is_password_protected": false
   },
   {
     "id": 22983,
@@ -152,7 +154,8 @@
     ],
     "is_purchasable": true,
     "is_in_stock": true,
-    "is_on_backorder": false
+    "is_on_backorder": false,
+    "is_password_protected": false
   },
   {
     "id": 22985,
@@ -200,7 +203,8 @@
     ],
     "is_purchasable": true,
     "is_in_stock": true,
-    "is_on_backorder": false
+    "is_on_backorder": false,
+    "is_password_protected": false
   },
   {
     "id": 23175,
@@ -248,7 +252,8 @@
     ],
     "is_purchasable": true,
     "is_in_stock": true,
-    "is_on_backorder": false
+    "is_on_backorder": false,
+    "is_password_protected": false
   },
   {
     "id": 23192,
@@ -307,7 +312,8 @@
     ],
     "is_purchasable": true,
     "is_in_stock": true,
-    "is_on_backorder": false
+    "is_on_backorder": false,
+    "is_password_protected": false
   },
   {
     "id": 23221,
@@ -377,7 +383,8 @@
     ],
     "is_purchasable": true,
     "is_in_stock": true,
-    "is_on_backorder": false
+    "is_on_backorder": false,
+    "is_password_protected": false
   },
   {
     "id": 23225,
@@ -436,7 +443,8 @@
     ],
     "is_purchasable": true,
     "is_in_stock": true,
-    "is_on_backorder": false
+    "is_on_backorder": false,
+    "is_password_protected": false
   },
   {
     "id": 23305,
@@ -495,7 +503,8 @@
     ],
     "is_purchasable": true,
     "is_in_stock": true,
-    "is_on_backorder": false
+    "is_on_backorder": false,
+    "is_password_protected": false
   },
   {
     "id": 23314,
@@ -565,7 +574,8 @@
     ],
     "is_purchasable": true,
     "is_in_stock": true,
-    "is_on_backorder": false
+    "is_on_backorder": false,
+    "is_password_protected": false
   },
   {
     "id": 23348,
@@ -668,7 +678,8 @@
     ],
     "is_purchasable": true,
     "is_in_stock": true,
-    "is_on_backorder": false
+    "is_on_backorder": false,
+    "is_password_protected": false
   },
   {
     "id": 23356,
@@ -738,7 +749,8 @@
     ],
     "is_purchasable": true,
     "is_in_stock": true,
-    "is_on_backorder": false
+    "is_on_backorder": false,
+    "is_password_protected": false
   },
   {
     "id": 23360,
@@ -786,7 +798,8 @@
     ],
     "is_purchasable": true,
     "is_in_stock": true,
-    "is_on_backorder": false
+    "is_on_backorder": false,
+    "is_password_protected": false
   },
   {
     "id": 24569,
@@ -839,7 +852,8 @@
     ],
     "is_purchasable": true,
     "is_in_stock": true,
-    "is_on_backorder": false
+    "is_on_backorder": false,
+    "is_password_protected": false
   },
   {
     "id": 24583,
@@ -881,7 +895,8 @@
     ],
     "is_purchasable": true,
     "is_in_stock": true,
-    "is_on_backorder": false
+    "is_on_backorder": false,
+    "is_password_protected": false
   },
   {
     "id": 24585,
@@ -923,7 +938,8 @@
     ],
     "is_purchasable": true,
     "is_in_stock": true,
-    "is_on_backorder": false
+    "is_on_backorder": false,
+    "is_password_protected": false
   },
   {
     "id": 24598,
@@ -965,6 +981,7 @@
     ],
     "is_purchasable": true,
     "is_in_stock": true,
-    "is_on_backorder": false
+    "is_on_backorder": false,
+    "is_password_protected": false
   }
 ]

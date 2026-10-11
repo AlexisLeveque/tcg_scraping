@@ -300,6 +300,25 @@ def _run_one(
     waited_before = scraper.http.throttle_wait() if scraper.http else 0.0
     products = list(scraper.fetch())
 
+    # A product the shop has locked (see BaseScraper.locked_ids) is listed as
+    # orderable but cannot be bought, so it is graded COMING_SOON here, before
+    # diff: the alert gates then keep it silent, and the run the lock is lifted
+    # it alerts as an ordinary transition into orderability. Only an orderable
+    # (or UNKNOWN) reading is overruled: one the site already graded unbuyable
+    # keeps its own label, so a locked sell-out stays OUT_OF_STOCK and its
+    # restock still reads BACK_IN_STOCK rather than RELEASED.
+    locked = getattr(scraper, "locked_ids", None) or set()
+    graded = [p for p in products if p.id in locked and not is_unorderable(p)]
+    for p in graded:
+        p.availability = Availability.COMING_SOON
+    if graded:
+        # INFO, not DEBUG: these are alerts being held back, and a shop (or a
+        # plugin) locking its whole catalogue must be visible in the log.
+        logger.info(
+            "[%s] %d password-protected product(s) graded coming_soon: %s",
+            scraper.name, len(graded), ", ".join(p.id for p in graded),
+        )
+
     had_state = store.has_state(scraper.name)
     previous = store.load(scraper.name) if had_state else {}
 

@@ -98,6 +98,11 @@ Two layers — keep them separate.
     which `deals.parse_price` reads back to pick the right threshold). A new site on
     either platform should use these rather than re-deriving them — that is what
     keeps the guards from being forgotten one file at a time.
+    `iter_products` also records every **password-protected** product
+    (`is_password_protected`, in `FIELDS`) in `BaseScraper.locked_ids`; the runner
+    grades an orderable one `COMING_SOON`, so a product the cart refuses without
+    the shop's password never alerts, and alerts as a release the run it unlocks
+    (minotaurejeux's 30 ans UPC, 2026-10-11).
     What stays in the site plugin is what genuinely differs: which listings cover
     the catalogue, the availability mapping (the pre-order tell differs per shop),
     and the game attribution.

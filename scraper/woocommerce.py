@@ -82,7 +82,13 @@ MAX_PAGES = 10
 # `images` is requested WHOLE on purpose: the nested form `images.src` is
 # accepted and then returns "images": [] for every product, which is a silent
 # way to lose every alert thumbnail rather than a saving.
-FIELDS = "id,name,permalink,prices,is_in_stock,is_on_backorder,categories,images"
+#
+# `is_password_protected` is read by `iter_products` itself, not by a site: see
+# `_note_lock`.
+FIELDS = (
+    "id,name,permalink,prices,is_in_stock,is_on_backorder,categories,images,"
+    "is_password_protected"
+)
 
 
 def iter_products(
@@ -157,7 +163,9 @@ def iter_products(
                 )
             return  # a later page running out is ordinary pagination
 
-        yield from data
+        for item in data:
+            _note_lock(scraper, item)
+            yield item
 
         if len(data) < page_size:
             return
@@ -166,6 +174,38 @@ def iter_products(
         f"{label} hit the {max_pages}-page cap",
         "catalogue may be truncated",
     )
+
+
+def _note_lock(scraper: BaseScraper, item: dict) -> None:
+    """Record ``item`` in ``scraper.locked_ids`` if the shop has locked it.
+
+    A product behind a WordPress password is served by the Store API exactly
+    like any other — ``is_in_stock: true``, ``is_purchasable: true``, a price —
+    and the cart then refuses it to anyone without the password. minotaurejeux's
+    30 ans Ultra Premium alerted as an in-stock deal that way (2026-10-11), so
+    the lock is read here, once, for every WooCommerce site, rather than in each
+    site's own availability mapping. The runner turns it into ``COMING_SOON``.
+
+    A site may still *drop* locked items it knows are not products at all —
+    ``uchotaku`` password-protects per-customer reservation pages and filters
+    them out in ``_is_reservation``. That is scoping out a class, which a plugin
+    may do; everything else locked is a real product held back, and is kept and
+    graded here.
+
+    Matched against ``Product.id`` by the runner, so it relies on the site using
+    the Store API id unchanged as its product id — every WooCommerce site does
+    (``parse_common_fields`` builds it that way).
+
+    An absent field (an older WooCommerce, or a site whose ``_fields`` does not
+    build on :data:`FIELDS`) reads as unlocked — exactly the behaviour before
+    this existed, so it can only ever silence a product, never a whole shop.
+    """
+    locked = getattr(scraper, "locked_ids", None)
+    if locked is None:
+        return
+    product_id = item.get("id")
+    if product_id and item.get("is_password_protected") is True:
+        locked.add(str(product_id))
 
 
 def format_price(prices: dict | None, *, default_currency: str = "EUR") -> str | None:
