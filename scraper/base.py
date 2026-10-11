@@ -124,6 +124,16 @@ class BaseScraper(ABC):
 
     def __init__(self, http: HttpClient):
         self.http = http
+        #: Ids of products the shop has **locked** this run — listed, priced and
+        #: even "in stock", but not buyable by the public (a WordPress password
+        #: on the product page: the cart refuses it with "Ce produit est protégé
+        #: par mot de passe"). Filled by the platform helper that can see the
+        #: lock (:func:`scraper.woocommerce.iter_products`), never by a site
+        #: plugin; the runner grades these ``COMING_SOON``, so they stay silent
+        #: under ``NOTIFY_ONLY_ORDERABLE`` and alert as an ordinary transition
+        #: the run the shop lifts the lock. Per instance, and a scraper is
+        #: instantiated per run, so nothing carries over between runs.
+        self.locked_ids: set[str] = set()
 
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)

@@ -1352,3 +1352,82 @@ def test_site_closed_does_not_clobber_the_recorded_timing(tmp_path, monkeypatch)
     run(config, sites=[STUB_NAME], dry_run=False)
 
     assert store.load_timings()[STUB_NAME].seconds == 21.3
+
+
+def _make_locking_scraper(products: list[Product], locked: set[str]):
+    """Like :func:`_make_scraper`, but the fetch also reports ``locked`` ids the
+    way :func:`scraper.woocommerce.iter_products` does."""
+
+    @register
+    class _LockingStub(BaseScraper):
+        name = STUB_NAME
+        base_url = "http://stub"
+
+        def fetch(self):
+            self.locked_ids.update(locked)
+            yield from products
+
+    return _LockingStub
+
+
+def test_a_password_protected_product_is_graded_coming_soon_and_stays_silent(
+    tmp_path, monkeypatch
+):
+    """minotaurejeux's 30 ans UPC (2026-10-11): listed in stock, refused by the
+    cart without the shop's password. It must neither alert nor be recorded as
+    orderable — and an unlocked neighbour in the same run must be untouched."""
+    products = [
+        Product(id="1", name="Coffret Pokémon UPC", url="http://stub/1",
+                price="229,00 €", availability=Availability.IN_STOCK),
+        Product(id="2", name="Coffret Pokémon ETB", url="http://stub/2",
+                price="69,90 €", availability=Availability.IN_STOCK),
+    ]
+    _make_locking_scraper(products, {"1"})
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(config, "NOTIFY_ONLY_ORDERABLE", True)
+    StateStore(tmp_path).save(
+        STUB_NAME, {"seed": {"price": "1,00 €", "availability": "in_stock"}}
+    )
+
+    result = run(config, sites=[STUB_NAME], dry_run=False)
+
+    assert [e.product.id for e in result.events] == ["2"]
+    saved = StateStore(tmp_path).load(STUB_NAME)
+    assert saved["1"]["availability"] == "coming_soon"
+    assert saved["2"]["availability"] == "in_stock"
+
+
+def test_lifting_the_password_alerts_as_a_release(tmp_path, monkeypatch):
+    """The run the shop removes the lock is the moment to buy: the product goes
+    coming_soon -> in_stock, which must alert like any other release."""
+    products = [
+        Product(id="1", name="Coffret Pokémon UPC", url="http://stub/1",
+                price="229,00 €", availability=Availability.IN_STOCK),
+    ]
+    _make_locking_scraper(products, set())
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(config, "NOTIFY_ONLY_ORDERABLE", True)
+    StateStore(tmp_path).save(
+        STUB_NAME, {"1": {"price": "229,00 €", "availability": "coming_soon"}}
+    )
+
+    result = run(config, sites=[STUB_NAME], dry_run=False)
+
+    assert [e.type for e in result.events] == [EventType.RELEASED]
+
+
+def test_a_locked_sell_out_keeps_its_own_label(tmp_path, monkeypatch):
+    """Only an orderable reading is overruled. A locked product the site already
+    graded OUT_OF_STOCK stays so (all4play has three such displays), so its
+    restock still reads BACK_IN_STOCK rather than RELEASED."""
+    products = [
+        Product(id="1", name="Display Pokémon", url="http://stub/1",
+                price="229,00 €", availability=Availability.OUT_OF_STOCK),
+    ]
+    _make_locking_scraper(products, {"1"})
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+
+    run(config, sites=[STUB_NAME], dry_run=False)
+
+    saved = StateStore(tmp_path).load(STUB_NAME)
+    assert saved["1"]["availability"] == "out_of_stock"
