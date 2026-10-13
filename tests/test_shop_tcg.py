@@ -1,99 +1,142 @@
-import json
 from pathlib import Path
 
+import pytest
+
 from scraper.models import Availability
-from sites.shop_tcg import ShopTcg
+from sites.shop_tcg import MAX_PAGES, SINGLE_CARD_RE, ShopTcg
 
 FIXTURES_DIR = Path(__file__).resolve().parent.parent / "fixtures"
-POKEMON_FIXTURE = FIXTURES_DIR / "shop-tcg_pokemon.json"
-ONE_PIECE_FIXTURE = FIXTURES_DIR / "shop-tcg_one-piece.json"
+PAGES = {
+    "/pokemon/": FIXTURES_DIR / "shop-tcg.html",
+    "/one-piece/": FIXTURES_DIR / "shop-tcg_one_piece.html",
+    "/precommandes/": FIXTURES_DIR / "shop-tcg_precommandes.html",
+}
 
 
-def _parse_fixture(path: Path):
-    scraper = ShopTcg(http=None)  # _parse_product doesn't touch the network
-    data = json.loads(path.read_text(encoding="utf-8"))
-    return [
-        product
-        for p in data
-        if (product := scraper._parse_product(p)) is not None
-    ]
+class _Offline(ShopTcg):
+    """Serves the saved listings instead of the network, and counts requests."""
+
+    def __init__(self):
+        super().__init__(http=None)
+        self.requested: list[str] = []
+
+    def get(self, url, **kwargs):
+        path = url.removeprefix(self.base_url)
+        self.requested.append(path)
+        return PAGES[path].read_bytes().decode("utf-8")
 
 
-def test_parses_all_pokemon_products():
-    products = _parse_fixture(POKEMON_FIXTURE)
-    assert len(products) == 22
+def _fetch():
+    scraper = _Offline()
+    return scraper, {p.id: p for p in scraper.fetch()}
 
 
-def test_parses_all_one_piece_products():
-    products = _parse_fixture(ONE_PIECE_FIXTURE)
-    assert len(products) == 61
+def test_three_requests_and_all_tiles_parsed():
+    scraper, products = _fetch()
+    assert scraper.requested == ["/precommandes/", "/pokemon/", "/one-piece/"]
+    assert len(products) == 29  # 16 + 16, less the 3 "Carte promo" singles
+
+
+def test_ids_are_prefixed():
+    _, products = _fetch()
+    assert all(i.startswith("w") and i[1:].isdigit() for i in products)
 
 
 def test_in_stock_product_fields():
-    products = _parse_fixture(POKEMON_FIXTURE)
-    p = next(p for p in products if p.id == "72026")
-    assert p.name == "Tripack Pokémon ME04 Chaos Ascendant FR"
-    assert p.price == "19,90 €"
+    _, products = _fetch()
+    p = products["w84"]
+    assert p.name == "Display Pokémon Abyss Eye M5 JP"
+    assert p.price == "79,90 €"
     assert p.availability == Availability.IN_STOCK
-    assert p.url.startswith("https://shop-tcg.fr/product/")
+    assert p.category == "Pokemon"
+    assert p.url == "https://www.shop-tcg.fr/display-pokemon-abyss-eye-jp"
+    assert p.image_url.startswith("https://media.cdnws.com/")
 
 
-def test_preorder_open_product_maps_to_preorder():
-    products = _parse_fixture(ONE_PIECE_FIXTURE)
-    p = next(p for p in products if p.id == "72381")
-    assert p.availability == Availability.PREORDER
+def test_sold_out_stays_listed():
+    _, products = _fetch()
+    assert products["w26"].availability == Availability.OUT_OF_STOCK
+    assert products["w26"].price == "195,90 €"
 
 
-def test_coming_soon_product_out_of_stock_with_precommandes_category():
-    products = _parse_fixture(POKEMON_FIXTURE)
-    p = next(p for p in products if p.id == "72346")
-    assert p.availability == Availability.COMING_SOON
-    assert p.release == "Sortie le 17 juillet 2026"
-    assert "Précommandes" in p.category or "precommandes" in p.category.lower()
+def test_category_carries_the_game():
+    _, products = _fetch()
+    assert products["w14"].category == "One Piece"
+    assert products["w35"].category == "One Piece"
 
 
-def test_out_of_stock_product_without_precommandes_category():
-    products = _parse_fixture(POKEMON_FIXTURE)
-    p = next(p for p in products if p.id == "72033")
-    assert p.availability == Availability.OUT_OF_STOCK
+def test_preorder_open_via_precommandes_set():
+    _, products = _fetch()
+    assert products["w35"].availability == Availability.PREORDER
 
 
-def test_out_of_stock_one_piece_without_precommandes_category():
-    products = _parse_fixture(ONE_PIECE_FIXTURE)
-    p = next(p for p in products if p.id == "72280")
-    assert p.availability == Availability.OUT_OF_STOCK
+def test_preorder_pending_is_coming_soon():
+    _, products = _fetch()
+    assert products["w21"].availability == Availability.COMING_SOON
 
 
-def test_price_formatting_from_cents():
-    products = _parse_fixture(ONE_PIECE_FIXTURE)
-    p = next(p for p in products if p.id == "72263")
-    assert p.price == "29,90 €"
+def test_promo_singles_are_dropped_but_promo_sets_kept():
+    # "Carte promo …" singles are out of scope; the sealed "Set promo" boxes and
+    # the Collector "(avec carte promo)" must survive the gate.
+    _, products = _fetch()
+    assert not {"w386", "w38", "w36"} & set(products)
+    assert {"w21", "w117", "w393"} <= set(products)
 
 
-def test_names_and_categories_are_html_unescaped():
-    """The Store API escapes names; they used to reach Discord raw.
-
-    "Starter Deck ST30 — Luffy &#038; Ace …" was tracked and alerted with the
-    entity in it until the plugin moved onto ``parse_common_fields``.
-    """
-    products = _parse_fixture(ONE_PIECE_FIXTURE) + _parse_fixture(POKEMON_FIXTURE)
-    assert not [p.name for p in products if "&#" in p.name or "&amp;" in p.name]
-    assert not [p.category for p in products if "&#" in p.category]
-
-    st30 = next(p for p in products if p.name.startswith("Starter Deck ST30"))
-    assert "Luffy & Ace" in st30.name
-    oda = next(p for p in products if "métallique" in p.name)
-    assert "d’Oda" in oda.name
+def test_release_read_from_name_only_when_present():
+    scraper = _Offline()
+    soup = scraper.soup(PAGES["/precommandes/"].read_bytes())
+    block = soup.select_one("article.prod__article")
+    product = scraper._parse_block(block, "5", "Pokemon", True)
+    assert product.release == "2026-12-04"
+    assert product.availability == Availability.COMING_SOON
+    assert _fetch()[1]["w84"].release is None
 
 
-def test_release_stops_at_an_unescaped_en_dash():
-    scraper = ShopTcg(http=None)
-    product = scraper._parse_product(
-        {
-            "id": 1,
-            "name": "Display OP16 &#8211; Sortie le 7 novembre &#8211; FR",
-            "permalink": "https://shop-tcg.fr/product/x/",
-        }
+def test_unrecognised_button_is_unknown():
+    scraper = _Offline()
+    soup = scraper.soup(
+        '<article class="prod__article"><a class="prod__link" href="/x">'
+        '<span class="prod__name__title">X Pokémon</span></a></article>'
     )
-    assert product.name == "Display OP16 – Sortie le 7 novembre – FR"
-    assert product.release == "Sortie le 7 novembre"
+    p = scraper._parse_block(soup.article, "9", "Pokemon", False)
+    assert p.availability == Availability.UNKNOWN
+    assert p.price is None
+
+
+def test_pagination_follows_next_and_is_capped():
+    looping = (
+        '<html><head><link rel="next" href="/pokemon/2"></head><body>'
+        '<article class="prod__article"><input name="id_prod" value="1"></article>'
+        "</body></html>"
+    )
+    scraper = ShopTcg(http=None)
+    calls = []
+    scraper.get = lambda url, **kw: calls.append(url) or looping
+    tiles = list(scraper._tiles("https://www.shop-tcg.fr/pokemon/"))
+    assert len(calls) == MAX_PAGES
+    assert len(tiles) == MAX_PAGES
+
+
+class _BlankOnePiece(_Offline):
+    def get(self, url, **kwargs):
+        if url.endswith("/one-piece/"):
+            return "<html><body>Catégorie introuvable</body></html>"
+        return super().get(url, **kwargs)
+
+
+def test_a_blank_game_listing_fails_the_run():
+    with pytest.raises(RuntimeError, match="/one-piece/"):
+        list(_BlankOnePiece().fetch())
+
+
+def test_single_gate_keys_on_the_leading_word():
+    assert SINGLE_CARD_RE.match("Carte One Piece Luffy OP13-001 Alt-Art JP")
+    assert SINGLE_CARD_RE.match("Single One Piece Zoro JP")
+    assert not SINGLE_CARD_RE.match("Collector One Piece Chopper's 1 JP (avec carte promo)")
+    assert not SINGLE_CARD_RE.match("Cartes à collectionner Display")  # whole word only
+
+
+def test_image_url_is_the_full_image():
+    _, products = _fetch()
+    assert products["w84"].image_url.startswith("https://media.cdnws.com/")
