@@ -1,257 +1,100 @@
-# Site spec: shop-tcg
+# Site spec: shop-tcg (REWORK - WiziShop, replaces the WooCommerce spec)
 
-- **Base URL:** https://shop-tcg.fr
-- **Listing URL(s):**
-  - `https://shop-tcg.fr/wp-json/wc/store/v1/products?per_page=100&category=pokemon`
-  - `https://shop-tcg.fr/wp-json/wc/store/v1/products?per_page=100&category=one-piece`
-- **Rendering:** JSON API (WooCommerce Store API — no HTML parsing needed at all)
-- **robots.txt / rate limits:** `robots.txt` disallows only `/wp-admin/`,
-  `?add-to-cart=`, and a couple of upload paths (irrelevant to us). No crawl-delay.
-  The Store API is the same one the theme's own product grid uses client-side, so
-  it's a first-class, public, unauthenticated endpoint — no bot-detection observed
-  (plain `curl` with a browser UA got clean `200`s throughout recon).
-- **Games covered & how distinguished:** WooCommerce product categories. The site has
-  a dedicated `pokemon` category (slug `product-category/pokemon/`, 22 products) and a
-  dedicated `one-piece` category (slug `product-category/one-piece/`, 61 products).
-  Filtering the Store API by `category=<slug>` returns only that game's products, so
-  each listing already sets `game_hint` implicitly — no name-sniffing needed. (The
-  wider site also sells Magic, Yu-Gi-Oh, Riftbound, Naruto, Palworld, etc., all safely
-  excluded by not querying those categories.)
+- **Base URL:** https://www.shop-tcg.fr
+- **Platform:** WiziShop (`media.cdnws.com/_i/426119/...` CDN, `/panier.php`, `<input name=id_prod>`). Same family as `lesdesgivres`. `/wp-json/` is gone: the old `sites/shop_tcg.py` (WooCommerce Store API) must be rewritten, not patched.
+- **Listing URL(s):** `/pokemon/`, `/one-piece/`, `/precommandes/` (3 requests/run, no detail pages).
+- **Rendering:** server-rendered HTML. No JSON feed. Plain `requests` with the default browser headers gets 200 on every URL (rung 1; no `impersonate`, no hashcash, no Cloudflare). Not Shopify => no `throttle_group`.
+- **robots.txt / rate limits:** `User-agent: *` disallows only `/p/*`, `/s/*`, `/panier.php*`. The `Crawl-delay: 10` applies to named AI bots only (not us). ~12 requests spaced 3 s: no 403/429.
+- **Games covered & how distinguished:** by the listing URL (`/pokemon/` -> Pokemon, `/one-piece/` -> One Piece). Parent categories already **include their children**: `/pokemon/` (16) is the union of `display-pokemon/` (5), `boosters-pokemon/` (1), etb, coffret; `/one-piece/` (16) includes `singles-one-piece/` and `promo-one-piece/`. So the subcategories are redundant and are NOT fetched.
 
 ## Pagination
-Not needed in practice: `per_page=100` (the API's real cap — `150` returns HTTP 400)
-comfortably covers both categories in one page each (`pokemon` totals 22,
-`one-piece` totals 61 — confirmed via the `X-WP-Total` / `X-WP-TotalPages` response
-headers, both `X-WP-TotalPages: 1` at `per_page=100`).
-
-If a category ever exceeds 100 products, paginate with `&page=N` (1-indexed) and stop
-when `X-WP-TotalPages` (response header) is reached, or when the page returns fewer
-than `per_page` items / an empty array.
+Tiles are 16 per page in both categories (`.prod-list__numberProduct` reads "16 articles"), no `link[rel=next]`, no pager markup: everything fits on one page. WiziShop's page size is 20 (lesdesgivres: `link[rel=next]` -> `/<cat>/2`), so keep the same guarded loop (follow `link[rel=next]`, cap ~5 pages) and expect 1 page each. No page-size parameter found. At 16/20 the catalogue is close to the page boundary; the `rel=next` loop is what protects it.
 
 ## Request budget
-- **Listings to fetch per run:** 2 — one Store API call per game category
-  (`category=pokemon`, `category=one-piece`). Each product's `categories` array already
-  includes cross-tags like `precommandes`, `etb`, `display-pokemon`, etc., so
-  pre-order items are already included in the same per-game listing — no extra
-  "précommandes" or "new releases" listing is needed to catch them.
-- **Max page size used:** `per_page=100` — confirmed real cap (`per_page=150` → HTTP
-  400 Bad Request). Both categories' full catalogues (22 and 61 products) fit in a
-  single page at this size.
-- **Estimated requests per run:** **2** (1 page × 2 categories). This is at the low
-  end even for a lean JSON-API site.
-- **Redundant listings dropped:** A store-wide `/wp-json/wc/store/v1/products?per_page=100`
-  (no category filter) was considered — it would return every product on the site
-  (Magic, Yu-Gi-Oh, Naruto, etc.) in fewer requests only if it fit one page, but the
-  full catalogue is far larger than 100 (would need many pages), so per-category
-  fetches are strictly cheaper here. A separate `category=precommandes` listing (68
-  products, confirmed via `X-WP-Total`) was also considered and dropped: every
-  Pokémon/One Piece item in it already appears in the `pokemon` / `one-piece` category
-  listings (verified — e.g. product 72346 "ETB Pokémon ME05…" carries both `pokemon`
-  and `precommandes` category slugs), so scraping it too would just be a duplicate
-  fetch of the same rows.
-- **Dedup note:** No dynamically-discovered URLs here (fixed category slugs), so the
-  usual href-dedupe warning doesn't apply. Product `id` (WooCommerce numeric post ID)
-  is globally unique across the whole site, so even if a product were ever tagged into
-  both category listings in the future, the framework's per-site dedup would collapse
-  it to one `Product` safely.
+- **Listings to fetch per run:** 3: `/pokemon/`, `/one-piece/`, `/precommandes/`.
+- **Max page size used:** platform fixed (20); each listing = 1 page.
+- **Estimated requests per run:** 3 listings x 1 page = **3**. (lesdesgivres needs 2 + 1 per product because its tiles carry no stock; here the tile carries stock, so no detail pages.)
+- **Redundant listings dropped:** the 4 Pokemon + 3 One Piece subcategories (children are already in the parents - verified: `display-pokemon/` 5 ids all in `/pokemon/`; `boosters-pokemon/` id 41 in `/pokemon/`; `singles-one-piece/` id 386 in `/one-piece/`), `/precommande-discord.html` (static explainer page, no products).
+- **Why `/precommandes/` earns its request:** it is the only listing-level pre-order signal (see below). It is a flag source only.
+- **Optional extra (not recommended):** reading `Status : Précommande` for every orderable tile needs a detail page per tile (~9 "Ajouter au panier" tiles today => +9 requests). Not worth it.
+- **Dedup note:** listings are fixed, nothing discovered dynamically. A product can be in several listings: key everything on id.
 
 ## Product container
-Not HTML — each element of the top-level JSON array **is** one product. 22 products
-in `fixtures/shop-tcg_pokemon.json`, 61 in `fixtures/shop-tcg_one-piece.json`.
+Selector: `article.prod__article` (16 in `fixtures/shop-tcg.html` = /pokemon/, 16 in `fixtures/shop-tcg_one_piece.html`, 16 in `fixtures/shop-tcg_precommandes.html`). Identical markup to lesdesgivres.
 
-## Field mapping
+## Field mapping (listing tile; validated with BeautifulSoup on the fixtures)
 | Product field | Selector / rule | Sample value | Notes |
-|---------------|-----------------|--------------|-------|
-| id            | `p["id"]`       | `72346`      | WooCommerce numeric post ID — stable, unique site-wide. Cast to `str`. |
-| name          | `p["name"]`     | `"ETB Pokémon ME05 Méga-Évolution Nuit Noire FR — Sortie le 17 juillet 2026"` | ~~HTML-entity-decoded already~~ — *corrected 2026-10-03:* accents arrive as real UTF-8, but punctuation does **not**: the API sends `&#038;`, `&#8217;`, `&#8211;`. The plugin now reads the name through `scraper.woocommerce.parse_common_fields`, which unescapes it. Release date is often embedded in the title itself (see `release` below). |
-| url           | `p["permalink"]` | `"https://shop-tcg.fr/product/etb-pokemon-me05-mega-evolution-nuit-noire-fr/"` | Already absolute — no `self.absolute()` needed, but harmless to call it. |
-| price         | `p["prices"]["price"]` ÷ `10**p["prices"]["currency_minor_unit"]`, formatted with `p["prices"]["currency_suffix"]` | raw `"6590"`, minor_unit `2` → `"65.90 €"` (*2026-10-03:* now `"65,90 €"`, via `woocommerce.format_price`) | Price is a **minor-unit integer string** (cents), not a decimal — must divide by `10**currency_minor_unit` (always `2` on this site) before formatting. Every product carries a price, even ones not yet orderable (`Rupture de stock` items still have a price) — so `price` alone does **not** signal availability here (unlike UltraJeux); use `stock_availability`/`categories` instead (see below). |
-| release       | regex on `name`: `r"[Ss]ortie[^—\-]*"` | `"Sortie le 17 juillet 2026"` / `"Sortie 2026"` (truncated — some titles cut the date short before the em-dash) | No structured release-date field in the API; extracted from the free-text title. Inconsistent formats seen: `"Sortie le 17 juillet 2026"`, `"Sortie 2026-07-17"`, `"sortie 13/07/2026"` (lowercase, in parens). Treat as a best-effort raw string; `None` if the regex doesn't match (most in-stock/plain items have no "Sortie" text at all). |
-| availability  | derived — see mapping below | `PREORDER` | |
-| image_url     | `p["images"][0]["src"]` (list may be empty) | `"https://shop-tcg.fr/wp-content/uploads/2026/07/135da3b1-etb-pokemon-chaos-ascendant-me05-fr-1.webp"` | Guard for empty `images` list → `None`. |
-| category      | `p["categories"][0]["name"]` (or join all names) | `"Pokémon"` | Full array is richer: e.g. `[{"name":"Pokémon"},{"name":"ETB"},{"name":"Précommandes TCG"}]` — consider joining the non-root ones (`"ETB"`, type-level) into `category` for the deal-type rules (`DEAL_ALERT_RULES` matches on category text for display/etb/etc.), since the plain product name doesn't always say "ETB"/"display" explicitly. |
+|---|---|---|---|
+| id | `input[name=id_prod]` value, **prefixed `w`** | "w84" (raw "84") | numeric WiziShop product id, stable (slugs get reused, e.g. `...-fr-2`). Old WooCommerce ids were bare integers: prefix `w` so history.db never merges the two. |
+| name | `.prod__name__title` text (or `a.prod__link[title]`) | "Display Pokémon Abyss Eye M5 JP" | titles already carry set code + language (FR/JP/EN) |
+| url | `a.prod__link` attr `href` (relative) | "/display-pokemon-abyss-eye-jp" | `self.absolute()` |
+| price | `.prod__price__cur strong` first text node + " €" (or `input#shown-price-<id>` value) | "79,90 €" | present on every tile seen, even sold out. No "no price" wording seen. |
+| release | not on tile. Only in the name for pre-orders: `— Sortie 2026-10-23` (ISO) | "2026-10-23" | optional regex `Sortie (\d{4}-\d{2}-\d{2})`; only non-Pokémon/OP items carry it today |
+| availability | tile button + `/precommandes/` membership (below) | IN_STOCK | |
+| image_url | `img.prod__img` attr `src` (`data-pin-media` is the same URL) | "https://media.cdnws.com/_i/426119/162/1317/63/bundle-6-boosters-pokemon-mega-evolution-me02-5-heros-transcendants-fr.jpeg" | here `src` is the real URL (lesdesgivres used `data-src`); fall back to `data-src` |
+| category | the listing's label: "Pokemon" / "One Piece" | "Pokemon" | **must carry the game**: the tile has no category and some titles omit the game word (e.g. "ETB Pokémon 30ème Anniversaire" ok, but "Collector One Piece Chopper's 1", "Display Panini One Piece..." vary). The type words ("Display", "ETB", "Coffret", "Bundle", "Tripack") are already in the title, so category = game word only, same as lesdesgivres (keeps pack-count typing reading the title). |
+
+Sample extracted (/pokemon/): `115 Bundle 6 boosters Pokémon Héros Transcendants ME02.5 FR 49,90 €`, `84 Display Pokémon Abyss Eye M5 JP 79,90 €`, `26 Display Pokémon Nuit Noire ME05 FR 195,90 €`. (/one-piece/): `14 Display One Piece OP-17 JP 129,90 €`, `35 Premium Card Collection One Piece Luffy P-159 29th Anniversary JP (4 normales + 4 foil) 69,90 €`.
 
 ## Availability mapping
-Do **not** use `is_in_stock` alone — WooCommerce's own boolean collapses "genuinely
-out of stock" and "on backorder / preorder" together in a way that loses the
-distinction this project cares about. Instead use `stock_availability.class` (a
-string enum WooCommerce already computes), refined by the `precommandes` category tag
-for the ambiguous `out-of-stock` case:
+Sold-out products are **kept in the listings** (15 of 16 Pokémon tiles are sold out today) => do NOT set `absence_means_unavailable`.
 
-- `stock_availability.class == "in-stock"` → `Availability.IN_STOCK`
-  (e.g. `"4 en stock"`)
-- `stock_availability.class == "available-on-backorder"` → `Availability.PREORDER`
-  **(pre-order open — orderable now)**. Confirmed: `is_purchasable: true` and
-  `add_to_cart.text == "Ajouter au panier"` (real add-to-cart button, not
-  "more info"). Wording seen: `"Disponible sur commande"`.
-- `stock_availability.class == "out-of-stock"` **and** `"precommandes"` is in
-  `[c["slug"] for c in p["categories"]]` → `Availability.COMING_SOON`
-  **(pre-order announced, not yet orderable)**. Confirmed: `is_purchasable: true`
-  (Woo still marks it purchasable at the product-settings level) but
-  `add_to_cart.text == "Lire la suite"` — i.e. the button is "read more", **not** a
-  real add-to-cart, so it cannot actually be bought right now despite having a
-  price. Wording seen: `"Rupture de stock"`.
-- `stock_availability.class == "out-of-stock"` **and** `"precommandes"` NOT in
-  categories → `Availability.OUT_OF_STOCK` (a previously-released, now genuinely
-  sold-out product — e.g. `71805 "Coffret Pokémon Premiers Partenaires…"`, no
-  `precommandes` tag, `add_to_cart.text == "Lire la suite"`).
-- Anything else / missing `stock_availability` → `Availability.UNKNOWN`
+**Stock is on the tile** (unlike lesdesgivres, whose tile always says "Ajouter au panier"): the hover button
+- `button.prod__btn--disabled`, text "Stock épuisé" -> sold out. Confirmed on the product page `/display-pokemon-mega-evolution-chaos-ascendant-me04-fr` (tile id 70): `#prod-stock.stock-ko`, ld+json `OutOfStock`, og:availability "out of stock".
+- `button.prod__btn--addCart`, text "Ajouter au panier" -> orderable. Confirmed on id 84's page: `#prod-stock.stock-ok` "En stock", ld+json `InStock`, og:availability "instock".
+Tile counts today: Pokémon 15 sold out / 1 orderable (id 84); One Piece 8 sold out / 8 orderable.
 
-**Orderability signal (state which field decides it):** `add_to_cart.text` is the
-ground truth — `"Ajouter au panier"` = a real, working add-to-cart button (orderable
-right now); `"Lire la suite"` = no cart action available (not orderable), regardless
-of whether a price is shown. `stock_availability.class` + the `precommandes` category
-tag are used above only to *classify which flavor* of not-yet-orderable state a
-`Lire la suite` product is in (COMING_SOON pre-order vs. plain OUT_OF_STOCK); the
-implementer could equivalently gate on `add_to_cart.text != "Ajouter au panier"` as a
-sanity cross-check.
+**Pre-order tell.** The shop marks pre-orders with a product-page spec line `.prod-carac__desc li` = "Status : Précommande" (vs "Status : En Stock"; server-rendered; the shop's own JS renames the button "Précommander" when the status is Précommande and the box is not `stock-ko`). Observed:
+- id 35 (OP Luffy P-159 JP): Status Précommande, ld+json `InStock`, button "Ajouter au panier" -> open pre-order.
+- id 5 (Riftbound Gift of the Rift, "Sortie 2026-12-04 (allocations)"): Status Précommande, `stock-ko`/`OutOfStock` -> announced, not orderable.
+- id 70 (Chaos Ascendant display): Status En Stock, sold out -> plain OUT_OF_STOCK.
+- id 84 (Abyss Eye JP): Status **Précommande** although the set released 22 May 2026 -> the label is sticky and unreliable alone.
+The status is NOT on the tile, but the **`/precommandes/` category lists these products** (16 today: ids 5, 47, 48, 49, 53, 9, 426, 51, 52, 43, 35, 8, 21, 17, 18, 76). Membership is the cheap proxy; id 84 is not in it (so it stays IN_STOCK).
 
-> ⚠️ Marketing copy in the product description can say "précommande ouverte, stock
-> sécurisé" (see product 72346's `description` field) even when the real stock signal
-> (`stock_availability.class == "out-of-stock"`, `add_to_cart.text == "Lire la
-> suite"`) says the item cannot actually be added to cart yet. **Trust the stock
-> signal, not the description text** — this is exactly the "real price alone does
-> not mean a pre-order is open" trap called out in the general recon guidance.
+Rules (`preorder_ids` = ids found on `/precommandes/`; button read from the tile in the game listing):
+- id in `preorder_ids` and "Stock épuisé" -> **COMING_SOON** (pre-order announced/pending; e.g. 5, 51, 52, 43, 21, 426).
+- id in `preorder_ids` and "Ajouter au panier" -> **PREORDER** (open; e.g. 35). Optional guard: a `Sortie YYYY-MM-DD` already past => IN_STOCK.
+- not in `preorder_ids` and "Ajouter au panier" -> IN_STOCK
+- not in `preorder_ids` and "Stock épuisé" -> OUT_OF_STOCK
+- Caveat: no Pokémon pre-order exists right now, so the Pokémon path is unobserved; the mechanism is shop-wide.
+
+**Orderability signal:** the tile's `button.prod__btn--addCart` vs `button.prod__btn--disabled` (equivalently product-page `#prod-stock` `stock-ok`/`stock-ko`, ld+json `offers.availability`). The COMING_SOON -> PREORDER flip = disabled -> addCart on an id that stays in /precommandes/.
+
+> Reserve `PREORDER` for orderable pre-orders: a "Stock épuisé" pre-order is COMING_SOON even with a price.
+
+## Yield policy
+- Yield tiles from `/pokemon/` and `/one-piece/` only. `/precommandes/` contributes ids only: its tiles have no game (it is mostly Riftbound / Yu-Gi-Oh! / Palworld) and a game-less category would break detection. Every OP/Pokémon pre-order seen also sits in its own game category (ids 35, 21 in /one-piece/). A pre-order present only in `/precommandes/` would be invisible: accepted risk.
+- `/one-piece/` includes single promo cards (id 386 "Carte promo One Piece Luffy Ichiban Kuji OP13-001 JP", 38 "Carte promo One Piece Monkey D. Luffy P-159 JP", 36 "Carte promo One Piece × Round1 Alt-Art aléatoire JP"). Singles are out of scope: check whether `filters.is_card_product` catches these titles; otherwise exclude that class only, never add a keyword gate. Promo sets/packs/collections (21, 15, 117) are sealed.
+- Language is in titles as trailing FR / JP / EN; no `language_hint` needed.
 
 ## Implementation notes / gotchas
-- **Price is cents-as-string, not decimal.** `prices.price` is `"6590"` for €65.90;
-  always divide by `10 ** prices.currency_minor_unit` (`2` throughout this site).
-  Format with `prices.currency_suffix` (`" €"`) for a UltraJeux-style raw string,
-  e.g. `f"{amount:.2f}{p['prices']['currency_suffix']}"` → `"65.90 €"`.
-- **`per_page=150` returns HTTP 400**, not a smaller page — the real cap is `100`.
-  Don't request above it.
-- **No pagination is currently needed** for either category (both fit in one page at
-  `per_page=100`), but implement the `page=N` + total-pages-header loop anyway so the
-  scraper doesn't silently drop products if either category's catalogue grows past
-  100 — cheap insurance, and it costs nothing extra today since the loop exits after
-  one page.
-- **`images` can be an empty list** (rare, but guard it) — index `[0]` unsafely and
-  you'll crash on those products.
-- **`release` is unstructured** — it's substring-extracted from the free-text
-  `name`, not a dedicated field, so format varies (`"Sortie le 17 juillet 2026"`,
-  `"Sortie 2026"` truncated, `"sortie 31/07/2026"` lowercase-in-parens). Treat it as
-  a raw display string only; don't try to parse it into a date.
-- **Categories array order isn't guaranteed stable** — don't assume `categories[0]`
-  is always the root game category; filter for the slug (`pokemon`/`one-piece`)
-  explicitly when checking for the `precommandes` tag, rather than assuming position.
-- **This is a live JSON API, not a saved page** — the fixtures
-  (`fixtures/shop-tcg_pokemon.json`, `fixtures/shop-tcg_one-piece.json`) are point-in-time
-  snapshots; live data will differ on the next run (new products, stock changes). Tests
-  should assert structural parsing (fields present, availability logic correct per
-  fixture), not exact catalogue contents.
-- **Encoding:** UTF-8 throughout, no ISO-8859-1 concerns like UltraJeux.
-- **Auth:** none required; it's a public, unauthenticated REST endpoint.
+- Replatform: ids must be `f"w{id_prod}"`. Also set the old WooCommerce `state/shop-tcg.json` aside (curiouspop precedent) so the old integer ids are not carried and the new ids do not flood NEW: re-seed silently.
+- Fixtures: `fixtures/shop-tcg.html` (/pokemon/), `fixtures/shop-tcg_one_piece.html`, `fixtures/shop-tcg_precommandes.html`, product pages `fixtures/shop-tcg_product_{instock,soldout,preorder}.html` (evidence only). `fixtures/shop-tcg_pokemon.json` and `shop-tcg_one-piece.json` are the OLD WooCommerce fixtures: delete with the old scraper/tests.
+- Never key on slugs (reused). Encoding UTF-8; prices use comma decimals.
+- Listings are tiny (16/16/16): an empty parse means a selector break; the empty-catalogue guard handles it.
 
 ## Suggested skeleton
 ```python
-from __future__ import annotations
-
-import json
-import re
-from collections.abc import Iterable
-
-from scraper.base import BaseScraper
-from scraper.models import Availability, Product
-from scraper.registry import register
-
-RELEASE_RE = re.compile(r"[Ss]ortie[^—-]*")
-
-
 @register
 class ShopTcg(BaseScraper):
-    name = "shop-tcg"
-    base_url = "https://shop-tcg.fr"
-
-    _categories = ["pokemon", "one-piece"]
-    _api = "https://shop-tcg.fr/wp-json/wc/store/v1/products"
-
-    def fetch(self) -> Iterable[Product]:
-        for category in self._categories:
-            yield from self._scrape_category(category)
-
-    def _scrape_category(self, category: str) -> Iterable[Product]:
-        page = 1
-        while True:
-            resp = self.get(
-                f"{self._api}?per_page=100&category={category}&page={page}"
-            )
-            data = json.loads(resp)
-            if not data:
-                break
-            for p in data:
-                product = self._parse_product(p)
-                if product is not None:
-                    yield product
-            if len(data) < 100:
-                break
-            page += 1
-
-    def _parse_product(self, p: dict) -> Product | None:
-        pid = str(p.get("id") or "")
-        if not pid:
-            return None
-
-        prices = p.get("prices") or {}
-        price = self._format_price(prices)
-
-        m = RELEASE_RE.search(p.get("name", ""))
-        release = m.group(0) if m else None
-
-        images = p.get("images") or []
-        image_url = images[0]["src"] if images else None
-
-        cat_names = [c["name"] for c in p.get("categories", [])]
-        category = ", ".join(cat_names)
-
-        return Product(
-            id=pid,
-            name=p.get("name", ""),
-            url=p.get("permalink", ""),
-            price=price,
-            release=release,
-            availability=self._availability(p),
-            image_url=image_url,
-            category=category,
-        )
-
-    @staticmethod
-    def _format_price(prices: dict) -> str | None:
-        raw = prices.get("price")
-        if not raw:
-            return None
-        minor = prices.get("currency_minor_unit", 2)
-        amount = int(raw) / (10 ** minor)
-        suffix = prices.get("currency_suffix", "")
-        return f"{amount:.2f}{suffix}"
-
-    @staticmethod
-    def _availability(p: dict) -> Availability:
-        sa = p.get("stock_availability") or {}
-        cls = sa.get("class")
-        if cls == "in-stock":
-            return Availability.IN_STOCK
-        if cls == "available-on-backorder":
-            return Availability.PREORDER
-        if cls == "out-of-stock":
-            slugs = {c["slug"] for c in p.get("categories", [])}
-            if "precommandes" in slugs:
-                return Availability.COMING_SOON
-            return Availability.OUT_OF_STOCK
-        return Availability.UNKNOWN
+    name = "shop-tcg"; base_url = "https://www.shop-tcg.fr"
+    LISTINGS = {"/pokemon/": "Pokemon", "/one-piece/": "One Piece"}
+    def fetch(self):
+        preorder_ids = {tile_id for tile in self._tiles("/precommandes/")}   # 1 request
+        for path, label in self.LISTINGS.items():                            # 2 requests
+            for tile in self._tiles(path):                                   # follow link[rel=next], cap 5
+                pid = "w" + tile.select_one("input[name=id_prod]")["value"]
+                orderable = tile.select_one("button.prod__btn--addCart") is not None
+                pre = pid in preorder_ids
+                av = (PREORDER if orderable else COMING_SOON) if pre else (IN_STOCK if orderable else OUT_OF_STOCK)
+                yield Product(id=pid, name=..., url=self.absolute(href), price=..., availability=av,
+                              image_url=img["src"], category=label, release=sortie_date_or_None)
 ```
 
 ## Ready-to-go checklist for the implementation agent
-- [ ] Add "shop-tcg" to SITES in config.py
-- [ ] Write sites/shop-tcg.py per field mapping above
-- [ ] Add tests/test_shop_tcg.py asserting parse of fixtures/shop-tcg_pokemon.json
-      and fixtures/shop-tcg_one-piece.json (both categories, since neither is a
-      strict subset of the other)
-- [ ] Verify: `.venv/bin/python run.py --site shop-tcg --dry-run`
-- [ ] Confirm pre-order states are split: announced/not-yet-orderable ->
-      COMING_SOON (`out-of-stock` + `precommandes` category), open/orderable ->
-      PREORDER (`available-on-backorder`) — so the COMING_SOON -> PREORDER flip
-      fires PREORDER_OPEN
-- [ ] Confirm the per-run request count matches the Request budget: exactly 2
-      requests (one per category, `per_page=100`, single page each) — no store-wide
-      fetch, no separate `precommandes` listing, no per-page pagination beyond what's
-      needed
+- [ ] Rewrite sites/shop_tcg.py (WooCommerce -> WiziShop HTML), keep `name="shop-tcg"`; drop old Woo helper use, old fixtures and tests
+- [ ] Ids prefixed `w`; handle state migration (silent re-seed)
+- [ ] tests/test_shop_tcg.py against the three listing fixtures (read bytes)
+- [ ] Verify: `.venv/bin/python run.py --site shop-tcg --dry-run` (tracked count vs 16 + 16 minus excluded singles)
+- [ ] Pre-order states split: in /precommandes/ + "Stock épuisé" -> COMING_SOON; + "Ajouter au panier" -> PREORDER
+- [ ] Confirm 3 requests/run, no detail-page fetches
