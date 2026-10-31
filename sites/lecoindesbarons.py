@@ -5,10 +5,11 @@ unauthenticated Store API (``/wp-json/wc/store/v1/products``) exposes
 everything we need, so there is no HTML to parse. Same endpoint family as
 ``sites/lantredepo.py`` / ``sites/all4play.py``.
 
-Behind Cloudflare, but only as a plain CDN: the Store API answers 200 to
-urllib3's own fingerprint, so no ``impersonate`` (verified 2026-08-06 —
-default-UA ``requests`` and a Chrome UA both returned the full catalogue).
-Not Shopify, so no ``throttle_group``.
+Behind Cloudflare, which now fingerprints the TLS handshake: measured
+2026-10-31, the same Store API URL answers 403 to ``requests`` and 200 to a
+Chrome fingerprint, hence ``impersonate`` (it was a plain CDN until the
+2026-09-16 challenge). Headless Chromium is still refused, so this is the rung
+that works, not merely the cheapest. Not Shopify, so no ``throttle_group``.
 
 One request per game
 --------------------
@@ -186,8 +187,8 @@ class LeCoinDesBarons(BaseScraper):
     name = "lecoindesbarons"
     base_url = "https://lecoindesbarons.com"
     # No game_hint — one listing per game, so the game is known per request.
-    # No throttle_group/impersonate — plain WooCommerce Store API behind a
-    # pass-through Cloudflare, no TLS-fingerprint concern (see docstring).
+    # Cloudflare refuses urllib3's handshake (see docstring).
+    impersonate = "chrome"
 
     # This shop hides sold-out products from the catalogue, so a product missing
     # from a run has sold out rather than been missed. fetch() upholds the

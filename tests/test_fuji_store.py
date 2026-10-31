@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from scraper.models import Availability, Game
 from sites.fuji_store import FujiStore
 
@@ -82,6 +84,34 @@ def test_release_keeps_only_a_real_date_not_marketing_prose():
         )
         is None
     )
+
+
+def _scraper_answering(body):
+    scraper = FujiStore(http=None)
+    scraper.urls = []
+
+    def get(url):
+        scraper.urls.append(url)
+        return body
+
+    scraper.get = get
+    return scraper
+
+
+def test_fetches_through_rest_route_not_the_refused_path():
+    scraper = _scraper_answering("[" + json.dumps({"id": 1}) + "]")
+    list(scraper._scrape_category(16, Game.POKEMON))
+    url = scraper.urls[0]
+    assert url.startswith("https://fuji-store.fr/?rest_route=/wc/store/v1/products&")
+    assert "/wp-json/" not in url
+    assert url.count("?") == 1
+    assert "category=16&orderby=id&order=asc&per_page=100&page=1" in url
+
+
+def test_homepage_served_instead_of_json_raises():
+    scraper = _scraper_answering("<!DOCTYPE html><html></html>")
+    with pytest.raises(ValueError):
+        list(scraper._scrape_category(16, Game.POKEMON))
 
 
 def test_coming_soon_no_price_second_sample():

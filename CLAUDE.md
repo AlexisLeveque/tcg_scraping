@@ -66,7 +66,7 @@ Two layers — keep them separate.
     for a site whose CDN fingerprints the *TLS handshake* and refuses urllib3
     before reading a single header. Set `impersonate = "chrome"` on the class and
     that site alone is fetched via `curl_cffi` with a real browser fingerprint.
-    Used by `gentlemen_du_jeu`, `philibert`, and **every Shopify site** (enforced
+    Used by `gentlemen_du_jeu`, `philibert`, `lecoindesbarons`, and **every Shopify site** (enforced
     by `tests/test_throttle_groups.py`) — most of the catalogue, which is why
     `curl_cffi` lives in `requirements.txt` rather than an optional file
     (2026-07-28). `render.py` stays optional: only `play-in` needs it, and it

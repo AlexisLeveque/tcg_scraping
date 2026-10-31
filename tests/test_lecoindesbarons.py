@@ -47,6 +47,11 @@ def test_fixture_parses_to_expected_counts():
     assert counts[Game.ONE_PIECE] == 28
 
 
+def test_fetched_with_a_chrome_fingerprint():
+    # Cloudflare answers urllib3 a 403 here since 2026-09; see the docstring.
+    assert LeCoinDesBarons.impersonate == "chrome"
+
+
 def test_no_duplicate_ids():
     products = _parse()
     ids = {p.id for p in products}

@@ -3,8 +3,14 @@
 - **Base URL:** https://fuji-store.fr (note: `www.fuji-store.fr` 301-redirects here — call
   the API on the bare `fuji-store.fr` host to avoid the extra hop)
 - **Listing URL(s):** JSON API — see below. No HTML listing is needed.
-  - Pokémon: `https://fuji-store.fr/wp-json/wc/store/v1/products?category=16&per_page=100&page=N`
-  - One Piece: `https://fuji-store.fr/wp-json/wc/store/v1/products?category=27&per_page=100&page=N`
+  - Pokémon: `https://fuji-store.fr/?rest_route=/wc/store/v1/products&category=16&orderby=id&order=asc&per_page=100&page=N`
+  - One Piece: `https://fuji-store.fr/?rest_route=/wc/store/v1/products&category=27&orderby=id&order=asc&per_page=100&page=N`
+  - **Since 2026-10-31 `rest_route`, not `/wp-json/wc/store/...`:** after the 2026-09
+    outage the host answers that path (every `/wp-json/` URL further down) a bare
+    9-byte Apache 403, while `/wp-json/` itself and `rest_route` work, and
+    responses are `max-age=0`. Runs on a 25–35 min `SITE_MIN_INTERVAL` band, because
+    this shared host may have added that rule over our former ~2,600 requests/day.
+    The category pages also answer again, so HTML is the fallback if this door shuts.
 - **Rendering:** JSON API — WooCommerce **Store API** (`wp-json/wc/store/v1`), the
   official public REST layer WooCommerce ships with every install. Public,
   unauthenticated, no headless browser needed.
