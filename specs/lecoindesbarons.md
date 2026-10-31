@@ -11,10 +11,12 @@ unauthenticated **Store API** (`/wp-json/wc/store/v1/products`) serves the whole
 catalogue as JSON, so there is no HTML to parse. Same endpoint family as
 `lantredepo`, `all4play` and `pokemoms`.
 
-Cloudflare is a pass-through here, not a bot wall: the Store API answered 200 to
-plain `requests` on urllib3's own TLS fingerprint *and* to a Chrome UA, from the
-same IP, seconds apart. So **no `impersonate`**. Not Shopify, so **no
-`throttle_group`**.
+Cloudflare started fingerprinting the TLS handshake on 2026-09-16, after a day of
+origin read timeouts. Measured 2026-10-31: the Store API answers 403 to plain
+`requests`, 200 to `curl_cffi` with a Chrome fingerprint, and headless Chromium
+is still challenged. So **`impersonate = "chrome"` is the rung**, with a 10–15 min
+`SITE_MIN_INTERVAL` band so passing the challenge does not mean full cadence on a
+shop whose origin was struggling. Not Shopify, so **no `throttle_group`**.
 
 ## Request budget — 2 requests/run, one per game
 

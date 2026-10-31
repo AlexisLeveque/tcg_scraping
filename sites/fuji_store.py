@@ -61,7 +61,12 @@ class FujiStore(BaseScraper):
     name = "fuji-store"
     base_url = "https://fuji-store.fr"
 
-    _api = "https://fuji-store.fr/wp-json/wc/store/v1/products"
+    # `rest_route`, not `/wp-json/wc/store/v1/products`: since the 2026-09 outage
+    # the host answers that path a bare Apache 403, while the same route through
+    # WordPress's query-string entry point serves the full catalogue. If that
+    # rule was a reaction to load, the answer is the SITE_MIN_INTERVAL band in
+    # config.py, never a higher cadence through this door.
+    _api = "https://fuji-store.fr/?rest_route=/wc/store/v1/products"
     # Each request is scoped to one game's WooCommerce category, so the game is
     # known up front — stamped onto every Product rather than left to the
     # runner's name/category keyword detection, which misses One Piece products
@@ -88,15 +93,19 @@ class FujiStore(BaseScraper):
         **611 products / 7 pages** (specs/fuji_store.md), where every other
         WooCommerce site fits in one or two. The default 10 would leave three
         pages of headroom on a catalogue that grows with every single card
-        added — and since this site is lenient, outgrowing it would not fail
-        loudly: the run would log a warning, end the listing, and still report
-        the site green with a full SiteReport, so a pre-order sitting past the
-        last page would simply never fire a NEW event.
+        added, and outgrowing it logs a warning rather than failing: a pre-order
+        sitting past the last page would simply never fire a NEW event.
+
+        ``strict``, because ``rest_route`` is served off the homepage: a plugin
+        stripping the parameter answers a 200 HTML page, not an error, and
+        read leniently that is a shorter catalogue on a green run.
         """
         for item in iter_products(
             self,
-            f"{self._api}?category={category_id}"
-            f"&per_page={{page_size}}&page={{page}}",
+            f"{self._api}&category={category_id}"
+            f"&orderby=id&order=asc&per_page={{page_size}}&page={{page}}",
+            strict=True,
+            allow_empty=False,
             max_pages=MAX_PAGES,
             what=f"category {category_id}",
         ):
