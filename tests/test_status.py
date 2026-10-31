@@ -118,6 +118,77 @@ def test_recovery_resets_the_streak():
     assert state["sites"]["a"]["last_error"] is None
 
 
+def test_closure_clears_a_failure_on_record():
+    """hakucards: a DNS outage, then back to its password gate. Nothing reports
+    success while the shop is shut, so the closure itself must end the red."""
+    state = status.update_state({}, [SiteReport(site="a", fetched=5, tracked=2)], ["a"])
+    last_success = state["sites"]["a"]["last_success"]
+    state = status.update_state(state, [SiteReport(site="a", error="DNS")], ["a"])
+
+    state = status.update_state(state, [], ["a"], closed=["a"])
+
+    entry = state["sites"]["a"]
+    assert entry["ok"] is True
+    assert entry["last_error"] is None
+    assert entry["consecutive_failures"] == 0
+    assert "failing_since" not in entry
+    assert entry["last_success"] == last_success  # no catalogue was seen
+    embed = status.render_sites_embed(state, ["a"], ["a"])
+    assert "🔒" in embed["description"]
+    assert "🔴" not in embed["description"]
+    assert embed["color"] == status.GREEN
+    assert "1/1" in embed["title"]
+
+
+def test_closed_shop_never_seen_before_renders():
+    state = status.update_state({}, [], ["a"], closed=["a"])
+    assert "🔒" in status.render_sites_embed(state, ["a"], ["a"])["description"]
+
+
+def test_closure_keeps_its_start_date_so_the_board_needs_no_edit():
+    first = status.update_state({}, [], ["a"], closed=["a"])
+    since = first["sites"]["a"]["closed_since"]
+
+    second = status.update_state(first, [], ["a"], closed=["a"])
+
+    assert second["sites"]["a"]["closed_since"] == since
+    assert status.render_sites_embed(first, ["a"], ["a"]) == status.render_sites_embed(
+        second, ["a"], ["a"]
+    )
+
+
+@pytest.mark.parametrize(
+    "report", [SiteReport(site="a", fetched=3), SiteReport(site="a", error="boom")]
+)
+def test_a_real_run_ends_the_closure(report):
+    """The marker must not outlive the closure: a reopened shop reads green, and
+    one that breaks afterwards reads red."""
+    state = status.update_state({}, [], ["a"], closed=["a"])
+
+    state = status.update_state(state, [report], ["a"])
+
+    assert "closed" not in state["sites"]["a"]
+    assert "🔒" not in status.render_sites_embed(state, ["a"], ["a"])["description"]
+
+
+def test_a_blip_during_a_closure_keeps_its_start_date():
+    state = status.update_state({}, [], ["a"], closed=["a"])
+    since = state["sites"]["a"]["closed_since"]
+
+    state = status.update_state(state, [SiteReport(site="a", error="timeout")], ["a"])
+    state = status.update_state(state, [], ["a"], closed=["a"])
+
+    assert state["sites"]["a"]["closed_since"] == since
+
+
+def test_a_successful_run_forgets_the_closure_date():
+    state = status.update_state({}, [], ["a"], closed=["a"])
+
+    state = status.update_state(state, [SiteReport(site="a", fetched=3)], ["a"])
+
+    assert "closed_since" not in state["sites"]["a"]
+
+
 # --- rendering --------------------------------------------------------------
 
 def test_sites_embed_lists_failures_first_with_the_error():
@@ -275,6 +346,17 @@ def test_unchanged_run_makes_no_edits(cfg):
 
     status.sync([report], cfg, bot=bot)
     assert bot.edited == [] and bot.created == []
+
+
+def test_sync_passes_closed_sites_to_the_board(cfg):
+    bot = FakeBot()
+    bootstrap(cfg, bot)
+    status.sync([SiteReport(site="kyzuna", error="boom")], cfg, bot=bot)
+    assert bot.edited[-1][1]["color"] == status.RED
+
+    status.sync([], cfg, closed=["kyzuna"], bot=bot)
+
+    assert bot.edited[-1][1]["color"] == status.GREEN
 
 
 def test_status_change_triggers_an_edit(cfg):

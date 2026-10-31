@@ -28,10 +28,12 @@ class SiteClosed(Exception):
     and lifts it when stock lands; while it is up, ``/products.json`` answers
     401 with an empty body. That is a *normal* state for that shop, recurring
     for days at a time, and the runner treats it as such: the run is abandoned
-    with no state write, no events, and **no SiteReport at all** — the same
-    shape as the runner's throttle and active-hours skips — so the status board
-    keeps the site's last real entry, the recorded timing is left alone, and the
-    alarm counters ignore it (see :func:`scraper.runner._safe_run_one`).
+    with no state write, no events, and **no entry in** ``RunResult.reports`` —
+    the same shape as the runner's throttle and active-hours skips — so the
+    recorded timing is left alone and no alarm can fire. A closure does end an
+    outage, though: the alarm side reads it as a recovery, and the status board
+    is told separately (``RunResult.closed``) so it shows the shop as closed and
+    clears any failure on record (see :func:`scraper.runner._safe_run_one`).
 
     Why an exception rather than yielding nothing. On a site that sets
     :attr:`BaseScraper.absence_means_unavailable`, an empty yield is *not*
