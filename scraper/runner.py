@@ -74,6 +74,7 @@ class SiteReport:
     events: int = 0
     error: str | None = None   # None = the scrape succeeded
     duration: float = 0.0      # seconds this site's scrape took
+    closed: bool = False       # raised SiteClosed: not a run, see _safe_run_one
 
 
 @dataclass
@@ -81,6 +82,7 @@ class RunResult:
     events: list[Event]
     errors: dict[str, str]  # site name -> error message
     reports: list[SiteReport] = field(default_factory=list)
+    closed: list[str] = field(default_factory=list)  # sites that raised SiteClosed
 
 
 def _throttled(name: str, store: StateStore, config) -> bool:
@@ -501,12 +503,13 @@ def _safe_run_one(
     config,
     dry_run: bool,
     rates: dict[str, float] | None = None,
-) -> tuple[list[Event], SiteReport | None]:
+) -> tuple[list[Event], SiteReport]:
     """:func:`_run_one`, with the per-site failure isolation applied.
 
-    Returns a ``None`` report for a site that raised
-    :class:`~scraper.base.SiteClosed` — "this run did not happen", the same
-    thing the pre-dispatch skips express by never calling this at all.
+    A site that raised :class:`~scraper.base.SiteClosed` comes back as a
+    ``closed`` report, which :func:`run` keeps out of ``RunResult.reports`` —
+    "this run did not happen", the same thing the pre-dispatch skips express by
+    never calling this at all — and hands to the status board on its own.
 
     Runs on a worker thread, so it must never raise: an escaping exception would
     surface only when the future is read and would say nothing about *which*
@@ -522,23 +525,29 @@ def _safe_run_one(
         # SiteClosed) is not a failure: reporting it as one would turn a routine,
         # days-long state into a red status board and a recurring alarm.
         #
-        # **No report at all** — the same shape as the throttle and active-hours
-        # skips in run(), and for the same three reasons. status.update_state()
-        # folds reports in and leaves untouched sites alone, so the board keeps
-        # this site's last real entry instead of flashing a green "0 vus / 0
-        # suivis" that is indistinguishable from a scraper which silently stopped
-        # finding products. save_timings() would likewise record SiteReport's
+        # **Not an ordinary report** — run() keeps it out of RunResult.reports,
+        # the same shape as the throttle and active-hours skips, for three
+        # reasons. A real report would flash a green "0 vus / 0 suivis" that is
+        # indistinguishable from a scraper which silently stopped finding
+        # products. save_timings() would likewise record SiteReport's
         # default duration of 0.0 as a *successful* zero-second run (it only maps
         # `error is not None` to None), clobbering the real duration and pinning
-        # the site to the end of _dispatch_order. And the alarm counters, keyed on
-        # `ran`/`errors`, correctly ignore a site that produced neither.
+        # the site to the end of _dispatch_order. And no alarm can fire: the site
+        # is in `ran` but not in `errors`, which alarm.dispatch reads as a clean
+        # run, so a closure also ends an outage on the alarm side ("rétabli").
+        #
+        # The one thing a closed run must not be is *silent*: unlike a skip, it
+        # did reach the site, and the site answered. So the name still goes to
+        # the status board (RunResult.closed), or a failure just before the
+        # closure would stay red for as long as the shop stays shut —
+        # hakucards' DNS outage did, for days after the outage ended.
         #
         # Because _run_one raised before its state-writing block, nothing was
         # saved either: the previous snapshot is carried verbatim, so
         # `absence_means_unavailable` cannot read the closure as a catalogue-wide
         # stockout and the re-opening emits no events.
         logger.info("[%s] %s — no catalogue this run", scraper.name, exc)
-        return [], None
+        return [], SiteReport(site=scraper.name, closed=True)
     except Exception as exc:  # isolate per-site failures
         logger.exception(
             "[%s] scrape failed after %.1fs", scraper.name, time.monotonic() - started
@@ -596,7 +605,7 @@ def _scrape_all(
     dry_run: bool,
     max_workers: int,
     rates: dict[str, float] | None = None,
-) -> list[tuple[list[Event], SiteReport | None]]:
+) -> list[tuple[list[Event], SiteReport]]:
     """Scrape every site, returning results **in the order given**.
 
     Sites are *started* slowest-first (see :func:`_dispatch_order`) but the
@@ -615,7 +624,7 @@ def _scrape_all(
         "Scraping %d site(s) with %d workers (first: %s)",
         len(scrapers), max_workers, scrapers[order[0]].name,
     )
-    results: list[tuple[list[Event], SiteReport | None]] = [None] * len(scrapers)  # type: ignore[list-item]
+    results: list[tuple[list[Event], SiteReport]] = [None] * len(scrapers)  # type: ignore[list-item]
     with ThreadPoolExecutor(
         max_workers=max_workers, thread_name_prefix="site"
     ) as pool:
@@ -658,6 +667,7 @@ def run(
     errors: dict[str, str] = {}
     ran: list[str] = []
     reports: list[SiteReport] = []
+    closed: list[str] = []
 
     managed = getattr(config, "SITE_MIN_INTERVAL", {})
 
@@ -736,9 +746,11 @@ def run(
         scrapers, store, config, dry_run, max_workers, rates
     ):
         all_events.extend(events)
-        # A closed site reports None: no board entry, no timing, no alarm — see
-        # _safe_run_one. Its events list is empty, so extending above is a no-op.
-        if report is None:
+        # A closed site leaves no timing and no alarm, only a note for the board
+        # — see _safe_run_one. Its events list is empty, so extending above is a
+        # no-op.
+        if report.closed:
+            closed.append(report.site)
             continue
         reports.append(report)
         if report.error is not None:
@@ -778,4 +790,4 @@ def run(
     logger.info(
         "Run done: %d event(s), %d site error(s)", len(all_events), len(errors)
     )
-    return RunResult(events=all_events, errors=errors, reports=reports)
+    return RunResult(events=all_events, errors=errors, reports=reports, closed=closed)

@@ -29,7 +29,8 @@ green "0 vus / 0 suivis" board entry indistinguishable from a scraper that
 silently stopped finding products, and it would become actively destructive the
 day this site (or a copy of it) sets ``absence_means_unavailable``. Raising
 ``SiteClosed`` makes the runner abandon the run with no state write, no events
-and no report at all, so a closure/reopen cycle is simply invisible.
+and no timing or alarm, so a closure/reopen cycle is invisible everywhere but
+the status board, which shows a 🔒 line rather than a failure.
 
 **An empty catalogue is treated exactly like a closed one** (``SiteClosed``,
 not an error). A 200 carrying zero products is the same fact — "nothing for

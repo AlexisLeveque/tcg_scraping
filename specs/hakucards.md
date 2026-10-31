@@ -241,15 +241,18 @@ and it is wrong for three independent reasons:
    `BACK_IN_STOCK` on the re-open.
 
 **So `fetch()` raises `scraper.base.SiteClosed` on the 401.** `runner._safe_run_one`
-catches it ahead of the generic handler and returns **no `SiteReport` at all** — the same
-shape as the runner's throttle and active-hours skips, which is what "this run did not
-happen" already looks like in this codebase:
+catches it ahead of the generic handler and keeps it out of `RunResult.reports` — the
+same shape as the runner's throttle and active-hours skips, which is what "this run did
+not happen" already looks like in this codebase:
 
 - no state write (`_run_one` raised before its save block) ⇒ the previous snapshot is
   carried verbatim, no false stockout, no re-open flood
 - no events ⇒ nothing reaches Discord
-- no report ⇒ the board keeps the site's last real entry, the recorded timing is left
-  alone, and the alarm counters ignore it
+- no report ⇒ the recorded timing is left alone and no alarm can fire; a closure reads
+  as a recovery on the alarm side
+- the name goes to the board alone (`RunResult.closed`) ⇒ a 🔒 line, and any failure on
+  record is cleared (amended 2026-10-31: keeping the last entry left a DNS outage red for
+  as long as the shop stayed shut)
 
 **An empty catalogue (a 200 carrying zero products) raises `SiteClosed` too.** It is the
 same fact reached by a different door — the owner unpublishing everything while

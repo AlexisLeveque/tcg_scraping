@@ -1101,7 +1101,7 @@ def test_dry_run_does_not_refresh_fx(tmp_path, monkeypatch):
 # A shop whose owner deliberately closes the storefront (hakucards re-enables
 # Shopify's password gate whenever he has nothing to sell) is not broken. The
 # run is abandoned with no state write, no events and no error — so the alarm
-# channel stays quiet and the status board keeps the site's last real entry.
+# channel stays quiet and the status board shows the shop as closed.
 
 
 def _closed_scraper(*, absence_means_unavailable: bool = True):
@@ -1127,6 +1127,20 @@ def test_site_closed_is_not_reported_as_a_failure(tmp_path, monkeypatch):
     result = run(config, sites=[STUB_NAME], dry_run=False)
 
     assert result.errors == {}
+
+
+def test_site_closed_reaches_the_board_and_nothing_else(tmp_path, monkeypatch):
+    """Named for the status board, but no report: a report would record a
+    0-second timing and read as a clean 0-product run."""
+    _closed_scraper()
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    _seed_two(tmp_path)
+
+    result = run(config, sites=[STUB_NAME], dry_run=False)
+
+    assert result.closed == [STUB_NAME]
+    assert result.reports == []
+    assert not (tmp_path / ".timings.json").exists()
 
 
 def test_site_closed_leaves_the_catalogue_untouched(tmp_path, monkeypatch):
@@ -1320,7 +1334,7 @@ def test_an_ordinary_failure_still_reports_an_error(tmp_path, monkeypatch):
 
 
 def test_site_closed_emits_no_report_at_all(tmp_path, monkeypatch):
-    """No report ⇒ status.update_state leaves the board's last real entry alone.
+    """No report ⇒ no green "0 vus" entry; the board hears of it via ``closed``.
 
     Emitting a report with `error=None` instead would fold in as a green
     "0 vus / 0 suivis" and refresh `last_success` every 5 minutes, so a shop

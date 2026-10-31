@@ -178,7 +178,7 @@ def main(argv: list[str] | None = None) -> int:
     # failure must never cost a product alert, so it can't propagate.
     if not args.dry_run and not args.no_notify:
         try:
-            status.sync(result.reports, config)
+            status.sync(result.reports, config, closed=result.closed)
         except Exception:
             logger.exception("Status channel sync failed")
 

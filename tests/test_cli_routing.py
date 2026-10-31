@@ -18,7 +18,7 @@ def _channels(monkeypatch) -> dict[str, DiscordNotifier]:
 
     def fake_run(cfg, *, sites, notifiers, dry_run, alarm_webhook):
         captured["notifiers"] = notifiers
-        return SimpleNamespace(reports=[], errors=[])
+        return SimpleNamespace(reports=[], errors=[], closed=[])
 
     monkeypatch.setattr(cli, "run", fake_run)
     monkeypatch.setattr(cli.status, "sync", lambda *a, **k: None)
@@ -27,6 +27,20 @@ def _channels(monkeypatch) -> dict[str, DiscordNotifier]:
     return {
         n.username: n for n in captured["notifiers"] if isinstance(n, DiscordNotifier)
     }
+
+
+def test_closed_sites_reach_the_status_board(monkeypatch):
+    """Without this hand-off a failure before a closure stays red until reopening."""
+    seen = {}
+
+    def fake_run(cfg, *, sites, notifiers, dry_run, alarm_webhook):
+        return SimpleNamespace(reports=[], errors=[], closed=["hakucards"])
+
+    monkeypatch.setattr(cli, "run", fake_run)
+    monkeypatch.setattr(cli.status, "sync", lambda *a, **k: seen.update(k))
+    monkeypatch.setattr(cli, "setup_logging", lambda *a, **k: None)
+    assert cli.main([]) == 0
+    assert seen["closed"] == ["hakucards"]
 
 
 def _event(site: str, game: Game) -> Event:

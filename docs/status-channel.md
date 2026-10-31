@@ -5,9 +5,14 @@ place forever (never re-posted), answering "what is being scraped, and what am I
 for?" without reading a log:
 
 1. **Site status** — every registered scraper: 🟢 healthy (products seen/tracked, last run)
-   / 🔴 failing (consecutive-failure count, failing-since, the error) / ⚫ disabled.
+   / 🔒 closed by its own owner (closed-since) / 🔴 failing (consecutive-failure count,
+   failing-since, the error) / ⚫ disabled.
    Fed by `runner.RunResult.reports` (`SiteReport` per site) — the runner already computed
-   these counts for its log line.
+   these counts for its log line — and `RunResult.closed`, the sites that raised
+   `SiteClosed`. Those stay out of `reports` (no timing, never an alarm) but must still reach the
+   board: a closure proves the site answers, and without it a failure just before the
+   closure would stay red until the shop reopened (hakucards, October 2026). A closed site
+   counts as operational, and any real report replaces its entry, ending the closure.
 2. **Tracked keywords** — `KEYWORDS`, `EXCLUDE_KEYWORDS`, and the watchlist rules, plus the
    how-to for editing them. It also renders the **type-based deal rules**
    (`DEAL_ALERT_RULES`) with each cap's **per-booster equivalent**, and the 🔥

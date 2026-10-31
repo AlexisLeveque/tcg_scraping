@@ -8,8 +8,9 @@ moment, without reading a log.
 It maintains exactly **two** messages in one channel, edited in place forever
 rather than re-posted:
 
-1. **Site status** — every registered scraper, 🟢 healthy / 🔴 failing / ⚪
-   disabled, with what it found on the last run and how long ago that was.
+1. **Site status** — every registered scraper, 🟢 healthy / 🔒 closed by its
+   owner / 🔴 failing / ⚪ disabled, with what it found on the last run and how
+   long ago that was.
 2. **Tracked keywords** — the general keyword gate, the exclusions, and the
    by-name watchlist that feeds the curated deal channels.
 
@@ -34,6 +35,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+from collections.abc import Iterable
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -65,12 +67,21 @@ def update_state(
     reports: list,
     enabled: list[str],
     *,
+    closed: Iterable[str] = (),
     now: datetime | None = None,
 ) -> dict:
     """Fold this run's per-site reports into the persisted status state.
 
     Pure (returns a new dict) so it can be tested without touching disk or
     Discord. ``reports`` are :class:`scraper.runner.SiteReport`s.
+
+    ``closed`` names the sites that raised
+    :class:`~scraper.base.SiteClosed` this run. The site answered and said it is
+    shut, which ends any outage on record, so the failure fields are cleared —
+    without this a failure just before a closure stays red until the shop
+    reopens. ``fetched``/``tracked`` and ``last_success`` are kept: a closed run
+    saw no catalogue, so it says nothing about them. Any real report replaces the
+    whole entry, which is what drops the closed marker again.
     """
     now = now or datetime.now(timezone.utc)
     sites = dict(state.get("sites") or {})
@@ -93,7 +104,25 @@ def update_state(
         }
         if not ok:
             entry["failing_since"] = prev.get("failing_since") or now.isoformat()
+            # One timeout does not reopen a shop: if it is still shut next run,
+            # the board should not claim it only just closed.
+            if prev.get("closed_since"):
+                entry["closed_since"] = prev["closed_since"]
         sites[report.site] = entry
+
+    for site in closed:
+        prev = sites.get(site) or {}
+        entry = {
+            **prev,
+            "ok": True,
+            "closed": True,
+            # Stable across runs, so a shut shop costs the board no edit.
+            "closed_since": prev.get("closed_since") or now.isoformat(),
+            "last_error": None,
+            "consecutive_failures": 0,
+        }
+        entry.pop("failing_since", None)
+        sites[site] = entry
 
     return {**state, "sites": sites, "enabled": list(enabled)}
 
@@ -134,7 +163,11 @@ def render_sites_embed(state: dict, registered: list[str], enabled: list[str]) -
         if not entry:
             healthy.append(f"⚪ **{name}** — pas encore exécuté")
             continue
-        if entry.get("ok"):
+        if entry.get("closed"):
+            healthy.append(
+                f"🔒 **{name}** — boutique fermée {_ts(entry.get('closed_since'))}"
+            )
+        elif entry.get("ok"):
             healthy.append(
                 f"🟢 **{name}** — {entry.get('fetched', 0)} vus / "
                 f"{entry.get('tracked', 0)} suivis · {_ts(entry.get('last_run'))}"
@@ -418,6 +451,7 @@ def sync(
     reports: list,
     config,
     *,
+    closed: Iterable[str] = (),
     bot: DiscordBot | None = None,
 ) -> None:
     """Read the channel, apply any keyword commands, refresh both messages.
@@ -437,7 +471,7 @@ def sync(
 
     registered = sorted(all_scrapers())
     enabled = list(config.SITES)
-    state = update_state(state, reports, enabled)
+    state = update_state(state, reports, enabled, closed=closed)
 
     # 1. Read what the owner typed since last run and apply it.
     rules = list(config.WATCHLIST)
