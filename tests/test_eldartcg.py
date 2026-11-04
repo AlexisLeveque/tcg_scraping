@@ -1,366 +1,174 @@
+"""Offline tests for the Shopify-era EldarTcg scraper (fixtures are products.json)."""
+
+from __future__ import annotations
+
 import json
+from collections import Counter
+from datetime import date
 from pathlib import Path
 
+from scraper import dates_fr
+import config
+from scraper.filters import detect_game, is_target
 from scraper.models import Availability, Game
-from scraper import woocommerce
-from sites.eldartcg import EldarTcg
+from sites.eldartcg import LISTINGS, EldarTcg
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
-POKEMON_PAGES = [
-    FIXTURES / "eldartcg_pokemon_p1.json",
-    FIXTURES / "eldartcg_pokemon_p2.json",
-    FIXTURES / "eldartcg_pokemon_p3.json",
-]
-ONE_PIECE_PAGES = [
-    FIXTURES / "eldartcg_one_piece_p1.json",
-    FIXTURES / "eldartcg_one_piece_p2.json",
-]
-# « Les pépites d'Eldon » (category=344), captured 2026-10-03 with the
-# scraper's exact `_fields`.
-PEPITES_PAGES = [
-    FIXTURES / "eldartcg_pepites_p1.json",
-    FIXTURES / "eldartcg_pepites_p2.json",
-]
+FILES = {
+    "produits-scellees-pokemon": "eldartcg_pokemon.json",
+    "produits-scellees-one-piece-cg": "eldartcg_one_piece.json",
+    "les-pepites-deldon": "eldartcg_pepites.json",
+}
 
 
-def _load(path: Path) -> list[dict]:
-    # JSON fixtures, not HTML — json.loads(read_bytes()) is fine (no encoding
-    # sniffing needed the way a saved HTML page would).
-    return json.loads(path.read_bytes())
+# Sleeves / playmats on the untagged pépites shelf (all games).
+PEPITES_ACCESSORIES = 74
 
 
-def _parse(items: list[dict], game: Game, game_label: str):
-    scraper = EldarTcg(http=None)  # _parse_item doesn't touch the network
-    return [
-        p
-        for raw in items
-        if (p := scraper._parse_item(raw, game, game_label)) is not None
-    ]
+def _raw(handle: str) -> list[dict]:
+    return json.loads((FIXTURES / FILES[handle]).read_bytes())["products"]
 
 
-def _all_pokemon():
-    products = []
-    for path in POKEMON_PAGES:
-        products += _parse(_load(path), Game.POKEMON, "Pokémon")
-    return products
+def _parse(handle: str):
+    label = dict(LISTINGS)[handle]
+    s = EldarTcg(http=None)
+    return [p for r in _raw(handle) if (p := s._parse_product(r, label))]
 
 
-def _all_one_piece():
-    products = []
-    for path in ONE_PIECE_PAGES:
-        products += _parse(_load(path), Game.ONE_PIECE, "One Piece")
-    return products
+def test_counts_exclude_accessories():
+    assert [len(_raw(h)) for h in FILES] == [81, 14, 101]
+    assert len(_parse("produits-scellees-pokemon")) == 81 - 23
+    assert len(_parse("produits-scellees-one-piece-cg")) == 14 - 3
+    # The untagged pépites shelf: sleeves and playmats dropped by title.
+    pep = _parse("les-pepites-deldon")
+    assert not any("Sleeves" in p.name or "Tapis" in p.name for p in pep)
+    assert len(pep) == 101 - PEPITES_ACCESSORIES
 
 
-def _all_products():
-    return _all_pokemon() + _all_one_piece()
+def test_pepites_sealed_kept():
+    names = {p.name for p in _parse("les-pepites-deldon")}
+    assert 'Pokemon - Demi Display - EB01 "Epée et Bouclier" - FR' in names
+    assert 'One Piece - Deck - ST07 "Big Mom Pirates" - EN' in names
 
 
-def _all_pepites():
-    products = []
-    for path in PEPITES_PAGES:
-        products += _parse(_load(path), None, None)
-    return products
+def test_mixed_type_tags_prefer_sealed_label():
+    item = _preorder_item(True)
+    item["tags"] = ["type:classeurs", "type:displays"]
+    p = EldarTcg(http=None)._parse_product(item, "Pokémon")
+    assert p is not None and p.category == "Pokémon > Displays"
 
 
-def test_fixtures_parse_to_230_pokemon_plus_80_one_piece_without_accessories():
-    # 288 + 132 raw products; the 58 + 52 accessories (sleeves, binders, deck
-    # boxes, playmats, booklets) are dropped at the source.
-    pokemon = _all_pokemon()
-    one_piece = _all_one_piece()
-    assert len(pokemon) == 230
-    assert len(one_piece) == 80
+def _stub_fetch(pages: dict[str, list[dict]]):
+    s = EldarTcg(http=None)
+    calls = []
 
-    products = pokemon + one_piece
-    assert len(products) == 310
-    ids = [p.id for p in products]
-    assert len(ids) == len(set(ids)) == 310
-
-
-def test_accessories_are_excluded_on_their_slug_token():
-    scraper = EldarTcg(http=None)
-    raw = next(
-        i for i in _load(POKEMON_PAGES[0]) if str(i["id"]) == "429132"
-    )  # "Pokémon – Classeur A4 – Méga-Dracaufeu", in stock
-    assert scraper._parse_item(raw, Game.POKEMON, "Pokémon") is None
-    # Decided on the shop's own term, not the title: a sealed coffret that
-    # *contains* a binder is kept.
-    kept = {p.id: p for p in _all_pokemon()}
-    assert "6306" in kept  # "Coffret Collection Classeur – EV03.5 … 151"
-    assert all(p.category != "Pokémon Classeurs" for p in kept.values())
-    assert all("Sleeves" not in p.name for p in _all_one_piece())
-
-
-def test_accessory_exclusion_needs_every_term_and_a_whole_token():
-    from sites.eldartcg import _is_accessory_only
-
-    assert _is_accessory_only({"deckbox-accessoires-pokemon"})
-    # also shelved as a sealed product: kept
-    assert not _is_accessory_only({"accessoires-pokemon", "displays"})
-    # uncategorised: never dropped
-    assert not _is_accessory_only(set())
-    # a token, not a substring
-    assert not _is_accessory_only({"accessoiresdisplay"})
-
-
-def test_in_stock_product_fields_with_html_entities():
-    p = next(p for p in _all_pokemon() if p.id == "411681")
-    assert p.name == "Pokémon – Display – ME05 «\xa0Nuit Noire\xa0» – FR"
-    assert "&#8211;" not in p.name
-    assert p.url == "https://eldartcg.com/produit/pokemon-display-me05-nuit-noire-fr/"
-    assert p.price == "216,00 €"
-    assert p.availability == Availability.IN_STOCK
-    # game label folded into the leaf category (see _combine_category)
-    assert p.category == "Pokémon Displays"
-    assert p.game == Game.POKEMON
-    assert p.release is None
-
-
-def test_pepites_shelf_is_parsed_with_per_product_game():
-    """The collector shelf (category 344) sits outside both game trees, so
-    none of it was tracked before 2026-10-03 (8 Pokémon/OP products in stock).
-    Its game comes from the per-game child term when there is one, else is
-    left to the runner's title-based detection."""
-    products = {p.id: p for p in _all_pepites()}
-    assert len(products) == 151
-
-    # per-game child term -> game + a category that names it
-    demi = products["445691"]
-    assert demi.name.startswith("Pokemon – Demi Display – EB01")
-    assert demi.availability == Availability.IN_STOCK
-    assert demi.game == Game.POKEMON
-    assert demi.category == "Pokemon"
-    deck = products["6201"]
-    assert deck.game == Game.ONE_PIECE
-    assert deck.category == "One Piece"
-    assert deck.availability == Availability.IN_STOCK
-
-    # bare parent term -> no guess here; the title carries the game
-    valisette = products["172400"]
-    assert valisette.game == Game.OTHER
-    assert valisette.category == "Les pépites d'Eldon"
-    assert valisette.name.startswith("Pokemon – ")
-
-
-def test_pepites_products_pass_the_central_keyword_filter():
-    import config
-    from scraper.filters import detect_game, is_target
-
-    products = _all_pepites()
-    kept = [p for p in products if is_target(p, config.KEYWORDS, config.EXCLUDE_KEYWORDS)]
-    ids = {p.id for p in kept}
-    # the 8 in-stock Pokémon / One Piece products the audit found untracked
-    for pid in ("445691", "341145", "341146", "341147", "6201", "398973", "398979", "399020"):
-        assert pid in ids
-    # Yu-Gi-Oh / Magic on the same shelf stay out
-    assert "6276" not in ids  # Yu-Gi-Oh! structure deck
-    assert all(
-        detect_game(f"{p.name} {p.category}", config.GAME_KEYWORDS)
-        in (Game.POKEMON, Game.ONE_PIECE)
-        for p in kept
-    )
-
-
-def test_out_of_stock_product_maps_uniformly_to_out_of_stock():
-    p = next(p for p in _all_pokemon() if p.id == "405944")
-    assert p.availability == Availability.OUT_OF_STOCK
-    assert p.price == "7,00 €"  # priced even though not orderable
-
-
-def test_one_piece_product_with_image():
-    p = next(p for p in _all_one_piece() if p.id == "427714")
-    assert "Display de blisters" in p.name
-    assert p.price == "200,00 €"
-    assert p.image_url == (
-        "https://eldartcg.com/wp-content/uploads/2026/07/Produit-Francais-Blister-1.webp"
-    )
-    assert p.category == "One Piece Displays"
-    assert p.game == Game.ONE_PIECE
-
-
-def test_preorder_rule_is_shipped_but_unexercised_by_the_fixtures():
-    """Rule 1 (is_in_stock and is_on_backorder -> PREORDER) is implemented
-    per the spec's recommendation, even though no live example exists yet:
-    every sampled product has is_on_backorder=False, so it never fires
-    today, but it self-corrects the day a real backorder-flagged product
-    appears on this site."""
-    assert (
-        EldarTcg._availability(is_in_stock=True, is_on_backorder=True)
-        == Availability.PREORDER
-    )
-    assert all(p.availability != Availability.PREORDER for p in _all_products())
-
-
-def test_product_without_id_is_skipped():
-    scraper = EldarTcg(http=None)
-    assert scraper._parse_item({"name": "No id"}, Game.POKEMON, "Pokémon") is None
-
-
-def test_product_without_permalink_is_skipped():
-    scraper = EldarTcg(http=None)
-    raw = {"id": 123, "name": "No permalink", "permalink": ""}
-    assert scraper._parse_item(raw, Game.POKEMON, "Pokémon") is None
-
-
-def test_defensive_guards_do_not_raise_on_malformed_fields():
-    """Null name, an image entry without 'src', and an integer-0 price are all
-    handled without raising (any raise would abort the whole site fetch)."""
-    scraper = EldarTcg(http=None)
-    raw = {
-        "id": 999,
-        "name": None,  # JSON null -> html.unescape(None) would raise
-        "permalink": "https://eldartcg.com/produit/x/",
-        "prices": {"price": 0, "currency_minor_unit": 2},  # integer zero
-        "is_in_stock": False,
-        "is_on_backorder": False,
-        "images": [{"thumbnail": "x.webp"}],  # entry with no 'src'
-        "categories": [{"name": "Boosters"}],
-    }
-    p = scraper._parse_item(raw, Game.POKEMON, "Pokémon")
-    assert p is not None
-    assert p.name == ""
-    assert p.price is None  # integer 0 suppressed, no "0,00 €"
-    assert p.image_url is None
-    assert p.category == "Pokémon Boosters"
-
-
-def test_leaf_category_naming_the_game_is_not_doubled():
-    scraper = EldarTcg(http=None)
-    raw = {
-        "id": 1,
-        "name": "x",
-        "permalink": "https://eldartcg.com/produit/x/",
-        "categories": [{"name": "One Piece CG"}],
-    }
-    p = scraper._parse_item(raw, Game.ONE_PIECE, "One Piece")
-    assert p.category == "One Piece CG"  # prefix skipped, not "One Piece One Piece CG"
-
-
-def test_fetch_costs_exactly_seven_requests(monkeypatch):
-    """Request budget: 3 pages for category=159 (288 items) + 2 pages for
-    category=173 (132 items) + 2 pages for the pépites shelf, category=344
-    (151 items) -> 7 requests/run."""
-    scraper = EldarTcg(http=None)
-    by_page = {
-        (159, 1): _load(POKEMON_PAGES[0]),
-        (159, 2): _load(POKEMON_PAGES[1]),
-        (159, 3): _load(POKEMON_PAGES[2]),
-        (173, 1): _load(ONE_PIECE_PAGES[0]),
-        (173, 2): _load(ONE_PIECE_PAGES[1]),
-        (344, 1): _load(PEPITES_PAGES[0]),
-        (344, 2): _load(PEPITES_PAGES[1]),
-    }
-    calls: list[str] = []
-
-    def fake_get(url, **kwargs):
+    def get(url):
         calls.append(url)
-        import re
+        handle = url.split("/collections/")[1].split("/")[0]
+        return json.dumps({"products": pages[handle]})
 
-        cat = int(re.search(r"category=(\d+)", url).group(1))
-        page = int(re.search(r"[?&]page=(\d+)", url).group(1))
-        return json.dumps(by_page.get((cat, page), []))
+    s.get = get
+    return s, calls
 
-    monkeypatch.setattr(scraper, "get", fake_get)
 
-    products = list(scraper.fetch())
-
-    assert len(calls) == 7
-    assert sum("category=159" in u for u in calls) == 3
-    assert sum("category=173" in u for u in calls) == 2
-    assert sum("category=344" in u for u in calls) == 2
-    assert all("per_page=100" in u for u in calls)
-    assert all("orderby=id&order=asc" in u for u in calls)
-    assert all("_fields=" in u and "images" in u for u in calls)
+def test_fetch_reads_three_collections_and_dedupes():
+    pages = {h: _raw(h) for h in FILES}
+    # The same product filed on two shelves is yielded once.
+    pages["les-pepites-deldon"] = pages["les-pepites-deldon"] + pages["produits-scellees-pokemon"][:3]
+    s, calls = _stub_fetch(pages)
+    products = list(s.fetch())
+    assert len(calls) == 3 and all("limit=250" in u for u in calls)
     ids = [p.id for p in products]
-    assert len(ids) == len(set(ids)) == 310 + 151
+    assert len(ids) == len(set(ids)) == (81 - 23) + (14 - 3) + (101 - PEPITES_ACCESSORIES)
 
 
-def test_a_product_in_both_a_game_tree_and_the_pepites_shelf_is_yielded_once(
-    monkeypatch,
-):
-    scraper = EldarTcg(http=None)
-    display = next(i for i in _load(POKEMON_PAGES[0]) if str(i["id"]) == "411681")
-
-    def fake_get(url, **kwargs):
-        if "category=159" in url or "category=344" in url:
-            return json.dumps([display])
-        return json.dumps([])
-
-    monkeypatch.setattr(scraper, "get", fake_get)
-    products = list(scraper.fetch())
-    assert [p.id for p in products] == ["411681"]
-    assert products[0].game == Game.POKEMON  # the game tree's attribution wins
+def test_fetch_tolerates_one_empty_collection():
+    # Sold-out items are hidden: an empty One Piece shelf is a sell-out, and
+    # must not stop the other collections from alerting.
+    pages = {h: _raw(h) for h in FILES}
+    pages["produits-scellees-one-piece-cg"] = []
+    s, _ = _stub_fetch(pages)
+    assert len(list(s.fetch())) == (81 - 23) + (101 - PEPITES_ACCESSORIES)
 
 
-def test_non_json_response_ends_that_category_without_raising(monkeypatch, caplog):
-    scraper = EldarTcg(http=None)
-
-    def fake_get(url, **kwargs):
-        if "category=159" in url:
-            return "<html>Attention Required! | Cloudflare</html>"
-        import re
-
-        page = int(re.search(r"[?&]page=(\d+)", url).group(1))
-        return json.dumps(_load(ONE_PIECE_PAGES[0]) if page == 1 else _load(ONE_PIECE_PAGES[1]))
-
-    monkeypatch.setattr(scraper, "get", fake_get)
-
-    with caplog.at_level("WARNING"):
-        products = list(scraper.fetch())
-
-    ids = {p.id for p in products}
-    assert len(ids) == 80  # only One Piece (accessories excluded) came through
-    assert "non-JSON" in caplog.text
-
-
-def test_valid_json_but_non_list_body_ends_category_without_raising(monkeypatch, caplog):
-    scraper = EldarTcg(http=None)
-
-    def fake_get(url, **kwargs):
-        if "category=159" in url:
-            return json.dumps({"code": "woocommerce_rest_error", "message": "nope"})
-        import re
-
-        page = int(re.search(r"[?&]page=(\d+)", url).group(1))
-        return json.dumps(_load(ONE_PIECE_PAGES[0]) if page == 1 else _load(ONE_PIECE_PAGES[1]))
-
-    monkeypatch.setattr(scraper, "get", fake_get)
-
-    with caplog.at_level("WARNING"):
-        products = list(scraper.fetch())
-
-    ids = {p.id for p in products}
-    assert len(ids) == 80
-    assert "expected a JSON array" in caplog.text
-
-
-def test_pagination_is_bounded_when_endpoint_ignores_page(monkeypatch, caplog):
-    scraper = EldarTcg(http=None)
-    full_page = json.dumps(
-        [
-            {
-                "id": i,
-                "name": f"Pokemon Display {i}",
-                "permalink": f"https://eldartcg.com/produit/p{i}/",
-                "prices": {"price": "1000"},
-                "is_in_stock": True,
-                "is_on_backorder": False,
-                "images": [],
-                "categories": [],
-            }
-            for i in range(1, woocommerce.PAGE_SIZE + 1)
-        ]
+def test_display_fields():
+    p = next(
+        x for x in _parse("produits-scellees-pokemon")
+        if x.name == 'Pokémon - Display - ME05 "Nuit Noire" - FR'
     )
-    calls: list[str] = []
+    assert p.id.startswith("s")
+    assert p.url.startswith("https://eldartcg.com/products/")
+    assert p.price == "216.00 €"
+    assert p.category == "Pokémon > Displays"
+    assert p.release == "17 Juillet 2026"
+    assert p.availability == Availability.IN_STOCK  # released in the past
+    assert p.image_url and p.image_url.startswith("https://cdn.shopify.com")
 
-    def fake_get(url, **kwargs):
-        calls.append(url)
-        return full_page
 
-    monkeypatch.setattr(scraper, "get", fake_get)
+def test_ids_prefixed_and_unique():
+    ids = [p.id for h in FILES for p in _parse(h)]
+    assert all(i.startswith("s") for i in ids)
+    assert len(ids) == len(set(ids))
 
-    with caplog.at_level("WARNING"):
-        list(scraper.fetch())
 
-    assert len(calls) == 3 * woocommerce.MAX_PAGES  # 159, 173, 344
-    assert "page cap" in caplog.text
+def test_pepites_category_carries_game():
+    products = _parse("les-pepites-deldon")
+    cats = Counter(p.category for p in products)
+    assert cats["Pokémon"] == 14 and cats["One Piece"] == 6
+    tracked = [p for p in products if is_target(p, config.KEYWORDS, config.EXCLUDE_KEYWORDS)]
+    assert tracked and all(
+        detect_game(f"{p.name} {p.category}", config.GAME_KEYWORDS) in (Game.POKEMON, Game.ONE_PIECE)
+        for p in tracked
+    )
+
+
+def test_game_collections_tracked():
+    for h, game in (("produits-scellees-pokemon", Game.POKEMON),
+                    ("produits-scellees-one-piece-cg", Game.ONE_PIECE)):
+        ps = _parse(h)
+        assert all(is_target(p, config.KEYWORDS, config.EXCLUDE_KEYWORDS) for p in ps)
+        assert all(detect_game(f"{p.name} {p.category}", config.GAME_KEYWORDS) == game for p in ps)
+
+
+def _preorder_item(available: bool, date_text: str = "1er décembre 2026") -> dict:
+    return {
+        "id": 1, "handle": "x", "title": "Pokémon - Display - Futur - FR",
+        "tags": ["type:displays"],
+        "body_html": f"<p>Précommande ! <strong>Date de sortie officielle&nbsp;: {date_text}</strong></p>",
+        "variants": [{"price": "200.00", "available": available}],
+        "images": [],
+    }
+
+
+def test_future_release_mapping(monkeypatch):
+    monkeypatch.setattr(dates_fr, "today", lambda: date(2026, 11, 4))
+    s = EldarTcg(http=None)
+    assert s._parse_product(_preorder_item(True), "Pokémon").availability == Availability.PREORDER
+    p = s._parse_product(_preorder_item(False), "Pokémon")
+    assert p.availability == Availability.COMING_SOON
+    assert p.release == "1er décembre 2026"
+
+
+def test_past_release_mapping(monkeypatch):
+    # Frozen after the date: the same body now reads as released.
+    monkeypatch.setattr(dates_fr, "today", lambda: date(2026, 12, 2))
+    s = EldarTcg(http=None)
+    assert s._parse_product(_preorder_item(True), "Pokémon").availability == Availability.IN_STOCK
+    assert s._parse_product(_preorder_item(False), "Pokémon").availability == Availability.OUT_OF_STOCK
+
+
+def test_numeric_release_date(monkeypatch):
+    monkeypatch.setattr(dates_fr, "today", lambda: date(2026, 11, 4))
+    p = EldarTcg(http=None)._parse_product(_preorder_item(True, "12/12/2026"), "Pokémon")
+    assert p.release == "12/12/2026" and p.availability == Availability.PREORDER
+
+
+def test_sold_out_without_release():
+    item = _preorder_item(False)
+    item["body_html"] = "<p>rien</p>"
+    p = EldarTcg(http=None)._parse_product(item, "Pokémon")
+    assert p.availability == Availability.OUT_OF_STOCK and p.release is None
+
+
+def test_config_flags():
+    assert EldarTcg.absence_means_unavailable and EldarTcg.throttle_group == "shopify"
