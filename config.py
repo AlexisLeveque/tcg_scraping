@@ -151,9 +151,12 @@ SITES: list[str] = [
     "cardframes",
     "lerepaireducollectionneur",
     "nippontcg",
-    "bullesdepions",
+    # "bullesdepions" disabled 2026-11-09: in-store sales only, no online
+    # ordering — nothing it lists is orderable, so every alert was noise.
+    # Scraper + spec + tests are kept in case it opens online orders.
     "hakucards",
-    "minotaurejeux",
+    # "minotaurejeux" disabled 2026-11-09: same reason as bullesdepions —
+    # in-store sales only, no online ordering. Scraper + spec + tests kept.
     "thal_tcg",
     "pokecop",
     "lesdesgivres",
