@@ -20,6 +20,7 @@ The client is **thread-safe**, because the runner scrapes several sites at once
 
 from __future__ import annotations
 
+import json
 import threading
 import time
 from urllib.parse import urlsplit
@@ -326,7 +327,30 @@ class HttpClient:
             )
 
     def get_text(self, url: str, **kwargs) -> str:
-        return self.get(url, **kwargs).text
+        return response_text(self.get(url, **kwargs))
 
     def get_json(self, url: str, **kwargs):
-        return self.get(url, **kwargs).json()
+        # Decoded from ``get_text`` rather than ``resp.json()`` so the BOM rule
+        # applies here too, and so a bad body always raises
+        # ``json.JSONDecodeError`` (a ``ValueError``) whatever the transport.
+        return json.loads(self.get_text(url, **kwargs))
+
+
+_UTF8_BOM = b"\xef\xbb\xbf"
+
+
+def response_text(resp) -> str:
+    """A response's text, minus a leading UTF-8 byte order mark.
+
+    A BOM is never content, and ``json.loads`` refuses it ("Unexpected UTF-8
+    BOM"). It is what a WordPress theme or plugin file saved with one puts in
+    front of every response: 2nains (2026-11-10) went red for a day on a Store
+    API body that was otherwise valid JSON. Stripped at the byte level and
+    decoded as UTF-8 — the BOM itself proves the encoding — because a transport
+    that guessed Latin-1 from the headers would turn it into ``ï»¿``, which no
+    ``str``-level strip catches.
+    """
+    content = resp.content
+    if content[:3] == _UTF8_BOM:
+        return content[3:].decode("utf-8", errors="replace")
+    return resp.text

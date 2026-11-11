@@ -168,15 +168,11 @@ class BaseScraper(ABC):
         """Fetch a URL and decode it as JSON (same policy as :meth:`get`).
 
         Prefer this to ``json.loads(self.get(url))`` — it says what it means and
-        is one call. The **exception** is a site that needs to *catch* a decode
-        failure (a Cloudflare interstitial served with HTTP 200 is the usual
-        reason) and treat it as the end of pagination rather than a site
-        failure: the error type raised here depends on the transport — plain
-        ``requests`` and ``curl_cffi`` (:attr:`impersonate`) do not raise the
-        same class — whereas ``json.loads`` always raises
-        ``json.JSONDecodeError``. Such a site should decode explicitly and
-        guard that one type; ``sites/vcollect.py`` and
-        ``sites/pika_boutique.py`` do.
+        is one call. Both decode the same text (a leading UTF-8 BOM stripped,
+        see ``http.response_text``) and a bad body raises
+        ``json.JSONDecodeError`` either way, whatever the transport — so a site
+        that treats a Cloudflare interstitial served with HTTP 200 as the end of
+        pagination can catch that one type around either call.
         """
         return self.http.get_json(url, **self._fetch_kwargs(kwargs))
 
