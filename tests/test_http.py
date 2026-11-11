@@ -7,6 +7,7 @@ no longer making unrelated retailers queue behind each other.
 
 from __future__ import annotations
 
+import json
 import sys
 import threading
 import time
@@ -555,3 +556,43 @@ def test_impersonated_get_is_still_throttled():
     client.get("https://fingerprinted.example/y", impersonate="chrome")
 
     assert throttled == [("https://fingerprinted.example/y", None)]
+
+
+# --- byte order mark ---------------------------------------------------------
+
+
+def _response(body: bytes, content_type: str) -> requests.Response:
+    resp = requests.Response()
+    resp.status_code = 200
+    resp._content = body
+    resp.headers["Content-Type"] = content_type
+    resp.encoding = requests.utils.get_encoding_from_headers(resp.headers)
+    return resp
+
+
+@pytest.mark.parametrize(
+    "content_type",
+    [
+        # 2nains' live header (2026-11-10): the charset is declared, so
+        # requests' BOM-aware JSON sniffing never runs and .json() raises.
+        "application/json; charset=UTF-8",
+        # A text/* type with no charset makes requests guess ISO-8859-1, which
+        # turns the BOM into "ï»¿" — out of reach of any str-level strip.
+        "text/html",
+    ],
+)
+def test_a_leading_bom_is_stripped_before_json_decoding(content_type):
+    body = "﻿".encode() + '[{"id": 1, "name": "Pokémon"}]'.encode()
+    client = HttpClient(rate_limit_delay=0)
+    client.get = lambda url, **kw: _response(body, content_type)
+
+    assert client.get_json("https://shop.example/x") == [{"id": 1, "name": "Pokémon"}]
+    assert client.get_text("https://shop.example/x").startswith("[")
+
+
+def test_get_json_raises_json_decode_error_on_a_non_json_body():
+    """One error type whatever the transport, so a site can guard exactly it."""
+    client = HttpClient(rate_limit_delay=0)
+    client.get = lambda url, **kw: _response(b"<html>Just a moment</html>", "text/html")
+    with pytest.raises(json.JSONDecodeError):
+        client.get_json("https://shop.example/x")
