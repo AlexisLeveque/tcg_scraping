@@ -77,6 +77,7 @@ SITE_NAMES: dict[str, str] = {
     "destocktcg": "DestockTCG",
     "displayz": "Displayz",
     "dracaugames": "DracauGames",
+    "ecardstore": "E-Card Store",
     "eldartcg": "EldarTCG",
     "fantasysphere": "Fantasy Sphere",
     "figuyatta": "Figuyatta",
