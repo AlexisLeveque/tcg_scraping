@@ -55,6 +55,7 @@ SITES: list[str] = [
     "givet",
     "derivegeek",
     "japondemande",
+    "ecardstore",
     "gentlemen_du_jeu",
     "vegastore",
     "gamesavenue",
