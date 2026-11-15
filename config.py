@@ -154,7 +154,12 @@ SITES: list[str] = [
     # "bullesdepions" disabled 2026-11-09: in-store sales only, no online
     # ordering — nothing it lists is orderable, so every alert was noise.
     # Scraper + spec + tests are kept in case it opens online orders.
-    "hakucards",
+    # "hakucards" disabled 2026-11-15: since 2026-11-14 ~10:00 Shopify's edge
+    # refuses the TLS handshake for hakucards.fr (DNS still points at Shopify,
+    # plain curl fails the same way) — no live store claims the domain any
+    # more, right after a stretch behind the password gate. Not a fingerprint
+    # problem, so no rung of the bypass ladder reaches it. Scraper + spec +
+    # tests kept; re-enable with a silent `--no-notify` reseed if it returns.
     # "minotaurejeux" disabled 2026-11-09: same reason as bullesdepions —
     # in-store sales only, no online ordering. Scraper + spec + tests kept.
     "thal_tcg",
