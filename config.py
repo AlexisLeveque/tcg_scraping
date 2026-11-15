@@ -172,6 +172,7 @@ SITES: list[str] = [
     "variantes",
     "pokemoncarte",
     "lerepairedudragon",
+    "lerepairetcg",
     "antretemps",
 ]
 
