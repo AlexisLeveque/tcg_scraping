@@ -133,6 +133,7 @@ SITES: list[str] = [
     "lectorshop",
     "eldartcg",
     "kurostar",
+    "laguildedescartes",
     "lantredepo",
     "uchotaku",
     "lerepairedelexie",
