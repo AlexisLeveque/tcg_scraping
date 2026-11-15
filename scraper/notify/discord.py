@@ -94,6 +94,7 @@ SITE_NAMES: dict[str, str] = {
     "kairyu": "Kairyu",
     "kiracartes": "Kira Cartes",
     "konobacards": "Konoba Cards",
+    "kurostar": "Kurostar",
     "kyzuna": "Kyzuna",
     "lacryptedujeu": "La Crypte du Jeu",
     "lantredepo": "L'Antre Dépôt",
