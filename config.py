@@ -136,6 +136,7 @@ SITES: list[str] = [
     "kurostar",
     "laguildedescartes",
     "cardsity",
+    "sakuro",
     "lebordelmagique",
     "lantredepo",
     "uchotaku",

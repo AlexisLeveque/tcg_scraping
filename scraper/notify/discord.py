@@ -137,6 +137,7 @@ SITE_NAMES: dict[str, str] = {
     "pokuji": "Pokuji",
     "relictcg": "RelicTCG",
     "royaltcg": "RoyalTCG",
+    "sakuro": "Sakuro",
     "shop-tcg": "Shop-TCG",
     "snooop": "Snooop",
     "sortileges": "Sortilèges",
