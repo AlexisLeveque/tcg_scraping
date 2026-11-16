@@ -91,6 +91,23 @@ def test_handle_reads_that_collection():
     ]
 
 
+def test_head_only_defaults_to_one_page():
+    import json as _json
+
+    class _S:
+        name = "x"
+        base_url = "https://x.test"
+        urls: list = []
+
+        def get(self, url, **kw):
+            self.urls.append(url)
+            return _json.dumps({"products": [{"id": i} for i in range(250)]})
+
+    s = _S()
+    assert len(list(iter_collection_products(s, head_only=True))) == 250
+    assert s.urls == ["https://x.test/products.json?limit=250&page=1"]
+
+
 def test_runaway_endpoint_is_bounded_by_max_pages():
     # An endpoint that ignores ?page and always returns a full page must not
     # loop forever — it is capped at MAX_PAGES requests.
