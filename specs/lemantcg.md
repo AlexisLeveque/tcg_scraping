@@ -15,7 +15,7 @@
 - **Games covered & how distinguished:** multi-game shop (Pokémon, One Piece, Lorcana, MTG, Riftbound, Dragon Ball, Naruto Kayou, Topps F1, Yu-Gi-Oh, Star Wars…). **There is no structured game field**: `vendor` is `asmodee`/`ASMODEE`/`Léman TCG`, `product_type` is a *type* (`ETB`, `coffret`, `Display`…) and is **empty for 216/690 products incl. every One Piece sealed item**, tags are shelf/language labels. The game must be inferred from the title (see Field mapping > category). Sealed Pokémon is by far the main content; One Piece sealed ~87 listings (mostly sold out).
 
 ## Pagination
-Shopify standard: `?limit=250&page=N`, stop when a page returns < 250 products. Use `scraper.shopify.iter_collection_products(self, handle, strict=True)`; the root uses `iter_collection_products(self, None, head_only=True)` (only page 1; the root is ordered `published_at` DESC, verified monotonic, so page 1 = newest 250). Only `produits-scelles` (259) needs a 2nd page (page 2 = 9 products) — the only multi-page listing (259 > 250), so budget 2 requests for it.
+Shopify standard: `?limit=250&page=N`, stop when a page returns < 250 products. Use `scraper.shopify.iter_collection_products(self, handle, strict=True)`; the root uses `iter_collection_products(self, None, head_only=True, max_pages=1)` (only page 1; the root is ordered `published_at` DESC, verified monotonic, so page 1 = newest 250). Only `produits-scelles` (259) needs a 2nd page (page 2 = 9 products) — the only multi-page listing (259 > 250), so budget 2 requests for it.
 
 ## Request budget
 - **Listings to fetch per run:** 7 listings = `precommandes-1`(1) + `produits-scelles`(2 pages) + `one-piece`(1) + `japonais`(1) + `chinois`(1) + `pokebox-et-tin`(1) + root page 1 (1).
@@ -106,7 +106,7 @@ class LeManTCG(BaseScraper):
             for p in iter_collection_products(self, handle, strict=True):
                 yield from self._once(p, seen)
         # newest 250 root products: safety net for a product not yet in a collection
-        for p in iter_collection_products(self, None, head_only=True):
+        for p in iter_collection_products(self, None, head_only=True, max_pages=1):
             yield from self._once(p, seen)
 
     def _parse(self, p):

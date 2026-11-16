@@ -205,7 +205,7 @@ def iter_collection_products(
     *,
     strict: bool = False,
     page_size: int = PAGE_SIZE,
-    max_pages: int = MAX_PAGES,
+    max_pages: int | None = None,
     head_only: bool = False,
 ) -> Iterable[dict]:
     """Yield raw Shopify product dicts from a ``products.json`` endpoint.
@@ -243,13 +243,17 @@ def iter_collection_products(
     the same contract: nothing incomplete is ever mistaken for a full catalogue.
 
     ``head_only=True`` is the one deliberate exception: the caller wants only
-    the first ``max_pages`` pages — the root ``/products.json`` lists newest
+    the first ``max_pages`` pages (**one** unless it says otherwise — a head
+    read that silently inherited the 20-page safety cap walked 20 pages of a
+    store of singles on every run, lemantcg 2026-11-16) — the root ``/products.json`` lists newest
     first, so its head is a cheap new-listings feed (``sites/poke_geek.py``) —
     and reaching the cap is the plan, not a truncation, so it is not logged.
     It cannot be combined with ``strict``, whose whole point is the opposite.
     """
     if head_only and strict:
         raise ValueError("head_only reads a partial listing; strict forbids one")
+    if max_pages is None:
+        max_pages = 1 if head_only else MAX_PAGES
     where = f"collection {handle}" if handle else "root catalogue"
     path = f"/collections/{handle}/products.json" if handle else "/products.json"
 
