@@ -86,6 +86,7 @@ SITE_NAMES: dict[str, str] = {
     "gamesavenue": "Games Avenue",
     "gentlemen_du_jeu": "Les Gentlemen du Jeu",
     "givet": "Givet Jouer",
+    "gmcardsandtoys": "GM Cards & Toys",
     "hakucards": "HakuCards",
     "hasardludique": "Hasard Ludique",
     "hikaru": "Hikaru Distribution",
