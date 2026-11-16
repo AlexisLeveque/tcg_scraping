@@ -139,6 +139,7 @@ SITES: list[str] = [
     "sakuro",
     "lebordelmagique",
     "lemantcg",
+    "gmcardsandtoys",
     "lantredepo",
     "uchotaku",
     "lerepairedelexie",
