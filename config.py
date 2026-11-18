@@ -260,7 +260,7 @@ DEAL_ALERT_RULES: dict[Game, list[tuple[str, float | None]]] = {
     Game.POKEMON: [
         ("display", 210.0),
         ("etb", 65.0),
-        ("upc", 280.0),
+        ("upc", 160.0),
         ("booster6", 37.0),
     ],
     Game.ONE_PIECE: [
