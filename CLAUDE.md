@@ -1307,12 +1307,22 @@ keyword hit. If the evidence isn't available, say that instead of concluding.
 
 - Implemented sites live in `sites/`; run `.venv/bin/python run.py --list` to see every
   registered scraper and which are enabled (avoids an enumeration that goes stale here).
-- Cron: `cd <project> && flock -n state/.cron.lock .venv/bin/python run.py >/dev/null
+- Cron: `cd <project> && flock -w 120 state/.cron.lock .venv/bin/python run.py >/dev/null
   2>>logs/cron.err` (all enabled sites; app output goes to `logs/scraper.log`). The
-  `flock -n` is load-bearing: a run can outlast the 5-minute window, and without it the
-  next tick would overlap it. Runs **every 5 minutes** (`*/5 * * * *` in `crontab -l`) —
+  `flock` is load-bearing: a run can outlast the 5-minute window, and without it the
+  next tick would overlap it. It **waits** up to 120 s rather than skipping (`-n`
+  until 2026-11-23): with `-n`, a 5m10 run made cron drop the next tick, so the whole
+  fleet silently ran every 10 minutes; with `-w 120` the tick queues and starts the
+  moment the overrun ends, and the bound (shorter than the 5-min period) keeps ticks
+  from piling up. Runs **every 5 minutes** (`*/5 * * * *` in `crontab -l`) —
   intentional: pre-orders sell out in minutes, so we trade extra requests for
   speed-to-alert. The high cadence is deliberate and stays.
+- **The Shopify group clock is now the run's wall time**, not the slowest site: every
+  Shopify request in the fleet queues on one 2 s clock (`THROTTLE_GROUP_DELAY`), so a
+  run costs at least `2 s × total Shopify requests`. At ~37 Shopify sites that crossed 5
+  minutes (2026-11). Budget a new Shopify site's requests against that queue, and see
+  the `SITE_MIN_INTERVAL` notes in `config.py` for the stock-only shops held back to
+  10–15 min because of it.
 - **Because we run ~288×/day, per-run request leanness is the efficiency lever, not run
   frequency.** Each scraper should make as few requests per run as possible while keeping
   full coverage. As a yardstick, a lean Shopify JSON-API site costs ~4 requests/run while
