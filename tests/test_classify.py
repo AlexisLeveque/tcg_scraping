@@ -229,6 +229,15 @@ TYPE_CASES: list[tuple[str, str, T]] = [
     ("Case scellée de Tripack - EV07 Couronne Stellaire", "", T.CASE),
     ("Pokémon Case x24 boosters blisters EV10 Rivalités Destinées", "", T.CASE),
     ("Pokémon – CASE – Chaos Ascendant – ME04 – Carton 6 Display en français", "", T.CASE),
+    # "Caisse" is the French carton. All 26 live titles carrying it were
+    # cartons typed as their contents (2026-11-16) — and a "- FRANCAIS" shop
+    # gives them an observed language, so a 189 € carton grouped with 15 €
+    # tripacks.
+    ("CAISSE ETB ME5 - NUIT NOIRE", "", T.CASE),
+    ("ME5 - Nuit Noire - Caisse scellée de 12 tripacks - FRANCAIS", "", T.CASE),
+    ("CAISSE DE SOLO BLISTER ME02 - FLAMMES FANTASMAGORIQUES", "", T.CASE),
+    ("CAISSE 10 ETB EV7 COURONNE STELLAIRE", "", T.CASE),
+    ("ME5 - TRIPACK caisse - FRANCAIS", "", T.CASE),
     # English puts the container *before* the token, and reading only forwards
     # left all three of these typed as the unit they contain — which then
     # auto-grouped a 1 229,99 € case into the 214,99 € display group (5,7x) and
@@ -789,7 +798,7 @@ def test_the_classifier_version_is_pinned_to_a_literal():
     change that forgot to bump it. Pinning the literal makes the bump a
     deliberate edit — update this number in the same commit as the rule.
     """
-    assert classify.CLASSIFIER_VERSION == 5
+    assert classify.CLASSIFIER_VERSION == 6
 
 
 def test_record_run_reclassifies_when_the_classifier_version_moves(

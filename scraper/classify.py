@@ -64,7 +64,7 @@ from .filters import normalize
 #: the same title on the same trigger and written into the same row — so a rule
 #: change *there* is bumped *here*. That is one counter over one trigger rather
 #: than two that can disagree about whether a row is current.
-CLASSIFIER_VERSION = 5
+CLASSIFIER_VERSION = 6
 
 # Confidence in the *set* attribution, which is the field the later phases join
 # on and the only one that can be wrong in a way that merges two products.
@@ -336,7 +336,7 @@ _BOOSTER_BOX_RE = re.compile(r"\bboites?\s*(?:de\s*)?(?:x\s*)?(?:\d+\s*)?booster
 # keyword "case de" already covers "Case de 6 Pokéball", while "9 Cases -
 # Pokeball" is a binder.
 _CASE_CONTENTS = (
-    r"displays?|presentoirs?|boosters?|coffrets?|blisters?|tri\W?packs?|"
+    r"displays?|presentoirs?|boosters?|coffrets?|(?:solo\W?)?blisters?|tri\W?packs?|"
     r"bi\W?packs?|duo\W?packs?|bundles?|tins?|etb|dresseurs?|boites?|decks?|upc"
 )
 
@@ -353,8 +353,14 @@ _CASE_CONTENTS = (
 # rules type 90 of those 172 titles and every one of them is a real case; loosening it to "any few words in between" instead drags
 # in "Clear Card Case - Devil Fruits" (via its "Deck Box" category) and "Dice
 # and dice case" (via "Boites de rangement").
+# "Caisse" is the French carton ("CAISSE ETB ME5", "Caisse scellée de 12
+# tripacks"): all 26 live titles carrying it were cartons, every one typed as
+# its contents (2026-11-16) — and a shop writing "- FRANCAIS" gives those rows
+# an observed language, which is what lets a 189 € carton join the 15 €
+# tripack board. Unlike "case" it never names storage, but it keeps the same
+# "followed by its contents" requirement so one rule governs all three words.
 _CASE_RE = re.compile(
-    r"\b(?:cases?|cartons?)\b(?:"
+    r"\b(?:cases?|cartons?|caisses?)\b(?:"
     r"(?:\W+(?:de|des|du|d|le|la|les|of|scellees?|scelles?|sealed|x?\d+|x))*"
     r"|"
     r"(?:(?!\b(?:pour|for)\b).){0,48}?\W\d+\s*(?:x\s*)?"
@@ -371,6 +377,9 @@ _CASE_RE = re.compile(
 _CASE_BACKWARD_RE = re.compile(
     r"\b(?:displays?|presentoirs?|etb|elite trainer(?: box)?|coffrets?|"
     r"booster box|dresseurs?)\W+cases?\b"
+    # "TRIPACK caisse", "BLISTER caisse": the French token after its contents,
+    # read with the same contents vocabulary as the forward rule.
+    r"|\b(?:%s)\W+caisses?\b" % _CASE_CONTENTS
 )
 
 # Accessory words that :data:`scraper.deal_alert._ACCESSORY_KEYWORDS` does not

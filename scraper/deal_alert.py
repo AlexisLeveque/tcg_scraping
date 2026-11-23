@@ -257,7 +257,7 @@ def _matches_type(product: Product, kind: str) -> bool:
     # ("Display EB12 (+ Demi Display offert)") and only one of them is qualified.
     #
     # Matched at a word boundary, never as a bare substring: "upc" sits inside
-    # "C(upc)anaille", which put a 0,50 € single card under the 280 € Ultra
+    # "C(upc)anaille", which put a 0,50 € single card under the then-280 € Ultra
     # Premium rule. `keyword_pattern` leaves the trailing side open, so plurals
     # still match ("displays").
     matches = [
