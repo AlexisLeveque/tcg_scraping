@@ -137,6 +137,7 @@ SITES: list[str] = [
     "laguildedescartes",
     "cardsity",
     "sakuro",
+    "japanresell",
     "lebordelmagique",
     "lemantcg",
     "lantredepo",
@@ -385,6 +386,7 @@ SITE_MIN_INTERVAL: dict[str, tuple[int, int]] = {
     "fuji-store": (1500, 2100),
     "lecoindesbarons": (600, 900),
     "pokecop": (3300, 3900),
+    "japanresell": (600, 900),
 }
 
 # --- per-site active hours -------------------------------------------------
