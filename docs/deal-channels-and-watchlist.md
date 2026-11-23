@@ -64,7 +64,7 @@ none, with One Piece unchanged at 8.
 
 - **Type keywords match tokens, not substrings** (`deals.keyword_pattern`, shared with the
   pack-count table). "upc" sits inside "C(upc)anaille", which put a 0,50 € single card
-  under the 280 € Ultra Premium rule. The pattern anchors the front and leaves the back
+  under the then-280 € Ultra Premium rule. The pattern anchors the front and leaves the back
   open, so the plural a shop's shelf uses ("Displays") still matches — konobacards' title
   names no type at all and is typed entirely by that shelf.
 - **An ETB is a "Coffret Dresseur d'Élite", not any "dresseur".** The bare word also names

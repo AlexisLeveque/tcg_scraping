@@ -56,19 +56,19 @@ def test_pokemon_upc_under_threshold():
         _p(game=Game.POKEMON, name="Ultra Premium Collection Dracaufeu", price="149,90 €"),
         RULES,
     )
-    # A UPC is wanted well above an ETB's cap, so the ceiling is a high one.
+    # Capped at 160 € (2026-11-18, was 280 €): only near-MSRP UPCs alert.
     assert is_deal_alert(
-        _p(game=Game.POKEMON, name="UPC Dracaufeu", price="279,90 €"), RULES
+        _p(game=Game.POKEMON, name="UPC Dracaufeu", price="159,90 €"), RULES
     )
 
 
 def test_pokemon_upc_at_or_over_threshold_excluded():
-    # 280 is not "under 280" — the same strict comparison every rule uses.
+    # 160 is not "under 160" — the same strict comparison every rule uses.
     assert not is_deal_alert(
-        _p(game=Game.POKEMON, name="UPC Dracaufeu", price="280,00 €"), RULES
+        _p(game=Game.POKEMON, name="UPC Dracaufeu", price="160,00 €"), RULES
     )
     assert not is_deal_alert(
-        _p(game=Game.POKEMON, name="UPC Dracaufeu", price="299,00 €"), RULES
+        _p(game=Game.POKEMON, name="UPC Dracaufeu", price="199,00 €"), RULES
     )
 
 
@@ -366,7 +366,7 @@ def test_full_display_still_matches_the_display_rule():
 
 def test_upc_does_not_fire_inside_a_word():
     """"upc" sits inside "C(upc)anaille" — a 0,50 € single card that was
-    qualifying under the 280 € Ultra Premium rule."""
+    qualifying under the then-280 € Ultra Premium rule."""
     assert not is_deal_alert(
         _p(game=Game.POKEMON,
            name="Cupcanaille 84/195 — EB12 – Tempête Argentée — Carte Pokémon française",

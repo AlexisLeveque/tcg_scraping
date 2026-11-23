@@ -139,8 +139,9 @@ class LeManTCG(BaseScraper):
         for handle in LISTINGS:
             for p in iter_collection_products(self, handle, strict=True):
                 yield from self._once(p, seen, now)
-        # Newest 250 of the whole store: a product not yet in any collection.
-        for p in iter_collection_products(self, None, head_only=True):
+        # Newest 250 of the whole store (page 1 only): a product not yet in
+        # any collection.
+        for p in iter_collection_products(self, None, head_only=True, max_pages=1):
             yield from self._once(p, seen, now)
 
     def _once(self, p: dict, seen: set[str], now: datetime) -> Iterable[Product]:

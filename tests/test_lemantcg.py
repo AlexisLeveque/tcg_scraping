@@ -25,6 +25,36 @@ def _parse_all():
     return [p for r in _raw() if (p := s._parse_product(r, NOW))]
 
 
+def test_fetch_reads_one_root_page_only():
+    """The root safety net is page 1 only; the collections paginate normally.
+
+    ``head_only`` reads up to ``max_pages`` pages (default 20), so without
+    ``max_pages=1`` every run walked 20 pages of a catalogue of singles.
+    """
+    from sites.lemantcg import LISTINGS
+
+    urls = []
+    full_page = {"products": [{"id": 10_000 + i, "title": f"Carte {i}"} for i in range(250)]}
+
+    def fake_get(url, **kw):
+        urls.append(url)
+        # produits-scelles spans two pages, like the live shop (259 products).
+        if "/collections/produits-scelles/" in url and url.endswith("page=1"):
+            return json.dumps(full_page)
+        if "/collections/" in url:
+            return json.dumps({"products": []})
+        return json.dumps(full_page)
+
+    s = LeManTCG(http=None)
+    s.get = fake_get  # type: ignore[method-assign]
+    list(s.fetch())
+    root = [u for u in urls if "/collections/" not in u]
+    assert root == ["https://lemantcg.fr/products.json?limit=250&page=1"]
+    scelles = [u for u in urls if "/collections/produits-scelles/" in u]
+    assert len(scelles) == 2  # the collections still paginate
+    assert len(urls) == len(LISTINGS) + 1 + 1  # + scelles page 2 + 1 root page
+
+
 def _by_id():
     return {p.id: p for p in _parse_all()}
 
