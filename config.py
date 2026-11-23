@@ -381,11 +381,22 @@ MAX_CONCURRENT_SITES = 8
 #   lecoindesbarons: a Cloudflare challenge followed a day of origin read
 #   timeouts (2026-09-16) on a small shop. Only two requests a run, but passing
 #   the challenge must not mean returning at full speed; ~115/day against ~576.
+#   sakuro / cardsity (and luxcards / japanresell, which land with theirs):
+#   Shopify shops whose products.json exposes NO pre-order signal, so all they
+#   can alert is a restock or a new listing — the least time-critical events.
+#   Every Shopify request queues on one shared group clock (2 s), and with ~37
+#   Shopify sites that queue, not the slowest site, now sets the run's wall
+#   time: the 2026-11 exhibitor batch pushed runs to 5m10–6m10, so cron skipped
+#   every other tick fleet-wide. 10–15 min here frees those shops' requests on
+#   two runs out of three (owner, 2026-11-23). Not a fix for a site under
+#   pressure — a budget for a queue they share with everyone else.
 SITE_MIN_INTERVAL: dict[str, tuple[int, int]] = {
     "philibert": (1500, 2100),
     "fuji-store": (1500, 2100),
     "lecoindesbarons": (600, 900),
     "pokecop": (3300, 3900),
+    "sakuro": (600, 900),
+    "cardsity": (600, 900),
 }
 
 # --- per-site active hours -------------------------------------------------
