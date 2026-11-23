@@ -179,6 +179,7 @@ SITES: list[str] = [
     "lerepairedudragon",
     "lerepairetcg",
     "antretemps",
+    "luxcards",
 ]
 
 # --- what to track ---------------------------------------------------------
@@ -385,6 +386,8 @@ SITE_MIN_INTERVAL: dict[str, tuple[int, int]] = {
     "fuji-store": (1500, 2100),
     "lecoindesbarons": (600, 900),
     "pokecop": (3300, 3900),
+    # Stock-only Shopify shop (no pre-order signal): see sakuro / cardsity.
+    "luxcards": (600, 900),
 }
 
 # --- per-site active hours -------------------------------------------------
