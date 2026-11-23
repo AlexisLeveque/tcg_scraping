@@ -182,6 +182,7 @@ SITES: list[str] = [
     "lerepairedudragon",
     "lerepairetcg",
     "antretemps",
+    "luxcards",
 ]
 
 # --- what to track ---------------------------------------------------------
@@ -399,6 +400,7 @@ SITE_MIN_INTERVAL: dict[str, tuple[int, int]] = {
     "pokecop": (3300, 3900),
     "sakuro": (600, 900),
     "cardsity": (600, 900),
+    "luxcards": (600, 900),
 }
 
 # --- per-site active hours -------------------------------------------------
