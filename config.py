@@ -142,6 +142,7 @@ SITES: list[str] = [
     "gmcardsandtoys",
     "lantredepo",
     "uchotaku",
+    "ukiritcg",
     "lerepairedelexie",
     "nexthobby",
     "pokemagique",
