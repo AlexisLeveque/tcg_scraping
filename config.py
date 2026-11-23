@@ -66,6 +66,7 @@ SITES: list[str] = [
     "tradingcardsxxx",
     "curiouspop",
     "all4play",
+    "allofgeek",
     "figuyatta",
     "blazingtail",
     "pika_boutique",
