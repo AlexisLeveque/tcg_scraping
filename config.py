@@ -143,7 +143,10 @@ SITES: list[str] = [
     "lemantcg",
     "gmcardsandtoys",
     "lantredepo",
-    "uchotaku",
+    # "uchotaku" disabled 2026-11-24: since 2026-11-23 22:00 the shop's own
+    # "ucho-bot-shield" plugin answers 404 rest_no_route on the Store API
+    # products listing (hashcash still passes). Paused while a cheaper route
+    # is investigated; re-enable needs a silent --no-notify reseed first.
     "ukiritcg",
     "lerepairedelexie",
     "nexthobby",
