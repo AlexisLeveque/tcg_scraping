@@ -27,10 +27,13 @@ def setup_logging(
     max_bytes: int = 1_000_000,
     backup_count: int = 5,
     console: bool = True,
+    filename: str = "scraper.log",
 ) -> logging.Logger:
     """Configure the root logger with a rotating file handler (+ console).
 
     Idempotent: safe to call more than once; only the first call installs handlers.
+    ``filename`` exists for a *second process* (the daily Cardmarket archiver):
+    RotatingFileHandler is not safe across processes, so each one rotates its own.
     Returns the ``scraper`` logger for convenience.
     """
     global _configured
@@ -45,7 +48,7 @@ def setup_logging(
     root.setLevel(level)
 
     file_handler = logging.handlers.RotatingFileHandler(
-        log_dir / "scraper.log",
+        log_dir / filename,
         maxBytes=max_bytes,
         backupCount=backup_count,
         encoding="utf-8",

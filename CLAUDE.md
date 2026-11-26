@@ -121,6 +121,20 @@ Two layers — keep them separate.
     **EUR per one unit** (the inverse of what the API returns; inverted once, on ingest),
     so `to_eur` is always a multiply. Note this is *website* math: the Discord alert
     thresholds keep their documented per-currency behaviour and do no conversion.
+  - `cardmarket.py` — **daily archive of Cardmarket's public price guide** (EUR,
+    keyed on Cardmarket `idProduct`), the market-price counterpart to the shop prices
+    below. Not part of a scrape: its own cron line (`python -m scraper.cardmarket`, every
+    3 h under `flock` — a conditional GET makes every run after the first a `304`; the
+    spacing keeps under the alarm's 6 h debounce) and its own log, `logs/cardmarket.log`.
+    Fetches with plain `requests`, like `fx.py`: a CDN file, not a retailer.
+    Cardmarket publishes no history, so a day not archived is lost for good; hence the
+    raw files are kept **byte for byte** (xz, `state/cardmarket/<createdAt day>/`,
+    ~2.3 MB/day for Pokémon + One Piece, ~0.8 GB/year) and nothing is parsed into a
+    table yet. A day once written is never replaced; a body that is not a valid
+    snapshot is never archived; a price guide older than 2 days is an error, and errors
+    alarm (debounced, own `.alarms.json` under the archive dir). `--ingest FILE` files
+    an external copy (a Wayback capture) under its own `createdAt`. Sources and the
+    backfill research: **`docs/cardmarket-history.md`**.
   - `history.py` — **price history**: the record `state/<site>.json` throws away. One
     SQLite file (`state/history.db`, schema versioned by `PRAGMA user_version`), appended
     by each worker thread right after it saves that site's state, gated by
