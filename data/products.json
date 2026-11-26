@@ -263,7 +263,8 @@
       "ordinal": "required",
       "bare_ordinal": true,
       "variant": "none",
-      "variants": []
+      "variants": [],
+      "type": "tin"
     },
     {
       "game": "one_piece",
@@ -432,7 +433,8 @@
       "ordinal": "required",
       "bare_ordinal": false,
       "variant": "none",
-      "variants": []
+      "variants": [],
+      "type": "display"
     },
     {
       "game": "pokemon",
