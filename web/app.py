@@ -24,6 +24,7 @@ passes. One clock per request, read once and threaded into the templates.
 
 from __future__ import annotations
 
+import functools
 import html
 import logging
 import math
@@ -383,6 +384,27 @@ def _board_toggle_url(filters, *, non_classes: bool) -> str:
 # --- the app -----------------------------------------------------------------
 
 
+@functools.lru_cache(maxsize=None)
+def _asset_versions(directory: Path) -> dict[str, str]:
+    """A short content hash per file in ``web/static``, for cache-busting URLs.
+
+    Cached per process: the files cannot change without the restart every merge
+    triggers, and the test suite builds an app per fixture."""
+    import hashlib
+
+    return {
+        path.name: hashlib.sha256(path.read_bytes()).hexdigest()[:10]
+        for path in directory.iterdir()
+        if path.is_file()
+    }
+
+
+def _static_url(versions: dict[str, str], name: str) -> str:
+    """``/static/<name>?v=<hash>``, or the bare URL for a file not hashed."""
+    version = versions.get(name)
+    return f"/static/{name}?v={version}" if version else f"/static/{name}"
+
+
 def create_app(config, *, clock=None) -> FastAPI:
     """Build the application against ``config``.
 
@@ -447,6 +469,13 @@ def create_app(config, *, clock=None) -> FastAPI:
     app.mount(
         "/static", StaticFiles(directory=PACKAGE_DIR / "static"), name="static"
     )
+    # Every page names its assets as ``/static/<file>?v=<content hash>``. A
+    # phone kept serving its cached style.css after the 2026-11-26 redesign
+    # merged — new templates, old stylesheet, so the cards rendered as a bulleted
+    # list — because a bare URL lets the browser reuse a copy heuristically. The
+    # hash changes exactly when the file does, and the service restarts on every
+    # merge (``prix-tcg-reload.path``), so hashing once at startup is enough.
+    asset_versions = _asset_versions(PACKAGE_DIR / "static")
     templates = Jinja2Templates(directory=str(PACKAGE_DIR / "templates"))
     templates.env.filters.update(
         eur=format_eur,
@@ -480,6 +509,9 @@ def create_app(config, *, clock=None) -> FastAPI:
         # two sizes live beside each other in :mod:`web.images`.
         HERO_WIDTH=images.HERO_WIDTH,
         CARD_WIDTH=images.CARD_WIDTH,
+        # ``static("style.css")`` → ``/static/style.css?v=<hash>``; see
+        # :func:`_asset_versions`.
+        static=lambda name: _static_url(asset_versions, name),
         DISPO_LABELS=queries.AVAILABILITY_LABELS,
         # Who is reading, for the header's "connecté en tant que". A function of
         # the request rather than a value baked into the context: every template
