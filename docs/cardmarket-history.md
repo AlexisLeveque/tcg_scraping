@@ -63,7 +63,28 @@ overlapping the next run (both would write the same `.tmp` names). Logs go to
 `logs/cardmarket.log`, not `scraper.log` — a rotating handler is not safe across two
 processes.
 
-## Backfill sources (researched 2026-11-26, not imported yet)
+## Backfill — imported 2026-11-26
+
+All free copies of Cardmarket's own files below were imported (owner's call, the
+"All rights reserved" repo included), each filed under its own `createdAt`, first copy
+of a day winning, in this precedence: Wayback (raw S3 bytes) → cartabourse → TheDipidis
+→ OPASSETS. No download failed, no body was refused, and no source disagreed with
+another about a day. `state/cardmarket/.provenance.json` records which source every
+backfilled `<day>/<file>` came from (absent = fetched from Cardmarket by the cron), so a
+source can be withdrawn later; the one-off script sits beside it
+(`state/cardmarket/backfill-2026-11-26.py`, resumable).
+
+| File | Days held | Range | Coverage |
+|---|---:|---|---|
+| `price_guide_18` (One Piece) | 418 | 2025-08-21 → today | ~27/month, near daily |
+| `price_guide_6` (Pokémon) | 143 | 2024-12-30 → today | 1 in Dec 2024, then 21/17/11/17/28/27/21 for May–Nov 2026 |
+| `products_nonsingles_6` | 101 | 2026-05-01 → today | sealed catalogue as it was (TheDipidis) |
+
+Days by source: OPASSETS 417, TheDipidis 157 (price guides + product lists), Wayback 62,
+cartabourse 23. Not imported: ZyzyThePizi (a change-only reshaping that drops `avg`, not
+a snapshot) and optcg-price-history (English singles only). The whole archive is 222 MB.
+
+## Backfill sources (researched 2026-11-26)
 
 **Hard floor:** Cardmarket made these files public on **2024-06-11** and added sealed
 products to the price guide on **2024-10-28**
