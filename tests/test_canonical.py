@@ -695,7 +695,7 @@ def test_migration_three_applies_to_a_populated_v2_database(tmp_path, monkeypatc
             )
         }
 
-    assert version == history.SCHEMA_VERSION == 5
+    assert version == history.SCHEMA_VERSION == 6
     assert "canonical_products" in tables
     assert {"canonical_id", "canonical_locked"} <= columns
 

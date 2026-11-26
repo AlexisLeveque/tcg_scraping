@@ -757,6 +757,15 @@ Roboto on the phone the site is read from). One variable file, latin subset
 `connexion.html` does not get it — `/static` is behind the gate — and falls
 back to `system-ui`, which is fine for a one-button page.
 
+**Templates never write a bare `/static/…` URL**: they call `static("style.css")`,
+which renders `/static/style.css?v=<first 10 hex of its SHA-256>`, hashed once at
+startup (`app._asset_versions`; the service restarts on every merge). Without it a
+phone kept its cached stylesheet after the 2026-11-26 redesign merged — new
+templates, old CSS, so the card grid rendered as an unstyled bulleted list.
+The one exception is the font: its `<link rel="preload">` must match the
+stylesheet's `@font-face url()` exactly or it is downloaded twice, and the CSS
+cannot be templated, so both name the bare `/static/inter-latin.woff2`.
+
 Chart.js's `time` scale is deliberately **not** used: it needs a third bundle (a
 date adapter). The chart plots epoch milliseconds on a `linear` scale and formats
 the ticks by hand, which keeps `web/static/` at two vendored files.

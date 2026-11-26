@@ -49,9 +49,8 @@
         <div class="carte-prix">
           <span class="prix">{{ row|prix }}</span>
           <span class="dispo dispo-{{ row.availability or 'unknown' }}">{{ row.availability|dispo }}</span>
-        </div>
-        <div class="carte-meta">
-          <span>Vue le {{ row.last_seen_at|jour }}</span>
+          {# No "vu le" date (the owner reads the board for the product, not
+             for when we saw it); only the warning that the price is stale. #}
           {% if is_stale(row.last_seen_at, now) %}<span class="perime" title="Pas revue depuis plus de 48 h">périmée</span>{% endif %}
         </div>
       </div>
@@ -83,6 +82,8 @@
           {% if row.plus_bas is not none and row.plus_bas != row.prix_min %}
             <span class="plus-bas" title="Plus bas jamais relevé">plus bas {{ row.plus_bas|eur }}</span>
           {% endif %}
+          {# No "vu le" date; only the warning that the price is stale. #}
+          {% if is_stale(row.last_seen_at, now) %}<span class="perime" title="Aucune boutique revue depuis plus de 48 h">périmé</span>{% endif %}
         </div>
         {# One sentence and not two flex items, so a narrow card wraps it like
            text instead of orphaning "· 20 boutiques" on a line of its own. #}
@@ -91,10 +92,6 @@
           {% else %}<span class="badge-non">rien d'achetable</span>{% endif %}
           sur {{ row.n_sites }} boutique{{ 's' if row.n_sites != 1 }}
         </p>
-        <div class="carte-meta">
-          <span>Vu le {{ row.last_seen_at|jour }}</span>
-          {% if is_stale(row.last_seen_at, now) %}<span class="perime" title="Aucune boutique revue depuis plus de 48 h">périmé</span>{% endif %}
-        </div>
       </div>
     </li>
   {% endfor %}
