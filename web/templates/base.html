@@ -35,7 +35,7 @@
     <nav aria-label="Navigation principale">
       <a href="/" {% if ici == 'produits' %}class="actif" aria-current="page"{% endif %}>Produits</a>
       <a href="/?non_classes=1" {% if ici == 'non_classes' %}class="actif" aria-current="page"{% endif %}>Non classés</a>
-      <a href="/boutiques" aria-label="Comparatif boutiques" {% if ici == 'boutiques' %}class="actif" aria-current="page"{% endif %}><span class="nav-libelle">Comparatif<span class="nav-long"> boutiques</span></span></a>
+      <a href="/boutiques" {% if ici == 'boutiques' %}class="actif" aria-current="page"{% endif %}>Comparatif boutiques</a>
       {# Only where the screens exist, and only for someone who may use them.
          On a mirror host the collection and review routers are not mounted at
          all and these would be links to a 404; on the box, a member of the
@@ -44,7 +44,7 @@
       {% if admin_actif(request) %}
       <div class="nav-groupe">
         <button type="button" class="nav-declencheur{% if ici == 'collection' %} actif{% endif %}"
-                aria-haspopup="true" aria-expanded="false"><span class="nav-libelle">Ma collection</span></button>
+                aria-haspopup="true" aria-expanded="false">Ma collection</button>
         <div class="nav-menu">
           <a href="/collection">Tableau de bord</a>
           <a href="/collection/objets">Inventaire</a>
@@ -55,7 +55,7 @@
       </div>
       <div class="nav-groupe">
         <button type="button" class="nav-declencheur{% if ici == 'curation' %} actif{% endif %}"
-                aria-haspopup="true" aria-expanded="false"><span class="nav-libelle">Curation</span></button>
+                aria-haspopup="true" aria-expanded="false">Curation</button>
         <div class="nav-menu">
           <a href="/admin/verifier">File de relecture</a>
           <a href="/admin/fusion">Fusionner des produits</a>
