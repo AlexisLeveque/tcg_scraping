@@ -1357,6 +1357,22 @@
         ]
       },
       "year": 2026
+    },
+    {
+      "game": "pokemon",
+      "code": "ME06",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "delta reign",
+          "reign delta"
+        ],
+        "fr": [
+          "regne delta"
+        ]
+      },
+      "year": 2026
     }
   ]
 }
