@@ -4,40 +4,85 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Prix TCG{% endblock %}</title>
+  <link rel="preload" href="/static/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/style.css">
   <link rel="icon" href="data:,">
 </head>
 <body>
+  {# Which top-level item the reader is on, so the bar can say "you are here"
+     the way a row of buttons does. Worked out once, from the request every
+     template already has, rather than passed in by forty routes. #}
+  {%- set chemin = request.url.path -%}
+  {%- set ici = (
+        'non_classes' if chemin == '/' and request.query_params.get('non_classes') in ('1', 'true', 'on')
+        else 'produits' if chemin == '/' or chemin.startswith('/p/') or chemin.startswith('/produit/')
+        else 'boutiques' if chemin.startswith('/boutiques')
+        else 'collection' if chemin.startswith('/collection')
+        else 'curation' if chemin.startswith('/admin')
+        else '') -%}
   <header class="topbar">
     <a class="brand" href="/">Prix TCG</a>
-    <nav>
-      <a href="/">Produits</a>
-      <a href="/?non_classes=1">Non classés</a>
-      <a href="/boutiques">Boutiques</a>
+    {# Three intents, three groups, so a link is where you would look for it:
+       the read-only price site is flat and one tap away (it is what nearly
+       every visit is for), while the two write areas — the purchase ledger and
+       the data-curation screens — are folded into their own hover menus so they
+       no longer sit interleaved with "Produits". The menus open on hover for a
+       mouse and on focus for a tap (see the CSS), so no JavaScript is required
+       to use them. #}
+    <nav aria-label="Navigation principale">
+      <a href="/" {% if ici == 'produits' %}class="actif" aria-current="page"{% endif %}>Produits</a>
+      <a href="/?non_classes=1" {% if ici == 'non_classes' %}class="actif" aria-current="page"{% endif %}>Non classés</a>
+      <a href="/boutiques" {% if ici == 'boutiques' %}class="actif" aria-current="page"{% endif %}>Comparatif boutiques</a>
       {# Only where the screens exist, and only for someone who may use them.
-         On a mirror host the review router is not mounted at all and these
-         would be three links to a 404; on the box, a member of the server who
-         is not in WEB_ADMIN_DISCORD_IDS may read but not write, and these
-         would be three links to a 403 (web/app.py, web/auth.py, docs/web.md). #}
+         On a mirror host the collection and review routers are not mounted at
+         all and these would be links to a 404; on the box, a member of the
+         server who is not in WEB_ADMIN_DISCORD_IDS may read but not write, and
+         they would 403 (web/app.py, web/auth.py, docs/web.md). #}
       {% if admin_actif(request) %}
-      <a href="/collection">Ma collection</a>
-      <a href="/admin/verifier">Relecture</a>
-      <a href="/admin/sets">Extensions</a>
-      <a href="/admin/lignes">Lignes</a>
+      <div class="nav-groupe">
+        <button type="button" class="nav-declencheur{% if ici == 'collection' %} actif{% endif %}"
+                aria-haspopup="true" aria-expanded="false">Ma collection</button>
+        <div class="nav-menu">
+          <a href="/collection">Tableau de bord</a>
+          <a href="/collection/objets">Inventaire</a>
+          <a href="/collection/commandes">Commandes</a>
+          <a href="/collection/ventes">Ventes</a>
+          <a href="/collection/ouvertures">Ouvertures de boîtes</a>
+        </div>
+      </div>
+      <div class="nav-groupe">
+        <button type="button" class="nav-declencheur{% if ici == 'curation' %} actif{% endif %}"
+                aria-haspopup="true" aria-expanded="false">Curation</button>
+        <div class="nav-menu">
+          <a href="/admin/verifier">File de relecture</a>
+          <a href="/admin/fusion">Fusionner des produits</a>
+          <a href="/admin/sets">Registre des extensions</a>
+          <a href="/admin/lignes">Lignes à découvrir</a>
+        </div>
+      </div>
       {% endif %}
     </nav>
     {# Only when the Discord gate is actually on: unconfigured, there is nobody
-       to name and a "déconnexion" link would lead to a page that logs nothing
-       out. ``utilisateur`` is web.auth.current_user, bound as a Jinja global. #}
+       to name and a "déconnexion" button would lead to a page that logs nothing
+       out. ``utilisateur`` is web.auth.current_user, bound as a Jinja global.
+       An icon and not "<name> — déconnexion": the name on its own line read as
+       a stray caption under the bar. It survives only in the tooltip and the
+       accessible label, which is where "who am I logged in as?" gets asked. #}
     {% set moi = utilisateur(request) %}
     {% if moi %}
       {# A form, not a link: logging out changes state, and as a GET any link
          prefetcher or foreign <img> could do it for the reader. #}
-      <span class="moi">{{ moi.label }} —
-        <form class="deco" method="post" action="/deconnexion">
-          <button type="submit">déconnexion</button>
-        </form>
-      </span>
+      <form class="deco" method="post" action="/deconnexion">
+        <button type="submit" title="Se déconnecter ({{ moi.label }})"
+                aria-label="Se déconnecter ({{ moi.label }})">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"
+               fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>
+          </svg>
+        </button>
+      </form>
     {% endif %}
   </header>
   <main>
@@ -48,6 +93,54 @@
        les prix sont comparés en euros au taux BCE du jour de l'observation.</p>
   </footer>
   <script src="/static/htmx.min.js" defer></script>
+  {# Progressive enhancement: without JavaScript the menus open via CSS alone
+     (:hover for a mouse, :focus-within for a tap on browsers that focus a
+     pressed button). This adds three things. A tap toggles an ``ouvert`` class,
+     because Safari never focuses a pressed <button>, so :focus-within cannot be
+     what opens the menu on an iPhone. aria-expanded is derived from the menu's
+     *actual* state (class, :hover or :focus-within, read after the event has
+     settled) rather than from whichever event fired last. And Escape or a tap
+     elsewhere closes it, blurring whatever inside the group holds focus — the
+     trigger or one of the menu's links. #}
+  <script>
+    (function () {
+      var groupes = Array.prototype.slice.call(document.querySelectorAll(".nav-groupe"));
+      function sync(groupe) {
+        setTimeout(function () {
+          var bouton = groupe.querySelector(".nav-declencheur");
+          var ouvert = groupe.classList.contains("ouvert")
+            || groupe.matches(":hover") || groupe.matches(":focus-within");
+          if (bouton) bouton.setAttribute("aria-expanded", ouvert ? "true" : "false");
+        }, 0);
+      }
+      function fermer(groupe) {
+        groupe.classList.remove("ouvert");
+        if (groupe.contains(document.activeElement)) document.activeElement.blur();
+        sync(groupe);
+      }
+      groupes.forEach(function (groupe) {
+        var bouton = groupe.querySelector(".nav-declencheur");
+        if (!bouton) return;
+        bouton.addEventListener("click", function () {
+          if (groupe.classList.contains("ouvert")) { fermer(groupe); return; }
+          groupes.forEach(function (autre) { if (autre !== groupe) fermer(autre); });
+          groupe.classList.add("ouvert");
+          sync(groupe);
+        });
+        ["mouseenter", "mouseleave", "focusin", "focusout"].forEach(function (type) {
+          groupe.addEventListener(type, function () { sync(groupe); });
+        });
+        groupe.addEventListener("keydown", function (event) {
+          if (event.key === "Escape") fermer(groupe);
+        });
+      });
+      document.addEventListener("click", function (event) {
+        groupes.forEach(function (groupe) {
+          if (!groupe.contains(event.target)) fermer(groupe);
+        });
+      });
+    })();
+  </script>
   {# A photograph the shop refuses to serve must draw the empty frame, not the
      browser's broken-image icon. It happens for reasons no query can predict: a
      shop that deletes its media, and — measured on ludiworld — a bot rule that

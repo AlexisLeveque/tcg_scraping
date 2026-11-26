@@ -1,12 +1,16 @@
 {% from "_image.html" import image_produit %}
 {# The only thing HTMX swaps. Rendered inline on a full page load too, from the
-   same context, so a browser with JavaScript off sees exactly the same table. #}
+   same context, so a browser with JavaScript off sees exactly the same cards.
+
+   Cards and not a table: the board is read to find *one* product, and what
+   finds it is the box and its name, so those lead and are big; the figures a
+   six-column table gave equal weight to are a compact footer under them. #}
 {% if fragment %}
   {# The board-toggle link sits in the filter form, outside the swapped region,
      so a filter change would leave it pointing at the filters the page was
      loaded with. Re-sent out-of-band, it follows them. Only in the fragment:
      on a full page load produits.html renders the real one. #}
-  <a id="bascule" class="bascule" href="{{ lien_bascule }}" hx-swap-oob="true">
+  <a id="bascule" class="bascule bouton" href="{{ lien_bascule }}" hx-swap-oob="true">
     {% if non_classes %}← Produits groupés{% else %}Produits non classés →{% endif %}
   </a>
 {% endif %}
@@ -20,93 +24,92 @@
   <p class="vide">Aucun résultat. Élargissez les filtres&nbsp;: la base ne contient
      que ce que les boutiques suivies ont réellement affiché.</p>
 {% elif non_classes %}
-<table class="grille">
-  <thead>
-    <tr><th class="col-image"><span class="sr">Photo</span></th>
-        <th>Annonce</th><th>Boutique</th><th>Classement</th><th>Prix</th><th>Dispo</th><th>Vue</th></tr>
-  </thead>
-  <tbody>
+<ul class="cartes">
   {% for row in rows %}
-    <tr>
+    <li class="carte">
       {# The listing's own photo: this board's query already returns
          ``p.image_url`` (web/queries.py:list_singletons), so unlike the grouped
          board below there is nothing to look up. #}
-      <td class="col-image" data-label="">{{ image_produit(row.image_url) }}</td>
-      <td data-label="Annonce">
-        <a href="/produit/{{ row.id }}">{{ row.name }}</a>
-      </td>
-      <td data-label="Boutique">{{ row.site }}</td>
-      <td data-label="Classement">
-        <span class="tag">{{ row.game|jeu }}</span>
-        {% if row.set_code_eff %}<span class="tag">{{ row.set_code_eff }}</span>{% endif %}
-        {% if row.type_eff %}<span class="tag">{{ row.type_eff|typ }}</span>{% endif %}
-        <span class="tag {% if row.langue_confiance == 'low' %}tag-faible{% endif %}"
-              {% if row.langue_confiance == 'low' %}title="Langue supposée : aucune étiquette dans le titre"{% endif %}>
-          {{ row.langue_eff|langue }}{% if row.langue_confiance == 'low' %}&nbsp;?{% endif %}
-        </span>
-        {% if row.is_lot %}<span class="tag">lot</span>{% endif %}
-      </td>
-      <td data-label="Prix" class="prix">{{ row|prix }}</td>
-      <td data-label="Dispo">
-        <span class="dispo dispo-{{ row.availability or 'unknown' }}">{{ row.availability|dispo }}</span>
-      </td>
-      <td data-label="Vue">
-        {{ row.last_seen_at|jour }}
-        {% if is_stale(row.last_seen_at, now) %}<span class="perime" title="Pas revue depuis plus de 48 h">périmée</span>{% endif %}
-      </td>
-    </tr>
+      <div class="carte-photo">
+        {{ image_produit(row.image_url, classe="vignette vignette-carte", largeur=CARD_WIDTH) }}
+      </div>
+      <div class="carte-corps">
+        <a class="carte-nom" href="/produit/{{ row.id }}" title="{{ row.name }}">{{ row.name }}</a>
+        <span class="carte-sous">{{ row.site }}</span>
+        <div class="carte-tags">
+          <span class="tag">{{ row.game|jeu }}</span>
+          {% if row.set_code_eff %}<span class="tag">{{ row.set_code_eff }}</span>{% endif %}
+          {% if row.type_eff %}<span class="tag">{{ row.type_eff|typ }}</span>{% endif %}
+          <span class="tag {% if row.langue_confiance == 'low' %}tag-faible{% endif %}"
+                {% if row.langue_confiance == 'low' %}title="Langue supposée : aucune étiquette dans le titre"{% endif %}>
+            {{ row.langue_eff|langue }}{% if row.langue_confiance == 'low' %}&nbsp;?{% endif %}
+          </span>
+          {% if row.is_lot %}<span class="tag">lot</span>{% endif %}
+        </div>
+        <div class="carte-prix">
+          <span class="prix">{{ row|prix }}</span>
+          <span class="dispo dispo-{{ row.availability or 'unknown' }}">{{ row.availability|dispo }}</span>
+        </div>
+        <div class="carte-meta">
+          <span>Vue le {{ row.last_seen_at|jour }}</span>
+          {% if is_stale(row.last_seen_at, now) %}<span class="perime" title="Pas revue depuis plus de 48 h">périmée</span>{% endif %}
+        </div>
+      </div>
+    </li>
   {% endfor %}
-  </tbody>
-</table>
+</ul>
 {% else %}
-<table class="grille">
-  <thead>
-    <tr>
-      <th class="col-image"><span class="sr">Photo</span></th>
-      <th>Produit</th><th>Boutiques</th>
-      <th>Prix mini</th><th>Plus bas</th><th>Dernière vue</th>
-    </tr>
-  </thead>
-  <tbody>
+<ul class="cartes">
   {% for row in rows %}
-    <tr>
+    <li class="carte">
       {# One member's photo, picked for the group and not for the filters —
          see :func:`web.queries.group_thumbnails`. A tile that plainly does not
          match its neighbours is the visible tell of a wrong group, which is
          the ``coffret``/``case`` identity failure this project has been
-         chasing on numbers alone. #}
-      <td class="col-image" data-label="">{{ image_produit(vignettes.get(row.id)) }}</td>
-      <td data-label="Produit">
-        <a href="/p/{{ row.id }}">{{ nom_produit(row) }}</a>
+         chasing on numbers alone. The whole card is the name's one link,
+         stretched over it by CSS (.carte-nom::after), so a thumb can land
+         anywhere and a screen reader still hears one link per product. #}
+      <div class="carte-photo">
+        {{ image_produit(vignettes.get(row.id), classe="vignette vignette-carte", largeur=CARD_WIDTH) }}
+      </div>
+      <div class="carte-corps">
+        <a class="carte-nom" href="/p/{{ row.id }}" title="{{ nom_produit(row) }}">{{ nom_produit(row) }}</a>
         {% set nom = set_name(row.game, row.set_code, row.language) %}
-        {% if nom %}<span class="sous">{{ nom }}</span>{% endif %}
-      </td>
-      <td data-label="Boutiques">
-        {{ row.n_sites }}
-        {% if row.n_dispo %}<span class="badge-ok">{{ row.n_dispo }} achetable{{ 's' if row.n_dispo != 1 }}</span>
-        {% else %}<span class="badge-non">rien d'achetable</span>{% endif %}
-      </td>
-      <td data-label="Prix mini" class="prix">{{ row.prix_min|eur }}</td>
-      <td data-label="Plus bas" class="prix">{{ row.plus_bas|eur }}</td>
-      <td data-label="Dernière vue">
-        {{ row.last_seen_at|jour }}
-        {% if is_stale(row.last_seen_at, now) %}<span class="perime" title="Aucune boutique revue depuis plus de 48 h">périmé</span>{% endif %}
-      </td>
-    </tr>
+        {% if nom %}<span class="carte-sous">{{ nom }}</span>{% endif %}
+        <div class="carte-prix" title="Prix mini : le moins cher achetable aujourd'hui">
+          {# "Prix mini" leads — it is what you can pay today; "plus bas" is
+             history, and sits beside it only when it says something else. #}
+          <span class="prix">{{ row.prix_min|eur }}</span>
+          {% if row.plus_bas is not none and row.plus_bas != row.prix_min %}
+            <span class="plus-bas" title="Plus bas jamais relevé">plus bas {{ row.plus_bas|eur }}</span>
+          {% endif %}
+        </div>
+        {# One sentence and not two flex items, so a narrow card wraps it like
+           text instead of orphaning "· 20 boutiques" on a line of its own. #}
+        <p class="carte-meta carte-phrase">
+          {% if row.n_dispo %}<span class="badge-ok">{{ row.n_dispo }} achetable{{ 's' if row.n_dispo != 1 }}</span>
+          {% else %}<span class="badge-non">rien d'achetable</span>{% endif %}
+          sur {{ row.n_sites }} boutique{{ 's' if row.n_sites != 1 }}
+        </p>
+        <div class="carte-meta">
+          <span>Vu le {{ row.last_seen_at|jour }}</span>
+          {% if is_stale(row.last_seen_at, now) %}<span class="perime" title="Aucune boutique revue depuis plus de 48 h">périmé</span>{% endif %}
+        </div>
+      </div>
+    </li>
   {% endfor %}
-  </tbody>
-</table>
+</ul>
 {% endif %}
 
 {% if pages > 1 %}
 <nav class="pager">
   {% if page > 1 %}
-    <a hx-get="/?{{ qs(page - 1) }}" hx-target="#liste" hx-push-url="true"
+    <a hx-get="/?{{ qs(page - 1) }}" hx-target="#liste" hx-push-url="true" class="bouton"
        href="/?{{ qs(page - 1) }}">← Précédent</a>
   {% endif %}
   <span>page {{ page }} / {{ pages }}</span>
   {% if page < pages %}
-    <a hx-get="/?{{ qs(page + 1) }}" hx-target="#liste" hx-push-url="true"
+    <a hx-get="/?{{ qs(page + 1) }}" hx-target="#liste" hx-push-url="true" class="bouton"
        href="/?{{ qs(page + 1) }}">Suivant →</a>
   {% endif %}
 </nav>
