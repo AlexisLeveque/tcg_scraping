@@ -4,8 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Prix TCG{% endblock %}</title>
+  {# The one bare asset URL, on purpose: a preload is only reused when its URL
+     matches the stylesheet's @font-face ``url()`` exactly, and that one cannot
+     be templated. The font is a pinned vendored file that does not change. #}
   <link rel="preload" href="/static/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="{{ static('style.css') }}">
   <link rel="icon" href="data:,">
 </head>
 <body>
@@ -32,7 +35,7 @@
     <nav aria-label="Navigation principale">
       <a href="/" {% if ici == 'produits' %}class="actif" aria-current="page"{% endif %}>Produits</a>
       <a href="/?non_classes=1" {% if ici == 'non_classes' %}class="actif" aria-current="page"{% endif %}>Non classés</a>
-      <a href="/boutiques" {% if ici == 'boutiques' %}class="actif" aria-current="page"{% endif %}>Comparatif boutiques</a>
+      <a href="/boutiques" aria-label="Comparatif boutiques" {% if ici == 'boutiques' %}class="actif" aria-current="page"{% endif %}><span class="nav-libelle">Comparatif<span class="nav-long"> boutiques</span></span></a>
       {# Only where the screens exist, and only for someone who may use them.
          On a mirror host the collection and review routers are not mounted at
          all and these would be links to a 404; on the box, a member of the
@@ -41,7 +44,7 @@
       {% if admin_actif(request) %}
       <div class="nav-groupe">
         <button type="button" class="nav-declencheur{% if ici == 'collection' %} actif{% endif %}"
-                aria-haspopup="true" aria-expanded="false">Ma collection</button>
+                aria-haspopup="true" aria-expanded="false"><span class="nav-libelle">Ma collection</span></button>
         <div class="nav-menu">
           <a href="/collection">Tableau de bord</a>
           <a href="/collection/objets">Inventaire</a>
@@ -52,7 +55,7 @@
       </div>
       <div class="nav-groupe">
         <button type="button" class="nav-declencheur{% if ici == 'curation' %} actif{% endif %}"
-                aria-haspopup="true" aria-expanded="false">Curation</button>
+                aria-haspopup="true" aria-expanded="false"><span class="nav-libelle">Curation</span></button>
         <div class="nav-menu">
           <a href="/admin/verifier">File de relecture</a>
           <a href="/admin/fusion">Fusionner des produits</a>
@@ -92,7 +95,7 @@
     <p>Historique de prix des boutiques suivies. Lecture seule&nbsp;;
        les prix sont comparés en euros au taux BCE du jour de l'observation.</p>
   </footer>
-  <script src="/static/htmx.min.js" defer></script>
+  <script src="{{ static('htmx.min.js') }}" defer></script>
   {# Progressive enhancement: without JavaScript the menus open via CSS alone
      (:hover for a mouse, :focus-within for a tap on browsers that focus a
      pressed button). This adds three things. A tap toggles an ``ouvert`` class,

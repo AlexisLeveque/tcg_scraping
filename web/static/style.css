@@ -233,54 +233,89 @@ button:disabled, .bouton:disabled {
 .brand:hover { text-decoration: none; }
 
 /* Phone first: the brand and the logout icon share the first row, and the nav
-   takes a full row of its own under them, wrapping its pills as it must. On a
-   window wide enough for the whole bar (>= 860px) it is one row, brand | nav |
-   logout. `order` and not two copies of the markup. Wrapping and not a
-   horizontal scroller, because a scroller is an overflow box and would clip
-   the dropdown menus that hang out of it. */
+   takes a full row of its own under them. On a window wide enough for the
+   whole bar (>= 860px) it is one row, brand | nav | logout. `order` and not
+   two copies of the markup. Never a horizontal scroller: that is an overflow
+   box, and it would clip the dropdown menus hanging out of it. */
+.topbar .deco { order: 2; margin-left: auto; }
+
+/* The nav is one segmented control: a single recessed bar holding the items,
+   thin dividers between them, and the page you are on as a raised, filled
+   segment. Separate pills read as tags, plain links as text; a segmented bar
+   is what a row of buttons looks like (owner feedback, 2026-11-26).
+   On a phone it is a three-column grid rather than a wrapping row, so a row
+   always starts at a known child (3n+1) and no divider is ever drawn at the
+   start of a line. */
 .topbar nav {
   order: 3; flex: 1 1 100%;
-  display: flex; flex-wrap: wrap; gap: .35rem; align-items: center;
-  font-size: .9rem;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px 0; padding: 3px;
+  background: var(--champ); border: 1px solid var(--trait); border-radius: 12px;
+  font-size: .86rem;
 }
-.topbar .deco { order: 2; margin-left: auto; }
-/* Narrow phone: smaller pills, so the five items take two rows, not three. */
-@media (max-width: 480px) {
-  .topbar nav { gap: .3rem; font-size: .84rem; }
-  .topbar nav > a, .nav-declencheur { padding: .38rem .62rem; }
+.topbar nav > * { position: relative; display: flex; min-width: 0; }
+/* The divider: a short rule at the left edge of every item but a row's first,
+   and hidden either side of the current page, whose own fill separates it. */
+.topbar nav > *::before {
+  content: ""; position: absolute; left: 0; top: 22%; bottom: 22%;
+  width: 1px; background: var(--champ-trait); pointer-events: none;
 }
+.topbar nav > :nth-child(3n+1)::before,
+.topbar nav > .actif::before,
+.topbar nav > .actif + *::before,
+.topbar nav > .nav-groupe:has(.actif)::before,
+.topbar nav > .nav-groupe:has(.actif) + *::before { display: none; }
+
 @media (min-width: 860px) {
   .topbar { flex-wrap: nowrap; }
-  .topbar nav { order: 2; flex: 1 1 auto; margin-left: .6rem; }
-  .topbar .deco { order: 3; margin-left: 0; }
+  .topbar nav {
+    order: 2; flex: 0 1 auto; margin-left: .6rem;
+    display: flex; align-items: stretch; gap: 0; font-size: .9rem;
+  }
+  .topbar .deco { order: 3; }
+  /* One row: only the very first item has no divider. */
+  .topbar nav > :nth-child(3n+1)::before { display: block; }
+  .topbar nav > :first-child::before,
+  .topbar nav > .actif::before,
+  .topbar nav > .actif + *::before,
+  .topbar nav > .nav-groupe:has(.actif)::before,
+  .topbar nav > .nav-groupe:has(.actif) + *::before { display: none; }
 }
+/* "Comparatif boutiques" is the one label too long for a phone's third of a
+   row; there it reads "Comparatif". */
+@media (max-width: 859px) { .nav-long { display: none; } }
 
-/* Every top-level item — the plain links and the two menu triggers — is the
-   same pill: a filled surface, a border and a padded hit-area, so the bar reads
-   as a row of buttons rather than of blue words. The page you are on is the
-   filled accent one. */
 .topbar nav > a,
 .nav-declencheur {
+  flex: 1 1 auto; justify-content: center; min-width: 0;
   display: inline-flex; align-items: center; gap: .35rem;
-  padding: .42rem .8rem; border-radius: 999px;
-  font: inherit; font-weight: 600; line-height: 1.1; white-space: nowrap;
-  color: var(--texte); background: var(--champ);
-  border: 1px solid var(--trait); cursor: pointer;
+  padding: .5rem .85rem; border-radius: 9px; border: 0;
+  font: inherit; font-weight: 600; line-height: 1.15; white-space: nowrap;
+  color: var(--doux); background: transparent; cursor: pointer;
 }
+@media (max-width: 480px) {
+  .topbar nav > a, .nav-declencheur { padding: .5rem .35rem; gap: .25rem; }
+}
+/* A third of a 360px phone is ~107px, less than "Ma collection" and its
+   chevron need: the label gives way with an ellipsis rather than spilling
+   over the next segment. */
+.nav-libelle { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .topbar nav > a:hover,
 .nav-declencheur:hover:not(:disabled),
-.nav-groupe:focus-within .nav-declencheur {
-  background: var(--survol); border-color: var(--champ-trait);
-  text-decoration: none;
+.nav-groupe:focus-within .nav-declencheur,
+.nav-groupe.ouvert .nav-declencheur {
+  color: var(--texte); background: var(--survol); text-decoration: none;
 }
 .topbar nav > a.actif,
 .nav-declencheur.actif,
 .nav-declencheur.actif:hover:not(:disabled),
-.nav-groupe:focus-within .nav-declencheur.actif {
-  background: var(--accent); border-color: var(--accent); color: var(--fond);
+.nav-groupe:focus-within .nav-declencheur.actif,
+.nav-groupe.ouvert .nav-declencheur.actif {
+  background: var(--accent); color: var(--fond);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
 }
 .nav-declencheur::after {
-  content: ""; width: .55rem; height: .55rem; opacity: .7;
+  content: ""; width: .55rem; height: .55rem; opacity: .7; flex: 0 0 auto;
   background: currentColor;
   -webkit-mask: var(--chevron) center / contain no-repeat;
   mask: var(--chevron) center / contain no-repeat;
@@ -497,12 +532,12 @@ footer { padding: 2rem 1rem; color: var(--doux); font-size: .82rem; }
 }
 .carte {
   position: relative; display: flex; flex-direction: column; min-width: 0;
-  background: var(--carte); border: 1px solid var(--trait);
+  background: var(--carte); border: 1px solid var(--champ-trait);
   border-radius: 14px; overflow: hidden;
   transition: border-color .12s ease, box-shadow .12s ease, transform .12s ease;
 }
 .carte:hover, .carte:focus-within {
-  border-color: var(--champ-trait);
+  border-color: var(--doux);
   box-shadow: 0 10px 26px rgba(0, 0, 0, .14);
 }
 @media (hover: hover) { .carte:hover { transform: translateY(-2px); } }
@@ -559,7 +594,7 @@ footer { padding: 2rem 1rem; color: var(--doux); font-size: .82rem; }
   display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .35rem;
   color: var(--doux); font-size: .78rem;
 }
-.carte-meta .perime { margin-left: 0; }
+.carte-prix .perime { margin-left: 0; align-self: center; }
 .carte-phrase { display: block; margin: 0; }
 .carte-phrase .badge-ok, .carte-phrase .badge-non { font-size: inherit; }
 

@@ -931,6 +931,28 @@ def test_unknown_listing_is_a_404(client):
 # --- HTMX --------------------------------------------------------------------
 
 
+def test_assets_are_named_by_their_content(client):
+    """A phone kept its cached style.css after a redesign merged, so the new
+    cards rendered unstyled as a bulleted list. Every asset URL carries a hash
+    of the file, which changes exactly when the file does — and still serves."""
+    import hashlib
+    from pathlib import Path
+
+    page = client.get("/").text
+    static = Path(__file__).resolve().parent.parent / "web" / "static"
+    for name in ("style.css", "htmx.min.js"):
+        digest = hashlib.sha256((static / name).read_bytes()).hexdigest()[:10]
+        url = f"/static/{name}?v={digest}"
+        assert url in page, name
+        assert client.get(url).status_code == 200
+    assert 'href="/static/style.css"' not in page
+    # The font is the one exception: its preload must match the stylesheet's
+    # @font-face url() byte for byte, or the browser downloads it twice.
+    css = (static / "style.css").read_text()
+    assert 'url("/static/inter-latin.woff2")' in css
+    assert 'rel="preload" href="/static/inter-latin.woff2"' in page
+
+
 def test_htmx_request_returns_the_fragment_only(client):
     full = client.get("/")
     fragment = client.get("/", headers={"HX-Request": "true"})
