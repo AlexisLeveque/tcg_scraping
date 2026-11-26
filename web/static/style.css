@@ -58,13 +58,25 @@
   }
 }
 
+/* Inter, vendored (web/static, see docs/web.md -> Vendored assets): the
+   platform's system-ui was Roboto on the phone this is read from, and read as
+   a form rather than a site. One variable file covers every weight used here;
+   `swap` so a slow first load shows text at once in the fallback. Latin subset
+   only — French accents and the oe ligature are in it. */
+@font-face {
+  font-family: "Inter";
+  src: url("/static/inter-latin.woff2") format("woff2");
+  font-weight: 100 900; font-style: normal; font-display: swap;
+}
+
 * { box-sizing: border-box; }
 
 body {
   margin: 0;
   background: var(--fond);
   color: var(--texte);
-  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 16px/1.5 "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
 main { padding: 1rem; max-width: 1200px; margin: 0 auto; }
@@ -209,26 +221,130 @@ button:disabled, .bouton:disabled {
 .bouton-petit { padding: .3rem .55rem; font-size: .82rem; }
 
 .topbar {
-  display: flex; flex-wrap: wrap; gap: 1rem; align-items: baseline;
-  padding: .8rem 1rem; background: var(--carte);
+  display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem;
+  padding: .6rem 1rem; background: var(--carte);
   border-bottom: 1px solid var(--trait);
   position: sticky; top: 0; z-index: 5;
 }
-.brand { font-weight: 700; letter-spacing: -.01em; color: var(--texte); }
-.topbar nav { display: flex; gap: 1rem; font-size: .92rem; }
-/* Pushed to the far end of the bar: it is who you are, not where you
-   can go, so it must not read as one more nav link. */
-.moi { margin-left: auto; font-size: .85rem; color: var(--doux); }
-/* The logout form has to read as the link it replaces — it is a POST only so a
-   prefetch cannot press it (web/auth.py), not because it wants a button. */
-.moi .deco { display: inline; }
-.moi .deco button {
-  display: inline; border: 0; background: none; padding: 0; font: inherit;
-  font-weight: 400; color: var(--accent); cursor: pointer;
-  text-decoration: underline;
+.brand {
+  font-weight: 800; font-size: 1.05rem; letter-spacing: -.02em;
+  color: var(--texte);
 }
-.moi .deco button:hover, .moi .deco button:active {
-  background: none; color: var(--texte); text-decoration: underline;
+.brand:hover { text-decoration: none; }
+
+/* Phone first: the brand and the logout icon share the first row, and the nav
+   takes a full row of its own under them, wrapping its pills as it must. On a
+   window wide enough for the whole bar (>= 860px) it is one row, brand | nav |
+   logout. `order` and not two copies of the markup. Wrapping and not a
+   horizontal scroller, because a scroller is an overflow box and would clip
+   the dropdown menus that hang out of it. */
+.topbar nav {
+  order: 3; flex: 1 1 100%;
+  display: flex; flex-wrap: wrap; gap: .35rem; align-items: center;
+  font-size: .9rem;
+}
+.topbar .deco { order: 2; margin-left: auto; }
+/* Narrow phone: smaller pills, so the five items take two rows, not three. */
+@media (max-width: 480px) {
+  .topbar nav { gap: .3rem; font-size: .84rem; }
+  .topbar nav > a, .nav-declencheur { padding: .38rem .62rem; }
+}
+@media (min-width: 860px) {
+  .topbar { flex-wrap: nowrap; }
+  .topbar nav { order: 2; flex: 1 1 auto; margin-left: .6rem; }
+  .topbar .deco { order: 3; margin-left: 0; }
+}
+
+/* Every top-level item — the plain links and the two menu triggers — is the
+   same pill: a filled surface, a border and a padded hit-area, so the bar reads
+   as a row of buttons rather than of blue words. The page you are on is the
+   filled accent one. */
+.topbar nav > a,
+.nav-declencheur {
+  display: inline-flex; align-items: center; gap: .35rem;
+  padding: .42rem .8rem; border-radius: 999px;
+  font: inherit; font-weight: 600; line-height: 1.1; white-space: nowrap;
+  color: var(--texte); background: var(--champ);
+  border: 1px solid var(--trait); cursor: pointer;
+}
+.topbar nav > a:hover,
+.nav-declencheur:hover:not(:disabled),
+.nav-groupe:focus-within .nav-declencheur {
+  background: var(--survol); border-color: var(--champ-trait);
+  text-decoration: none;
+}
+.topbar nav > a.actif,
+.nav-declencheur.actif,
+.nav-declencheur.actif:hover:not(:disabled),
+.nav-groupe:focus-within .nav-declencheur.actif {
+  background: var(--accent); border-color: var(--accent); color: var(--fond);
+}
+.nav-declencheur::after {
+  content: ""; width: .55rem; height: .55rem; opacity: .7;
+  background: currentColor;
+  -webkit-mask: var(--chevron) center / contain no-repeat;
+  mask: var(--chevron) center / contain no-repeat;
+  transition: transform .15s ease;
+}
+.topbar nav > a:focus-visible, .nav-menu a:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 1px;
+}
+
+/* Grouped menus (Ma collection / Curation). Absolutely positioned, so opening
+   one floats it over the page and never reflows the bar. Closed it is
+   `display: none` and not merely invisible: an invisible absolute box still
+   counts towards the page's scrollable width, and the Curation menu hanging
+   off the right edge is what put a dead strip down the side of every page on a
+   phone. Open on hover for a mouse and on focus-within for a tap (a <button>
+   takes focus when pressed), so it works with no JavaScript. */
+.nav-groupe { position: relative; display: inline-flex; }
+.nav-menu {
+  display: none;
+  position: absolute; top: calc(100% + 4px); left: 0; z-index: 20;
+  min-width: 210px; max-width: calc(100vw - 2rem);
+  flex-direction: column; gap: .1rem;
+  padding: .4rem; background: var(--carte);
+  border: 1px solid var(--trait); border-radius: var(--rayon);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .22);
+}
+/* The 4px gap above is bridged so the cursor can cross it without the menu
+   closing under it. */
+.nav-menu::before {
+  content: ""; position: absolute; left: 0; right: 0; top: -6px; height: 6px;
+}
+/* The last group sits nearest the right edge on every width, so its menu opens
+   leftwards rather than off the screen. */
+.nav-groupe:last-child .nav-menu { left: auto; right: 0; }
+/* `.ouvert` is set by the tap handler in base.html: Safari never focuses a
+   pressed <button>, so on an iPhone :focus-within alone would not open it. */
+.nav-groupe:hover .nav-menu,
+.nav-groupe:focus-within .nav-menu,
+.nav-groupe.ouvert .nav-menu {
+  display: flex; animation: menu-ouvre .13s ease;
+}
+@keyframes menu-ouvre {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.nav-groupe:hover .nav-declencheur::after,
+.nav-groupe:focus-within .nav-declencheur::after,
+.nav-groupe.ouvert .nav-declencheur::after { transform: rotate(180deg); }
+.nav-menu a {
+  color: var(--texte); font-weight: 500; white-space: nowrap;
+  padding: .5rem .65rem; border-radius: 7px;
+}
+.nav-menu a:hover { background: var(--survol); text-decoration: none; }
+
+/* Logout: a round icon button at the end of the bar. It is a POST form only so
+   a prefetch cannot press it (web/auth.py); who is logged in is in its
+   tooltip. */
+.deco { margin: 0; }
+.deco button {
+  width: 2.2rem; height: 2.2rem; padding: 0; border-radius: 999px;
+  color: var(--doux); background: var(--champ); border-color: var(--trait);
+}
+.deco button:hover:not(:disabled) {
+  color: var(--rupture); border-color: var(--rupture); background: var(--survol);
 }
 
 footer { padding: 2rem 1rem; color: var(--doux); font-size: .82rem; }
@@ -314,6 +430,140 @@ footer { padding: 2rem 1rem; color: var(--doux); font-size: .82rem; }
   .filtres #q { grid-column: span 2; }
   .filtres .bascule { grid-column: auto; text-align: right; }
 }
+
+/* --- the product boards (/ and /?non_classes=1) ------------------------- */
+
+/* The board's own filter panel. Six controls now (type, boutique and dispo
+   left it), laid out on a grid that puts the same control in the same place
+   on every width: two columns on a phone, two rows of four on a desktop —
+   search wide with game / set / language beside it, then the price range, the
+   sort and, pushed to the far end, the button that switches boards. Scoped to
+   `.filtres-board` because `.filtres` is also the panel on six admin and
+   collection screens, which keep their own layout. */
+.filtres.filtres-board {
+  position: relative; grid-template-columns: 1fr 1fr; grid-auto-flow: dense;
+  align-items: center; gap: .55rem; padding: .85rem;
+}
+.filtres-board #q { grid-column: 1 / -1; }
+.filtres-board .fourchette {
+  grid-column: 1 / -1; display: flex; align-items: center; gap: .4rem;
+  color: var(--doux);
+}
+.filtres-board .fourchette input { flex: 1 1 0; }
+.filtres-board .bascule {
+  grid-column: 1 / -1; justify-self: end;
+  font-size: .88rem; padding: .48rem .9rem; white-space: nowrap;
+}
+/* A URL-only filter that is set (type / boutique / dispo): a chip with its own
+   ✕, so the board is never narrowed by something the reader cannot see. */
+.filtres-board .puces { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .35rem; }
+.puce-filtre {
+  display: inline-flex; align-items: center; gap: .4rem;
+  padding: .25rem .3rem .25rem .7rem; border-radius: 999px;
+  font-size: .84rem; font-weight: 600; color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--carte));
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--carte));
+}
+.puce-retirer {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 1.4rem; height: 1.4rem; border-radius: 999px;
+  color: inherit; font-size: .75rem;
+}
+.puce-retirer:hover { background: color-mix(in srgb, var(--accent) 22%, var(--carte)); text-decoration: none; }
+
+/* The loading cue is a thin accent bar along the panel's top edge rather than
+   a stray "…" that took a grid cell of its own. */
+.filtres-board #chargement {
+  position: absolute; left: var(--rayon); right: var(--rayon); top: -1px;
+  height: 2px; background: var(--accent); font-size: 0; overflow: hidden;
+}
+@media (min-width: 760px) {
+  .filtres.filtres-board { grid-template-columns: 2fr 1fr 1fr 1fr; }
+  .filtres-board #q, .filtres-board .fourchette { grid-column: auto; }
+  .filtres-board .bascule { grid-column: 3 / -1; }
+}
+
+/* One card per product, photo first and large, the name under it in bold, and
+   the figures a compact footer — the board is read to find one product, and
+   the box and its name are what find it. `auto-fill` gives two columns on a
+   phone and four to five on a desktop without a breakpoint per width. */
+.cartes {
+  list-style: none; margin: .6rem 0 0; padding: 0;
+  display: grid; gap: .7rem;
+  grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+}
+@media (min-width: 700px) {
+  .cartes { gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); }
+}
+.carte {
+  position: relative; display: flex; flex-direction: column; min-width: 0;
+  background: var(--carte); border: 1px solid var(--trait);
+  border-radius: 14px; overflow: hidden;
+  transition: border-color .12s ease, box-shadow .12s ease, transform .12s ease;
+}
+.carte:hover, .carte:focus-within {
+  border-color: var(--champ-trait);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .14);
+}
+@media (hover: hover) { .carte:hover { transform: translateY(-2px); } }
+
+/* Retailers shoot on white, so the photo sits on white in both themes: on the
+   dark card a JPEG's own white background would otherwise draw a bright
+   rectangle inside a grey frame. Dimmed a touch in the dark theme, picture
+   and frame together, so the tile is not a lamp. */
+.carte-photo { background: #fff; border-bottom: 1px solid var(--trait); }
+.vignette.vignette-carte {
+  width: 100%; height: auto; aspect-ratio: 1 / 1;
+  border: 0; border-radius: 0; padding: .7rem; background: #fff;
+}
+.vignette-carte.vignette-vide { background: var(--champ); }
+@media (prefers-color-scheme: dark) {
+  .carte-photo { filter: brightness(.9); }
+}
+
+.carte-corps {
+  flex: 1; display: flex; flex-direction: column; gap: .3rem;
+  padding: .7rem .8rem .8rem;
+}
+.carte-nom {
+  color: var(--texte); font-weight: 700; font-size: 1rem; line-height: 1.25;
+  letter-spacing: -.01em; overflow-wrap: anywhere;
+  /* A raw listing title runs to six lines on a phone card; four is enough to
+     tell products apart, and the full title is in the tooltip and on the
+     detail page. */
+  display: -webkit-box; -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden;
+}
+/* The one link, stretched over the whole card: a thumb can land on the photo
+   or the price and still arrive, and a screen reader hears one link per
+   product rather than two. */
+.carte-nom::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+.carte-nom:hover { text-decoration: none; color: var(--accent); }
+.carte-nom:focus-visible { outline: none; }
+.carte:has(.carte-nom:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.carte-sous { color: var(--doux); font-size: .82rem; line-height: 1.3; }
+.carte-tags { display: flex; flex-wrap: wrap; gap: .25rem; }
+/* Only the one tag that carries a tooltip ("langue supposée") is lifted above
+   the stretched link; the rest of the tag row still opens the card. */
+.carte-tags .tag-faible { position: relative; z-index: 2; }
+.carte-tags .tag { margin-right: 0; }
+/* Pushed to the bottom of the card, so prices line up across a row whatever
+   length the names above them run to. */
+.carte-prix {
+  margin-top: auto; padding-top: .35rem;
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .5rem;
+}
+.carte-prix .prix { font-size: 1.25rem; font-weight: 800; letter-spacing: -.01em; }
+.plus-bas { color: var(--doux); font-size: .78rem; white-space: nowrap; }
+.carte-meta {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .35rem;
+  color: var(--doux); font-size: .78rem;
+}
+.carte-meta .perime { margin-left: 0; }
+.carte-phrase { display: block; margin: 0; }
+.carte-phrase .badge-ok, .carte-phrase .badge-non { font-size: inherit; }
+
+.pager .bouton { font-size: .88rem; }
 
 /* --- badges -------------------------------------------------------------- */
 

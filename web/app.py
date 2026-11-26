@@ -328,6 +328,43 @@ def _querystring(filters, sort, *, non_classes, page=None) -> str:
     return urlencode(pairs)
 
 
+#: The board filters that have no control on the page any more (2026-11-26:
+#: the board is read to find one product). Still honoured from the URL, so a
+#: bookmark keeps working — and therefore shown as a removable chip while set,
+#: or the board would be narrowed by something the reader cannot see.
+URL_ONLY_FILTERS = ("type", "site", "dispo")
+
+
+def _hidden_filter_chips(filters, sort, *, non_classes: bool) -> list[dict]:
+    """One chip per URL-only filter that is set: its label, and the URL without it.
+
+    The URL is the no-JavaScript way out; with JavaScript the chip removes its
+    own hidden field and resubmits the form, so filters changed since the page
+    loaded are kept.
+    """
+    def label(key, value):
+        if key == "type":
+            return f"Type : {type_label(value)}"
+        if key == "site":
+            return f"Boutique : {value}"
+        return "Dispo : " + (
+            "achetable" if value == "disponible" else availability_label(value)
+        )
+
+    chips = []
+    for key in URL_ONLY_FILTERS:
+        if filters.get(key):
+            without = {**filters, key: ""}
+            query = _querystring(without, sort, non_classes=non_classes)
+            chips.append({
+                "cle": key,
+                "valeur": filters[key],
+                "libelle": label(key, filters[key]),
+                "lien": f"/?{query}" if query else "/",
+            })
+    return chips
+
+
 def _board_toggle_url(filters, *, non_classes: bool) -> str:
     """The link to the other board, carrying the filters that mean the same there.
 
@@ -442,6 +479,7 @@ def create_app(config, *, clock=None) -> FastAPI:
         # macro's default. A global rather than a number in the template so the
         # two sizes live beside each other in :mod:`web.images`.
         HERO_WIDTH=images.HERO_WIDTH,
+        CARD_WIDTH=images.CARD_WIDTH,
         DISPO_LABELS=queries.AVAILABILITY_LABELS,
         # Who is reading, for the header's "connecté en tant que". A function of
         # the request rather than a value baked into the context: every template
@@ -674,6 +712,9 @@ def create_app(config, *, clock=None) -> FastAPI:
             # ``plus_bas`` does not exist on the singleton board and ``prix``
             # means a different column there.
             "lien_bascule": _board_toggle_url(filters, non_classes=not show_singletons),
+            "filtres_masques": _hidden_filter_chips(
+                filters, sort, non_classes=show_singletons
+            ),
             "fragment": fragment,
         }
         # A normal navigation (or a bookmark, or a browser with JS off) gets the

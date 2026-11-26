@@ -25,8 +25,8 @@ mistyped `.env` and a published price database.
 
 | Route | What it answers |
 |---|---|
-| `GET /` | "What is tracked, and what does it cost?" — one row per canonical product, filterable and sortable, 100/page. |
-| `GET /?non_classes=1` | The same board for listings that belong to no group yet — **two thirds of the catalogue** (7,735 of 11,244 rows on 2026-08-22). Without this toggle most of what the fleet knows would be invisible until Phase 5's review queue exists. Its dropdowns are built from *its own* population, not from `canonical_products`: `coffret`, `single`, `accessory` and `other` are the very types that keep a listing ungrouped, so the groups' vocabulary would leave 4,381 of those 7,735 rows (57%) unreachable by any click. |
+| `GET /` | "What is tracked, and what does it cost?" — one card per canonical product (photo and name first, figures under them), filterable and sortable, 100/page. Since 2026-11-26 the form offers search, game, set, language, a price range and the sort; `type`, `site` and `dispo` are **URL-only** — still honoured, shown as removable chips while set, carried through filter changes, but no longer offered as dropdowns (the board is read to find one product). |
+| `GET /?non_classes=1` | The same board for listings that belong to no group yet — **two thirds of the catalogue** (7,735 of 11,244 rows on 2026-08-22). Without this toggle most of what the fleet knows would be invisible until Phase 5's review queue exists. Its dropdowns are built from *its own* population, not from `canonical_products`: `coffret`, `single`, `accessory` and `other` are the very types that keep a listing ungrouped, so the groups' vocabulary would leave 4,381 of those 7,735 rows (57%) unreachable by any click. (Since 2026-11-26 the `type` filter is URL-only here too, by the owner's choice — `/?non_classes=1&type=coffret` is the way to that 57%; the per-board vocabulary still backs `queries.filter_options`.) |
 | `GET /p/{id}` | One canonical product: every shop's current price, the lowest ever recorded, **each shop's own record low**, a step-line price chart, and a sparkline of the cheapest orderable price across all shops. |
 | `GET /api/p/{id}/historique.json` | That chart's payload, plus the `minimum` series the sparkline draws. |
 | `GET /produit/{id}` | One raw listing, with its full observation history. Works for anything in `products`, grouped or not. |
@@ -317,7 +317,10 @@ it. Live coverage is **10,647 of 11,666 listings (91%)**, and **772 of 809
 canonical groups** have at least one member with a photo. The two sites at 0%
 (`catscollectibles`, `givet`) are disabled or stale, not missing the code.
 
-They appear on four surfaces: both boards on `/`, `/p/{id}` (one for the group,
+They appear on four surfaces: both boards on `/` (as card photos since
+2026-11-26, asked for at `images.CARD_WIDTH` = 400 rather than 240 — a ~170 px
+card on a 2× phone needs it; the page weights measured below were taken at
+240 and have not been re-measured at 400), `/p/{id}` (one for the group,
 plus each shop's own in the price table), and `/admin/verifier`. Three of those
 needed no query change at all — `list_singletons`, `canonical_members` and
 `review_queue` were already selecting `p.image_url`.
@@ -739,13 +742,20 @@ one SKU across two groups).
 ## Vendored assets
 
 No CDN — the box may be on a LAN with no egress, and a page that silently loses its
-chart is worse than one that never had it. Both files are committed under
+chart is worse than one that never had it. These files are committed under
 `web/static/`, pinned:
 
 | File | Version | Source |
 |---|---|---|
 | `htmx.min.js` | 2.0.4 | `https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js` |
 | `chart.umd.js` | 4.4.7 | `https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.js` |
+| `inter-latin.woff2` | Inter 4 (`@fontsource-variable/inter` 5.1.0), SIL OFL 1.1 | `https://cdn.jsdelivr.net/npm/@fontsource-variable/inter@5.1.0/files/inter-latin-wght-normal.woff2` |
+
+The font is the site's typeface (2026-11-26, replacing `system-ui`, which was
+Roboto on the phone the site is read from). One variable file, latin subset
+(French accents and « œ » included), 48 KB, preloaded from `base.html`.
+`connexion.html` does not get it — `/static` is behind the gate — and falls
+back to `system-ui`, which is fine for a one-button page.
 
 Chart.js's `time` scale is deliberately **not** used: it needs a third bundle (a
 date adapter). The chart plots epoch milliseconds on a `linear` scale and formats

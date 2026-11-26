@@ -53,6 +53,11 @@ THUMB_WIDTH = 240
 #: …and for the one photo on ``/p/{id}``, which is shown at ~180px.
 HERO_WIDTH = 480
 
+#: The product boards' cards (``/`` and ``/?non_classes=1``), whose photo fills
+#: a card ~170–230 CSS pixels wide, so ~400 device pixels on a 2× phone screen.
+#: 240 would be upscaled there and read soft.
+CARD_WIDTH = 400
+
 
 def _is_shopify(parsed) -> bool:
     """Is this Shopify's image CDN, under either of the two names it uses?

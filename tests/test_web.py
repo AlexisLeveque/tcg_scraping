@@ -320,14 +320,14 @@ def _bascule(html: str) -> str:
 
 
 def _tbody(html: str) -> str:
-    """Just the rows.
+    """Just the cards (the board's rows).
 
     The filter form renders every set code and every language as ``<option>``
     text, so "ZZ01 is on the page" is satisfied by the dropdown alone — which is
     how a template reverted to the raw columns kept a green suite. An assertion
     about what a *row* says has to look only at the rows.
     """
-    match = re.search(r"<tbody>(.*?)</tbody>", html, re.S)
+    match = re.search(r'<ul class="cartes">(.*?)</ul>', html, re.S)
     assert match, html[:500]
     return match.group(1)
 
@@ -936,7 +936,7 @@ def test_htmx_request_returns_the_fragment_only(client):
     fragment = client.get("/", headers={"HX-Request": "true"})
     assert fragment.status_code == 200
     assert "<html" in full.text and "<html" not in fragment.text
-    assert 'class="grille"' in fragment.text
+    assert 'class="cartes"' in fragment.text
     # Same data, both ways round: the fragment is not a second implementation.
     assert _compte(full.text) == _compte(fragment.text)
 
@@ -1147,8 +1147,8 @@ def test_unknown_availability_is_its_own_bucket(client, db):
     assert _compte(client.get("/?non_classes=1&dispo=unknown").text) == 1
     assert _compte(client.get("/?non_classes=1&dispo=out_of_stock").text) == 0
     assert _compte(client.get("/?non_classes=1&dispo=disponible").text) == 2
-    # The dropdown offers it, so the bucket is reachable without hand-typing.
-    assert 'value="unknown"' in client.get("/?non_classes=1").text
+    # The board no longer offers a dispo dropdown (2026-11-26: the board is
+    # read to find one product); the bucket stays reachable by its URL.
 
 
 # --- the effective() ladder has to reach the page ----------------------------
@@ -1312,8 +1312,8 @@ def test_the_dropdowns_offer_what_the_board_they_are_on_can_show(client, db):
     assert "coffret" in singles["types"] and "coffret" not in groups["types"]
     assert "display" in groups["types"] and "display" not in singles["types"]
     assert "epsilon" in groups["sites"] and "epsilon" not in singles["sites"]
-    assert 'value="coffret"' in client.get("/?non_classes=1").text
-    assert 'value="coffret"' not in client.get("/").text
+    # The boards themselves no longer offer type or shop dropdowns
+    # (2026-11-26); these vocabularies still back the query-string filters.
 
 
 def test_the_dropdowns_never_offer_a_merged_away_key(client, db):
@@ -1728,7 +1728,8 @@ def test_a_group_whose_only_member_was_never_observed_still_appears(tmp_path):
     # price columns are aggregates over an empty set of observations.
     row = _tbody(groups.text)
     assert "rien d\'achetable" in row
-    assert re.findall(r'class="prix">([^<]*)<', row) == ["—", "—"]
+    assert re.findall(r'class="prix">([^<]*)<', row) == ["—"]
+    assert "plus bas" not in row
 
 
 def test_the_shop_count_on_the_list_matches_the_detail_page(tmp_path):
@@ -1739,8 +1740,8 @@ def test_the_shop_count_on_the_list_matches_the_detail_page(tmp_path):
     detail = client.get("/p/1").text
     assert detail.count("alpha.test") and detail.count("beta.test")
     assert "2 boutiques" in detail or ">2<" in detail
-    # The list board's "Boutiques" cell.
-    assert re.search(r'data-label="Boutiques">\s*2\b', row), row
+    # The card's shop count.
+    assert re.search(r"\b2 boutiques\b", row), row
     # ...and counted as a shop is the *only* thing it is counted as: it carries
     # no price, so neither aggregate moves, and it is not buyable.
     assert "149,90" in row and "1 achetable" in row
@@ -1978,7 +1979,7 @@ def test_shopify_photos_are_asked_for_a_width(client, db):
     srcs = [src for _, src in _images(client.get("/").text)]
     shopify = [s for s in srcs if "cdn.shopify.com" in s]
     assert shopify, "the fixture's Shopify photographs did not render"
-    assert all("width=240" in s for s in shopify)
+    assert all(f"width={images.CARD_WIDTH}" in s for s in shopify)
 
 
 def test_every_photo_is_lazy_and_sends_no_referrer(client, db):
@@ -2006,7 +2007,9 @@ def test_the_singleton_board_shows_the_listings_own_photo(client, db):
     """No pick to make here — a singleton *is* its own listing, and its photo
     is on the row the board query already returned."""
     srcs = [src for _, src in _images(client.get("/?non_classes=1").text)]
-    assert any("coffret.png" in src and "width=240" in src for src in srcs)
+    assert any(
+        "coffret.png" in src and f"width={images.CARD_WIDTH}" in src for src in srcs
+    )
 
 
 def test_the_detail_page_leads_with_the_groups_photo(client, db):
@@ -2049,12 +2052,50 @@ def test_a_listing_served_over_http_draws_the_empty_frame(client, db, tmp_path):
     assert not any(src.startswith("http://") for src in srcs)
 
 
-def test_the_photo_column_carries_no_mobile_label(client, db):
-    """Below 640px each cell prints its column name from ``data-label``. The
-    photo column has none to print, so it declares an empty one — which is the
-    existing rule the stylesheet already hides."""
-    page = client.get("/").text
-    assert '<td class="col-image" data-label="">' in page
+def test_each_card_leads_with_its_photo_and_carries_one_link(client, db):
+    """The boards are cards read to find one product: the photo comes first,
+    and the name is the card's *only* link (stretched over the card by CSS),
+    so a screen reader hears one link per product rather than two."""
+    for path, prefix in (("/", "/p/"), ("/?non_classes=1", "/produit/")):
+        cards = re.findall(r'<li class="carte">(.*?)</li>', _tbody(client.get(path).text), re.S)
+        assert cards, path
+        for card in cards:
+            assert card.index("carte-photo") < card.index("carte-nom"), path
+            assert len(re.findall(r"<a\b", card)) == 1, (path, card)
+            assert re.search(rf'<a class="carte-nom" href="{prefix}\d+"', card), card
+
+
+def test_the_dropped_filters_still_apply_and_survive_a_change(client):
+    """Type, boutique and dispo left the board's form, not the query string: a
+    bookmarked URL still narrows, and the value rides along as a hidden field
+    so the next filter change does not widen the board under the reader."""
+    page = client.get("/?dispo=disponible&site=alpha").text
+    assert 'name="dispo" aria-label' not in page
+    assert '<input type="hidden" name="dispo" value="disponible">' in page
+    assert '<input type="hidden" name="site" value="alpha">' in page
+    plain = client.get("/").text
+    assert '<input type="hidden" name="type"' not in plain
+    assert 'class="puce-filtre"' not in plain
+
+
+def test_a_url_only_filter_is_shown_and_removable(client):
+    """…and visible while it narrows the board: a chip per filter, whose ✕
+    (without JavaScript) leads to the same board minus that one filter."""
+    page = client.get("/?dispo=disponible&site=alpha&q=ME05").text
+    assert "Boutique : alpha" in page and "Dispo : achetable" in page
+    links = re.findall(r'href="([^"]*)" class="puce-retirer"', page)
+    assert len(links) == 2
+    without_site = next(link for link in links if "dispo=" in link)
+    assert "site=" not in without_site and "q=ME05" in without_site
+
+
+def test_the_nav_marks_the_board_the_route_actually_shows(client):
+    """``non_classes=0`` is the grouped board, so "Produits" is the current page."""
+    page = client.get("/?non_classes=0").text
+    assert re.search(r'<a href="/" class="actif" aria-current="page">Produits</a>', page)
+    assert 'aria-current="page">Non classés' not in page
+    page = client.get("/?non_classes=1").text
+    assert 'class="actif" aria-current="page">Non classés</a>' in page
 
 
 # --- group_thumbnails: which listings a group's photo may come from ----------
