@@ -153,12 +153,15 @@ SET_CASES: list[tuple[str, str, str | None, str]] = [
     ("OP13-077 Chineses Promo", "one_piece", "OP13", classify.HIGH),
     ("DRACAUFEU EX 223/197 – EV3 – POKEMON FR 2023", "pokemon", "EV03", classify.HIGH),
 
+    # --- the families that used to be the known gap: Sun & Moon, the JP sets
+    # with no English set of their own, the Chinese-only sets.
+    ("Booster | Pokémon | Soleil et Lune | Légendes Brillantes (SL03.5) | 🇫🇷",
+     "pokemon", "SL03.5", classify.HIGH),
+    ("Display Pokémon - Raging Surf - SV3a - JPN", "pokemon", "SV03A", classify.HIGH),
+    ("Pokémon - Coffret Badges Evolitions CSV9.5C [CN]", "pokemon", "CSV09.5C", classify.HIGH),
+
     # --- nothing recognisable. NULL is the correct answer, not a guess: these
     # are Phase 5's review queue.
-    ("Booster | Pokémon | Soleil et Lune | Légendes Brillantes (SL03.5) | 🇫🇷",
-     "pokemon", None, classify.LOW),
-    ("Display Pokémon - Raging Surf - SV3a - JPN", "pokemon", None, classify.LOW),
-    ("Pokémon - Coffret Badges Evolitions CSV9.5C [CN]", "pokemon", None, classify.LOW),
     ("One Piece Card Game Premium Card Collection – Uta", "one_piece", None, classify.LOW),
     ("Pokémon Portfolio 9-Poches Illustré", "pokemon", None, classify.LOW),
     ("Pokémon: Coffre aux Trésors 2025", "pokemon", None, classify.LOW),

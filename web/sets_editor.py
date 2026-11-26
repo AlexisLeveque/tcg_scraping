@@ -72,7 +72,14 @@ LANGUAGES = history.LANGUAGES
 #: Every key of a registry entry, in the order they are written. Fixed rather
 #: than derived from the entry being saved: a dict built from a form has
 #: whatever order the form had, and the git diff would move every line.
-ENTRY_KEYS = ("game", "code", "code_aliases", "regional_codes", "names", "year")
+ENTRY_KEYS = ("game", "code", "code_aliases", "regional_codes", "region", "names", "year")
+
+#: Keys written only when the entry carries them. ``region`` ("this set is
+#: printed only in that language family", read by
+#: :func:`scraper.classify.load_registry`) exists on a minority of entries, and
+#: writing ``"region": null`` into the other hundred-odd would turn every set
+#: added from the browser into a whole-file diff.
+OPTIONAL_KEYS = frozenset({"region"})
 
 #: A plausible release year. Not a hard fact about the games, just a guard
 #: against a typo landing "2062" in a file nobody re-reads.
@@ -124,6 +131,8 @@ def dumps(payload: dict) -> str:
         written = {}
         for key in ENTRY_KEYS:
             value = entry.get(key)
+            if key in OPTIONAL_KEYS and not value:
+                continue
             if key in ("regional_codes", "names"):
                 value = {
                     name: list(values)
