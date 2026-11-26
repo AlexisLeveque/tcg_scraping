@@ -816,6 +816,13 @@ SQL_UNGROUPABLE = _sql_literals(sorted(history._UNGROUPABLE_TYPES))
 #: :data:`scraper.history._LINE_UNGROUPABLE_TYPES` for the same reason.
 SQL_LINE_UNGROUPABLE = _sql_literals(sorted(history._LINE_UNGROUPABLE_TYPES))
 
+#: Listings the queue never asks a human about: the owner's scope is sealed
+#: product, so merchandise, accessories and single cards are not curated, and a
+#: lot (two different products sold together) is *correctly* a singleton --
+#: ``canonical_key`` refuses it for good, so queueing it implied a fix that does
+#: not exist. Still scraped, still alerting, still in the price history.
+SQL_OUT_OF_SCOPE = _sql_literals(["accessory", "merch", "single"])
+
 #: What a queued listing needs from a human, named by the **first** thing that
 #: is missing — in the order :func:`scraper.history.canonical_key` checks them,
 #: so the motif is literally the test that refused the row. Fixing it is not
@@ -919,7 +926,10 @@ END
 #: to the queue the moment they were dealt with, since the reason they were
 #: ungroupable is still true and always will be.
 SQL_REVIEW_QUEUE = f"""
-p.canonical_locked = 0 AND (
+p.canonical_locked = 0
+AND p.is_lot = 0
+AND COALESCE({SQL_PRODUCT_TYPE}, '') NOT IN {SQL_OUT_OF_SCOPE}
+AND (
   p.canonical_id IS NULL
   OR (p.confidence = 'low' AND NULLIF(p.set_code_override, '') IS NULL
       AND NULLIF(p.product_key_override, '') IS NULL)

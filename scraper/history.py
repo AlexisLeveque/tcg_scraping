@@ -888,6 +888,7 @@ def effective(row) -> Resolved:
 _UNGROUPABLE_TYPES = frozenset({
     classify.ProductType.SINGLE.value,
     classify.ProductType.ACCESSORY.value,
+    classify.ProductType.MERCH.value,
     classify.ProductType.OTHER.value,
     classify.ProductType.COFFRET.value,
     classify.ProductType.CASE.value,
@@ -931,6 +932,7 @@ _UNGROUPABLE_TYPES = frozenset({
 _LINE_UNGROUPABLE_TYPES = frozenset({
     classify.ProductType.SINGLE.value,
     classify.ProductType.ACCESSORY.value,
+    classify.ProductType.MERCH.value,
     classify.ProductType.CASE.value,
     classify.ProductType.UPC.value,
     classify.ProductType.ETB.value,

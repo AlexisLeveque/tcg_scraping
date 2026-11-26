@@ -99,6 +99,7 @@ TOKEN_SEP = "~"
 UNGROUPABLE_TYPES = frozenset({
     classify.ProductType.SINGLE.value,
     classify.ProductType.ACCESSORY.value,
+    classify.ProductType.MERCH.value,
 })
 
 #: The volume words, at the end of a candidate phrase. The number is optional
