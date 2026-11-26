@@ -122,9 +122,33 @@ def db(tmp_path):
     )
     observe(conn, ids["case"], amount=1200.0)
 
+    # A lot is correctly a singleton (``canonical_key`` refuses it for good), so
+    # it is never queued: there is nothing a human could do to it.
     ids["lot"] = add_product(
         conn, site="alpha", site_product_id="lot", set_code="ME05",
         name="Display ME05 + Coffret", is_lot=1, url="https://alpha.test/lot",
+    )
+    # Out of the owner's scope (sealed product only): never queued either.
+    ids["merch"] = add_product(
+        conn, site="alpha", site_product_id="peluche", set_code=None,
+        name="Peluche Pikachu 20 cm", product_type="merch", confidence="low",
+        url="https://alpha.test/peluche",
+    )
+    ids["accessoire"] = add_product(
+        conn, site="alpha", site_product_id="sleeves", set_code=None,
+        name="Sleeves Pikachu", product_type="accessory", confidence="low",
+        url="https://alpha.test/sleeves",
+    )
+    ids["carte"] = add_product(
+        conn, site="alpha", site_product_id="carte", set_code=None,
+        name="Pikachu 025/165", product_type="single", confidence="low",
+        url="https://alpha.test/carte",
+    )
+    # A typeless row with a code: the type is the one thing a human can supply.
+    ids["sans_type"] = add_product(
+        conn, site="alpha", site_product_id="notype", set_code="ME05",
+        name="Pokémon ME05 Nuit Noire", product_type=None,
+        url="https://alpha.test/notype",
     )
 
     ids["langue"] = add_product(
@@ -444,24 +468,31 @@ def test_the_default_guard_identifies_nobody():
 def test_the_queue_lists_what_could_not_be_grouped(client, db):
     response = client.get("/admin/verifier")
     assert response.status_code == 200
-    assert compte(response.text) == 4  # sans_code, case, lot, langue
-    for key in ("sans_code", "case", "lot", "langue"):
+    assert compte(response.text) == 4  # sans_code, case, sans_type, langue
+    for key in ("sans_code", "case", "sans_type", "langue"):
         assert f'id="ligne-{db.ids[key]}"' in response.text
     for key in ("alpha_me05", "gamma_ev10"):
         assert f'id="ligne-{db.ids[key]}"' not in response.text
 
 
+def test_out_of_scope_rows_are_never_queued(client, db):
+    """A lot, merchandise, an accessory and a single card ask nobody for a code."""
+    text = client.get("/admin/verifier").text
+    for key in ("lot", "merch", "accessoire", "carte"):
+        assert f'id="ligne-{db.ids[key]}"' not in text
+
+
 def test_each_row_says_why_it_is_here(client, db):
     response = client.get("/admin/verifier")
     for motif in ("extension inconnue", "type jamais regroupé",
-                  "lot de produits différents", "langue supposée"):
+                  "type inconnu", "langue supposée"):
         assert motif in response.text
 
 
 def test_the_motif_chips_count_the_work(client):
     response = client.get("/admin/verifier")
     assert queries.review_motif_counts.__name__  # (documenting the source)
-    for motif in ("sans_code", "ingroupable", "lot", "langue_supposee"):
+    for motif in ("sans_code", "ingroupable", "sans_type", "langue_supposee"):
         assert f"motif={motif}" in response.text
 
 

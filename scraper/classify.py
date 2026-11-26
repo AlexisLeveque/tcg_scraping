@@ -64,7 +64,7 @@ from .filters import normalize
 #: the same title on the same trigger and written into the same row — so a rule
 #: change *there* is bumped *here*. That is one counter over one trigger rather
 #: than two that can disagree about whether a row is current.
-CLASSIFIER_VERSION = 6
+CLASSIFIER_VERSION = 7
 
 # Confidence in the *set* attribution, which is the field the later phases join
 # on and the only one that can be wrong in a way that merges two products.
@@ -108,6 +108,15 @@ class ProductType(str, Enum):
     BOOSTER = "booster"
     SINGLE = "single"
     ACCESSORY = "accessory"
+    #: Not TCG product at all: plush, figures, posters, keyrings, mugs. Declared
+    #: here for completeness but **resolved outside the loop** in
+    #: :func:`extract_product_type`, by reading order against every sealed type —
+    #: a head noun test, not a precedence rank. A rank cannot express it:
+    #: "Coffret Poster Évolutions Prismatiques" must stay a coffret while "Poster
+    #: Pikachu A2" must not, and the only difference is which word comes first.
+    #: It sits above ACCESSORY (which keeps meaning card-play gear: sleeves,
+    #: binders, playmats) and, like it, is ungroupable and unqueued.
+    MERCH = "merch"
     OTHER = "other"
 
 
@@ -216,6 +225,15 @@ class SetIndex:
     #: (game, canonical code) -> the registry entry, for callers that want the
     #: release year or the display names. Never read by the matching above.
     entries: dict[tuple[str, str], dict]
+    #: game -> normalised code token -> language, for the spellings listed under
+    #: an entry's ``regional_codes[lang]`` (and only where that entry won the
+    #: token). A title that says ``SV9A`` is the Japanese printing whatever
+    #: else it does or does not say.
+    spelling_region: dict[str, dict[str, str]] | None = None
+    #: game -> canonical code -> language, for entries carrying ``"region"``:
+    #: sets printed only in that language family. Any route to the entry —
+    #: code, alias or name — implies it.
+    entry_region: dict[str, dict[str, str]] | None = None
 
 
 def load_registry(path) -> SetIndex:
@@ -230,6 +248,8 @@ def load_registry(path) -> SetIndex:
     codes: dict[str, dict[str, str]] = {}
     aliases: dict[str, list[tuple[str, re.Pattern[str]]]] = {}
     entries: dict[tuple[str, str], dict] = {}
+    spelling_region: dict[str, dict[str, str]] = {}
+    entry_region: dict[str, dict[str, str]] = {}
 
     for entry in payload.get("sets", []):
         game = entry["game"]
@@ -244,6 +264,15 @@ def load_registry(path) -> SetIndex:
             # First writer wins: a code listed under two sets is a registry bug,
             # and silently letting the later one overwrite it would hide it.
             game_codes.setdefault(_normalise_registry_code(spelling), canonical)
+        if entry.get("region"):
+            entry_region.setdefault(game, {})[canonical] = entry["region"]
+        for lang, family in entry.get("regional_codes", {}).items():
+            for spelling in family:
+                token = _normalise_registry_code(spelling)
+                # Only where this entry actually owns the token: a regional
+                # spelling another set registered first names *that* set.
+                if game_codes.get(token) == canonical:
+                    spelling_region.setdefault(game, {}).setdefault(token, lang)
 
         game_aliases = aliases.setdefault(game, [])
         for names in entry.get("names", {}).values():
@@ -260,7 +289,10 @@ def load_registry(path) -> SetIndex:
         ]
         for game, pairs in aliases.items()
     }
-    return SetIndex(codes=codes, aliases=compiled, entries=entries)
+    return SetIndex(
+        codes=codes, aliases=compiled, entries=entries,
+        spelling_region=spelling_region, entry_region=entry_region,
+    )
 
 
 # --- singles ---------------------------------------------------------------
@@ -451,17 +483,79 @@ def _type_matches(text_norm: str, kind: ProductType) -> list[int]:
     return positions
 
 
+# Things a shop sells next to the cards that are not TCG product. Derived from
+# the 4,480 accessory/other/single listings that carry no set code (2026-11-27):
+# every noun below is one that corpus actually spells, none is imagined.
+# What stays out on purpose: "valisette"/"coffre au tresor" and "calendrier des
+# fetes" (sealed, with boosters), "magazine"/"livret" (they carry the promo
+# card people pay for) and "badge" (those titles are cards).
+_MERCH_NOUNS: tuple[str, ...] = (
+    "peluche", "plush", "plushie", "figurine", "figure", "funko", "re-ment",
+    "poster", "porte-cles", "porte cles", "keychain", "keyring", "mug",
+    "sticker", "puzzle", "lampe", "casquette", "sac a dos", "loungefly",
+    "lunch box", "lunchbox", "pin's", "pins", "tauschalbum", "carnet",
+)
+_MERCH_PATTERNS = tuple(_type_pattern(noun) for noun in _MERCH_NOUNS)
+
+# "Poster Collection", "Collection Poster Premium", "Figure Collection" are
+# sealed boxes with boosters in them (30e Anniversaire, Evolutions Prismatiques,
+# Ascended Heroes) - the noun qualifies the collection rather than being the
+# thing sold. Only the nouns that really are sealed-collection qualifiers carry
+# the guard; "Re-Ment ... Collection 4" is still a figure.
+_COLLECTION_QUALIFIED = frozenset({"poster", "figurine", "figure", "sticker", "pin's", "pins"})
+_COLLECTION_BEFORE_RE = re.compile(r"\bcollection\W+(?:\w+\W+)?$")
+_COLLECTION_AFTER_RE = re.compile(r"^s?\W+(?:\w+\W+)?collection\b")
+
+
+def _merch_position(text_norm: str) -> int | None:
+    """Where the first merchandise head noun sits, or ``None``."""
+    best = None
+    for noun, pattern in zip(_MERCH_NOUNS, _MERCH_PATTERNS):
+        for match in pattern.finditer(text_norm):
+            if noun in _COLLECTION_QUALIFIED and (
+                _COLLECTION_BEFORE_RE.search(text_norm[: match.start()])
+                or _COLLECTION_AFTER_RE.match(text_norm[match.end():])
+            ):
+                continue
+            if best is None or match.start() < best:
+                best = match.start()
+            break
+    return best
+
+
 def extract_product_type(text_norm: str) -> ProductType:
     """The most specific product type the title names.
 
     Precedence is :class:`ProductType`'s declaration order. A title whose winning
     keyword is preceded by an accessory word is the accessory, not the product
     ("Protection Acrylique Display" is a sheet of plastic).
+
+    MERCH is the exception to "declaration order": it is decided by **reading
+    order** - the merchandise noun must come at or before every sealed-type
+    keyword (or there must be none). "Coffret Poster Evolutions Prismatiques" is
+    a coffret and "Poster Pikachu A2" is a poster, and no precedence rank can say
+    both. A card number still wins first (a graded single's title names a card).
     """
     if _looks_like_single(text_norm):
         return ProductType.SINGLE
+    merch_at = _merch_position(text_norm)
+    # A title that says how many boosters it holds is a sealed product that
+    # happens to carry a freebie or a theme ("Tech Sticker 3 Boosters ...",
+    # "Sticker's Album + 5 boosters"), never merchandise.
+    if merch_at is not None and _explicit_pack_count(text_norm) is None:
+        sealed = [
+            position
+            for kind in ProductType
+            if kind not in (
+                ProductType.SINGLE, ProductType.OTHER, ProductType.ACCESSORY,
+                ProductType.MERCH,
+            )
+            for position in _type_matches(text_norm, kind)
+        ]
+        if not sealed or merch_at <= min(sealed):
+            return ProductType.MERCH
     for kind in ProductType:
-        if kind in (ProductType.SINGLE, ProductType.OTHER):
+        if kind in (ProductType.SINGLE, ProductType.OTHER, ProductType.MERCH):
             continue
         positions = _type_matches(text_norm, kind)
         if not positions:
@@ -652,6 +746,49 @@ def _demote_bare_booster(kind: ProductType, explicit_count: int | None) -> Produ
     return kind
 
 
+# A "booster box" that holds a full display IS the display: "Booster Box",
+# "Boite de 36 boosters" and "Display" are three shops' words for one SKU, and
+# keeping them as two types split the same sealed product into two canonical
+# groups for 106 (game, set, language) combinations. Only a count the *title
+# spells out* may veto the promotion, and only when it is not a full display for
+# that game: Pokemon 36 (30 for the JP/KR boxes), One Piece 24 (20 for the
+# PRB premium boxes). 18 is a half display, "Boite de 10 boosters" is a High
+# Class/Gem-size box and a Pokemon "Pack de 24 boosters" a sleeved bundle: all
+# stay BOOSTER_BOX. Chinese displays are sold at 15/18/20 (the corpus types 62
+# CN displays at those counts and 37 CN boxes the same way), so those sizes
+# count for CN Pokemon only. A case never gets here: CASE outranks both.
+_FULL_DISPLAY_SIZES: dict[str, frozenset[int]] = {
+    "pokemon": frozenset({36, 30}),
+    "one_piece": frozenset({24, 20}),
+}
+_FULL_DISPLAY_SIZES_CN: dict[str, frozenset[int]] = {
+    "pokemon": frozenset({15, 18, 20}),
+}
+
+
+# Boosters a retailer re-sleeved or re-blistered are not the manufacturer's
+# display, however many there are ("Pack de 20 Boosters OP-02 - Sous Sleeves
+# Scelles"), and are priced as their own thing.
+_REPACKED_RE = re.compile(r"\bsous\s+(?:sleeves?|blisters?)\b|\bsleeved\b")
+
+
+def _promote_full_booster_box(
+    kind: ProductType, explicit_count: int | None, game: str | None,
+    language: str | None, text_norm: str = "",
+) -> ProductType:
+    """BOOSTER_BOX -> DISPLAY when the title names no count or a full-display one."""
+    if kind is not ProductType.BOOSTER_BOX or _REPACKED_RE.search(text_norm):
+        return kind
+    sizes = _FULL_DISPLAY_SIZES.get(game or "")
+    if sizes is None:
+        return kind
+    if language == "cn":
+        sizes = sizes | _FULL_DISPLAY_SIZES_CN.get(game or "", frozenset())
+    if explicit_count is None or explicit_count in sizes:
+        return ProductType.DISPLAY
+    return kind
+
+
 # --- language --------------------------------------------------------------
 
 # Short codes are matched CASE-SENSITIVELY, against the raw title: their
@@ -764,6 +901,9 @@ def _game_key(game) -> str | None:
 def extract_set(text_norm: str, game, index: SetIndex) -> tuple[str | None, str]:
     """``(canonical set code, confidence)`` for a normalised title.
 
+    :func:`_extract_set_detail` is the same lookup plus the language the
+    resolution implies; this wrapper keeps the two-value shape callers know.
+
     Codes first (``high``), then set names (``medium``), then nothing (``low``).
 
     Both lookups are scoped to ``game``, and a product whose game is neither
@@ -776,13 +916,29 @@ def extract_set(text_norm: str, game, index: SetIndex) -> tuple[str | None, str]
     grows a token the other already owns (``OP14`` is One Piece's and Pokémon's
     index must never return it), and that is what it is here to prevent.
     """
+    code, confidence, _ = _extract_set_detail(text_norm, game, index)
+    return code, confidence
+
+
+def _extract_set_detail(
+    text_norm: str, game, index: SetIndex
+) -> tuple[str | None, str, str | None]:
+    """``(code, confidence, implied language)``; see :func:`extract_set`.
+
+    The implied language is set only when the set was reached through a
+    spelling listed under ``regional_codes[lang]`` or resolved to an entry
+    carrying ``region`` — a plain code, a ``code_alias`` or an international name
+    implies nothing, because French shops dual-print ``[SV3][EV03]``.
+    """
     key = _game_key(game)
     if key is None:
-        return None, LOW
+        return None, LOW, None
+    spelling_region = (index.spelling_region or {}).get(key, {})
+    entry_region = (index.entry_region or {}).get(key, {})
 
     codes = index.codes.get(key, {})
     matched = [
-        codes[token]
+        (token, codes[token])
         for token in (
             _canonical_code(*m.groups()) for m in _CODE_TOKEN_RE.finditer(text_norm)
         )
@@ -792,10 +948,22 @@ def extract_set(text_norm: str, game, index: SetIndex) -> tuple[str | None, str]
         # One Piece prints two codes on the crossover sets ("Display OP15-EB04"):
         # the Extra Booster is the product, the OP code is the wave it shipped
         # with. Everywhere else the first code in the title is the subject.
-        for code in matched:
+        chosen = matched[0]
+        for token, code in matched:
             if key == "one_piece" and code.startswith("EB"):
-                return code, HIGH
-        return matched[0], HIGH
+                chosen = (token, code)
+                break
+        token, code = chosen
+        # A title dual-printing the international code beside the regional one
+        # ("[SV3][EV03]", which French shops write) is not evidence of the
+        # regional printing: the regional spelling only implies its language
+        # when no *other* spelling of the same set sits next to it.
+        spellings = [t for t, c in matched if c == code]
+        regional = (
+            spelling_region.get(token)
+            if all(t in spelling_region for t in spellings) else None
+        )
+        return code, HIGH, regional or entry_region.get(code)
 
     # A name match is one translation away from another set, so it is only
     # ``medium`` — and it is worth nothing at all when the title names *two*
@@ -815,12 +983,12 @@ def extract_set(text_norm: str, game, index: SetIndex) -> tuple[str | None, str]
         if match
     ]
     if not named:
-        return None, LOW
+        return None, LOW, None
     code, start, end = named[0]
     for other, other_start, other_end in named[1:]:
         if other != code and (other_end <= start or other_start >= end):
-            return None, LOW
-    return code, MEDIUM
+            return None, LOW, None
+    return code, MEDIUM, entry_region.get(code)
 
 
 # --- the whole thing -------------------------------------------------------
@@ -858,17 +1026,24 @@ def classify(product_like, index: SetIndex) -> Classification:
 
     name_norm = normalize(name)
 
-    set_code, confidence = extract_set(name_norm, game, index)
+    set_code, confidence, implied_language = _extract_set_detail(name_norm, game, index)
     product_type = extract_product_type(name_norm)
     if product_type is ProductType.OTHER and category:
         product_type = extract_product_type(normalize(f"{name} {category}"))
     # Only the *title's* own count may re-grade the type — the category never
     # names a quantity, and the per-type default would re-grade every booster.
-    product_type = _demote_bare_booster(product_type, _explicit_pack_count(name_norm))
+    explicit_count = _explicit_pack_count(name_norm)
+    product_type = _demote_bare_booster(product_type, explicit_count)
+    # An explicit tag always wins; a language implied by a region-only set is
+    # only the fallback (Korean shops reuse JP codes and tag "KO"/"Coreen").
+    language = extract_language(name, category) or implied_language
+    product_type = _promote_full_booster_box(
+        product_type, explicit_count, _game_key(game), language, name_norm
+    )
     return Classification(
         set_code=set_code,
         product_type=product_type,
-        language=extract_language(name, category),
+        language=language,
         pack_count=_pack_count(name_norm, product_type, _game_key(game)),
         is_lot=_is_lot(name_norm),
         confidence=confidence,

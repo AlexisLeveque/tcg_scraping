@@ -92,6 +92,7 @@ TYPE_LABELS = {
     "booster": "booster",
     "single": "carte à l'unité",
     "accessory": "accessoire",
+    "merch": "produit dérivé",
     "other": "autre",
 }
 
