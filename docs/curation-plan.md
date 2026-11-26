@@ -1,5 +1,16 @@
 # Curating the residue — the plan for the 7,830 unclassified listings
 
+> **Status, 2026-11-27** (catalogue now 26,947 listings). Step 1 (`MERCH`, and the queue
+> no longer shows merch / accessory / single / lot rows) and step 2 (the JP, CN, Sun & Moon
+> and XY registry, 96 entries) have landed, together with two rules this plan did not
+> foresee: a region-only set code implies the language — which replaces most of step 3's
+> per-site defaults, since no shop but two cleared the ≥95% bar — and a full booster box
+> reads as a display. Step 5's precondition, provenance for machine-written curation, is
+> schema v6 (`curation_provenance`, `--revert-batch`). Measured on a copy: grouped 7,276 →
+> 9,182, review queue 13,560 → 11,342 (same predicate both sides), dispersion median
+> 2.15× → 2.22×, p90 6.88× → 6.67×. Step 4 (the `coffret` split) is still open and still
+> needs a taxonomy approved first. The numbers below are the August measurement.
+
 Measured on the live catalogue, **2026-08-27**: 11,342 listings, 3,738 grouped into
 canonical products, **7,604 ungrouped** and **7,830 rows in the `/admin/verifier`
 queue** (a row can be queued for a reason other than being ungrouped — see

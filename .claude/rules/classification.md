@@ -158,6 +158,50 @@ not seeded, and a JP set that reuses an international number is mis-mapped (`SV7
 Miracle` reads as EV07 "Couronne Stellaire") — the one systematic *error* in the set index,
 and the reason to keep the confidence column honest.
 
+**The regional registry (2026-11-27).** Those families are now seeded: the JP Scarlet &
+Violet, Sword & Shield and Mega sets, the Chinese `CSV*C` / `CBB*C` sets, Soleil et Lune
+(with the English `SM*` as `code_aliases`) and XY — 96 entries, taking 3,476 rows from no
+set to one (measured on a copy of the 26,947-row catalogue, 0 rows moved). Two encodings,
+and the choice between them is the `SV11` rule again: a JP set that maps **1:1** onto one
+international set is a `regional_codes.jp` spelling of it (`SV2a` → `EV03.5`, `M6a` →
+`ME05.5`); a JP set that has **no** English set of its own (`SV3a`, every `S*`), or that is
+one of a **pair folded into one** English set (`SV4K` + `SV4M` → EV04, `M1S` + `M1L` →
+ME01), is its **own entry**, because aliasing both halves onto one code is exactly the
+merge `SV11` was removed to prevent. The pre-existing standalone `M02`–`M06` entries were
+kept rather than folded into `ME0x` — they already carried ~230 grouped JP rows, and
+language keeps them apart from the international groups anyway. Known compromises: JP
+`SM9`–`SM12` resolve through the English `SM*` aliases (~18 rows, the `SV7` class of
+error), the CN entries carry codes but no names (the English names are retailer
+translations), and `SV01S` / `SV01V` / `ST37` / `ST38` have no names because "violet ex"
+sits inside "Écarlate et Violet ex" and "baroque works" is a Premium Card Collection line.
+
+**A region-only set implies the language.** An entry may carry `"region": "jp"|"cn"|"kr"`
+— this set is printed only in that language family — and a set reached through a
+`regional_codes[lang]` spelling names that printing too. When the title carries **no**
+language tag, either one gives the classification that language (so it counts as
+*observed* at the grouping gate). An explicit tag always wins — Korean shops reuse JP
+codes and tag "KO" — and a plain code, `code_alias` or international name implies
+nothing, nor does a regional spelling dual-printed beside the international one
+(`[SV3][EV03]`). `web/sets_editor.py` writes `region` only on the entries that have it, so
+the file still round-trips byte for byte.
+
+**A full booster box is a display.** `BOOSTER_BOX` resolves to `DISPLAY` when the title
+spells no count, or a full-display count for the game — Pokémon 36 and 30 (JP), One Piece
+24 and 20 (PRB), and 15/18/20 for Chinese Pokémon only. Any other count (10, 18 outside
+CN, 72…), a retailer "sous sleeves/blister" repack, a lot or a case stays where it was.
+Before this, 106 (game, set, language) combinations had one sealed display split across a
+`display` group and a `booster_box` group; 246 listings moved, priced at a median 0.93×
+their new peers.
+
+**`MERCH` — not TCG product** (`docs/curation-plan.md` step 1): plush, figures, posters,
+keyrings, mugs, stickers, puzzles. Decided by **reading order**, not by the enum's
+precedence: the merch noun must come at or before every sealed-type keyword, so "Coffret
+Poster …" is a coffret and "Poster Pikachu A2" is merch; a "… Collection" phrase and any
+spelled-out booster count mean sealed product. Ungroupable on both routes. `ACCESSORY`
+keeps meaning card-play gear (sleeves, binders, playmats). **The review queue no longer
+shows `merch`, `accessory`, `single` or `is_lot` rows** — the scope is sealed product, and
+a lot is a correct singleton, so none of them is a question a curator can answer.
+
 **Working through the 7,830-row review queue** — the measured breakdown of what is
 still unclassified, and the five-step plan for clearing it (a `MERCH` ban list, the
 missing JP/CN set registry, per-site language defaults, the `coffret` split, and only
@@ -216,6 +260,17 @@ one for one, because the ways the catalogue lies are the same ways:
   (`"bare_ordinal": true`), because it is the loosest rule in the file: safe for a line
   whose name is followed by its volume, a trap for one whose name is followed by its
   contents.
+- **A line may declare its type** (`"type": "tin"` on `OP-TIN-PACK-SET`, `"display"` on
+  `PKM-DISPLAY-GEM-PACK`). On the line route a row whose effective type equals the declared
+  one is admitted even though that type is in `_LINE_UNGROUPABLE_TYPES`; every other refused
+  type (a `single` or a `tripack` on that line) stays refused, and a line without `type` is
+  unchanged. The type is a *gate*, not identity — the key does not change shape — and
+  `canonical_key` reads it from the `LineIndex` its callers already hold. Measured +74
+  grouped, 0 lost, 0 moved; applied by `--remap`, no `CLASSIFIER_VERSION` bump.
+- **One product, one line.** The Devil Fruit Collection was once declared three times
+  (singular, plural, a "df" suffix), so each volume sat in two groups. Before adding a line,
+  check that the product is not already a line under another spelling; add the spelling as
+  an alias instead.
 
 Versioning is folded into **`classify.CLASSIFIER_VERSION`** — same title, same trigger,
 same row, same stamp — so a rule change in `products.py` bumps *that* constant. Two
@@ -286,6 +341,18 @@ table `products` has a foreign key into — so `history.connect` now enables
 a no-op inside the transaction the ladder runs in). Verified on a copy of the live
 database: row counts, tombstones, `canonical_locked` and every `*_override` preserved,
 `foreign_key_check` and `integrity_check` clean.
+
+**Machine-written curation carries provenance (schema v6).** `curation_provenance` holds
+one live machine claim per `(product, field)`: the value written, the value it replaced,
+the `source` and the `batch`. Pass `provenance=history.Provenance(source, batch)` to
+`set_overrides` / `attach_canonical` for any write a model proposed; a normal human write,
+attach or merge on that field deletes the claim, because the human now owns it.
+`python -m scraper.history --revert-batch NAME` restores `previous` only where the field
+still holds the machine value (a later human write wins), deletes the batch's claims and
+remaps; `--provenance-report` counts live claims per batch. This is what makes
+`docs/curation-plan.md` step 5 reversible — without it a machine override is permanent,
+since `--reclassify` never touches an `*_override`. No machine write goes through these
+functions without `provenance=`.
 
 **Merging is data, not schema.** `history.merge(conn, keep, drop)` repoints the dropped
 group's members, **locks** them (`canonical_locked`), and *tombstones* the dropped row via

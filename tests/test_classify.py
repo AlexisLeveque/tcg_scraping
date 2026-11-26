@@ -951,8 +951,9 @@ BOOSTER_BOX_CASES = [
      "pokemon", T.BOOSTER_BOX),
     ("One Piece - Boîte de 10 Boosters - The Best - PRB01 - Japonais",
      "one_piece", T.BOOSTER_BOX),
-    # 15 is a full display for Chinese Pokémon only.
-    ("Pokémon – Boîte de 15 Boosters -Dark Crystal Blaze csv5C", "pokemon", T.BOOSTER_BOX),
+    # 15 is a full display for Chinese Pokémon only: untagged and with no
+    # Chinese-only set to imply the language, it stays a booster box…
+    ("Pokémon – Boîte de 15 Boosters - Dark Crystal Blaze", "pokemon", T.BOOSTER_BOX),
     # A retailer's own re-sleeving is not the manufacturer's display.
     ("Pack de 20 Boosters OP-02 Premium – Sous Sleeves Scellés", "one_piece", T.BOOSTER_BOX),
     # Several boxes together are not one display (and not a promotion).
@@ -967,6 +968,15 @@ BOOSTER_BOX_CASES = [
 @pytest.mark.parametrize("name, game, expected", BOOSTER_BOX_CASES)
 def test_a_full_booster_box_is_a_display(index, name, game, expected):
     assert _classify(index, name, game=game).product_type is expected
+
+
+def test_a_chinese_only_code_makes_a_15_booster_box_a_display(index):
+    """…whereas its Chinese-only code (``CSV05C``, ``region: cn``) gives the
+    untagged title its language, and 15 is then a full display. The two rules
+    compose: the language comes first, the display size is read in it."""
+    result = _classify(index, "Pokémon – Boîte de 15 Boosters -Dark Crystal Blaze csv5C")
+    assert (result.set_code, result.language, result.product_type) == (
+        "CSV05C", "cn", classify.ProductType.DISPLAY)
 
 
 def test_a_promoted_box_gets_the_displays_pack_count(index):
