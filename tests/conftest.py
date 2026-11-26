@@ -26,3 +26,14 @@ def _fx_stays_offline(monkeypatch):
         raise RuntimeError("FX network access is disabled in tests")
 
     monkeypatch.setattr(fx, "_default_fetch", _refuse)
+
+
+@pytest.fixture(autouse=True)
+def _cardmarket_stays_offline(monkeypatch):
+    """Same guard for the Cardmarket archiver: tests inject their own fetch."""
+    from scraper import cardmarket
+
+    def _refuse(url, etag):
+        raise RuntimeError("Cardmarket network access is disabled in tests")
+
+    monkeypatch.setattr(cardmarket, "_default_fetch", _refuse)
