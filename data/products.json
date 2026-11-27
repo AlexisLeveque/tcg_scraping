@@ -60,6 +60,19 @@
     },
     {
       "game": "one_piece",
+      "id": "OP-HEROINES-SPECIAL-SET",
+      "display_name": "Heroines Special Set",
+      "aliases": [
+        "heroines special set"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "one_piece",
       "id": "OP-ILLUSTRATION-BOX",
       "display_name": "Illustration Box",
       "aliases": [
@@ -254,6 +267,19 @@
     },
     {
       "game": "one_piece",
+      "id": "OP-SPECIAL-GOODS-SET-ACE-SABO-LUFFY",
+      "display_name": "Special Goods Set Ace/Sabo/Luffy",
+      "aliases": [
+        "special goods set ace sabo"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "one_piece",
       "id": "OP-TIN-PACK-SET",
       "display_name": "Tin Pack Set",
       "aliases": [
@@ -294,6 +320,32 @@
     },
     {
       "game": "pokemon",
+      "id": "PKM-25TH-ANNIVERSARY-GOLDEN-BOX",
+      "display_name": "25th Anniversary Golden Box",
+      "aliases": [
+        "25th anniversary golden box"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-ACADEMIE-DE-COMBAT-V3",
+      "display_name": "Académie de Combat V3",
+      "aliases": [
+        "academie de combat v3"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
       "id": "PKM-BOOSTER-GEM-PACK",
       "display_name": "Booster Gem Pack",
       "aliases": [
@@ -307,10 +359,202 @@
     },
     {
       "game": "pokemon",
+      "id": "PKM-COFFRET-151-FIRST-PARTNER-BULBIZARRE",
+      "display_name": "Coffret 151 First Partner Bulbizarre",
+      "aliases": [
+        "coffret 151 first partner bulbizarre"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-151-FIRST-PARTNER-CARAPUCE",
+      "display_name": "Coffret 151 First Partner Carapuce",
+      "aliases": [
+        "coffret 151 first partner carapuce"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-151-FIRST-PARTNER-SALAMECHE",
+      "display_name": "Coffret 151 First Partner Salamèche",
+      "aliases": [
+        "coffret 151 first partner salameche"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-30-ANS-JOURNEE-2026",
+      "display_name": "Collection Journée Pokémon 2026 (Pikachu)",
+      "aliases": [
+        "coffret 30 ans journee",
+        "collection journee pokemon 2026 pikachu",
+        "coffret collection journee"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": [],
+      "type": "tripack"
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-ALAKAZAM-V",
+      "display_name": "Coffret Alakazam V",
+      "aliases": [
+        "coffret pokemon alakazam"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-ARCHEDUC-EX",
+      "display_name": "Coffret Archéduc-ex",
+      "aliases": [
+        "coffret archeduc ex",
+        "coffret 4 boosters archeduc ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-AVEC-FIGURINE-MEGA-LUCARIO-EX",
+      "display_name": "Coffret Collection avec figurine Méga-Lucario-ex",
+      "aliases": [
+        "collection avec figurine mega lucario"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-AVENTURE-A-PALDEA",
+      "display_name": "Coffret Aventure à Paldea",
+      "aliases": [
+        "coffre aventure a paldea",
+        "coffret aventure a paldea"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
       "id": "PKM-COFFRET-COLLECTION-PREMIUM-DRACAUFEU-EX",
       "display_name": "Coffret Collection Premium Dracaufeu Ex",
       "aliases": [
-        "coffret collection premium dracaufeu ex"
+        "coffret collection premium dracaufeu ex",
+        "coffret premium dracaufeu ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-COLLECTION-PREMIUM-OGERPON-EX",
+      "display_name": "Coffret Collection Premium Ogerpon-ex",
+      "aliases": [
+        "coffret collection premium ogerpon ex",
+        "collection premium ogerpon ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-COLLECTION-PREMIUM-SAGESSE-PARADOXE",
+      "display_name": "Coffret Collection Premium Sagesse Paradoxe",
+      "aliases": [
+        "coffret collection premium sagesse paradoxe",
+        "collection premium sagesse paradoxe"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-COLLECTION-PREMIUM-SUCREINE-EX",
+      "display_name": "Coffret Collection Premium Sucreine-ex",
+      "aliases": [
+        "coffret collection premium sucreine ex",
+        "collection premium sucreine ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-COLLECTION-SPECIALE-DRACAUFEU-EX",
+      "display_name": "Coffret Collection Spéciale Dracaufeu-ex",
+      "aliases": [
+        "coffret collection speciale dracaufeu ex",
+        "coffret pokemon collection speciale dracaufeu"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-COLLECTION-SPECIALE-PIKACHU-VMAX",
+      "display_name": "Coffret Collection Spéciale Pikachu",
+      "aliases": [
+        "coffret collection speciale pikachu"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-COMBINED-POWERS-PREMIUM-COLLECTION",
+      "display_name": "Combined Powers Premium Collection",
+      "aliases": [
+        "coffret combined powers premium collection"
       ],
       "codes": [],
       "ordinal": "none",
@@ -323,7 +567,212 @@
       "id": "PKM-COFFRET-COURROUSINGE-EX",
       "display_name": "Coffret Courrousinge Ex",
       "aliases": [
-        "coffret courrousinge ex"
+        "coffret courrousinge ex",
+        "coffret pokemon courrousinge ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-DOGRINO-EX",
+      "display_name": "Coffret Dogrino-ex",
+      "aliases": [
+        "coffret dogrino ex",
+        "coffret 4 boosters dogrino ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-DOUBLE-PUISSANCE-OBSCURE-EX",
+      "display_name": "Coffret Puissance Obscure ex",
+      "aliases": [
+        "collection speciale puissance obscure ex",
+        "coffret puissance obscure ex",
+        "puissance obscure ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-DRACOLOSSE-V",
+      "display_name": "Coffret Dracolosse V",
+      "aliases": [
+        "coffret dracolosse v"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-DRAGON-BOAT-FESTIVAL",
+      "display_name": "Dragon Boat Festival Gift Box",
+      "aliases": [
+        "dragon boat festival gift box",
+        "coffret dragon boat festival"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-EAUX-FLORISSANTES",
+      "display_name": "Coffret Premium 151 Eaux Florissantes",
+      "aliases": [
+        "collection premium eaux florissantes",
+        "coffret premium 151 eaux florissantes",
+        "coffret eaux florissantes"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-EVOLI-GIFT-BOX",
+      "display_name": "Évoli Gift Box",
+      "aliases": [
+        "evoli gift box"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-EXAGIDE-EX",
+      "display_name": "Coffret Exagide-ex",
+      "aliases": [
+        "coffret exagide ex",
+        "coffret pokemon exagide ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-FIGURINE-MEW-30-ANS",
+      "display_name": "Coffret Figurine Mew 30 ans",
+      "aliases": [
+        "coffret figurine mew",
+        "coffret collection avec figurine mew"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-FIGURINE-MEWTWO-30-ANS",
+      "display_name": "Coffret Figurine Mewtwo 30 ans",
+      "aliases": [
+        "coffret collection figurine mewtwo"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-FRAGROIN-EX",
+      "display_name": "Coffret Fragroin-ex",
+      "aliases": [
+        "coffret fragroin ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-GARDE-DE-FER-EX",
+      "display_name": "Coffret Garde-de-Fer-ex",
+      "aliases": [
+        "coffret garde de fer ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-HOOPA-V",
+      "display_name": "Coffret Hoopa V",
+      "aliases": [
+        "coffret hoopa v",
+        "coffret pokemon hoopa v"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-HYPOROI-EX",
+      "display_name": "Coffret Hyporoi-ex",
+      "aliases": [
+        "coffret hyporoi ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-LOKHLASS-V",
+      "display_name": "Coffret Lokhlass V",
+      "aliases": [
+        "coffret lokhlass v"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-LOUGAROC-GX",
+      "display_name": "Coffret Lougaroc-GX",
+      "aliases": [
+        "coffret lougaroc gx"
       ],
       "codes": [],
       "ordinal": "none",
@@ -336,7 +785,8 @@
       "id": "PKM-COFFRET-MEGA-KANGOUREX-EX",
       "display_name": "Coffret Mega Kangourex Ex",
       "aliases": [
-        "coffret mega kangourex ex"
+        "coffret mega kangourex ex",
+        "coffret pokemon mega kangourex ex"
       ],
       "codes": [],
       "ordinal": "none",
@@ -349,7 +799,295 @@
       "id": "PKM-COFFRET-MEGA-LATIAS-EX",
       "display_name": "Coffret Mega Latias Ex",
       "aliases": [
-        "coffret mega latias ex"
+        "coffret mega latias ex",
+        "coffret pokemon mega latias ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-MEWTWO-V-UNION",
+      "display_name": "Coffret Mewtwo V-Union",
+      "aliases": [
+        "coffret mewtwo v union"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-MID-AUTUMN-FESTIVAL-GIFT-BOX",
+      "display_name": "Mid-Autumn Festival Gift Box",
+      "aliases": [
+        "mid autumn festival gift box"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-MORPEKO-V-UNION",
+      "display_name": "Coffret Morpeko V-Union",
+      "aliases": [
+        "coffret morpeko v union"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-MOTORIZARD-EX",
+      "display_name": "Coffret Motorizard-ex",
+      "aliases": [
+        "coffret motorizard ex",
+        "coffret 4 boosters motorizard ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-NOUVEL-AN-LUNAIRE-2026",
+      "display_name": "Coffret Nouvel An Lunaire 2026",
+      "aliases": [
+        "nouvel an lunaire"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-NYMPHALI-EX-30-ANS",
+      "display_name": "Coffret Nymphali-ex 30 ans",
+      "aliases": [
+        "coffret nymphali ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-POKEMON-CENTER-FUKUOKA",
+      "display_name": "Coffret Pokémon Center Fukuoka",
+      "aliases": [
+        "center fukuoka",
+        "coffret pokemon center fukuoka",
+        "box pokemon center fukuoka"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-POKEMON-CENTER-HIROSHIMA",
+      "display_name": "Coffret Pokémon Center Hiroshima",
+      "aliases": [
+        "center hiroshima",
+        "coffret pokemon center hiroshima"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-POKEMON-CENTER-TOHOKU",
+      "display_name": "Coffret Pokémon Center Tohoku",
+      "aliases": [
+        "center tohoku",
+        "coffret pokemon center tohoku",
+        "box pokemon center tohoku"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-PREMIUM-CARCHACROK-EX-DE-CYNTHIA",
+      "display_name": "Coffret Premium Carchacrok-ex de Cynthia",
+      "aliases": [
+        "premium carchacrok ex de cynthia",
+        "coffret carchacrok ex de cynthia"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-PREMIUM-CARMADURA-EX",
+      "display_name": "Coffret Premium Carmadura-ex",
+      "aliases": [
+        "coffret collection premium carmadura ex",
+        "coffret premium carmadura ex",
+        "premium carmadura ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-PREMIUM-COMBATTANTS-TERACRISTAL",
+      "display_name": "Coffret Premium Combattants Téracristal",
+      "aliases": [
+        "coffret premium combattants teracristal",
+        "collection premium combattants teracristal"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-PREMIUM-FIGURINE-MENTALI-NOCTALI",
+      "display_name": "Coffret Premium Figurine Mentali et Noctali",
+      "aliases": [
+        "premium figurine mentali et noctali"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-PREMIUM-METAMORPH-30-ANS",
+      "display_name": "Coffret Premium Métamorph 30 ans",
+      "aliases": [
+        "coffret collection premium metamorph"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-PYROLI-VMAX-GIFT-BOX",
+      "display_name": "Pyroli VMAX Gift Box",
+      "aliases": [
+        "coffret pyroli vmax gift box"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-RESHIRAM-EX",
+      "display_name": "Coffret Reshiram-ex",
+      "aliases": [
+        "coffret reshiram ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-RONFLEX-GX",
+      "display_name": "Coffret Ronflex-GX",
+      "aliases": [
+        "coffret ronflex gx"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-RUGIT-LUNE-EX",
+      "display_name": "Coffret Rugit-Lune-ex",
+      "aliases": [
+        "coffret rugit lune ex",
+        "coffret 4 boosters rugit lune ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-SIMIABRAZ-V",
+      "display_name": "Coffret Simiabraz V",
+      "aliases": [
+        "coffret simiabraz v",
+        "coffret 4 boosters simiabraz v"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-SUPERDOFIN-EX",
+      "display_name": "Coffret Superdofin-ex",
+      "aliases": [
+        "coffret superdofin ex",
+        "coffret pokemon superdofin ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-TOMBERRO-EX",
+      "display_name": "Coffret Tomberro-ex",
+      "aliases": [
+        "coffret tomberro ex",
+        "coffret pokemon tomberro ex"
       ],
       "codes": [],
       "ordinal": "none",
@@ -362,7 +1100,90 @@
       "id": "PKM-COFFRET-URSAKING-LUNE-VERMEILLE-EX",
       "display_name": "Coffret Ursaking Lune Vermeille Ex",
       "aliases": [
-        "coffret ursaking lune vermeille ex"
+        "coffret ursaking lune vermeille ex",
+        "coffret pokemon ursaking lune vermeille"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-VIRIDIUM-V",
+      "display_name": "Coffret Viridium V",
+      "aliases": [
+        "coffret viridium v",
+        "coffret pokemon viridium v",
+        "coffret 4 boosters viridium v"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-VMAX-BATTLE-SET-GIFT-BOX",
+      "display_name": "VMAX Battle Set Gift Box",
+      "aliases": [
+        "vmax battle set gift box"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-VOLTALI-VMAX-GIFT-BOX",
+      "display_name": "Voltali VMAX Gift Box",
+      "aliases": [
+        "coffret voltali vmax gift box"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COFFRET-ZACIAN-EX-DE-NABIL",
+      "display_name": "Coffret Zacian-ex de Nabil",
+      "aliases": [
+        "coffret zacian ex de nabil",
+        "zacian ex de nabil"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COLLECTION-ILLUSTRATION-VICTINI",
+      "display_name": "Collection Illustration Victini",
+      "aliases": [
+        "collection illustration victini"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COLLECTION-PREMIUM-AQUALI-VMAX",
+      "display_name": "Collection Premium Aquali VMAX",
+      "aliases": [
+        "collection premium aquali vmax francais",
+        "collection premium aquali vmax"
       ],
       "codes": [],
       "ordinal": "none",
@@ -375,7 +1196,8 @@
       "id": "PKM-COLLECTION-PREMIUM-MEGA-AMPHINOBI-EX",
       "display_name": "Collection Premium Mega Amphinobi Ex",
       "aliases": [
-        "collection premium mega amphinobi ex"
+        "collection premium mega amphinobi ex",
+        "coffret premium mega amphinobi ex"
       ],
       "codes": [],
       "ordinal": "none",
@@ -388,7 +1210,9 @@
       "id": "PKM-COLLECTION-PREMIUM-MEGA-FLORIZARRE-EX",
       "display_name": "Collection Premium Mega Florizarre Ex",
       "aliases": [
-        "collection premium mega florizarre ex"
+        "collection premium mega florizarre ex",
+        "coffret premium mega florizarre ex",
+        "coffret mega florizarre ex"
       ],
       "codes": [],
       "ordinal": "none",
@@ -401,7 +1225,21 @@
       "id": "PKM-COLLECTION-PREMIUM-MEGA-ZYGARDE-EX",
       "display_name": "Collection Premium Mega Zygarde Ex",
       "aliases": [
-        "collection premium mega zygarde ex"
+        "collection premium mega zygarde ex",
+        "coffret premium mega zygarde ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-COLLECTION-PREMIUM-VOLTALI-VMAX",
+      "display_name": "Collection Premium Voltali VMAX",
+      "aliases": [
+        "coffret pokemon collection premium voltali"
       ],
       "codes": [],
       "ordinal": "none",
@@ -414,7 +1252,237 @@
       "id": "PKM-COLLECTION-SUPER-PREMIUM-DRACAUFEU-EX",
       "display_name": "Collection Super Premium Dracaufeu Ex",
       "aliases": [
-        "collection super premium dracaufeu ex"
+        "collection super premium dracaufeu ex",
+        "coffret super premium dracaufeu ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-CREATION-DE-DECK-MIAOUSS-EX",
+      "display_name": "Collection Création de Deck Miaouss-ex",
+      "aliases": [
+        "creation de deck miaouss ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-DECK-COMBAT-DE-LIGUE-DRACAUFEU-EX",
+      "display_name": "Deck Combat de Ligue Dracaufeu-ex",
+      "aliases": [
+        "combat de ligue dracaufeu ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-DECK-COMBAT-DE-LIGUE-GARDEVOIR-EX",
+      "display_name": "Deck Combat de Ligue Gardevoir-ex",
+      "aliases": [
+        "combat de ligue gardevoir ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-DECK-COMBAT-DE-LIGUE-LANSSORIEN-EX",
+      "display_name": "Deck Combat de Ligue Lanssorien-ex",
+      "aliases": [
+        "combat de ligue lanssorien ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-DECK-COMBAT-DE-LIGUE-MEW",
+      "display_name": "Deck Combat de Ligue Mew",
+      "aliases": [
+        "deck combat de ligue mew"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-DECK-COMBAT-DE-LIGUE-MEWTWO-EX",
+      "display_name": "Deck Combat de Ligue Mewtwo-ex",
+      "aliases": [
+        "combat de ligue mewtwo ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-DECK-COMBAT-DE-LIGUE-PALKIA-VSTAR",
+      "display_name": "Deck Combat de Ligue Palkia VSTAR",
+      "aliases": [
+        "deck combat de ligue palkia"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-DECK-COMBAT-DE-LIGUE-SYLVEROY",
+      "display_name": "Deck Combat de Ligue Sylveroy",
+      "aliases": [
+        "deck combat de ligue sylveroy"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-DECK-COMBAT-DELUXE-FEUNARD-ELECTHOR-EX",
+      "display_name": "Deck Combat Deluxe Feunard-ex / Électhor-ex",
+      "aliases": [
+        "deck combat deluxe feunard ex",
+        "deck combat deluxe electhor ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-DECK-COMBAT-DELUXE-KORAIDON-MIRAIDON-EX",
+      "display_name": "Deck Combat Deluxe Koraidon-ex / Miraidon-ex",
+      "aliases": [
+        "deck de combat deluxe koraidon",
+        "deck combat deluxe koraidon ex",
+        "deck combat deluxe miraidon ex",
+        "combat deluxe miraidon ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-DECK-COMBAT-RIVALITE-PIERRE-ROSEMARY",
+      "display_name": "Deck Combat Rivalité Pierre / Rosemary",
+      "aliases": [
+        "deck combat rivalite pierre",
+        "deck combat rivalite rosemary"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-DECK-COMBAT-V-LOUGAROC-CORVAILLUS",
+      "display_name": "Deck Combat V Lougaroc-V / Corvaillus-V",
+      "aliases": [
+        "deck combat v lougaroc",
+        "deck combat v corvaillus"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-DECK-COMBAT-VERT-DE-FER-EX",
+      "display_name": "Deck Combat Vert-de-Fer-ex",
+      "aliases": [
+        "combat vert de fer ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-DECK-DE-COMBAT-MELMETAL-EX",
+      "display_name": "Deck de Combat Melmetal-ex",
+      "aliases": [
+        "deck de combat melmetal ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-DECK-DE-COMBAT-TOKORICO-EX",
+      "display_name": "Deck de Combat Tokorico-ex",
+      "aliases": [
+        "deck de combat tokorico ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-DECK-MEGA-ECTOPLASMA-DIANCIE-EX",
+      "display_name": "Deck Méga-Combat Méga-Ectoplasma-ex / Méga-Diancie-ex",
+      "aliases": [
+        "deck mega ectoplasma ex",
+        "deck mega diancie ex",
+        "mega combat mega ectoplasma ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-DECK-MEGA-LUCARIO-EX",
+      "display_name": "Deck Méga-Lucario-ex",
+      "aliases": [
+        "deck mega lucario ex"
       ],
       "codes": [],
       "ordinal": "none",
@@ -438,6 +1506,64 @@
     },
     {
       "game": "pokemon",
+      "id": "PKM-DUOPACK-30EME-ANNIVERSAIRE",
+      "display_name": "Duopack 30ème anniversaire",
+      "aliases": [
+        "duopack 30eme anniversaire"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": [],
+      "type": "duopack"
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-DUOPACK-JANVIER-2026-RAIKOU",
+      "display_name": "Duopack Janvier 2026 Raikou",
+      "aliases": [
+        "duopack janvier 2026 raikou"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": [],
+      "type": "duopack"
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-DUOPACK-TEAM-ROCKET-ARTIKODIN",
+      "display_name": "Duopack Team Rocket Artikodin / Électhor / Tyranocif",
+      "aliases": [
+        "team rocket artikodin electhor tyranocif"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": [],
+      "type": "duopack"
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-DUOPACK-ZARUDE",
+      "display_name": "Duopack Zarude",
+      "aliases": [
+        "pack 2 boosters zarude",
+        "duo pack pokemon zarude",
+        "duopack pokemon zarude"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": [],
+      "type": "duopack"
+    },
+    {
+      "game": "pokemon",
       "id": "PKM-FIRST-PARTNER-ILLUSTRATION",
       "display_name": "Collection Illustration Premiers Partenaires",
       "aliases": [
@@ -457,6 +1583,20 @@
     },
     {
       "game": "pokemon",
+      "id": "PKM-KIT-LETS-PLAY-PIKACHU-EVOLI",
+      "display_name": "Kit Let's Play Pikachu et Évoli",
+      "aliases": [
+        "let s play pikachu"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": [],
+      "type": "etb"
+    },
+    {
+      "game": "pokemon",
       "id": "PKM-PIKACHU-V-UNION",
       "display_name": "Pikachu V Union",
       "aliases": [
@@ -470,10 +1610,220 @@
     },
     {
       "game": "pokemon",
+      "id": "PKM-POKEBOX-CHOC-PARADOXE-VERT-DE-FER",
+      "display_name": "Pokébox Choc Paradoxe Vert-de-Fer",
+      "aliases": [
+        "choc paradoxe vert de fer"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-POKEBOX-DESTINEE-PARADOXE-FEU-PERCANT",
+      "display_name": "Pokébox Destinée Paradoxe Feu-Perçant",
+      "aliases": [
+        "pokebox destinee paradoxe feu percant"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-POKEBOX-DESTINEE-PARADOXE-IRE-FOUDRE",
+      "display_name": "Pokébox Destinée Paradoxe Ire-Foudre",
+      "aliases": [
+        "pokebox destinee paradoxe ire foudre"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-POKEBOX-DESTINEE-PARADOXE-ROC-DE-FER",
+      "display_name": "Pokébox Destinée Paradoxe Roc-de-Fer",
+      "aliases": [
+        "destinee paradoxe roc de fer"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-POKEBOX-LEGENDES-AZUR-DIALGA-EX",
+      "display_name": "Pokébox Légendes Azur Dialga-ex",
+      "aliases": [
+        "pokebox legendes azur dialga ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-POKEBOX-LEGENDES-AZUR-KYOGRE-EX",
+      "display_name": "Pokébox Légendes Azur Kyogre-ex",
+      "aliases": [
+        "pokebox legendes azur kyogre ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-POKEBOX-LEGENDES-AZUR-XERNEAS-EX",
+      "display_name": "Pokébox Légendes Azur Xerneas-ex",
+      "aliases": [
+        "pokebox legendes azur xerneas ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-POKEBOX-LEZARGUS-V",
+      "display_name": "Pokébox Lézargus V",
+      "aliases": [
+        "pokebox lezargus v"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-POKEBOX-MEGA-DARKRAI-EX",
+      "display_name": "Pokébox Méga-Darkrai-ex",
+      "aliases": [
+        "pokebox mega darkrai ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-POKEBOX-MEGA-DRACAUFEU-X-EX",
+      "display_name": "Pokébox Méga-Dracaufeu X-ex",
+      "aliases": [
+        "pokebox mega dracaufeu x ex",
+        "pokebox mega dracaufeu x"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-POKEBOX-MEGA-DRACAUFEU-Y-EX",
+      "display_name": "Pokébox Méga-Dracaufeu Y-ex",
+      "aliases": [
+        "pokebox mega dracaufeu y ex",
+        "pokebox mega dracaufeu y"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-POKEBOX-MEGA-DRACOLOSSE-EX",
+      "display_name": "Pokébox Méga-Dracolosse-ex",
+      "aliases": [
+        "pokebox mega dracolosse ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
       "id": "PKM-POKEBOX-MEGA-MELODELFE-EX",
       "display_name": "Pokebox Mega Melodelfe Ex",
       "aliases": [
         "pokebox mega melodelfe ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-POKEBOX-MEGA-ZERAORA-EX",
+      "display_name": "Pokébox Méga-Zeraora-ex",
+      "aliases": [
+        "pokebox mega zeraora ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-POKEBOX-SERPENTE-EAU-EX",
+      "display_name": "Pokébox Serpente-Eau-ex",
+      "aliases": [
+        "pokebox serpente eau ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-POKEBOX-TYRANOCIF-V",
+      "display_name": "Pokébox Tyranocif V",
+      "aliases": [
+        "pokebox tyranocif v"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-PRECIOUS-COLLECTOR-BOX",
+      "display_name": "Precious Collector Box",
+      "aliases": [
+        "precious collector box"
       ],
       "codes": [],
       "ordinal": "none",
@@ -499,7 +1849,79 @@
       "id": "PKM-PREMIUM-AMPIBIDOU-EX-DE-MASHYNN",
       "display_name": "Premium Ampibidou Ex De Mashynn",
       "aliases": [
-        "premium ampibidou ex de mashynn"
+        "premium ampibidou ex de mashynn",
+        "coffret ampibidou ex de mashynn",
+        "ampibidou ex de mashynn"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-START-DECK-100-BATTLE-COLLECTION",
+      "display_name": "Start Deck 100 Battle Collection",
+      "aliases": [
+        "start deck 100 battle collection"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": [],
+      "type": "deck"
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-UPC-AMPHINOBI-EX",
+      "display_name": "Collection Ultra-Premium Amphinobi-ex",
+      "aliases": [
+        "collection ultra premium amphinobi ex"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": [],
+      "type": "upc"
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-UPC-TERAPAGOS-EX",
+      "display_name": "Collection Ultra-Premium Terapagos-ex",
+      "aliases": [
+        "collection ultra premium terapagos ex",
+        "coffret ultra premium terapagos ex",
+        "terapagos ex ultra premium"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": [],
+      "type": "upc"
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-VALISETTE-COFFRE-AUX-TRESORS-DRACAUFEU",
+      "display_name": "Valisette Coffre aux Trésors Dracaufeu",
+      "aliases": [
+        "valisette coffre aux tresors dracaufeu"
+      ],
+      "codes": [],
+      "ordinal": "none",
+      "bare_ordinal": false,
+      "variant": "none",
+      "variants": []
+    },
+    {
+      "game": "pokemon",
+      "id": "PKM-VALISETTE-COFFRE-AUX-TRESORS-PIKACHU",
+      "display_name": "Valisette Coffre aux Trésors Pikachu",
+      "aliases": [
+        "valisette coffre aux tresors pikachu"
       ],
       "codes": [],
       "ordinal": "none",
