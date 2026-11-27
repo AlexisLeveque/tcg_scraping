@@ -48,9 +48,14 @@ logger = logging.getLogger(__name__)
 DB_FILENAME = "watch.db"
 BACKUP_PREFIX = "watch"
 
-#: Products one member may watch. Two and a half messages a day at most, and a
-#: bound on what one person can make the bot post.
-MAX_PER_MEMBER = 25
+#: Fallback cap on products per member, for callers without a config (tests,
+#: a bare ``add_watch``). **The knob is ``config.WATCH_MAX_PRODUCTS``** — what
+#: the slash commands enforce (50 since 2026-11-28, was 25).
+MAX_PER_MEMBER = 50
+#: Seconds between a member's messages: Discord allows ~5 posts per 5 s per
+#: channel and a 429 is never retried, so 50 products (5 messages) sent
+#: back-to-back could silently lose the last cards of the day.
+MESSAGE_PAUSE = 1.2
 #: Discord's hard limit of embeds per message.
 EMBEDS_PER_MESSAGE = 10
 #: Discord's hard limit of autocomplete choices.
@@ -601,6 +606,15 @@ def choice_label(item: Item, price: Price | None) -> str:
 # --- channels and the daily post ---------------------------------------------
 
 
+_MARKDOWN = re.compile(r"([\\*_~`|>])")
+
+
+def escape_markdown(text: str) -> str:
+    """Backslash-escape Discord markdown, so a name with ``*`` or ``_`` cannot
+    open a bold or italic run that swallows the rest of a card."""
+    return _MARKDOWN.sub(r"\\\1", text)
+
+
 def channel_name(username: str, user_id: str) -> str:
     slug = normalise(username).replace(" ", "-")[:80]
     return f"prix-{slug or user_id}"
@@ -756,6 +770,7 @@ def dispatch_daily(
     state_dir,
     category_id: str | None = None,
     games: dict[str, int] | None = None,
+    sleep=time.sleep,
 ) -> DispatchReport:
     """Post today's cards to every member who has not had this price day yet."""
     games = cardmarket.GAMES if games is None else games
@@ -773,7 +788,7 @@ def dispatch_daily(
             continue
 
         messages = build_messages(day, member_cards(market, ids, trends))
-        outcome = _post_all(conn, bot, member, messages, category_id=category_id)
+        outcome = _post_all(conn, bot, member, messages, category_id=category_id, sleep=sleep)
         if outcome == "ok":
             mark_posted(conn, user_id, day)
             report.posted.append(username)
@@ -784,11 +799,12 @@ def dispatch_daily(
     return report
 
 
-def _post_all(conn, bot, member, messages, *, category_id) -> str:
+def _post_all(conn, bot, member, messages, *, category_id, sleep=time.sleep) -> str:
     """Post a member's messages; ``"ok"`` once the first one is out.
 
-    A channel that answers 404/403 to the first message was deleted (or closed
-    to the bot): forget it, create a new one, and retry once. After the first
+    A channel that answers 404 to the first message was deleted: forget it,
+    create a new one, and retry once. Follow-up messages are spaced by
+    :data:`MESSAGE_PAUSE` to stay under the per-channel rate limit. After the first
     message is out the day counts as posted even if a later chunk fails —
     re-posting tomorrow beats posting the first ten cards twice today.
     """
@@ -804,6 +820,7 @@ def _post_all(conn, bot, member, messages, *, category_id) -> str:
         if outcome != "ok":
             return outcome
         for extra in messages[1:]:
+            sleep(MESSAGE_PAUSE)
             more, _ = bot.post_message(channel_id, **extra)
             if more != "ok":
                 logger.warning(

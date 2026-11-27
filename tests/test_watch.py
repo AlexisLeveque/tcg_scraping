@@ -344,3 +344,20 @@ def test_post_message_only_404_means_missing(monkeypatch, status, outcome):
     bot = DiscordBot("t")
     monkeypatch.setattr(bot, "_call", lambda *a, **k: _Resp(status))
     assert bot.post_message("c", content="x")[0] == outcome
+
+
+def test_follow_up_messages_are_paced(state, conn):
+    for pid in range(23):
+        watch.add_watch(conn, user_id="1", username="Alex", guild_id="g", id_product=pid)
+    watch.set_channel(conn, "1", "c9")
+    pauses = []
+    bot = FakeBot()
+    report = watch.dispatch_daily(conn, watch.load_market(state), bot, state_dir=state,
+                                  sleep=pauses.append)
+    assert report.posted == ["Alex"]
+    assert [len(p[1]["embeds"]) for p in _daily_posts(bot)] == [10, 10, 3]
+    assert pauses == [watch.MESSAGE_PAUSE, watch.MESSAGE_PAUSE]
+
+
+def test_escape_markdown():
+    assert watch.escape_markdown("Sabo *Promo* _x_ a\\") == "Sabo \\*Promo\\* \\_x\\_ a\\\\"

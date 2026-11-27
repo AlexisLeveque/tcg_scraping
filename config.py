@@ -700,4 +700,4 @@ DISCORD_STATUS_CHANNEL_ID: str | None = os.environ.get("DISCORD_STATUS_CHANNEL_I
 DISCORD_APP_PUBLIC_KEY: str | None = os.environ.get("DISCORD_APP_PUBLIC_KEY")
 # Optional: the category new member channels are created under.
 DISCORD_WATCH_CATEGORY_ID: str | None = os.environ.get("DISCORD_WATCH_CATEGORY_ID") or None
-WATCH_MAX_PRODUCTS = 25
+WATCH_MAX_PRODUCTS = 50
