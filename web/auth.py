@@ -12,8 +12,10 @@ password and no invite list to keep in step with anything — Discord already
 holds that list, and it is the list that is actually maintained. A caller
 completes an OAuth2 code flow with the ``identify guilds`` scopes; if
 :data:`GUILD_ID` is not among the guilds Discord says they are in, they are
-refused. Nothing about them is stored anywhere: the session cookie carries their
-id and their handle, signed, and that is the whole record.
+refused. Nothing about them is stored in a database: the session cookie carries
+their id and their handle, signed, and the only other trace is the
+``connexion de <handle> (<id>)`` line each sign-in writes to the service's
+journal (see :mod:`web.__main__`), which is how sign-ins are counted.
 
 **It gates everything, and it fails closed.** :func:`install` registers one HTTP
 middleware that refuses every request without a session except the three
@@ -703,7 +705,14 @@ def install(app, settings: Settings) -> Settings:
         if not code or not state or not expected or state != expected:
             # A mismatched state is either CSRF or a stale tab. Both get the
             # same answer, and neither is told which.
-            logger.info("état OAuth invalide (attendu %r, reçu %r)", expected, state)
+            # The tokens themselves stay out of the journal: whether each was
+            # present is all a reader of the log needs.
+            logger.info(
+                "état OAuth invalide (attendu: %s, reçu: %s, code: %s)",
+                "oui" if expected else "non",
+                "oui" if state else "non",
+                "oui" if code else "non",
+            )
             return _login_page(
                 request, "Session de connexion expirée. Réessayez.", status=400,
                 suivant=target,
