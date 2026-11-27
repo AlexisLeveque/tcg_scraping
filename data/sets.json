@@ -768,6 +768,70 @@
     },
     {
       "game": "pokemon",
+      "code": "CLCT01",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "cn",
+      "names": {
+        "en": [
+          "151c vol 1",
+          "151c vol 1 journey",
+          "151c journey vol 1",
+          "151c journey"
+        ]
+      },
+      "year": 2025
+    },
+    {
+      "game": "pokemon",
+      "code": "CLCT02",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "cn",
+      "names": {
+        "en": [
+          "151c vol 2",
+          "151c vol 2 hope",
+          "151c hope vol 2",
+          "151c hope"
+        ]
+      },
+      "year": 2025
+    },
+    {
+      "game": "pokemon",
+      "code": "CLCT03",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "cn",
+      "names": {
+        "en": [
+          "151c vol 3",
+          "151c vol 3 surprise",
+          "151c surprise vol 3",
+          "151c surprise"
+        ]
+      },
+      "year": 2025
+    },
+    {
+      "game": "pokemon",
+      "code": "CLCT04",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "cn",
+      "names": {
+        "en": [
+          "151c vol 4",
+          "151c vol 4 gathering",
+          "151c gathering vol 4",
+          "151c gathering"
+        ]
+      },
+      "year": 2025
+    },
+    {
+      "game": "pokemon",
       "code": "CSV01C",
       "code_aliases": [],
       "regional_codes": {},
@@ -1018,7 +1082,11 @@
         "SWSH07.5"
       ],
       "regional_codes": {},
-      "names": {},
+      "names": {
+        "fr": [
+          "celebrations"
+        ]
+      },
       "year": 2021
     },
     {
@@ -1693,7 +1761,9 @@
           "30th celebration"
         ],
         "fr": [
-          "30e anniversaire"
+          "30e anniversaire",
+          "30 ans celebrations",
+          "celebrations 30 ans"
         ]
       },
       "year": 2026
@@ -1722,9 +1792,150 @@
       "names": {
         "en": [
           "flowing fists"
+        ],
+        "fr": [
+          "poings fluides"
         ]
       },
       "year": 2027
+    },
+    {
+      "game": "pokemon",
+      "code": "NB02",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "emerging powers"
+        ],
+        "fr": [
+          "pouvoirs emergents",
+          "pouvoir emergents",
+          "rivaux emergeants"
+        ]
+      },
+      "year": 2011
+    },
+    {
+      "game": "pokemon",
+      "code": "NB03",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "noble victories"
+        ],
+        "fr": [
+          "nobles victoires"
+        ]
+      },
+      "year": 2011
+    },
+    {
+      "game": "pokemon",
+      "code": "NB04",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "next destinies"
+        ],
+        "fr": [
+          "destinees futures"
+        ]
+      },
+      "year": 2012
+    },
+    {
+      "game": "pokemon",
+      "code": "NB05",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "dark explorers"
+        ],
+        "fr": [
+          "explorateurs obscurs",
+          "explorateurs obscures"
+        ]
+      },
+      "year": 2012
+    },
+    {
+      "game": "pokemon",
+      "code": "NB06",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "dragons exalted"
+        ],
+        "fr": [
+          "dragons exaltes"
+        ]
+      },
+      "year": 2012
+    },
+    {
+      "game": "pokemon",
+      "code": "NB07",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "boundaries crossed"
+        ],
+        "fr": [
+          "frontieres franchies"
+        ]
+      },
+      "year": 2013
+    },
+    {
+      "game": "pokemon",
+      "code": "NB08",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "plasma storm"
+        ],
+        "fr": [
+          "tempete plasma"
+        ]
+      },
+      "year": 2013
+    },
+    {
+      "game": "pokemon",
+      "code": "NB09",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "plasma freeze"
+        ],
+        "fr": [
+          "glaciation plasma"
+        ]
+      },
+      "year": 2013
+    },
+    {
+      "game": "pokemon",
+      "code": "NB10",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "plasma blast"
+        ],
+        "fr": [
+          "explosion plasma"
+        ]
+      },
+      "year": 2013
     },
     {
       "game": "pokemon",
@@ -2518,6 +2729,9 @@
       "names": {
         "en": [
           "flashfire"
+        ],
+        "fr": [
+          "xy etincelles"
         ]
       },
       "year": 2014
@@ -2656,7 +2870,25 @@
       "code": "XY12",
       "code_aliases": [],
       "regional_codes": {},
-      "names": {},
+      "names": {
+        "fr": [
+          "xy evolutions"
+        ]
+      },
+      "year": 2016
+    },
+    {
+      "game": "pokemon",
+      "code": "XYG01",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "fr": [
+          "xy generations",
+          "generations xy",
+          "gnr generations"
+        ]
+      },
       "year": 2016
     }
   ]
