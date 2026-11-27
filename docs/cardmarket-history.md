@@ -77,12 +77,41 @@ source can be withdrawn later; the one-off script sits beside it
 | File | Days held | Range | Coverage |
 |---|---:|---|---|
 | `price_guide_18` (One Piece) | 418 | 2025-08-21 → today | ~27/month, near daily |
-| `price_guide_6` (Pokémon) | 143 | 2024-12-30 → today | 1 in Dec 2024, then 21/17/11/17/28/27/21 for May–Nov 2026 |
+| `price_guide_6` (Pokémon) | 144 | 2024-12-30 → today | 1 in Dec 2024, then 21/17/11/17/28/27/21 for May–Nov 2026 |
 | `products_nonsingles_6` | 101 | 2026-05-01 → today | sealed catalogue as it was (TheDipidis) |
 
 Days by source: OPASSETS 417, TheDipidis 157 (price guides + product lists), Wayback 62,
 cartabourse 23. Not imported: ZyzyThePizi (a change-only reshaping that drops `avg`, not
 a snapshot) and optcg-price-history (English singles only). The whole archive is 222 MB.
+
+### Second, wider search for Pokémon (2026-11-27) — the raw history does not exist
+
+Three agents swept code hosts, web archives and derived datasets for any more
+`price_guide_6` days. Result: **one** new day (2025-12-28, from
+`cyberfactoryIT/pokebase`, merged with its `products_singles_6`), so Pokémon stands at
+**144 days**. Checked and empty, so nobody needs to search again:
+
+- **Wayback**, every capture under `downloads.s3.cardmarket.com/productCatalog/`: the 6
+  captures beyond the 62 imported repeat a neighbour's digest; no query-string or
+  path-style S3 variants exist.
+- **Common Crawl**, 2024-22 → 2026-47: only `robots.txt` (403). Four crawls errored and
+  were not retried (2025-33, 2025-18, 2025-05, 2024-42).
+- **archive.today** answered no timemap. **Hugging Face, Kaggle, Zenodo, archive.org**
+  hold no raw dumps.
+- **~44 GitHub repos** that download the file keep only derived `prices.json`, push it
+  into a database, or start in 2026-07 or later (pokeworth-prices, frogprice, I.R.I.S,
+  folio-catalog, hdd94/cardmarket-price-tracker, pokemon-sealed-scanner, …).
+  Codeberg's API was unreachable.
+- **Wayback Cardmarket product pages** embed a 30-day "Avg. Sell Price" chart, which is
+  the only route back past 2026 for EUR sealed. But only ~30 sealed pages have a 200
+  capture between 2024-06 and 2026-04, almost all from 2025-10 onward: a sample, not a
+  backfill. The 22-capture sample (630 points, 19 products, keyed by URL slug and not
+  `idProduct`) is kept in `state/cardmarket/derived/wayback-product-pages/`.
+
+Nobody archived Cardmarket's Pokémon file daily before May 2026, so the remaining
+routes to deeper Pokémon history are the two other markets below: tcgcsv (TCGplayer USD,
+daily since 2024-02, free) and CardNexus (Cardmarket EUR since 2024-11, needs an
+approved account).
 
 ## Backfill sources (researched 2026-11-26)
 
