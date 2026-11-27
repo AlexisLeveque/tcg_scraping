@@ -289,8 +289,8 @@ splits one product in two the moment a shop omits the number.
 
 **Auto-grouping is timid, and that is the design.** A listing joins a group only when all
 four fields are confidently known: a real `set_code`, a type outside
-`_UNGROUPABLE_TYPES` (`single`, `accessory`, `other`, `coffret`, `case` — see the residue
-notes below for why the last two are there), `is_lot = 0`, and a language that was **observed**
+`_UNGROUPABLE_TYPES` (`single`, `accessory`, `merch`, `other`, `coffret` and its six kinds,
+`case` — see the residue notes below for why the box types are there), `is_lot = 0`, and a language that was **observed**
 rather than assumed (`effective`'s low-confidence "French by default" is refused here —
 that is what the confidence rung is *for*). Everything else stays a singleton for the
 Phase 5 review queue. The asymmetry justifies it: a missing group costs a human one click,
@@ -392,15 +392,17 @@ trusting a number off this table — none of it is the grouping key being wrong:
   premium, poster and pin's, 94% illustration, 91% ex box (its misses are multi-box lots
   `_is_lot` does not flag, not wrong kinds). Mini tins and tin-shaped Pokébox stay `coffret`;
   Ultra Premium stays `upc`; One Piece "Premium Card Collection" is deliberately not matched
-  (the line route owns it). **The split answers "what kind of box", not "which box"** — and
-  the dispersion audit says only one kind is a SKU at the set route's resolution:
-  `poster_collection` groups (6 multi-shop groups, median 1.74×, max 2.29×; ME02.5's
-  Lucario and Gardevoir posters share one group at the same price, the
-  `#live-action-edition#02` soft spot again). The other five stay in `_UNGROUPABLE_TYPES`,
-  because each set has several SKUs of that kind — a Pokébox per character (p90 6.8×), an ex
-  box per Pokémon (max 8×), premium collections from 115 € to 399 € — which is the line
-  registry's job, not a finer type's. Every kind stays admissible on the **line** route
-  exactly as `coffret` was. `discovery._noise()` skips the family's values, since
+  (the line route owns it, and One Piece never gets the kind). **The split answers "what
+  kind of box", not "which box"**, so **no kind groups on the set route**: each set has
+  several SKUs of every kind — a Pokébox per character (p90 6.8×), an ex box per Pokémon
+  (max 8×), premium collections from 115 € to 399 €, a poster collection per Méga.
+  `poster_collection` *passed* the spread audit (median 1.74×, max 2.29×) and was still
+  refused at review: ME02.5's Lucario and Gardevoir posters are not priced alike (74,99 vs
+  79,99 € at one shop), the group also caught the pair sold together and a multi-product
+  "Pack – 1 Coffret Poster + …", and "Prix mini" filters on orderability, so one character
+  selling out makes the board quote the other. **A spread that passes is necessary, not
+  sufficient.** Grouping these is the line registry's job; every kind stays admissible on
+  the **line** route exactly as `coffret` was. `discovery._noise()` skips the family's values, since
   "illustration", "premium", "pin" and "ex" are words product lines are built from.
   Still `coffret`: binder and sticker collections, mystery boxes, tournament boxes.
 - **`case` is not auto-grouped either**, and it is the same failure one shelf up. A case is

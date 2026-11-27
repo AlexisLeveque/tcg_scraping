@@ -1202,16 +1202,38 @@ def test_a_lot_of_boxes_is_still_a_lot_whatever_the_kinds(index):
     assert not _classify(index, "Pokémon - Coffret Collection Pin's Deluxe").is_lot
 
 
-def test_only_poster_collection_of_the_family_groups_on_the_set_route():
-    """The dispersion audit's verdict, written down (see history.py)."""
+def test_no_kind_of_the_family_groups_on_the_set_route():
+    """The verdict, written down (see history.py): every kind has several SKUs
+    per set — even poster_collection, whose spread passed but whose two ME02.5
+    characters are priced differently — so only the line route groups them."""
     for kind in classify.COFFRET_FAMILY:
         grouped = history.canonical_key({
             "game": "pokemon", "set_code": "ME02.5", "product_type": kind.value,
             "cls_language": "fr", "language": "", "is_lot": 0,
         })
-        assert (grouped is not None) is (kind is T.POSTER_COLLECTION), kind
+        assert grouped is None, kind
         # The line route admits every one of them, as it admitted "coffret".
         assert kind.value not in history._LINE_UNGROUPABLE_TYPES
+
+
+@pytest.mark.parametrize("name, game, expected", [
+    # A card rarity is not the box kind.
+    ("Pokémon [Chinois] - Coffret - Illustration Rare Metal Deck Box Set", "pokemon", T.COFFRET),
+    # A binder coffret is not an ex box, whatever mechanic it names.
+    ("Pokémon – Coffret classeur Aquali VMAX – Chinois", "pokemon", T.COFFRET),
+    # One SKU, two word orders, one kind.
+    ("Pokémon - Coffret figurine Méga Lucario EX", "pokemon", T.PREMIUM_COLLECTION),
+    ("Coffret Collection Avec Figurine - Mega Lucario Ex", "pokemon", T.PREMIUM_COLLECTION),
+    # One Piece's Premium Card Collection is a line, never this kind.
+    ("One Piece CG - Coffret - Premium Card Collection - Best Selection Vol.1 - EN",
+     "one_piece", T.COFFRET),
+    ("COLLECTION PREMIUM UTA", "one_piece", T.COFFRET),
+    # The family's own earliest word decides whether an accessory leads.
+    ("Pokémon – Pack – 1 Coffret Classeur 30 ans + 1 Pokébox Méga-Dracaufeu", "pokemon",
+     T.POKEBOX),
+])
+def test_review_fixes_on_the_coffret_kinds(index, name, game, expected):
+    assert _classify(index, name, game=game).product_type is expected
 
 
 def test_the_coffret_kinds_do_not_become_noise_words():

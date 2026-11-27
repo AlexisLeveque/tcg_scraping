@@ -891,9 +891,14 @@ def effective(row) -> Resolved:
 #: dispersion audit passed for it (max/min of the latest ``price_eur`` over its
 #: multi-shop groups, simulated on the 2026-11-27 catalogue):
 #:
-#: * ``poster_collection`` - **admitted**: 6 multi-shop groups, median 1.74x,
-#:   max 2.29x. Its two SKUs in ME02.5 (Mega Lucario / Mega Gardevoir) are priced
-#:   the same at every shop, so the cheapest-price board is right for both.
+#: * ``poster_collection`` - refused after review, although its spread passed
+#:   (6 multi-shop groups, median 1.74x, max 2.29x): ME02.5 has two poster SKUs
+#:   (Mega Lucario / Mega Gardevoir) and they are *not* priced alike (outpost:
+#:   74,99 vs 79,99 EUR), the group also caught the pair sold together
+#:   (144,99-159,99 EUR) and a multi-product "Pack - 1 Coffret Poster + …" the
+#:   lot detector misses, and "Prix mini" filters on orderability - so one
+#:   character sold out makes the board quote the other. A spread that passes
+#:   is necessary, not sufficient: the kind still has several SKUs per set.
 #: * ``pokebox`` - refused: median 1.61x but p90 6.8x, max 16.8x. One Pokebox per
 #:   character per set (EV04.5 has Roue-de-Fer, Fort-Ivoire and Dracaufeu), plus
 #:   multi-packs ("Pack de 6 Pokebox") at 252 EUR against 15 EUR.
@@ -916,10 +921,12 @@ _UNGROUPABLE_TYPES = frozenset({
     classify.ProductType.COFFRET.value,
     classify.ProductType.CASE.value,
     # The coffret split (CLASSIFIER_VERSION 8). The type now names a *kind* of
-    # box, but four of the six kinds still have several SKUs per set - a
+    # box, but every one of the six kinds still has several SKUs per set - a
     # Pokebox per character, a premium collection per figurine, an ex box per
-    # Pokemon - and the key carries no slot for which one. Only
-    # ``poster_collection`` is admitted: see the dispersion note below.
+    # Pokemon, a poster collection per Mega - and the key carries no slot for
+    # which one. See the dispersion note above; the line route is where these
+    # group, because there the registry names the SKU.
+    classify.ProductType.POSTER_COLLECTION.value,
     classify.ProductType.POKEBOX.value,
     classify.ProductType.PREMIUM_COLLECTION.value,
     classify.ProductType.PIN_COLLECTION.value,

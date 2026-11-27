@@ -502,7 +502,9 @@ _TIN_WORD_RE = re.compile(r"\btins?\b|\bboites?\W+metal")
 # Premiers Partenaires collection are the same kind of object: a box of
 # illustrated promos with a few boosters.
 _ILLUSTRATION_RE = re.compile(
-    r"\b(?:coffrets?|collections?|box)\W+(?:\w+\W+)?illustrations?\b"
+    # "Illustration Rare" is a card rarity ("… Illustration Rare Metal Deck Box
+    # Set"), not the box kind.
+    r"\b(?:coffrets?|collections?|box)\W+(?:\w+\W+)?illustrations?\b(?!\W+rares?\b)"
     r"|\billustrations?\W+(?:box|collections?)\b"
     # The series name alone ("Pack Premiers Partenaires - Mini Snap + Sleeves")
     # is not the box; it has to follow a box word.
@@ -516,11 +518,18 @@ _ILLUSTRATION_RE = re.compile(
 # dispersion note in history.py). One Piece's "Premium Card Collection" is NOT
 # matched: a product line the line route owns, and typing it here would pull
 # "... Uta + Card case + 70 sleeves" (box plus accessories) into its group.
+#
+# The ``(?!\W+cards?\b)`` guards are what keep that promise: without them
+# "Coffret - Premium Card Collection" and "COLLECTION PREMIUM UTA … card" read
+# as premium collections through their "coffret … premium" / "collection
+# premium" spelling. And "coffret figurine" is the same SKU as "collection avec
+# figurine" — two shops' word order must not give one product two types.
 _PREMIUM_RE = re.compile(
     r"(?<!ultra\s)(?<!ultra-)"
-    r"(?:\bcollections?\W+(?:super\W+)?premium\b|\bpremium\W+(?:collections?|coffrets?|box)\b"
-    r"|\bcoffrets?\W+(?:[\w'-]+\W+){0,3}?premium\b"
-    r"|\bcollections?\W+(?:avec\W+)?figurines?\b)"
+    r"(?:\bcollections?\W+(?:super\W+)?premium\b(?!\W+cards?\b)"
+    r"|\bpremium\W+(?:collections?|coffrets?|box)\b"
+    r"|\bcoffrets?\W+(?:[\w'-]+\W+){0,3}?premium\b(?!\W+cards?\b)"
+    r"|\b(?:collections?|coffrets?)\W+(?:avec\W+)?figurines?\b)"
 )
 
 # "Coffret Pin's", "Coffret Pokemon Collection avec Pin's", "Pin's Collector",
@@ -542,7 +551,9 @@ _EX_BOX_RE = re.compile(
 # is a suitcase, an advent calendar, a tournament kit or a Chinese gift box.
 _EX_BOX_NOT_RE = re.compile(
     r"\bvalisettes?\b|\bcalendrier|\bgift\W+box\b|\bcoffre\W+au\W+tresor|"
-    r"\bacademie\b|\bmyster|\bmystere"
+    r"\bacademie\b|\bmyster|\bmystere|"
+    # A binder coffret is a binder collection whatever mechanic it names.
+    r"\bclasseurs?\b|\bbinders?\b|\bportfolios?\b"
 )
 
 #: Per kind: regexes whose matches count as an occurrence of that kind, on top of
@@ -704,7 +715,15 @@ def extract_product_type(text_norm: str) -> ProductType:
         positions = _type_matches(text_norm, kind)
         if not positions:
             continue
-        if kind is not ProductType.ACCESSORY and _accessory_leads(text_norm, min(positions)):
+        lead_at = min(positions)
+        if kind in COFFRET_FAMILY:
+            # A kind is read off a box word that can sit *after* the title's own
+            # "coffret" ("Pack - 1 Coffret Classeur + 1 Pokebox"); the accessory
+            # test must look at the family's earliest word, or a box whose
+            # "coffret" came first is turned into an accessory by a word that
+            # merely sits between the two.
+            lead_at = min([lead_at, *_type_matches(text_norm, ProductType.COFFRET)])
+        if kind is not ProductType.ACCESSORY and _accessory_leads(text_norm, lead_at):
             return ProductType.ACCESSORY
         return kind
     return ProductType.OTHER
@@ -1202,6 +1221,11 @@ def classify(product_like, index: SetIndex) -> Classification:
     # names a quantity, and the per-type default would re-grade every booster.
     explicit_count = _explicit_pack_count(name_norm)
     product_type = _demote_bare_booster(product_type, explicit_count)
+    # One Piece sells no "premium collection" kind: every such title is its
+    # Premium Card Collection line ("COLLECTION PREMIUM UTA" puts the character
+    # between the words a regex could anchor on), which the line route owns.
+    if product_type is ProductType.PREMIUM_COLLECTION and _game_key(game) == "one_piece":
+        product_type = ProductType.COFFRET
     # An explicit tag always wins; a language implied by a region-only set is
     # only the fallback (Korean shops reuse JP codes and tag "KO"/"Coreen").
     language = extract_language(name, category) or implied_language

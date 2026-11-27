@@ -300,6 +300,6 @@ change is here.
   invisible**: `/p/<merged-away>` 302s to the keeper, a listing left pointing at a
   tombstone still appears under it, and the 7,735 ungrouped rows get their own
   **"non classés"** board — with dropdowns from *its own* population, since
-  `coffret`/`single`/`accessory`/`other` are the types that keep a row out of
+  `coffret` (and its six kinds)/`single`/`accessory`/`merch`/`other` are the types that keep a row out of
   `canonical_products`.
 

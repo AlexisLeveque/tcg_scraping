@@ -11,8 +11,10 @@
 > 2.15× → 2.22×, p90 6.88× → 6.67×. The numbers below are the August measurement.
 >
 > **Later the same day:** step 4 landed too — `coffret` split into six kinds (classifier
-> v8), of which only `poster_collection` passed the dispersion audit and groups; the other
-> kinds have several SKUs per set and belong to the line registry (see
+> v8). None of them groups on the set route — every kind has several SKUs per set
+> (`poster_collection` passed the spread audit and was still refused at review) — so they
+> belong to the line registry; what the split buys is honest types on the boards, the queue
+> and the line route (see
 > `.claude/rules/classification.md`, the `coffret` residue note). Step 5 ran on the 1,492
 > rows that lacked only a set code: Haiku proposed, Sonnet audited, 86 written as batch
 > `llm-setcode-2026-11-27` (`--revert-batch` undoes it). A second registry round added
