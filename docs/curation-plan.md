@@ -8,8 +8,16 @@
 > reads as a display. Step 5's precondition, provenance for machine-written curation, is
 > schema v6 (`curation_provenance`, `--revert-batch`). Measured on a copy: grouped 7,276 →
 > 9,182, review queue 13,560 → 11,342 (same predicate both sides), dispersion median
-> 2.15× → 2.22×, p90 6.88× → 6.67×. Step 4 (the `coffret` split) is still open and still
-> needs a taxonomy approved first. The numbers below are the August measurement.
+> 2.15× → 2.22×, p90 6.88× → 6.67×. The numbers below are the August measurement.
+>
+> **Later the same day:** step 4 landed too — `coffret` split into six kinds (classifier
+> v8), of which only `poster_collection` passed the dispersion audit and groups; the other
+> kinds have several SKUs per set and belong to the line registry (see
+> `.claude/rules/classification.md`, the `coffret` residue note). Step 5 ran on the 1,492
+> rows that lacked only a set code: Haiku proposed, Sonnet audited, 86 written as batch
+> `llm-setcode-2026-11-27` (`--revert-batch` undoes it). A second registry round added
+> Black & White (NB02–NB10), XY Générations and the Chinese Collect 151 volumes. Live after
+> both: grouped ≈ 9,980 of 26,980; dispersion median 2.03×, p90 6.23×.
 
 Measured on the live catalogue, **2026-08-27**: 11,342 listings, 3,738 grouped into
 canonical products, **7,604 ungrouped** and **7,830 rows in the `/admin/verifier`

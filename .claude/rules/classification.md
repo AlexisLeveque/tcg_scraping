@@ -384,6 +384,25 @@ trusting a number off this table — none of it is the grouping key being wrong:
   group costs a human one click, a wrong one corrupts every comparison silently.
   Re-admitting `coffret` needs `COFFRET` **split into finer types** (mini-tin / pokébox /
   premium collection) in a later phase, not a finer key.
+  **The split (classifier v8, 2026-11-27).** `coffret` is now the residual of six kinds —
+  `poster_collection`, `pokebox`, `premium_collection`, `pin_collection`,
+  `illustration_collection`, `ex_box` (`classify.COFFRET_FAMILY`; precedence in
+  `ProductType`: below ETB / CASE / UPC / DISPLAY / the packs, above `coffret`). Measured
+  against a 500-title gold set labelled independently: precision 99–100% for pokébox,
+  premium, poster and pin's, 94% illustration, 91% ex box (its misses are multi-box lots
+  `_is_lot` does not flag, not wrong kinds). Mini tins and tin-shaped Pokébox stay `coffret`;
+  Ultra Premium stays `upc`; One Piece "Premium Card Collection" is deliberately not matched
+  (the line route owns it). **The split answers "what kind of box", not "which box"** — and
+  the dispersion audit says only one kind is a SKU at the set route's resolution:
+  `poster_collection` groups (6 multi-shop groups, median 1.74×, max 2.29×; ME02.5's
+  Lucario and Gardevoir posters share one group at the same price, the
+  `#live-action-edition#02` soft spot again). The other five stay in `_UNGROUPABLE_TYPES`,
+  because each set has several SKUs of that kind — a Pokébox per character (p90 6.8×), an ex
+  box per Pokémon (max 8×), premium collections from 115 € to 399 € — which is the line
+  registry's job, not a finer type's. Every kind stays admissible on the **line** route
+  exactly as `coffret` was. `discovery._noise()` skips the family's values, since
+  "illustration", "premium", "pin" and "ex" are words product lines are built from.
+  Still `coffret`: binder and sticker collections, mystery boxes, tournament boxes.
 - **`case` is not auto-grouped either**, and it is the same failure one shelf up. A case is
   a carton *of something*, and the type records the carton while the key says nothing about
   the contents — so `ME05 case [FR]` is a shelf, not a SKU. It pooled 5 listings across 3
