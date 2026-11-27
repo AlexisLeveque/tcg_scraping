@@ -299,18 +299,26 @@ def _name(market: watch.Market | None, pid: int) -> str:
 def _autocomplete(ctx: WatchContext, command: str, value: str, user_id: str) -> dict:
     market = ctx.market.get()
     if command == "unwatch":
-        ids = _watched_ids(ctx, user_id)
-        if market is None:
-            return choices([{"name": f"#{pid}", "value": str(pid)} for pid in ids])
-        found = market.search(value, among=set(ids))
-        out = [
-            {"name": watch.choice_label(it, market.price(it.id)), "value": str(it.id)}
-            for it in found
-        ]
-        # A product Cardmarket dropped from its catalogue must stay removable.
+        # Newest watch first: with up to 50 products and 25 suggestions, an
+        # empty field shows the latest half and typing reaches the rest.
+        ids = list(reversed(_watched_ids(ctx, user_id)))
+        typed = (value or "").strip().lstrip("#")
+        out = []
+        # A product Cardmarket dropped (or any, while the catalogue is still
+        # loading) must stay removable — listed first, so the cut cannot drop it.
         for pid in ids:
-            if market.item(pid) is None and (not value or value.strip("# ") in str(pid)):
-                out.append({"name": f"Produit inconnu #{pid}", "value": str(pid)})
+            if (market is None or market.item(pid) is None) and (not typed or typed in str(pid)):
+                out.append({"name": f"Produit inconnu #{pid}" if market else f"#{pid}",
+                            "value": str(pid)})
+        if market is not None:
+            found = market.search(value, among=set(ids), limit=len(ids) or 1)
+            if not watch.normalise(value):
+                rank = {pid: i for i, pid in enumerate(ids)}
+                found.sort(key=lambda it: rank.get(it.id, 0))
+            out += [
+                {"name": watch.choice_label(it, market.price(it.id)), "value": str(it.id)}
+                for it in found
+            ]
         return choices(out)
     if market is None:
         return choices([])
@@ -449,14 +457,48 @@ def _watchlist(ctx: WatchContext, user_id: str) -> dict:
     for pid in ids:
         price = market.price(pid) if market else None
         trend = watch.format_eur(price.trend if price else None)
-        lines.append(f"• **{_name(market, pid)}** — {trend} · #{pid}")
+        lines.append(f"• **{_short_escaped(_name(market, pid))}** — {trend} · #{pid}")
     with closing(watch.connect(ctx.db)) as conn:
         member = watch.get_member(conn, user_id)
     channel = watch.channel_of(member)
-    where = f"\n\nEnvois quotidiens dans <#{channel}>." if channel else ""
-    embed = {
-        "title": f"Tes produits suivis ({len(ids)}/{ctx.limit})",
-        "description": ("\n".join(lines) + where)[:4096],
-        "color": watch.COLOR_FLAT,
-    }
-    return reply("", embeds=[embed])
+    # Several cards of WATCHLIST_LINES lines: one card's text stops at 4,096
+    # characters and a message's cards at 6,000 together, so 50 full-length
+    # names in one card would be cut off. Names are shortened for the same sum.
+    chunks = [lines[i: i + WATCHLIST_LINES] for i in range(0, len(lines), WATCHLIST_LINES)]
+    footer = f"\n\nEnvois quotidiens dans <#{channel}>." if channel else ""
+    title = f"Tes produits suivis ({len(ids)}/{ctx.limit})"
+    # A guard, not the layout: should the cap be raised past what the constants
+    # were sized for, each card is clamped to its share of the 6,000 rather
+    # than the reply being refused outright ("interaction failed").
+    budget = min(4096, (6000 - len(title)) // len(chunks))
+    embeds = []
+    for i, chunk in enumerate(chunks):
+        tail = footer if i == len(chunks) - 1 else ""
+        text = "\n".join(chunk)
+        if len(text) + len(tail) > budget:
+            text = text[: budget - len(tail) - 1] + "…"
+        embeds.append({"description": text + tail, "color": watch.COLOR_FLAT})
+    embeds[0]["title"] = title
+    return reply("", embeds=embeds)
+
+
+#: ``/watchlist`` layout: lines per card, and the longest name shown in full —
+#: measured *after* markdown escaping, which can double a name. 50 lines of a
+#: 60-character name plus ~32 of price and id stay under Discord's 6,000.
+WATCHLIST_LINES = 25
+WATCHLIST_NAME_CHARS = 60
+
+
+def _short_escaped(name: str) -> str:
+    """``name`` markdown-escaped and cut to :data:`WATCHLIST_NAME_CHARS`
+    characters, never between a backslash and the character it escapes."""
+    out, size = [], 0
+    for ch in name:
+        piece = watch.escape_markdown(ch)
+        if size + len(piece) > WATCHLIST_NAME_CHARS - 1 and size + len(piece) < len(
+            watch.escape_markdown(name)
+        ):
+            return "".join(out) + "…"
+        out.append(piece)
+        size += len(piece)
+    return "".join(out)

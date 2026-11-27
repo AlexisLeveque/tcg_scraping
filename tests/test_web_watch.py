@@ -259,3 +259,64 @@ def _new_day(state, cardmarket):  # noqa: F811
     body = json.dumps({"version": 1, "createdAt": "2026-11-28T09:00:00+0100",
                        "priceGuides": [{"idProduct": 300, "trend": 95.0}]}).encode()
     cardmarket.store(state, "price_guide_18", "priceGuides", body)
+
+
+def test_watchlist_of_50_long_names_fits_discords_limits(app, key):
+    """The worst case: 100-character names, 7-digit ids, five-figure prices, and
+    the channel footer — what Discord's 4,096 / 6,000 limits must survive."""
+    ctx = app.state.watch
+    market = ctx.market.get()
+    with closing(watch.connect(ctx.db)) as conn:
+        for pid in range(9_000_000, 9_000_050):
+            market.items[pid] = watch.Item(pid, "Y*" * 50, "pokemon", "Pokémon Single", None, True)
+            market.prices[pid] = watch.Price(None, None, 12345.67, None, None)
+            watch.add_watch(conn, user_id="7", username="Alex", guild_id=GUILD,
+                            id_product=pid, limit=50)
+        watch.set_channel(conn, "7", "123456789012345678")
+    embeds = send(TestClient(app), key, cmd("watchlist")).json()["data"]["embeds"]
+    assert len(embeds) == 2
+    assert embeds[0]["title"].startswith("Tes produits suivis (50/")
+    assert sum(e["description"].count("• ") for e in embeds) == 50
+    assert "<#123456789012345678>" in embeds[-1]["description"]
+    assert "\\*" in embeds[0]["description"]          # markdown escaped
+    assert all(len(e["description"]) <= 4096 for e in embeds)
+    assert sum(len(e["description"]) + len(e.get("title", "")) for e in embeds) <= 6000
+
+
+def test_watchlist_clamps_rather_than_overflow(app, key, monkeypatch):
+    monkeypatch.setattr(web_watch, "WATCHLIST_NAME_CHARS", 500)
+    ctx = app.state.watch
+    market = ctx.market.get()
+    with closing(watch.connect(ctx.db)) as conn:
+        for pid in range(9_000_000, 9_000_050):
+            market.items[pid] = watch.Item(pid, "Z" * 200, "pokemon", "Pokémon Single", None, True)
+            watch.add_watch(conn, user_id="7", username="Alex", guild_id=GUILD,
+                            id_product=pid, limit=50)
+    embeds = send(TestClient(app), key, cmd("watchlist")).json()["data"]["embeds"]
+    assert sum(len(e["description"]) + len(e.get("title", "")) for e in embeds) <= 6000
+
+
+def test_unwatch_autocomplete_beyond_25(app, key):
+    ctx = app.state.watch
+    market = ctx.market.get()
+    with closing(watch.connect(ctx.db)) as conn:
+        watch.add_watch(conn, user_id="7", username="A", guild_id=GUILD, id_product=777, limit=50)
+        for pid in range(5000, 5030):
+            market.items[pid] = watch.Item(pid, f"Card {pid}", "pokemon", "Pokémon Single", None, True)
+            watch.add_watch(conn, user_id="7", username="A", guild_id=GUILD, id_product=pid, limit=50)
+    market._index = None  # products injected after the index was built
+    client = TestClient(app)
+    empty = [c["value"] for c in send(client, key, complete("unwatch", "")).json()["data"]["choices"]]
+    assert len(empty) == 25
+    assert empty[0] == "777"                 # dropped from the catalogue: listed first
+    assert empty[1:3] == ["5029", "5028"]    # then newest watch first
+    typed = send(client, key, complete("unwatch", "card 5001")).json()["data"]["choices"]
+    assert [c["value"] for c in typed] == ["5001"]  # typing reaches the oldest
+
+
+def test_short_escaped_never_splits_an_escape():
+    assert web_watch._short_escaped("Sabo") == "Sabo"
+    exact = "a" * web_watch.WATCHLIST_NAME_CHARS
+    assert web_watch._short_escaped(exact) == exact          # fits: not cut
+    cut = web_watch._short_escaped("*" * 100)
+    assert len(cut) <= web_watch.WATCHLIST_NAME_CHARS and cut.endswith("\\*…")

@@ -10,7 +10,7 @@ Cardmarket archive (`scraper/cardmarket.py`, `docs/cardmarket-history.md`).
 
 | Command | What it does |
 |---|---|
-| `/watch produit:<…>` | Adds a product (max **25** per member, `config.WATCH_MAX_PRODUCTS`). The field autocompletes on Cardmarket's own (English) names, sealed and singles; each suggestion reads `name · set (singles) · trend price · #idProduct`. A Cardmarket id (`860562` or `#860562`) works too. Replies privately with today's card. |
+| `/watch produit:<…>` | Adds a product (max **50** per member, `config.WATCH_MAX_PRODUCTS`). The field autocompletes on Cardmarket's own (English) names, sealed and singles; each suggestion reads `name · set (singles) · trend price · #idProduct`. A Cardmarket id (`860562` or `#860562`) works too. Replies privately with today's card. |
 | `/unwatch produit:<…>` | Removes one; autocompletes on the member's own list. |
 | `/watchlist` | Private list of what the member follows, with today's trend price. |
 
@@ -38,7 +38,7 @@ Replies are ephemeral (only the caller sees them); the member's channel is the p
 - The link is a Cardmarket **search** for the name: the archive carries no product slug,
   and Cardmarket's product URLs are slugs, so a search is the only link that is right by
   construction.
-- More than 10 products split across several messages (Discord's limit of 10 embeds).
+- More than 10 products split across several messages (Discord's limit of 10 embeds), spaced 1.2 s apart to stay under the per-channel rate limit (a 429 is never retried). `/watchlist` uses two cards past 25 products, names escaped and shortened to fit Discord's 6,000-character total.
 
 ## How it runs
 

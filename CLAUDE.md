@@ -247,7 +247,7 @@ every `pytest` / `--dry-run` fails until you link it. First command after enteri
 
 `scraper/watch.py` + `web/watch.py`: any server member types `/watch <product>` (Cardmarket
 name autocomplete, sealed or single) and gets a public `#prix-<name>` channel where the
-Cardmarket price of their products (≤ 25) is posted once a day, as compact cards. The slash
+Cardmarket price of their products (≤ 50) is posted once a day, as compact cards. The slash
 commands are served by the **website** (`POST /discord/interactions`, in `auth.OPEN_PATHS`,
 authenticated by Discord's Ed25519 signature — `DISCORD_APP_PUBLIC_KEY`, PyNaCl); the daily
 post runs at the end of `python -m scraper.cardmarket`, idempotent per (member, price day).
