@@ -376,6 +376,16 @@ def main(argv=None) -> int:
         throttle_hours=config.ALARM_THROTTLE_HOURS,
         min_failing_hours=config.ALARM_MIN_FAILING_HOURS,
     )
+    # The members' daily price posts (scraper/watch.py) ride this cron line, so
+    # they go out on the run that archives a new day. Best-effort: a Discord
+    # problem must never turn a good archive run into a failed one, and the
+    # posts are idempotent per day, so the next run (3 h later) retries.
+    try:
+        from . import watch
+
+        watch.run_daily(config, state_dir=state_dir)
+    except Exception:  # noqa: BLE001
+        logger.exception("watch: daily price posts failed")
     return 1 if report.errors else 0
 
 

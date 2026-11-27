@@ -29,6 +29,7 @@ import html
 import logging
 import math
 import sqlite3
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -55,6 +56,7 @@ from . import (
     images,
     insights,
     queries,
+    watch as watch_commands,
 )
 
 logger = logging.getLogger(__name__)
@@ -560,6 +562,22 @@ def create_app(config, *, clock=None) -> FastAPI:
         # rendering one — nor could it usefully write to one, since the next
         # refresh would destroy the write.
         app.include_router(collection.router)
+
+    # The /watch slash commands (``docs/watch.md``). Mounted only with a
+    # ``DISCORD_APP_PUBLIC_KEY``; its path is in ``auth.OPEN_PATHS`` because
+    # Discord's servers carry no session, and the Ed25519 signature over every
+    # body is what authenticates it instead. It writes ``state/watch.db`` only,
+    # never the price database.
+    watch_ctx = watch_commands.from_config(config)
+    app.state.watch = watch_ctx
+    if watch_ctx is not None:
+        app.include_router(watch_commands.build_router(watch_ctx))
+        if getattr(config, "WATCH_WARM_CACHE", True):
+            # ~1.6 s to load and index the catalogue: paid at startup, not by
+            # the first member's keystroke against Discord's 3 s deadline.
+            threading.Thread(
+                target=watch_ctx.market.get, daemon=True, name="watch-warm"
+            ).start()
 
     # The door, and it is the last thing installed on purpose: the gate is a
     # middleware, so it wraps *everything* mounted above it — the read-only
