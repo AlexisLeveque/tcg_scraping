@@ -1023,3 +1023,34 @@ def test_a_canonical_row_that_cannot_be_read_back_leaves_the_row_ungrouped(tmp_p
         ) is None
     finally:
         conn.close()
+
+
+def test_line_keyed_rows_of_every_coffret_kind_still_group(tmp_path, index, lines):
+    """The coffret split must not cost the line route a single member.
+
+    ``coffret`` was never in ``_LINE_UNGROUPABLE_TYPES``, so a line's box typed
+    as any of its subtypes has to be admitted too: an ex box, a premium
+    collection and an illustration box are all registry lines, and two shops
+    typing the same SKU differently (the failure the route exists for) must
+    still meet. Even the set-route-ungroupable kinds group here, because the
+    registry has already named the SKU.
+    """
+    path = tmp_path / "history.db"
+    cases = [
+        ("Coffret Dogrino Ex - Pokémon - FR", "Coffret Dogrino Ex Officiel FR", "ex_box"),
+        ("Coffret Collection Premium Ogerpon Ex - Pokémon - FR",
+         "Pokémon - Collection Premium Ogerpon Ex - FR", "premium_collection"),
+        ("Coffret Illustration One Piece Vol.7 [IB-07] - EN",
+         "One Piece Illustration Box Vol.7 IB-07 - EN", "illustration_collection"),
+    ]
+    for n, (title_a, title_b, kind) in enumerate(cases, start=1):
+        game = Game.ONE_PIECE if "One Piece" in title_a else Game.POKEMON
+        _record_lines(path, index, lines, "shopA", [Product(
+            id=str(n), name=title_a, url=f"http://a/{n}", game=game, price="30,00 €")])
+        _record_lines(path, index, lines, "shopB", [Product(
+            id=str(n), name=title_b, url=f"http://b/{n}", game=game, price="32,00 €")])
+        first = _canonical_of(path, "shopA", str(n))
+        assert first is not None, (kind, title_a)
+        assert _canonical_of(path, "shopB", str(n)) == first, (kind, title_b)
+        row = _canonical_row(path, first)
+        assert row["product_key"] and row["product_type"] is None

@@ -169,6 +169,13 @@ def _noise() -> frozenset[str]:
         for keyword in keywords:
             words.update(_WORD.findall(normalize(keyword)))
     for kind in classify.ProductType:
+        # The coffret kinds are *named* with ordinary words ("illustration",
+        # "premium", "pin", "ex"): a product line is routinely built out of
+        # them ("Illustration Box", "Premium Card Collection"), and a noise word
+        # cannot be part of a candidate. Their generic nouns are already in the
+        # literal block below.
+        if kind in classify.COFFRET_FAMILY:
+            continue
         words.update(_WORD.findall(normalize(kind.value)))
     words.update("""
         precommande preco precommandes nouveau nouveaute edition version

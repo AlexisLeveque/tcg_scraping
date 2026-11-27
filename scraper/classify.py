@@ -64,7 +64,7 @@ from .filters import normalize
 #: the same title on the same trigger and written into the same row — so a rule
 #: change *there* is bumped *here*. That is one counter over one trigger rather
 #: than two that can disagree about whether a row is current.
-CLASSIFIER_VERSION = 7
+CLASSIFIER_VERSION = 8
 
 # Confidence in the *set* attribution, which is the field the later phases join
 # on and the only one that can be wrong in a way that merges two products.
@@ -101,6 +101,19 @@ class ProductType(str, Enum):
     DUOPACK = "duopack"
     TRIPACK = "tripack"
     BOOSTER_BUNDLE = "booster_bundle"
+    #: The coffret family. "Coffret" is French for "box", so the one type it used
+    #: to be held a whole gift-box shelf; these are the kinds of box that are a
+    #: recognisable SKU *kind* with stable contents (see
+    #: :data:`COFFRET_FAMILY`), declared in precedence order - the narrower
+    #: reading first, the residual :attr:`COFFRET` last. All of them sit below
+    #: the packaging types above (a "Tripack Collection Illustration" is a
+    #: tripack) and above TIN/BLISTER/DECK/BOOSTER, whose contents they name.
+    POSTER_COLLECTION = "poster_collection"
+    POKEBOX = "pokebox"
+    PREMIUM_COLLECTION = "premium_collection"
+    PIN_COLLECTION = "pin_collection"
+    ILLUSTRATION_COLLECTION = "illustration_collection"
+    EX_BOX = "ex_box"
     COFFRET = "coffret"
     TIN = "tin"
     BLISTER = "blister"
@@ -118,6 +131,17 @@ class ProductType(str, Enum):
     #: binders, playmats) and, like it, is ungroupable and unqueued.
     MERCH = "merch"
     OTHER = "other"
+
+
+#: The coffret split (CLASSIFIER_VERSION 8): every type that used to be
+#: ``coffret``, plus the residual itself. Consumers that only ever cared about "a
+#: gift box of some kind" (the lot detector, the line route) treat the family as
+#: one thing, exactly as they treated ``coffret`` before.
+COFFRET_FAMILY: frozenset[ProductType] = frozenset({
+    ProductType.POSTER_COLLECTION, ProductType.POKEBOX,
+    ProductType.PREMIUM_COLLECTION, ProductType.PIN_COLLECTION,
+    ProductType.ILLUSTRATION_COLLECTION, ProductType.EX_BOX, ProductType.COFFRET,
+})
 
 
 @dataclass(frozen=True)
@@ -359,7 +383,11 @@ _TYPE_KEYWORDS: dict[ProductType, tuple[str, ...]] = {
         "tripack", "tri pack", "triple pack", "pack de 3 boosters", "pack 3 boosters",
     ),
     ProductType.BOOSTER_BUNDLE: ("booster bundle", "bundle"),
-    ProductType.COFFRET: ("coffret", "pokebox", "poke box", "gift box", "premium collection"),
+    # The residual: a box that is not confidently one of the kinds above. It
+    # keeps the pokebox spellings on purpose: the POKEBOX kind refuses a mini
+    # tin and a tin-shaped one (see _POKEBOX_RE), and those must stay the
+    # coffret they always were rather than join the TIN price boards.
+    ProductType.COFFRET: ("coffret", "pokebox", "poke box", "gift box"),
     ProductType.TIN: ("tin", "boite metal"),
     ProductType.BLISTER: ("blister",),
     ProductType.DECK: ("deck", "starter"),
@@ -447,6 +475,107 @@ def _type_pattern(keyword: str) -> re.Pattern[str]:
     return re.compile(r"\b" + r"\W+".join(re.escape(t) for t in tokens) + r"s?\b")
 
 
+# --- the coffret family ----------------------------------------------------
+#
+# Regexes rather than keywords, because each kind is a *shape* ("Collection
+# Premium", "Coffret Premium", "Premium Collection" ...) and two of them carry a
+# guard. Every one is matched on the normalised (accent-free, lowercase) title.
+
+# "Coffret Poster", "Poster Collection", "Collection Poster Premium", "Premium
+# Poster Collection". Outranks PREMIUM_COLLECTION because the premium ones are
+# literally named "Coffret Collection Poster Premium".
+_POSTER_RE = re.compile(
+    r"\b(?:coffrets?|collections?|box)\W+poster\b|\bposter\W+(?:premium\W+)?collections?\b"
+    r"|\bpremium\W+poster\b|\bposter\W+premium\b"
+)
+
+# "Pokebox", "Poke Box", "Pokeboxes". Not a mini tin ("Mini-Pokebox", "Mini Tin
+# Pokebox") and not a tin ("Pokebox V Strikers Tin"): those are TIN, which is
+# what every other shop calls the same 13 EUR object.
+_POKEBOX_RE = re.compile(r"\bpoke\W?box(?:es)?\b")
+_MINI_TIN_RE = re.compile(r"\bmini\W*tins?\b")
+_MINI_BEFORE_RE = re.compile(r"\bmini\W*(?:tins?\W*)?$")
+_TIN_WORD_RE = re.compile(r"\btins?\b|\bboites?\W+metal")
+
+# "Coffret Illustration", "Collection Illustration Premiers Partenaires",
+# "Illustration Box Vol.7". One Piece's Illustration Box and Pokemon's
+# Premiers Partenaires collection are the same kind of object: a box of
+# illustrated promos with a few boosters.
+_ILLUSTRATION_RE = re.compile(
+    # "Illustration Rare" is a card rarity ("… Illustration Rare Metal Deck Box
+    # Set"), not the box kind.
+    r"\b(?:coffrets?|collections?|box)\W+(?:\w+\W+)?illustrations?\b(?!\W+rares?\b)"
+    r"|\billustrations?\W+(?:box|collections?)\b"
+    # The series name alone ("Pack Premiers Partenaires - Mini Snap + Sleeves")
+    # is not the box; it has to follow a box word.
+    r"|\b(?:coffrets?|collections?)\W+(?:\w+\W+){0,3}?premiers?\W+partenaires?\b"
+)
+
+# "Collection Premium", "Coffret Premium", "Premium Collection", "Coffret
+# Pokemon Premium Mega-Zygarde", "Collection avec Figurine". Ultra Premium is
+# UPC (declared above, so it wins anyway) and is kept out explicitly; a *Super*
+# Premium Collection is read as a premium collection (a dearer one: see the
+# dispersion note in history.py). One Piece's "Premium Card Collection" is NOT
+# matched: a product line the line route owns, and typing it here would pull
+# "... Uta + Card case + 70 sleeves" (box plus accessories) into its group.
+#
+# The ``(?!\W+cards?\b)`` guards are what keep that promise: without them
+# "Coffret - Premium Card Collection" and "COLLECTION PREMIUM UTA … card" read
+# as premium collections through their "coffret … premium" / "collection
+# premium" spelling. And "coffret figurine" is the same SKU as "collection avec
+# figurine" — two shops' word order must not give one product two types.
+_PREMIUM_RE = re.compile(
+    r"(?<!ultra\s)(?<!ultra-)"
+    r"(?:\bcollections?\W+(?:super\W+)?premium\b(?!\W+cards?\b)"
+    r"|\bpremium\W+(?:collections?|coffrets?|box)\b"
+    r"|\bcoffrets?\W+(?:[\w'-]+\W+){0,3}?premium\b(?!\W+cards?\b)"
+    r"|\b(?:collections?|coffrets?)\W+(?:avec\W+)?figurines?\b)"
+)
+
+# "Coffret Pin's", "Coffret Pokemon Collection avec Pin's", "Pin's Collector",
+# "Pin's Deluxe". The pin has to be *the collection's* qualifier, hence
+# adjacency to a box word, or to the collector/deluxe word.
+_PIN_RE = re.compile(
+    r"\b(?:coffrets?|collections?|box)\W+(?:\w+\W+){0,3}?(?:avec\W+)?pin'?s\b"
+    r"|\bpin'?s\W+(?:collector|deluxe|collection)\b"
+)
+
+# "Coffret Mewtwo EX", "Coffret 4 Boosters - Tag-Tag EX", "Coffret Pikachu
+# V-MAX": the standard character box, recognised by the card mechanic in its
+# name. Up to six words after "coffret" so the "4 Boosters" a shop puts in
+# between does not hide it.
+_EX_BOX_RE = re.compile(
+    r"\bcoffrets?\W+(?:[\w'-]+\W+){0,6}?(?:ex|gx|vmax|vstar|v\W?max|v\W?star)\b"
+)
+# A coffret that carries an ex is still not the standard character box when it
+# is a suitcase, an advent calendar, a tournament kit or a Chinese gift box.
+_EX_BOX_NOT_RE = re.compile(
+    r"\bvalisettes?\b|\bcalendrier|\bgift\W+box\b|\bcoffre\W+au\W+tresor|"
+    r"\bacademie\b|\bmyster|\bmystere|"
+    # A binder coffret is a binder collection whatever mechanic it names.
+    r"\bclasseurs?\b|\bbinders?\b|\bportfolios?\b"
+)
+
+#: Per kind: regexes whose matches count as an occurrence of that kind, on top of
+#: its keywords.
+_TYPE_REGEXES: dict[ProductType, tuple[re.Pattern[str], ...]] = {
+    ProductType.POSTER_COLLECTION: (_POSTER_RE,),
+    ProductType.ILLUSTRATION_COLLECTION: (_ILLUSTRATION_RE,),
+    ProductType.PREMIUM_COLLECTION: (_PREMIUM_RE,),
+    ProductType.PIN_COLLECTION: (_PIN_RE,),
+    ProductType.EX_BOX: (_EX_BOX_RE,),
+}
+
+
+def _pokebox_positions(text_norm: str) -> list[int]:
+    if _TIN_WORD_RE.search(text_norm):
+        return []
+    return [
+        m.start() for m in _POKEBOX_RE.finditer(text_norm)
+        if not _MINI_BEFORE_RE.search(text_norm[: m.start()])
+    ]
+
+
 _TYPE_PATTERNS: dict[ProductType, tuple[re.Pattern[str], ...]] = {
     kind: tuple(_type_pattern(kw) for kw in keywords)
     for kind, keywords in _TYPE_KEYWORDS.items()
@@ -481,13 +610,23 @@ def _type_matches(text_norm: str, kind: ProductType) -> list[int]:
     """
     positions = [
         match.start()
-        for pattern in _TYPE_PATTERNS[kind]
+        for pattern in _TYPE_PATTERNS.get(kind, ())
         for match in pattern.finditer(text_norm)
         # Only DISPLAY can be fractioned away: HALF_DISPLAY's own keywords start
         # *at* the qualifier, so they are never themselves qualified.
         if kind is not ProductType.DISPLAY
         or not _qualifies_as_partial(text_norm, match.start(), "display")
     ]
+    if kind is ProductType.POKEBOX:
+        positions += _pokebox_positions(text_norm)
+    for pattern in _TYPE_REGEXES.get(kind, ()):
+        # A mini tin is a TIN whatever box word it carries ("Mini Tin Box
+        # Illustration Aleatoire" is a 6 EUR blind tin, not a collection).
+        if _MINI_TIN_RE.search(text_norm):
+            break
+        if kind is ProductType.EX_BOX and _EX_BOX_NOT_RE.search(text_norm):
+            break
+        positions += [m.start() for m in pattern.finditer(text_norm)]
     if kind is ProductType.BOOSTER_BOX:
         positions += [m.start() for m in _BOOSTER_BOX_RE.finditer(text_norm)]
     if kind is ProductType.CASE:
@@ -576,7 +715,15 @@ def extract_product_type(text_norm: str) -> ProductType:
         positions = _type_matches(text_norm, kind)
         if not positions:
             continue
-        if kind is not ProductType.ACCESSORY and _accessory_leads(text_norm, min(positions)):
+        lead_at = min(positions)
+        if kind in COFFRET_FAMILY:
+            # A kind is read off a box word that can sit *after* the title's own
+            # "coffret" ("Pack - 1 Coffret Classeur + 1 Pokebox"); the accessory
+            # test must look at the family's earliest word, or a box whose
+            # "coffret" came first is turned into an accessory by a word that
+            # merely sits between the two.
+            lead_at = min([lead_at, *_type_matches(text_norm, ProductType.COFFRET)])
+        if kind is not ProductType.ACCESSORY and _accessory_leads(text_norm, lead_at):
             return ProductType.ACCESSORY
         return kind
     return ProductType.OTHER
@@ -651,11 +798,14 @@ def _is_lot(text_norm: str) -> bool:
     """
     if any(pattern.search(text_norm) for pattern in _LOT_RES):
         return True
-    found = {
-        kind: positions
-        for kind in _LOT_SIGNIFICANT
-        if (positions := _type_matches(text_norm, kind))
-    }
+    # The coffret family counts as the one thing it was before the split: two
+    # kinds of box side by side ("Coffret Poster + Coffret Premium") are not a
+    # second product *type*, and the joiner test is between types.
+    found: dict[ProductType, list[int]] = {}
+    for kind in _LOT_SIGNIFICANT | COFFRET_FAMILY:
+        if positions := _type_matches(text_norm, kind):
+            key = ProductType.COFFRET if kind in COFFRET_FAMILY else kind
+            found.setdefault(key, []).extend(positions)
     subsumed = set().union(*(_LOT_SUBSUMED.get(k, frozenset()) for k in found)) \
         if found else set()
     occurrences = sorted(
@@ -1071,6 +1221,11 @@ def classify(product_like, index: SetIndex) -> Classification:
     # names a quantity, and the per-type default would re-grade every booster.
     explicit_count = _explicit_pack_count(name_norm)
     product_type = _demote_bare_booster(product_type, explicit_count)
+    # One Piece sells no "premium collection" kind: every such title is its
+    # Premium Card Collection line ("COLLECTION PREMIUM UTA" puts the character
+    # between the words a regex could anchor on), which the line route owns.
+    if product_type is ProductType.PREMIUM_COLLECTION and _game_key(game) == "one_piece":
+        product_type = ProductType.COFFRET
     # An explicit tag always wins; a language implied by a region-only set is
     # only the fallback (Korean shops reuse JP codes and tag "KO"/"Coreen").
     language = extract_language(name, category) or implied_language
