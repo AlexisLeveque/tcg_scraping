@@ -30,3 +30,8 @@ itsdangerous>=2.1
 # "Form data requires python-multipart to be installed" at startup, so it is a
 # hard dependency of the app rather than an extra.
 python-multipart>=0.0.9
+
+# Ed25519 check of Discord's signature on POST /discord/interactions (web/watch.py,
+# the /watch slash commands). Discord refuses to save an interactions URL that
+# does not verify it, and it is the only thing authenticating that open path.
+PyNaCl>=1.5

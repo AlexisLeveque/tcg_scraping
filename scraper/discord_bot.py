@@ -189,3 +189,83 @@ class DiscordBot:
             f"/channels/{channel_id}/messages/{message_id}"
             f"/reactions/{quote(emoji)}/@me",
         ) is not None
+
+    # --- price watch (scraper/watch.py) ------------------------------------
+    # What the per-member price channels need beyond the status board: a
+    # channel to post into, a post whose failure says *why*, and the one-off
+    # registration of the slash commands. Same best-effort contract.
+
+    def create_channel(
+        self,
+        guild_id: str,
+        *,
+        name: str,
+        topic: str | None = None,
+        parent_id: str | None = None,
+    ) -> str | None:
+        """Create a text channel; returns its id, or ``None`` on failure (the
+        usual cause being a bot without *Manage Channels*)."""
+        payload: dict = {"name": name, "type": 0}
+        if topic:
+            payload["topic"] = topic[:1024]
+        if parent_id:
+            payload["parent_id"] = parent_id
+        body = self._request("POST", f"/guilds/{guild_id}/channels", json=payload)
+        if isinstance(body, dict) and body.get("id"):
+            return str(body["id"])
+        return None
+
+    def post_message(
+        self,
+        channel_id: str,
+        *,
+        content: str | None = None,
+        embeds: list[dict] | None = None,
+    ) -> tuple[str, str | None]:
+        """Post a message. Returns ``(outcome, message_id)``: ``"ok"``,
+        ``"missing"`` (404 — the channel was deleted, so the caller may
+        recreate it) or ``"failed"`` (anything else — retry later).
+        :meth:`edit_message`'s three-way answer, for the same reason: a
+        failure must never read as "recreate the channel" unless the channel
+        is provably gone. A **403 is "failed", not "missing"**: it is a
+        permission refused on a channel that still exists, and a new channel
+        under the same category inherits the same refusal — reading it as
+        "missing" opened a fresh channel on every run."""
+        payload: dict = {"allowed_mentions": {"parse": []}}
+        if content:
+            payload["content"] = content
+        if embeds:
+            payload["embeds"] = embeds
+        resp = self._call("POST", f"/channels/{channel_id}/messages", json=payload)
+        if resp is None:
+            return "failed", None
+        if resp.ok:
+            try:
+                return "ok", resp.json().get("id")
+            except ValueError:
+                return "ok", None
+        if resp.status_code == 404:
+            logger.info("Channel %s is gone (404)", channel_id)
+            return "missing", None
+        logger.warning(
+            "Discord API POST to channel %s -> %s: %s",
+            channel_id, resp.status_code, resp.text[:200],
+        )
+        return "failed", None
+
+    def application(self) -> dict | None:
+        """The bot's own application (its ``id`` and public ``verify_key``)."""
+        body = self._request("GET", "/applications/@me")
+        return body if isinstance(body, dict) and body.get("id") else None
+
+    def put_guild_commands(
+        self, application_id: str, guild_id: str, commands: list[dict]
+    ) -> list | None:
+        """Replace the application's slash commands in one guild (a bulk
+        overwrite, so idempotent; guild commands appear instantly)."""
+        body = self._request(
+            "PUT",
+            f"/applications/{application_id}/guilds/{guild_id}/commands",
+            json=commands,
+        )
+        return body if isinstance(body, list) else None

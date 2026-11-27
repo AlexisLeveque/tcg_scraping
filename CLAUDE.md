@@ -154,10 +154,10 @@ question about behaviour), read the relevant file first. Rules that hold everywh
 - **Every Shopify site sets `throttle_group = "shopify"`** (CI enforces it); 429 is never
   retried; when a block is live, stop probing. `SITE_MIN_INTERVAL` / `SITE_ACTIVE_HOURS`
   hold back sites under pressure (philibert).
-- **`state/history.db` and `state/collection.db` hold the only copies of human-entered data**
-  (overrides, merges, locks, purchases). `state/` is gitignored: never delete, overwrite or
+- **`state/history.db`, `state/collection.db` and `state/watch.db` hold the only copies of human-entered data**
+  (overrides, merges, locks, purchases, members' watch lists). `state/` is gitignored: never delete, overwrite or
   `cp` them; copy with `python -m scraper.history --backup` / `python -m scraper.collection
-  --backup`.
+  --backup` / `python -m scraper.watch --backup`.
 - **The website is a long-lived process on the box** (`:8321`, public via Tailscale Funnel);
   a `prix-tcg-reload.path` unit restarts it on every merge to `main`. If it looks a version
   behind, check that unit before debugging code (`docs/web.md`).
@@ -242,6 +242,17 @@ every `pytest` / `--dry-run` fails until you link it. First command after enteri
   `--dry-run` is not (it writes nothing anyway, and is how a fix is verified). A shop that
   is *legitimately* empty must raise `SiteClosed` (`sites/hakucards.py`) — never add an
   exemption list.
+
+## Price watch channels (`/watch`)
+
+`scraper/watch.py` + `web/watch.py`: any server member types `/watch <product>` (Cardmarket
+name autocomplete, sealed or single) and gets a public `#prix-<name>` channel where the
+Cardmarket price of their products (≤ 25) is posted once a day, as compact cards. The slash
+commands are served by the **website** (`POST /discord/interactions`, in `auth.OPEN_PATHS`,
+authenticated by Discord's Ed25519 signature — `DISCORD_APP_PUBLIC_KEY`, PyNaCl); the daily
+post runs at the end of `python -m scraper.cardmarket`, idempotent per (member, price day).
+Record: `state/watch.db` (`python -m scraper.watch --backup`). Setup, design and limits:
+**`docs/watch.md`**.
 
 ## Status / transparency channel
 

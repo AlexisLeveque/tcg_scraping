@@ -109,7 +109,7 @@ change is here.
 - **The whole site is behind one Discord guild-membership check.** `web/auth.py` owns
   it end to end — the OAuth2 code flow (`identify guilds`), the signed session cookie,
   and **one middleware that refuses every path not in `auth.OPEN_PATHS`** (login,
-  callback, logout, health). Fails *closed*, which is why it is a middleware and not a
+  callback, logout, health, and `/discord/interactions` — see the `/watch` bullet below). Fails *closed*, which is why it is a middleware and not a
   per-route dependency: a path with no route at all is refused too, so a route added
   next month is protected because it is on this app rather than because someone
   remembered. That is the opposite shape from the middleware this file's earlier
@@ -302,4 +302,12 @@ change is here.
   **"non classés"** board — with dropdowns from *its own* population, since
   `coffret` (and its six kinds)/`single`/`accessory`/`merch`/`other` are the types that keep a row out of
   `canonical_products`.
-
+- **`POST /discord/interactions` (`web/watch.py`) is the one open path that writes**, and it
+  writes `state/watch.db` only — never `history.db`. It is open because Discord's servers
+  carry no session; every body is verified against `DISCORD_APP_PUBLIC_KEY` (Ed25519,
+  PyNaCl) *before* it is parsed, a bad signature is a 401, and an interaction from any guild
+  but `WEB_DISCORD_GUILD_ID` is refused. Unset key ⇒ the router is not mounted (404). Discord
+  drops an answer later than **3 s**, so nothing slow runs inline: the Cardmarket catalogue
+  (~95k products) is loaded and indexed at startup on a thread (`MarketCache`, re-listed at
+  most every 10 min) and a new member's channel is created on a background thread after the
+  reply. Mutations are functions in `scraper/watch.py`, the admin rule. `docs/watch.md`.

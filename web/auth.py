@@ -92,9 +92,17 @@ LOGOUT_PATH = "/deconnexion"
 #: provider's outage as this app being down.
 HEALTH_PATH = "/sante"
 
+#: Discord's slash-command webhook (:mod:`web.watch`). Called by Discord's
+#: servers, which have no session; it is authenticated instead by an Ed25519
+#: signature over every body, checked before anything is read. Unconfigured
+#: (no ``DISCORD_APP_PUBLIC_KEY``) no route exists and it answers 404.
+DISCORD_INTERACTIONS_PATH = "/discord/interactions"
+
 #: The only paths reachable without a session. Everything else — including
 #: ``/static`` — is gated. Keep this set tiny; it is the whole attack surface.
-OPEN_PATHS = frozenset({LOGIN_PATH, CALLBACK_PATH, LOGOUT_PATH, HEALTH_PATH})
+OPEN_PATHS = frozenset(
+    {LOGIN_PATH, CALLBACK_PATH, LOGOUT_PATH, HEALTH_PATH, DISCORD_INTERACTIONS_PATH}
+)
 
 SESSION_KEY = "utilisateur"
 STATE_KEY = "oauth_state"

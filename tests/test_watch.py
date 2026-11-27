@@ -1,0 +1,346 @@
+"""scraper/watch.py — the watch record, the market read off the archive, the
+cards, and the daily post. Offline: the archive is written into ``tmp_path``
+through :func:`scraper.cardmarket.store` (the archive's own writer), and Discord
+is a fake that records what it was asked to do."""
+
+from __future__ import annotations
+
+import json
+from contextlib import closing
+from datetime import date, datetime, timezone
+from types import SimpleNamespace
+
+import pytest
+
+from scraper import cardmarket, watch
+
+DAY = date(2026, 11, 27)
+
+
+def _store(state_dir, name, rows_key, rows, day):
+    body = json.dumps(
+        {"version": 1, "createdAt": f"{day.isoformat()}T09:00:00+0100", rows_key: rows}
+    ).encode()
+    cardmarket.store(state_dir, name, rows_key, body)
+
+
+def _guide(pid, trend, *, low=None, avg=None, avg30=None):
+    return {"idProduct": pid, "idCategory": 1, "avg": avg, "low": low, "trend": trend,
+            "avg1": None, "avg7": None, "avg30": avg30}
+
+
+NONSINGLES_6 = [
+    {"idProduct": 100, "name": "Phantom Forces Booster", "idCategory": 52,
+     "categoryName": "Pokémon Booster", "idExpansion": 1521, "dateAdded": "2014-11-01 00:00:00"},
+    {"idProduct": 101, "name": "Phantom Forces Booster Box", "idCategory": 53,
+     "categoryName": "Pokémon Display", "idExpansion": 1521, "dateAdded": "2014-11-01 00:00:00"},
+    {"idProduct": 102, "name": "Ascended Heroes Elite Trainer Box", "idCategory": 54,
+     "categoryName": "Pokémon Elite Trainer Boxes", "idExpansion": 6395,
+     "dateAdded": "2025-11-20 18:00:00"},
+]
+SINGLES_6 = [
+    {"idProduct": 200, "name": "Gengar EX [Dark Corridor]", "idCategory": 51,
+     "categoryName": "Pokémon Single", "idExpansion": 1521, "dateAdded": "2014-11-01 00:00:00"},
+    {"idProduct": 201, "name": "Gengar EX [Dark Corridor]", "idCategory": 51,
+     "categoryName": "Pokémon Single", "idExpansion": 9999, "dateAdded": "2015-01-01 00:00:00"},
+]
+NONSINGLES_18 = [
+    {"idProduct": 300, "name": "Romance Dawn Booster Box", "idCategory": 60,
+     "categoryName": "One Piece Booster Boxes", "idExpansion": 5229,
+     "dateAdded": "2022-12-01 00:00:00"},
+]
+
+
+@pytest.fixture()
+def state(tmp_path):
+    """A small archive: catalogue + today's guides, plus day-1 and day-7 guides."""
+    _store(tmp_path, "products_nonsingles_6", "products", NONSINGLES_6, DAY)
+    _store(tmp_path, "products_singles_6", "products", SINGLES_6, DAY)
+    _store(tmp_path, "products_nonsingles_18", "products", NONSINGLES_18, DAY)
+    _store(tmp_path, "price_guide_6", "priceGuides",
+           [_guide(100, 5.0, low=4.0, avg=5.2), _guide(101, 220.0, low=200.0, avg=210.0),
+            _guide(200, 12.0, low=10.0, avg30=11.5)], DAY)
+    _store(tmp_path, "price_guide_6", "priceGuides",
+           [_guide(101, 200.0), _guide(100, 5.0)], date(2026, 11, 26))
+    _store(tmp_path, "price_guide_6", "priceGuides",
+           [_guide(101, 250.0)], date(2026, 11, 20))
+    _store(tmp_path, "price_guide_18", "priceGuides", [_guide(300, 90.0)], DAY)
+    return tmp_path
+
+
+@pytest.fixture()
+def conn(tmp_path):
+    with closing(watch.connect(tmp_path / "watch.db")) as c:
+        yield c
+
+
+# --- the record --------------------------------------------------------------
+
+
+def test_add_watch_registers_member_and_keeps_order(conn):
+    assert watch.add_watch(conn, user_id="1", username="Alex", guild_id="g", id_product=101) == "added"
+    assert watch.add_watch(conn, user_id="1", username="Alex", guild_id="g", id_product=100) == "added"
+    assert watch.add_watch(conn, user_id="1", username="Alex", guild_id="g", id_product=101) == "already"
+    assert watch.watched(conn, "1") == [101, 100]
+    assert watch.get_member(conn, "1")["username"] == "Alex"
+
+
+def test_add_watch_refuses_past_the_limit(conn):
+    for pid in range(3):
+        watch.add_watch(conn, user_id="1", username="A", guild_id="g", id_product=pid, limit=3)
+    assert watch.add_watch(conn, user_id="1", username="A", guild_id="g", id_product=9, limit=3) == "full"
+    assert watch.watched(conn, "1") == [0, 1, 2]
+
+
+def test_remove_watch(conn):
+    watch.add_watch(conn, user_id="1", username="A", guild_id="g", id_product=5)
+    assert watch.remove_watch(conn, user_id="1", id_product=5) is True
+    assert watch.remove_watch(conn, user_id="1", id_product=5) is False
+    assert watch.members_with_watches(conn) == []
+
+
+# --- the market --------------------------------------------------------------
+
+
+def test_expansion_names_come_from_the_sets_own_boosters():
+    assert watch.expansion_names(NONSINGLES_6) == {1521: "Phantom Forces"}
+
+
+def test_load_market_reads_newest_files(state):
+    market = watch.load_market(state)
+    assert market.price_days == {"pokemon": DAY, "one_piece": DAY}
+    assert market.item(200).expansion == "Phantom Forces"
+    assert market.item(201).expansion is None
+    assert market.item(300).game == "one_piece"
+    assert market.price(101).trend == 220.0
+
+
+def test_load_market_without_archive_is_none(tmp_path):
+    assert watch.load_market(tmp_path) is None
+
+
+def test_search_ranks_sealed_first_and_ignores_accents(state):
+    market = watch.load_market(state)
+    ids = [it.id for it in market.search("phantom forcés")]
+    assert ids[:2] == [100, 101]        # sealed, name starts with the word, shorter first
+    assert set(ids[2:]) == {200}       # the single named via its expansion
+    assert [it.id for it in market.search("gengar")] == [200, 201]
+
+
+def test_search_by_id_and_empty_query(state):
+    market = watch.load_market(state)
+    assert market.search("#201")[0].id == 201
+    newest = [it.id for it in market.search("")]
+    assert newest[0] == 102 and 200 not in newest  # newest sealed, no singles
+    assert [it.id for it in market.search("", among={200})] == [200]
+
+
+# --- the cards ---------------------------------------------------------------
+
+
+def test_format_helpers():
+    assert watch.format_eur(1234.5) == "1 234,50 €"
+    assert watch.format_eur(None) == "—"
+    assert watch.format_change(watch.pct_change(110, 100)) == "▲ +10,0 %"
+    assert watch.format_change(watch.pct_change(90, 100)) == "▼ −10,0 %"
+    assert watch.format_change(watch.pct_change(100, 100)) == "= 0,0 %"
+    assert watch.pct_change(100, None) is None and watch.pct_change(100, 0) is None
+
+
+def test_card_for_sealed_uses_plain_average(state):
+    market = watch.load_market(state)
+    card = watch.build_card(101, market.item(101), market.price(101), trend_1d=200.0, trend_7d=250.0)
+    fields = {f["name"]: f["value"] for f in card["fields"]}
+    assert card["title"] == "Phantom Forces Booster Box"
+    assert card["description"] == "Pokémon · Display"
+    assert card["color"] == watch.COLOR_UP
+    assert fields == {
+        "Tendance": "**220,00 €**", "24 h": "▲ +10,0 %", "7 j": "▼ −12,0 %",
+        "Plus bas": "200,00 €", "Prix moyen": "210,00 €",
+    }
+    assert card["url"].startswith("https://www.cardmarket.com/fr/Pokemon/Products/Search?searchString=Phantom+Forces")
+
+
+def test_card_for_single_shows_set_and_30_day_average(state):
+    market = watch.load_market(state)
+    card = watch.build_card(200, market.item(200), market.price(200), changes=False)
+    names = [f["name"] for f in card["fields"]]
+    assert names == ["Tendance", "Plus bas", "Moy. 30 j"]
+    assert card["description"] == "Pokémon · Carte · Phantom Forces"
+    assert "Dark+Corridor" not in card["url"]  # attacks are not search words
+
+
+def test_card_for_unknown_product():
+    card = watch.build_card(42, None, None)
+    assert card["title"] == "Produit Cardmarket #42" and "url" not in card
+    assert "Pas de prix" in card["description"]
+
+
+def test_messages_split_by_ten():
+    msgs = watch.build_messages(DAY, [{"title": str(i)} for i in range(23)])
+    assert [len(m["embeds"]) for m in msgs] == [10, 10, 3]
+    assert msgs[0]["content"].startswith("📈 **Prix Cardmarket du 27/11/2026** — 23 produits suivis (1/3)")
+
+
+def test_choice_label_fits_discord_limit(state):
+    market = watch.load_market(state)
+    assert watch.choice_label(market.item(200), market.price(200)) == (
+        "Gengar EX [Dark Corridor] · Phantom Forces · 12,00 € · #200"
+    )
+    long_item = watch.Item(1, "X" * 150, "pokemon", "Pokémon Single", None, True)
+    label = watch.choice_label(long_item, None)
+    assert len(label) <= 100 and label.endswith("· sans prix · #1")
+
+
+def test_member_day_waits_for_every_watched_game(state):
+    market = watch.load_market(state)
+    market.price_days["one_piece"] = date(2026, 11, 26)
+    assert watch.member_day(market, [101]) == DAY
+    assert watch.member_day(market, [101, 300]) == date(2026, 11, 26)
+    market.price_days["one_piece"] = date(2026, 11, 20)  # a broken feed holds nobody back
+    assert watch.member_day(market, [101, 300]) == DAY
+
+
+def test_channel_name():
+    assert watch.channel_name("Élodie Ψ ✨", "9") == "prix-elodie"
+    assert watch.channel_name("✨", "9") == "prix-9"
+
+
+# --- the daily post ----------------------------------------------------------
+
+
+class FakeBot:
+    def __init__(self, *, create=True, post_outcomes=None):
+        self.create = create
+        self.post_outcomes = list(post_outcomes or [])
+        self.channels: list[dict] = []
+        self.posts: list[tuple[str, dict]] = []
+
+    def create_channel(self, guild_id, *, name, topic=None, parent_id=None):
+        if not self.create:
+            return None
+        cid = f"c{len(self.channels) + 1}"
+        self.channels.append({"id": cid, "guild": guild_id, "name": name, "parent": parent_id})
+        return cid
+
+    def post_message(self, channel_id, *, content=None, embeds=None):
+        outcome = self.post_outcomes.pop(0) if self.post_outcomes else "ok"
+        if outcome == "ok":
+            self.posts.append((channel_id, {"content": content, "embeds": embeds}))
+        return outcome, ("m" if outcome == "ok" else None)
+
+
+def _daily_posts(bot):
+    return [p for p in bot.posts if p[1]["embeds"]]
+
+
+def test_dispatch_creates_channel_posts_once_per_day(state, conn):
+    watch.add_watch(conn, user_id="1", username="Alex", guild_id="g", id_product=101)
+    watch.add_watch(conn, user_id="1", username="Alex", guild_id="g", id_product=999)
+    market = watch.load_market(state)
+    bot = FakeBot()
+
+    report = watch.dispatch_daily(conn, market, bot, state_dir=state, category_id="cat")
+    assert report.posted == ["Alex"]
+    assert bot.channels == [{"id": "c1", "guild": "g", "name": "prix-alex", "parent": "cat"}]
+    welcome, daily = bot.posts
+    assert "<@1>" in welcome[1]["content"]
+    cards = daily[1]["embeds"]
+    assert [c["title"] for c in cards] == ["Phantom Forces Booster Box", "Produit Cardmarket #999"]
+    fields = {f["name"]: f["value"] for f in cards[0]["fields"]}
+    assert fields["24 h"] == "▲ +10,0 %" and fields["7 j"] == "▼ −12,0 %"
+    assert watch.get_member(conn, "1")["last_posted_day"] == DAY.isoformat()
+
+    again = watch.dispatch_daily(conn, market, bot, state_dir=state)
+    assert again.posted == [] and again.up_to_date == 1
+    assert len(bot.posts) == 2
+
+
+def test_dispatch_recreates_a_deleted_channel(state, conn):
+    watch.add_watch(conn, user_id="1", username="Alex", guild_id="g", id_product=101)
+    watch.set_channel(conn, "1", "old")
+    bot = FakeBot(post_outcomes=["missing"])
+    report = watch.dispatch_daily(conn, watch.load_market(state), bot, state_dir=state)
+    assert report.posted == ["Alex"]
+    assert watch.get_member(conn, "1")["channel_id"] == "c1"
+    assert _daily_posts(bot)[0][0] == "c1"
+
+
+def test_dispatch_failure_is_retried_next_run(state, conn):
+    watch.add_watch(conn, user_id="1", username="Alex", guild_id="g", id_product=101)
+    market = watch.load_market(state)
+    report = watch.dispatch_daily(conn, market, FakeBot(create=False), state_dir=state)
+    assert report.failed == {"1": "no channel"}
+    assert watch.get_member(conn, "1")["last_posted_day"] is None
+
+    watch.set_channel(conn, "1", "c9")
+    report = watch.dispatch_daily(conn, market, FakeBot(post_outcomes=["failed"]), state_dir=state)
+    assert report.failed == {"1": "failed"}
+    assert watch.get_member(conn, "1")["last_posted_day"] is None
+
+
+def test_run_daily_is_free_until_someone_watches(tmp_path):
+    cfg = SimpleNamespace(STATE_DIR=tmp_path, DISCORD_BOT_TOKEN=None)
+    assert watch.run_daily(cfg) is None
+    assert not (tmp_path / watch.DB_FILENAME).exists()
+
+
+def test_run_daily_end_to_end(state):
+    with closing(watch.connect(watch.db_path(state))) as c:
+        watch.add_watch(c, user_id="1", username="A", guild_id="g", id_product=300,
+                        now=datetime(2026, 11, 27, tzinfo=timezone.utc))
+    bot = FakeBot()
+    cfg = SimpleNamespace(STATE_DIR=state, DISCORD_BOT_TOKEN="x", DISCORD_WATCH_CATEGORY_ID=None)
+    report = watch.run_daily(cfg, bot=bot)
+    assert report.posted == ["A"]
+    card = _daily_posts(bot)[0][1]["embeds"][0]
+    assert card["title"] == "Romance Dawn Booster Box"
+    assert card["url"].startswith("https://www.cardmarket.com/fr/OnePiece/")
+
+
+def test_a_fresh_claim_blocks_a_second_creator(conn):
+    watch.add_watch(conn, user_id="1", username="Alex", guild_id="g", id_product=1)
+    assert watch._claim(conn, "1", now=1000.0) is True      # the website starts creating
+    bot = FakeBot()
+    member = watch.get_member(conn, "1")
+    assert watch.channel_of(member) is None                 # pending is not a channel
+    assert watch.ensure_channel(conn, bot, member, now=1100.0) is None
+    assert bot.channels == []                               # the cron did not create a second
+    # A claim abandoned by a dead process is taken over after CLAIM_TTL.
+    assert watch.ensure_channel(conn, bot, member, now=1000.0 + watch.CLAIM_TTL + 1) == "c1"
+    assert watch.get_member(conn, "1")["channel_id"] == "c1"
+
+
+def test_failed_creation_releases_the_claim(conn):
+    watch.add_watch(conn, user_id="1", username="Alex", guild_id="g", id_product=1)
+    member = watch.get_member(conn, "1")
+    assert watch.ensure_channel(conn, FakeBot(create=False), member) is None
+    assert watch.get_member(conn, "1")["channel_id"] is None
+
+
+def test_run_daily_skips_loading_when_everyone_is_up_to_date(state, monkeypatch):
+    with closing(watch.connect(watch.db_path(state))) as c:
+        watch.add_watch(c, user_id="1", username="A", guild_id="g", id_product=300)
+        watch.mark_posted(c, "1", DAY)
+    monkeypatch.setattr(watch, "load_market", lambda *a, **k: pytest.fail("loaded"))
+    cfg = SimpleNamespace(STATE_DIR=state, DISCORD_BOT_TOKEN="x")
+    report = watch.run_daily(cfg, bot=FakeBot())
+    assert report.up_to_date == 1 and report.posted == []
+
+
+class _Resp:
+    def __init__(self, status):
+        self.status_code = status
+        self.ok = status < 400
+        self.text = ""
+
+    def json(self):
+        return {"id": "m1"}
+
+
+@pytest.mark.parametrize("status,outcome", [(200, "ok"), (404, "missing"), (403, "failed"), (500, "failed")])
+def test_post_message_only_404_means_missing(monkeypatch, status, outcome):
+    from scraper.discord_bot import DiscordBot
+    bot = DiscordBot("t")
+    monkeypatch.setattr(bot, "_call", lambda *a, **k: _Resp(status))
+    assert bot.post_message("c", content="x")[0] == outcome

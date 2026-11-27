@@ -687,3 +687,17 @@ ALARM_MIN_FAILING_HOURS: float = 6.0
 # Both unset ⇒ the feature is entirely off (no API calls, no behaviour change).
 DISCORD_BOT_TOKEN: str | None = os.environ.get("DISCORD_BOT_TOKEN")
 DISCORD_STATUS_CHANNEL_ID: str | None = os.environ.get("DISCORD_STATUS_CHANNEL_ID")
+
+# --- price watch (/watch, per-member price channels) -------------------------
+# Members type /watch in Discord; each gets a #prix-<name> channel where the
+# Cardmarket price of their products is posted once a day, right after
+# `python -m scraper.cardmarket` archives a new price guide. See docs/watch.md.
+# The slash commands are served by the website (POST /discord/interactions):
+# DISCORD_APP_PUBLIC_KEY is the bot application's public key (printed by
+# `python -m scraper.watch --register-commands`); unset ⇒ the route is not
+# mounted. Channels are created and posted with DISCORD_BOT_TOKEN, which needs
+# the *Manage Channels* permission on top of the status channel's.
+DISCORD_APP_PUBLIC_KEY: str | None = os.environ.get("DISCORD_APP_PUBLIC_KEY")
+# Optional: the category new member channels are created under.
+DISCORD_WATCH_CATEGORY_ID: str | None = os.environ.get("DISCORD_WATCH_CATEGORY_ID") or None
+WATCH_MAX_PRODUCTS = 25
