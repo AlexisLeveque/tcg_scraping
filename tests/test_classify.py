@@ -275,7 +275,7 @@ TYPE_CASES: list[tuple[str, str, T]] = [
     ("Pokémon: Pack 2 boosters Janvier 2026", "", T.DUOPACK),
     ("Pokémon – Tripack – Chaos Ascendant – ME04 – en français", "", T.TRIPACK),
     ("Pokémon – Bundle de 6 Booster – Nuit Noire", "", T.BOOSTER_BUNDLE),
-    ("Pokémon – Coffret – Superdofin ex", "", T.COFFRET),
+    ("Pokémon – Coffret – Superdofin ex", "", T.EX_BOX),
     ("Mini Tin - Illumis - Q2 26 - [ME04] [ME03] - Pokémon", "", T.TIN),
     ("Booster blister Rivalités Destinées EV10", "", T.BLISTER),
     ("Pokémon – deck combat de ligue gardevoir ex", "", T.DECK),
@@ -803,7 +803,7 @@ def test_the_classifier_version_is_pinned_to_a_literal():
     change that forgot to bump it. Pinning the literal makes the bump a
     deliberate edit — update this number in the same commit as the rule.
     """
-    assert classify.CLASSIFIER_VERSION == 7
+    assert classify.CLASSIFIER_VERSION == 8
 
 
 def test_record_run_reclassifies_when_the_classifier_version_moves(
@@ -1078,15 +1078,15 @@ MERCH_CASES = [
     ("Sac à dos Pokémon - LoungeFly - Pikachu & Evoli", T.MERCH),
     ("Pokémon Pin's - Arène de Skifford", T.MERCH),
     # A merch noun *after* a sealed type is a sealed product that mentions it.
-    ("Coffret Poster Évolutions Prismatiques EV8.5", T.COFFRET),
+    ("Coffret Poster Évolutions Prismatiques EV8.5", T.POSTER_COLLECTION),
     ("Coffret Collection Classeur - Foudre Noire [SV10.5 - EV10.5]", T.COFFRET),
     ("Display Pokémon ME05 + Peluche Pikachu", T.DISPLAY),
     # "Poster Collection" / "Collection Poster" is a sealed box, not a poster.
     ("Pokémon ! Collection Poster Premium ME02.5 Héros Transcendants Méga Gardevoir "
-     "Français !", T.OTHER),
-    ("Ascended Heroes - Poster Collection - SPANISH", T.OTHER),
+     "Français !", T.POSTER_COLLECTION),
+    ("Ascended Heroes - Poster Collection - SPANISH", T.POSTER_COLLECTION),
     # French word order puts a qualifier and a preposition in between.
-    ("Collection Premium avec Figurine Mega Dracaufeu ex", T.OTHER),
+    ("Collection Premium avec Figurine Mega Dracaufeu ex", T.PREMIUM_COLLECTION),
     # A spelled-out booster count marks a product that holds boosters.
     ("Tech Sticker 3 Boosters Foudre Noire", T.BOOSTER),
     # Card-play accessories keep their own type.
@@ -1109,3 +1109,115 @@ def test_merch_never_groups():
         "game": "pokemon", "set_code": "EV10", "product_type": "merch",
         "cls_language": "fr", "language": "", "is_lot": 0,
     }) is None
+
+
+# --- rule: the coffret family (classifier v8) -------------------------------
+#
+# "Coffret" is French for "box", so it used to be the one type for a whole
+# gift-box shelf. These are the kinds that are a recognisable SKU kind; each
+# title is verbatim from the live catalogue unless noted.
+
+COFFRET_KIND_CASES = [
+    # POKEBOX, in every spelling.
+    ("Pokémon Pokébox Choc Paradoxe Lot x2 FR", T.POKEBOX),
+    ("[SCELLE] Pokebox Flamigator [FR]", T.POKEBOX),
+    ("Pokémon – Pokébox – Méga Dracolosse ex – 2026 – en français", T.POKEBOX),
+    ("Pokémon - Poke Box Mewtwo - FR", T.POKEBOX),
+    # ...but a mini tin or a tin-shaped one is not a Pokébox: it stays the
+    # residual, exactly as before, so no TIN board gains them.
+    ("Mini Pokébox | Scellé Pokémon Pokemon", T.COFFRET),
+    ("Mini Tin Pokebox - Pouvoirs de Kanto - Reprint 2022 - FR - Pokémon", T.COFFRET),
+    ("Pokebox V Strikers Tin Pingoleon V Version anglaise V1", T.COFFRET),
+    # PREMIUM_COLLECTION, in the word orders shops use.
+    ("[SCELLE] Coffret Premium Mega Amphinobi [FR]", T.PREMIUM_COLLECTION),
+    ("Pokémon - Coffret Collection Premium EV04.5 Destinées de Paldea : Miascarade ex",
+     T.PREMIUM_COLLECTION),
+    ("Pokémon – Cofrfet Mega Zygarde ex Premium Collection (FR)", T.PREMIUM_COLLECTION),
+    ("Pokémon Coffret Premium Méga-Zygarde EX", T.PREMIUM_COLLECTION),
+    ("Coffret Collection Avec Figurine - Mega Lucario Ex - Pokémon - FR",
+     T.PREMIUM_COLLECTION),
+    ("Pokémon : Coffret Super Premium Collection EV8.5 - 2025 - Français",
+     T.PREMIUM_COLLECTION),
+    # An *Ultra* Premium Collection is UPC and stays one.
+    ("Coffret Collection Ultra-Premium Amphinobi Ex - Pokémon FR", T.UPC),
+    # One Piece's Premium Card Collection is a product line, not this kind: its
+    # "box plus accessories" listing must stay an accessory.
+    ("Premium Card Collection - Uta ENG + 1 Card case + 70 sleeves", T.ACCESSORY),
+    # POSTER_COLLECTION beats the "Premium" in its own name.
+    ("Pokémon - Coffret Collection Poster Premium Héros Transcendants - Méga-Lucario",
+     T.POSTER_COLLECTION),
+    ("Coffret Poster 30e Anniversaire", T.POSTER_COLLECTION),
+    # PIN_COLLECTION.
+    ("[LIMITE 2] Coffret Pin's deluxe  - ME2.5 Héros Transcendants", T.PIN_COLLECTION),
+    ("Coffret Pokémon Collection avec Pin's - Tokorico", T.PIN_COLLECTION),
+    # ILLUSTRATION_COLLECTION - the Pokémon and One Piece boxes are one kind.
+    ("Coffret Pokémon Collection Illustration Premiers Partenaires Série 3 – Français",
+     T.ILLUSTRATION_COLLECTION),
+    ("Coffret Illustration | One Piece | Vol.7 | 🇬🇧 | One Piece Coffret",
+     T.ILLUSTRATION_COLLECTION),
+    ("One Piece - Illustration Box Vol.3", T.ILLUSTRATION_COLLECTION),
+    # A mini tin that says "illustration" is a tin, not a collection.
+    ("MINI TIN BOX ILLUSTRATION ALÉATOIRE - EV04.5 Ecarlate et Violet", T.TIN),
+    # EX_BOX: the standard character coffret.
+    ("Coffret Mewtwo EX", T.EX_BOX),
+    ("Pokémon - Coffret 4 Boosters - Tag-Tag EX - FR", T.EX_BOX),
+    ("Coffret Pikachu V-MAX Zénith Suprême", T.EX_BOX),
+    # ...not a suitcase, an advent calendar or a Chinese gift box.
+    ("Coffret de collection - Valisette Gardevoir & Lucario EX - Méga-évolution",
+     T.COFFRET),
+    ("Coffret Pyroli Vmax Gift Box Chinois", T.COFFRET),
+    # What stays the residual: no kind is confidently named.
+    ("Pokémon - Coffret - Académie de Combat - FR", T.COFFRET),
+    ("Coffret Classeur Pokémon EV10.5 Foudre Noire - Français - Scellé", T.COFFRET),
+]
+
+
+@pytest.mark.parametrize("name, expected", COFFRET_KIND_CASES)
+def test_the_coffret_family_splits_by_kind(index, name, expected):
+    assert _classify(index, name).product_type is expected
+
+
+PRECEDENCE_OVER_THE_FAMILY = [
+    # An ETB is natively a "Coffret Dresseur d'Élite" and beats every kind.
+    ("Pokémon - Coffret Dresseur d'Élite Premium ex - ME02.5", T.ETB),
+    # A case of Pokébox is a carton, not a Pokébox.
+    ("Carton de 6 Pokébox Méga Dracolosse ex - FR", T.CASE),
+    ("Carton de 6 Coffret Poster Premium ME02.5", T.CASE),
+    # Packaging types above the family keep their titles.
+    ("Tripack Collection Illustration Premiers Partenaires Série 1 - FR", T.TRIPACK),
+]
+
+
+@pytest.mark.parametrize("name, expected", PRECEDENCE_OVER_THE_FAMILY)
+def test_the_family_sits_below_the_packaging_types(index, name, expected):
+    assert _classify(index, name).product_type is expected
+
+
+def test_a_lot_of_boxes_is_still_a_lot_whatever_the_kinds(index):
+    # A display plus a box is two products, whichever kind the box is...
+    assert _classify(index, "Display ME01 + Coffret premium Méga-Florizarre").is_lot
+    assert _classify(index, "Lot de 2 Pokébox Légendes Tranchantes – Zacian-ex").is_lot
+    # ...while one box's own words never make a lot of it.
+    assert not _classify(index, "Coffret Collection Premium Poster ME02.5").is_lot
+    assert not _classify(index, "Pokémon - Coffret Collection Pin's Deluxe").is_lot
+
+
+def test_only_poster_collection_of_the_family_groups_on_the_set_route():
+    """The dispersion audit's verdict, written down (see history.py)."""
+    for kind in classify.COFFRET_FAMILY:
+        grouped = history.canonical_key({
+            "game": "pokemon", "set_code": "ME02.5", "product_type": kind.value,
+            "cls_language": "fr", "language": "", "is_lot": 0,
+        })
+        assert (grouped is not None) is (kind is T.POSTER_COLLECTION), kind
+        # The line route admits every one of them, as it admitted "coffret".
+        assert kind.value not in history._LINE_UNGROUPABLE_TYPES
+
+
+def test_the_coffret_kinds_do_not_become_noise_words():
+    """``discovery.NOISE`` is built from ProductType: "premium" or "illustration"
+    in it would make "Illustration Box" / "Premium Card Collection" unminable."""
+    from web import discovery
+
+    for word in ("illustration", "premium", "pin", "ex", "poster", "pokebox"):
+        assert word not in discovery.NOISE, word

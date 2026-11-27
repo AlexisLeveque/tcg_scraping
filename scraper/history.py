@@ -885,6 +885,29 @@ def effective(row) -> Resolved:
 #: listings go to the Phase 5 queue rather than answering "ME05 case = 168 €" to
 #: someone looking at the carton of displays. Re-admitting it needs the contents
 #: in the key (a case *of displays* vs a case *of ETBs*), not a looser gate.
+#:
+#: **The coffret split (classifier v8).** ``coffret`` is now the residual and
+#: six kinds were carved out of it. Each was re-admitted only if the price
+#: dispersion audit passed for it (max/min of the latest ``price_eur`` over its
+#: multi-shop groups, simulated on the 2026-11-27 catalogue):
+#:
+#: * ``poster_collection`` - **admitted**: 6 multi-shop groups, median 1.74x,
+#:   max 2.29x. Its two SKUs in ME02.5 (Mega Lucario / Mega Gardevoir) are priced
+#:   the same at every shop, so the cheapest-price board is right for both.
+#: * ``pokebox`` - refused: median 1.61x but p90 6.8x, max 16.8x. One Pokebox per
+#:   character per set (EV04.5 has Roue-de-Fer, Fort-Ivoire and Dracaufeu), plus
+#:   multi-packs ("Pack de 6 Pokebox") at 252 EUR against 15 EUR.
+#: * ``premium_collection`` - refused: max 3.4x, and the spread is identity - the
+#:   kind pools a 115 EUR figurine collection with a 399 EUR Super Premium, and
+#:   Mew / Mewtwo / Metamorph collections of one set.
+#: * ``ex_box`` - refused: one box per Pokemon per set (24 listings in ME02.5
+#:   alone); those are the product-line route's job.
+#: * ``pin_collection`` (median 4.4x) and ``illustration_collection`` (3.2x on
+#:   its one multi-shop group) - refused: too few groups, and both span
+#:   Deluxe/Collector variants and several volumes.
+#:
+#: All of them stay admissible on the **line** route, where the registry has
+#: already named the SKU (``_LINE_UNGROUPABLE_TYPES`` is unchanged).
 _UNGROUPABLE_TYPES = frozenset({
     classify.ProductType.SINGLE.value,
     classify.ProductType.ACCESSORY.value,
@@ -892,6 +915,16 @@ _UNGROUPABLE_TYPES = frozenset({
     classify.ProductType.OTHER.value,
     classify.ProductType.COFFRET.value,
     classify.ProductType.CASE.value,
+    # The coffret split (CLASSIFIER_VERSION 8). The type now names a *kind* of
+    # box, but four of the six kinds still have several SKUs per set - a
+    # Pokebox per character, a premium collection per figurine, an ex box per
+    # Pokemon - and the key carries no slot for which one. Only
+    # ``poster_collection`` is admitted: see the dispersion note below.
+    classify.ProductType.POKEBOX.value,
+    classify.ProductType.PREMIUM_COLLECTION.value,
+    classify.ProductType.PIN_COLLECTION.value,
+    classify.ProductType.ILLUSTRATION_COLLECTION.value,
+    classify.ProductType.EX_BOX.value,
 })
 
 #: Types that never auto-group on the **line** route, where ``product_type`` is
