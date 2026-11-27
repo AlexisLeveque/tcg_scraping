@@ -75,7 +75,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from .classify import _alias_is_safe, _alias_pattern, _attr, _game_key
+from .classify import ProductType, _alias_is_safe, _alias_pattern, _attr, _game_key
 from .filters import normalize
 
 #: How a registry entry may declare that it needs a part. ``"required"`` refuses
@@ -151,6 +151,11 @@ class Line:
     #: supplies the line *and* the ordinal in one token, which is how half the
     #: Illustration Box catalogue writes it.
     code_patterns: tuple[re.Pattern[str], ...]
+    #: The :class:`scraper.classify.ProductType` value this line *is*, when the
+    #: registry says so (``"tin"`` for a tin pack set). ``None`` for a line that
+    #: has no single physical form. :func:`scraper.history.canonical_key` uses it
+    #: to admit exactly that type through its line-route refusal list.
+    type: str | None = None
 
 
 @dataclass(frozen=True)
@@ -294,6 +299,14 @@ def load_registry(path) -> LineIndex:
                 )
             ]
 
+        declared_type = entry.get("type")
+        if declared_type is not None:
+            declared_type = str(declared_type).strip().lower()
+            if declared_type not in {kind.value for kind in ProductType}:
+                raise RegistryError(
+                    f"{line_id}: unknown product type {entry.get('type')!r}"
+                )
+
         line = Line(
             id=line_id,
             game=game,
@@ -305,6 +318,7 @@ def load_registry(path) -> LineIndex:
             code_patterns=tuple(
                 _code_pattern(code) for code in entry.get("codes", ())
             ),
+            type=declared_type,
         )
         if line.variant == "required" and not variants:
             raise RegistryError(f"{line_id}: variant is required but none are declared")

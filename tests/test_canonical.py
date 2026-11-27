@@ -334,7 +334,7 @@ def _two_groups(tmp_path, index):
         game=Game.POKEMON, price="219,90 €",
     )])
     _record(path, index, "shopB", [Product(
-        id="2", name="Boîte de 36 Boosters ME05 Nuit Noire [FR]", url="http://b/2",
+        id="2", name="Demi-Display 18 Boosters ME05 Nuit Noire [FR]", url="http://b/2",
         game=Game.POKEMON, price="209,90 €",
     )])
     keep = _canonical_of(path, "shopA", "1")
@@ -391,7 +391,7 @@ def test_a_listing_arriving_after_a_merge_lands_on_the_keeper(tmp_path, index):
         history.merge(conn, keep, drop)
 
     _record(path, index, "shopC", [Product(
-        id="3", name="Boîte de 36 Boosters ME05 Nuit Noire [FR]", url="http://c/3",
+        id="3", name="Demi-Display 18 Boosters ME05 Nuit Noire [FR]", url="http://c/3",
         game=Game.POKEMON,
     )])
     assert _canonical_of(path, "shopC", "3") == keep
@@ -695,7 +695,7 @@ def test_migration_three_applies_to_a_populated_v2_database(tmp_path, monkeypatc
             )
         }
 
-    assert version == history.SCHEMA_VERSION == 5
+    assert version == history.SCHEMA_VERSION == 6
     assert "canonical_products" in tables
     assert {"canonical_id", "canonical_locked"} <= columns
 

@@ -207,19 +207,19 @@ def db(tmp_path):
     )
     conn.commit()
 
-    # A merge, so every read has to follow the tombstone. ME06 and ME07 are the
+    # A merge, so every read has to follow the tombstone. ME16 and ME17 are the
     # same product spelled two ways; folded together they are one comparable
     # group of two shops, and a query that read ``canonical_id`` directly would
     # see two groups of one and compare nothing at all.
     ids["fusion_a"] = add_product(
-        conn, site="fusionA", site_product_id="me06", name="Display ME06",
-        url="https://fusiona.test/me06", set_code="ME06",
+        conn, site="fusionA", site_product_id="me16", name="Display ME16",
+        url="https://fusiona.test/me16", set_code="ME16",
         product_type="display", cls_language="fr",
     )
     observe(conn, ids["fusion_a"], amount=80.0)
     ids["fusion_b"] = add_product(
-        conn, site="fusionB", site_product_id="me07", name="Display ME07",
-        url="https://fusionb.test/me07", set_code="ME07",
+        conn, site="fusionB", site_product_id="me17", name="Display ME17",
+        url="https://fusionb.test/me17", set_code="ME17",
         product_type="display", cls_language="fr",
     )
     observe(conn, ids["fusion_b"], amount=120.0)
@@ -237,8 +237,8 @@ def db(tmp_path):
     # directly leaves this listing in a group of its own, which the "two shops"
     # rule then drops: the shop disappears from the scorecard entirely.
     ids["fusion_c"] = add_product(
-        conn, site="fusionC", site_product_id="me07", name="Display ME07",
-        url="https://fusionc.test/me07", set_code="ME07",
+        conn, site="fusionC", site_product_id="me17", name="Display ME17",
+        url="https://fusionc.test/me17", set_code="ME17",
         product_type="display", cls_language="fr",
     )
     observe(conn, ids["fusion_c"], amount=100.0)
@@ -306,7 +306,7 @@ def by_site(scorecard):
 def test_only_products_two_shops_currently_price_are_compared(db):
     """ME05 has one shop; it cannot be part of anybody's median."""
     score = card(db)
-    # ME01-ME04, OP01, BL01-BL13, and the merged ME06/ME07 — 19. Not ME05 (one
+    # ME01-ME04, OP01, BL01-BL13, and the merged ME16/ME17 — 19. Not ME05 (one
     # shop), not ZZ99 (no members), and not the tombstoned half of the merge.
     assert score.n_groupes == 19
     assert score.n_groupes_total == 21
@@ -341,7 +341,7 @@ def test_a_member_with_no_observation_does_not_remove_its_group(db):
 
 
 def test_a_merged_group_is_compared_as_one_product(db):
-    """ME06 and ME07 were merged; the two shops must meet inside one group.
+    """ME16 and ME17 were merged; the two shops must meet inside one group.
 
     Reading ``products.canonical_id`` directly leaves them in two groups of one
     shop each, which the ``>= 2 shops`` rule then drops entirely — the merge
@@ -950,7 +950,7 @@ def test_a_new_set_is_written_in_its_sorted_place(registry):
 def test_adding_a_set_changes_only_its_own_lines(registry):
     before = registry.read_text(encoding="utf-8").splitlines()
     payload = sets_editor.load(registry)
-    sets_editor.add_set(payload, game="pokemon", code="ME06", year=2027,
+    sets_editor.add_set(payload, game="pokemon", code="ME16", year=2027,
                         name="ciel ecarlate")
     sets_editor.save(registry, payload)
     after = registry.read_text(encoding="utf-8").splitlines()
@@ -967,18 +967,18 @@ def test_adding_a_set_changes_only_its_own_lines(registry):
 
 def test_the_written_file_is_what_the_classifier_then_reads(registry):
     payload = sets_editor.load(registry)
-    sets_editor.add_set(payload, game="pokemon", code="ME06", year=2027,
+    sets_editor.add_set(payload, game="pokemon", code="ME16", year=2027,
                         name="ciel ecarlate")
     sets_editor.save(registry, payload)
 
     index = classify.load_registry(registry)
-    assert index.codes["pokemon"]["ME06"] == "ME06"
+    assert index.codes["pokemon"]["ME16"] == "ME16"
     result = classify.classify(
         SimpleNamespace(name="Display Pokémon Ciel Écarlate FR", game="pokemon",
                         category=""),
         index,
     )
-    assert result.set_code == "ME06"
+    assert result.set_code == "ME16"
 
 
 def test_a_failed_write_leaves_the_file_and_no_debris(registry, monkeypatch):
@@ -989,7 +989,7 @@ def test_a_failed_write_leaves_the_file_and_no_debris(registry, monkeypatch):
 
     monkeypatch.setattr(sets_editor.os, "replace", boom)
     payload = sets_editor.load(registry)
-    sets_editor.add_set(payload, game="pokemon", code="ME06", year=2027)
+    sets_editor.add_set(payload, game="pokemon", code="ME16", year=2027)
     with pytest.raises(OSError):
         sets_editor.save(registry, payload)
 
@@ -1022,8 +1022,8 @@ def test_a_missing_registry_is_refused_and_not_invented(tmp_path):
 
 def test_a_non_canonical_code_is_refused_with_the_spelling_that_works(registry):
     payload = sets_editor.load(registry)
-    with pytest.raises(sets_editor.RegistryError, match="ME06"):
-        sets_editor.add_set(payload, game="pokemon", code="ME6", year=2027)
+    with pytest.raises(sets_editor.RegistryError, match="ME16"):
+        sets_editor.add_set(payload, game="pokemon", code="ME 16", year=2027)
 
 
 def test_a_name_the_matcher_would_throw_away_is_refused(registry):
@@ -1039,11 +1039,11 @@ def test_a_name_the_matcher_would_throw_away_is_refused(registry):
 
 
 @pytest.mark.parametrize("kwargs", [
-    {"game": "other", "code": "ME06", "year": 2027},
-    {"game": "magic", "code": "ME06", "year": 2027},
+    {"game": "other", "code": "ME16", "year": 2027},
+    {"game": "magic", "code": "ME16", "year": 2027},
     {"game": "pokemon", "code": "", "year": 2027},
-    {"game": "pokemon", "code": "ME06", "year": "bientôt"},
-    {"game": "pokemon", "code": "ME06", "year": 1900},
+    {"game": "pokemon", "code": "ME16", "year": "bientôt"},
+    {"game": "pokemon", "code": "ME16", "year": 1900},
     {"game": "pokemon", "code": "ME05", "year": 2027},
 ])
 def test_a_junk_set_is_refused_and_writes_nothing(registry, kwargs):
@@ -1159,24 +1159,24 @@ def test_the_screen_says_how_many_listings_have_no_set_code(client, db):
 
 
 def test_adding_a_set_through_the_screen_writes_the_file(client, registry):
-    response = post_set(client, action="set", game="pokemon", code="ME06",
+    response = post_set(client, action="set", game="pokemon", code="ME16",
                         year="2027", name="ciel ecarlate", language="fr")
     assert response.status_code == 303
     payload = sets_editor.load(registry)
-    assert sets_editor.find(payload, "pokemon", "ME06")["names"] == {
+    assert sets_editor.find(payload, "pokemon", "ME16")["names"] == {
         "fr": ["ciel ecarlate"]
     }
 
 
 def test_a_refused_edit_goes_back_to_the_form_with_the_reason(client, registry):
     before = registry.read_bytes()
-    response = post_set(client, action="set", game="pokemon", code="ME6",
+    response = post_set(client, action="set", game="pokemon", code="ME 16",
                         year="2027")
     assert response.status_code == 303
     assert "erreur=" in response.headers["location"]
     assert registry.read_bytes() == before
     page = client.get(response.headers["location"])
-    assert "ME06" in page.text
+    assert "ME16" in page.text
 
 
 def test_the_banner_text_is_escaped(client):
@@ -1208,30 +1208,30 @@ def test_the_running_app_sees_the_new_set_without_a_restart(client, db, registry
     ``set_options`` derived from it.
     """
     app = client.app
-    assert ("pokemon", "ME06") not in app.state.registry.entries
-    head = head_of(db, "ME06")
+    assert ("pokemon", "ME16") not in app.state.registry.entries
+    head = head_of(db, "ME16")
     assert "Ciel ecarlate" not in client.get(f"/p/{head}").text
     # Fill the derived cache the review form reads, so dropping it is visible.
     client.get("/admin/verifier")
     assert app.state.set_options is not None
-    assert "ME06" not in dict(app.state.set_options["pokemon"])
+    assert "ME16" not in dict(app.state.set_options["pokemon"])
 
-    post_set(client, action="set", game="pokemon", code="ME06", year="2027",
+    post_set(client, action="set", game="pokemon", code="ME16", year="2027",
              name="ciel ecarlate")
 
-    assert ("pokemon", "ME06") in app.state.registry.entries
+    assert ("pokemon", "ME16") in app.state.registry.entries
     assert app.state.set_options is None
     client.get("/admin/verifier")
-    assert "ME06" in dict(app.state.set_options["pokemon"])
+    assert "ME16" in dict(app.state.set_options["pokemon"])
     # …and the template global that prints set names reads the *live* registry,
     # not the one captured when the app was built.
     set_name = app.state.templates.env.globals["set_name"]
-    assert set_name("pokemon", "ME06") == "Ciel ecarlate"
+    assert set_name("pokemon", "ME16") == "Ciel ecarlate"
 
     # …and so does the product page, which resolves the set name itself rather
-    # than through that global. ME06 is the fixture's merged group, and the set
+    # than through that global. ME16 is the fixture's merged group, and the set
     # it names did not exist in the registry a moment ago.
-    head = head_of(db, "ME06")
+    head = head_of(db, "ME16")
     assert "Ciel ecarlate" in client.get(f"/p/{head}").text
 
 
@@ -1307,7 +1307,7 @@ def test_the_job_re_derives_the_rows_a_registry_edit_reaches(client, db, registr
 
     assert row()["set_code"] is None
 
-    post_set(client, action="set", game="pokemon", code="ME06", year="2027",
+    post_set(client, action="set", game="pokemon", code="ME16", year="2027",
              name="ciel ecarlate")
     # The file changed; the recorded rows have not.
     assert row()["set_code"] is None
@@ -1317,7 +1317,7 @@ def test_the_job_re_derives_the_rows_a_registry_edit_reaches(client, db, registr
     assert admin.reclassement.etat == "terminé", admin.reclassement.message
 
     after = row()
-    assert after["set_code"] == "ME06"
+    assert after["set_code"] == "ME16"
     assert after["canonical_id"] is not None
 
 
@@ -1542,7 +1542,7 @@ def test_a_new_name_is_stored_normalised(registry):
     assert all(name == classify.normalize(name) for name in stored)
 
 
-@pytest.mark.parametrize("code", ["EV0O5", "ME06.", "ZZZZZZ", "HELLO WORLD"])
+@pytest.mark.parametrize("code", ["EV0O5", "ME16.", "ZZZZZZ", "HELLO WORLD"])
 def test_a_code_the_matcher_could_never_produce_is_refused(code):
     """``_normalise_registry_code`` returns ``code.upper()`` for a non-code.
 

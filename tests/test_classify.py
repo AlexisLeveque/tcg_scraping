@@ -153,12 +153,15 @@ SET_CASES: list[tuple[str, str, str | None, str]] = [
     ("OP13-077 Chineses Promo", "one_piece", "OP13", classify.HIGH),
     ("DRACAUFEU EX 223/197 – EV3 – POKEMON FR 2023", "pokemon", "EV03", classify.HIGH),
 
+    # --- the families that used to be the known gap: Sun & Moon, the JP sets
+    # with no English set of their own, the Chinese-only sets.
+    ("Booster | Pokémon | Soleil et Lune | Légendes Brillantes (SL03.5) | 🇫🇷",
+     "pokemon", "SL03.5", classify.HIGH),
+    ("Display Pokémon - Raging Surf - SV3a - JPN", "pokemon", "SV03A", classify.HIGH),
+    ("Pokémon - Coffret Badges Evolitions CSV9.5C [CN]", "pokemon", "CSV09.5C", classify.HIGH),
+
     # --- nothing recognisable. NULL is the correct answer, not a guess: these
     # are Phase 5's review queue.
-    ("Booster | Pokémon | Soleil et Lune | Légendes Brillantes (SL03.5) | 🇫🇷",
-     "pokemon", None, classify.LOW),
-    ("Display Pokémon - Raging Surf - SV3a - JPN", "pokemon", None, classify.LOW),
-    ("Pokémon - Coffret Badges Evolitions CSV9.5C [CN]", "pokemon", None, classify.LOW),
     ("One Piece Card Game Premium Card Collection – Uta", "one_piece", None, classify.LOW),
     ("Pokémon Portfolio 9-Poches Illustré", "pokemon", None, classify.LOW),
     ("Pokémon: Coffre aux Trésors 2025", "pokemon", None, classify.LOW),
@@ -265,7 +268,9 @@ TYPE_CASES: list[tuple[str, str, T]] = [
     ("One Piece OP-13 - Card Case + 2 boosters offerts", "", T.ACCESSORY),
     ("Pokemon EV08 - Cases de rangement x 12 decks", "", T.ACCESSORY),
     ("Pokemon EV08 - Trading Card Case pour 100 cartes + 2 boosters", "", T.ACCESSORY),
-    ("Pokémon - Temporal Forces SV05 - Booster Box - EN", "", T.BOOSTER_BOX),
+    # A booster box that holds a full display IS the display (see
+    # test_a_full_booster_box_is_a_display for the counts).
+    ("Pokémon - Temporal Forces SV05 - Booster Box - EN", "", T.DISPLAY),
     ("Pokémon DuoPack EB11 Origine Perdue + EV02 Evolutions à Paldea", "", T.DUOPACK),
     ("Pokémon: Pack 2 boosters Janvier 2026", "", T.DUOPACK),
     ("Pokémon – Tripack – Chaos Ascendant – ME04 – en français", "", T.TRIPACK),
@@ -280,7 +285,7 @@ TYPE_CASES: list[tuple[str, str, T]] = [
     # these — otherwise a ~150 € display sits in the same group as the ~5 €
     # single and answers "cheapest EV04 booster".
     ("Pokémon Pack de 36 Boosters Ecarlate et Violet EV04 Faille Paradoxe "
-     "Version française", "", T.BOOSTER_BOX),
+     "Version française", "", T.DISPLAY),
     ("One Piece OP-14 Pack de 24 Boosters sleeve Version française", "", T.BOOSTER_BOX),
     # ...but 6 boosters is a bundle, not a box: the next shop lists the very
     # same product as "Bundle (lot de 6 boosters)".
@@ -798,7 +803,7 @@ def test_the_classifier_version_is_pinned_to_a_literal():
     change that forgot to bump it. Pinning the literal makes the bump a
     deliberate edit — update this number in the same commit as the rule.
     """
-    assert classify.CLASSIFIER_VERSION == 6
+    assert classify.CLASSIFIER_VERSION == 7
 
 
 def test_record_run_reclassifies_when_the_classifier_version_moves(
@@ -922,3 +927,185 @@ def test_prb03_is_its_own_set_not_prb01(index):
     assert _classify(
         index, "One Piece The Best Vol. 2", game="one_piece"
     ).set_code == "PRB02"
+
+
+# --- rule: a full booster box is a display ----------------------------------
+
+# (title, game, expected type) - verbatim corpus titles.
+BOOSTER_BOX_CASES = [
+    # No count, or the game's full-display count: the display itself.
+    ("Pokémon - Temporal Forces SV05 - Booster Box - EN", "pokemon", T.DISPLAY),
+    ("Boite de 36 Boosters - Mega-Evolution : Nuit Noire [ME05][PBL] - Pokémon - FR",
+     "pokemon", T.DISPLAY),
+    ("Boite de 24 Boosters - OP16 : L'Heure de la Bataille Décisive - One Piece CG - OP-16 - FR",
+     "one_piece", T.DISPLAY),
+    ("Pokémon [Japonais] - Boîte de 30 Boosters - sv9a Heat Wave Arena", "pokemon", T.DISPLAY),
+    ("Boite 20 boosters Premium The Best PRB02 (FR)", "one_piece", T.DISPLAY),
+    ("Pokémon [CN] - Boîte de 15 Boosters - csv9C Starlight Crystal", "pokemon", T.DISPLAY),
+    # Any other spelled-out count stays a booster box.
+    ("Pokémon – Boîte de 18 boosters Clash des Rebelles", "pokemon", T.BOOSTER_BOX),
+    ("Pokémon [Japonais] - Boîte de 10 Boosters - sv8a Terastal Festival ex",
+     "pokemon", T.BOOSTER_BOX),
+    ("Pokémon [Japonais] - Boîte de 20 Boosters - sv11b Black Bolt", "pokemon", T.BOOSTER_BOX),
+    ("Pack de 24 Boosters Pokémon EV10 Rivalités Destinées Version française",
+     "pokemon", T.BOOSTER_BOX),
+    ("One Piece - Boîte de 10 Boosters - The Best - PRB01 - Japonais",
+     "one_piece", T.BOOSTER_BOX),
+    # 15 is a full display for Chinese Pokémon only: untagged and with no
+    # Chinese-only set to imply the language, it stays a booster box…
+    ("Pokémon – Boîte de 15 Boosters - Dark Crystal Blaze", "pokemon", T.BOOSTER_BOX),
+    # 30 is a full display only in a JP/KR box, 20 only in a PRB one, and a
+    # "lot de N boosters" is loose packs whatever N is.
+    ("Lot de 30 boosters EV04 Pokemon Francais", "pokemon", T.BOOSTER_BOX),
+    ("Boîte de 30 boosters EV04 Pokémon FR", "pokemon", T.BOOSTER_BOX),
+    ("Pokémon – Boîte de 30 boosters japonais – SV8 – Superelectric Breaker",
+     "pokemon", T.DISPLAY),
+    ("One Piece OP-02 Boîte de 20 boosters FR", "one_piece", T.BOOSTER_BOX),
+    ("Boite de 20 Boosters - PRB02 \"The Best\" Vol.2 - One Piece CG - FR",
+     "one_piece", T.DISPLAY),
+    # A retailer's own re-sleeving is not the manufacturer's display.
+    ("Pack de 20 Boosters OP-02 Premium – Sous Sleeves Scellés", "one_piece", T.BOOSTER_BOX),
+    # Several boxes together are not one display (and not a promotion).
+    ("[ANG] LOT de 3 boîtes de 24 boosters OP-16 - One Piece TCG", "one_piece", T.BOOSTER_BOX),
+    # A case of booster boxes is still a case: CASE outranks both.
+    ("Case de 12 Booster Box ME05 Nuit Noire", "pokemon", T.CASE),
+    # Other games' boxes are not ours to promote.
+    ("Boîte de 36 Boosters Yu-Gi-Oh", "yugioh", T.BOOSTER_BOX),
+]
+
+
+@pytest.mark.parametrize("name, game, expected", BOOSTER_BOX_CASES)
+def test_a_full_booster_box_is_a_display(index, name, game, expected):
+    assert _classify(index, name, game=game).product_type is expected
+
+
+def test_a_chinese_only_code_makes_a_15_booster_box_a_display(index):
+    """…whereas its Chinese-only code (``CSV05C``, ``region: cn``) gives the
+    untagged title its language, and 15 is then a full display. The two rules
+    compose: the language comes first, the display size is read in it."""
+    result = _classify(index, "Pokémon – Boîte de 15 Boosters -Dark Crystal Blaze csv5C")
+    assert (result.set_code, result.language, result.product_type) == (
+        "CSV05C", "cn", classify.ProductType.DISPLAY)
+
+
+def test_a_promoted_box_gets_the_displays_pack_count(index):
+    assert _classify(index, "Pokémon - Temporal Forces SV05 - Booster Box - EN").pack_count == 36
+
+
+# --- rule: a region-only set implies its language ---------------------------
+
+def _region_index(tmp_path):
+    import json
+
+    path = tmp_path / "sets.json"
+    path.write_text(json.dumps({"version": 1, "sets": [
+        {"game": "pokemon", "code": "EV99", "code_aliases": [],
+         "regional_codes": {"jp": ["SV99A"], "kr": ["S99A"]},
+         "names": {"en": ["shared expansion"], "fr": ["extension partagee"]}, "year": 2026},
+        {"game": "pokemon", "code": "M99", "code_aliases": [], "region": "jp",
+         "regional_codes": {}, "names": {"en": ["mega oddity"]}, "year": 2026},
+        {"game": "pokemon", "code": "EV98", "code_aliases": ["SV98"],
+         "regional_codes": {}, "names": {"fr": ["extension intl"]}, "year": 2026},
+    ]}), encoding="utf-8")
+    return classify.load_registry(path)
+
+
+@pytest.mark.parametrize("region", ["JP", "ja", "fr", ""])
+def test_a_region_outside_the_known_families_is_refused_at_load(tmp_path, region):
+    """The value becomes a stored language, so a typo must not load. An empty
+    value is the absence of a region, not a typo, and loads."""
+    import json
+
+    path = tmp_path / "sets.json"
+    path.write_text(json.dumps({"version": 1, "sets": [
+        {"game": "pokemon", "code": "M99", "code_aliases": [], "region": region,
+         "regional_codes": {}, "names": {}, "year": 2026},
+    ]}), encoding="utf-8")
+    if not region:
+        classify.load_registry(path)
+        return
+    with pytest.raises(ValueError, match="region"):
+        classify.load_registry(path)
+
+
+REGION_CASES = [
+    # An untagged title reached through a regional spelling is that language.
+    ("Pokémon - Boite de 30 Boosters - SV99A Display", "jp"),
+    # An explicit tag always wins: Korean shops reuse JP codes and say so.
+    ("Pokémon [KO] - Boîte de 30 Boosters - SV99A Display", "kr"),
+    ("Pokémon [Coréen] - SV99A Display", "kr"),
+    ("Pokémon [Français] - SV99A Display", "fr"),
+    # The KR spelling implies Korean.
+    ("Pokémon - Display - S99A", "kr"),
+    # A set that only exists in one region implies it through any route.
+    ("Pokémon - Display - M99", "jp"),
+    ("Pokémon - Display - Mega Oddity", "jp"),
+    # An international code, alias or name implies nothing.
+    ("Pokémon - Display - EV98", None),
+    ("Pokémon - Display - SV98", None),
+    ("Pokémon - Display - Extension Intl", None),
+    # A dual-printed title carries the international code beside the regional
+    # one (French shops write "[SV3][EV03]"): not evidence of the JP printing.
+    ("Pokémon - Display - [SV99A][EV99]", None),
+]
+
+
+@pytest.mark.parametrize("name, expected", REGION_CASES)
+def test_a_region_only_set_implies_its_language(tmp_path, name, expected):
+    assert _classify(_region_index(tmp_path), name).language == expected
+
+
+def test_the_real_registrys_regional_spelling_implies_the_language(index):
+    """SV11W is Japanese Pokémon (White Flare); "KO" still beats it."""
+    assert _classify(index, "Pokémon - SV11W - White Flare - Booster").language == "jp"
+    assert _classify(index, "Pokémon KO - SV11W - White Flare - Booster").language == "kr"
+    assert _classify(index, "Pokémon - Display - Flamme Blanche EV10.5W").language is None
+
+
+# --- rule: MERCH ------------------------------------------------------------
+
+MERCH_CASES = [
+    # Head noun first, or no sealed word at all: merchandise.
+    ("Poster Pikachu A2", T.MERCH),
+    ("Pokémon Peluche Dracaufeu 30 cm", T.MERCH),
+    ("Funko Pop - Pikachu (Silver)", T.MERCH),
+    ("Figurine Pokémon Funism - Prime Figure : Pyroli", T.MERCH),
+    ("Pokemon Mega Keychain Venusaur", T.MERCH),
+    ("Re-Ment - Lot de 6 boîtes mystères - Pokémon Romantic Collection", T.MERCH),
+    ("Puzzle Pokémon XXL - Portraits de Pokémon - 100 Pièces", T.MERCH),
+    ("Mug One Piece Chibi", T.MERCH),
+    ("Casquette Pokemon Ronflex", T.MERCH),
+    ("Sac à dos Pokémon - LoungeFly - Pikachu & Evoli", T.MERCH),
+    ("Pokémon Pin's - Arène de Skifford", T.MERCH),
+    # A merch noun *after* a sealed type is a sealed product that mentions it.
+    ("Coffret Poster Évolutions Prismatiques EV8.5", T.COFFRET),
+    ("Coffret Collection Classeur - Foudre Noire [SV10.5 - EV10.5]", T.COFFRET),
+    ("Display Pokémon ME05 + Peluche Pikachu", T.DISPLAY),
+    # "Poster Collection" / "Collection Poster" is a sealed box, not a poster.
+    ("Pokémon ! Collection Poster Premium ME02.5 Héros Transcendants Méga Gardevoir "
+     "Français !", T.OTHER),
+    ("Ascended Heroes - Poster Collection - SPANISH", T.OTHER),
+    # French word order puts a qualifier and a preposition in between.
+    ("Collection Premium avec Figurine Mega Dracaufeu ex", T.OTHER),
+    # A spelled-out booster count marks a product that holds boosters.
+    ("Tech Sticker 3 Boosters Foudre Noire", T.BOOSTER),
+    # Card-play accessories keep their own type.
+    ("Pokémon Portfolio 9-Poches Illustré", T.ACCESSORY),
+    ("Ultra Pro – 65 Sleeves Pikachu", T.ACCESSORY),
+    # A card number wins first, as for every other type.
+    ("Peluche Pikachu 025/165", T.SINGLE),
+]
+
+
+@pytest.mark.parametrize("name, expected", MERCH_CASES)
+def test_merch_is_a_head_noun_not_a_substring(index, name, expected):
+    assert _classify(index, name).product_type is expected
+
+
+def test_merch_never_groups():
+    assert T.MERCH.value in history._UNGROUPABLE_TYPES
+    assert T.MERCH.value in history._LINE_UNGROUPABLE_TYPES
+    assert history.canonical_key({
+        "game": "pokemon", "set_code": "EV10", "product_type": "merch",
+        "cls_language": "fr", "language": "", "is_lot": 0,
+    }) is None

@@ -88,7 +88,7 @@ logger = logging.getLogger(__name__)
 DB_FILENAME = "history.db"
 
 #: Schema version this code writes. Bumped by adding a migration below.
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 # The columns derived from a product's title. Written on insert, refreshed when
 # the title changes or the classifier version moves on, and rewritten wholesale
@@ -334,6 +334,45 @@ _MIGRATIONS: list[tuple[int, tuple[str, ...]]] = [
               PRIMARY KEY (game, alias)
             )
             """,
+        ),
+    ),
+    (
+        6,
+        (
+            # Provenance for machine-written curation.
+            #
+            # ``--reclassify`` never rewrites an ``*_override`` and nothing
+            # rewrites a locked ``canonical_id``, so a value an LLM pass wrote
+            # would be as permanent as a human's - and indistinguishable from
+            # one. This side table records, per (product, field), the value a
+            # *machine* wrote, what it replaced and which batch it belonged to,
+            # so :func:`revert_batch` can take a whole batch back while leaving
+            # alone every field a human has since touched (a human write through
+            # the normal path deletes the row - the field is theirs now).
+            #
+            # A side table rather than columns on ``products``: five fields
+            # would need five more columns on the hottest table, and "which
+            # fields has a machine written" is a question about curation, not
+            # about a listing. ``field`` is an ``*_override`` column name, or
+            # ``canonical_id`` for an attach (``previous`` then being a small
+            # JSON object carrying the id *and* the lock it replaced).
+            #
+            # Additive and idempotent: a new table, nothing existing altered.
+            """
+            CREATE TABLE IF NOT EXISTS curation_provenance (
+              id INTEGER PRIMARY KEY,
+              product_id INTEGER NOT NULL REFERENCES products(id),
+              field TEXT NOT NULL,
+              value TEXT,
+              previous TEXT,
+              source TEXT NOT NULL,
+              batch TEXT NOT NULL,
+              written_at TEXT NOT NULL,
+              UNIQUE (product_id, field)
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_provenance_batch "
+            "ON curation_provenance(batch)",
         ),
     ),
 ]
@@ -849,6 +888,7 @@ def effective(row) -> Resolved:
 _UNGROUPABLE_TYPES = frozenset({
     classify.ProductType.SINGLE.value,
     classify.ProductType.ACCESSORY.value,
+    classify.ProductType.MERCH.value,
     classify.ProductType.OTHER.value,
     classify.ProductType.COFFRET.value,
     classify.ProductType.CASE.value,
@@ -892,6 +932,7 @@ _UNGROUPABLE_TYPES = frozenset({
 _LINE_UNGROUPABLE_TYPES = frozenset({
     classify.ProductType.SINGLE.value,
     classify.ProductType.ACCESSORY.value,
+    classify.ProductType.MERCH.value,
     classify.ProductType.CASE.value,
     classify.ProductType.UPC.value,
     classify.ProductType.ETB.value,
@@ -918,7 +959,21 @@ _CANONICAL_COLUMNS = (
 _GAME_LABELS = {"pokemon": "Pokémon", "one_piece": "One Piece"}
 
 
-def canonical_key(row) -> tuple[str, str | None, str | None, str, str | None] | None:
+def _declared_line_type(product_key: str, lines) -> str | None:
+    """The type the registry says line ``product_key`` *is*, or ``None``.
+
+    ``lines`` is the :class:`~scraper.products.LineIndex` every caller already
+    holds (``record_run`` / ``remap`` / the attach paths) — never re-read here.
+    """
+    if lines is None:
+        return None
+    line = getattr(lines, "lines", {}).get(product_key.split("#", 1)[0])
+    return getattr(line, "type", None)
+
+
+def canonical_key(
+    row, lines=None
+) -> tuple[str, str | None, str | None, str, str | None] | None:
     """The row's identity, or ``None`` for a singleton.
 
     Two shapes, and exactly one of them per row:
@@ -960,6 +1015,14 @@ def canonical_key(row) -> tuple[str, str | None, str | None, str, str | None] | 
     (:data:`_LINE_UNGROUPABLE_TYPES`) because the registry has already answered
     the question the wider one exists to protect.
 
+    **A line may declare its own type** (``"type"`` in ``data/products.json``,
+    surfaced as ``Line.type`` on the ``lines`` index): a row whose effective type
+    *is* the declared one is admitted even when that type is on
+    :data:`_LINE_UNGROUPABLE_TYPES` — a Tin Pack Set is a ``tin``, and a ``tin``
+    of that line is the product, not something else mentioning it. Every other
+    refused type stays refused, and a line without ``type`` behaves as before.
+    The key keeps its shape; the type is a gate, not part of the identity.
+
     Everything is read through :func:`effective`, never off the raw derived
     columns, so a human's ``*_override`` moves the product into the right group
     instead of being ignored.
@@ -978,7 +1041,10 @@ def canonical_key(row) -> tuple[str, str | None, str | None, str, str | None] | 
 
     product_key = str(resolved.product_key or "").strip()
     if product_key:
-        if product_type in _LINE_UNGROUPABLE_TYPES:
+        if (
+            product_type in _LINE_UNGROUPABLE_TYPES
+            and product_type != _declared_line_type(product_key, lines)
+        ):
             return None
         return (game, None, None, language, product_key)
 
@@ -1112,7 +1178,7 @@ def map_canonical(conn, product_id: int, lines=None) -> int | None:
     if row["canonical_locked"]:
         return resolve_canonical(conn, row["canonical_id"])
 
-    key = canonical_key(row)
+    key = canonical_key(row, lines)
     target = _canonical_for_key(conn, key, lines) if key is not None else None
     if target != row["canonical_id"]:
         conn.execute(
@@ -1183,6 +1249,14 @@ def merge(conn, keep: int, drop: int) -> int:
 
         members = _merged_into_subtree(conn, drop_head)
         placeholders = ", ".join("?" * len(members))
+        # A human merge decides where these members live: any machine
+        # attachment on them is no longer the thing in force.
+        conn.execute(
+            "DELETE FROM curation_provenance WHERE field = 'canonical_id' AND "
+            "product_id IN (SELECT id FROM products "
+            f"WHERE canonical_id IN ({placeholders}))",
+            tuple(members),
+        )
         conn.execute(
             "UPDATE products SET canonical_id = ?, canonical_locked = 1 "
             f"WHERE canonical_id IN ({placeholders})",
@@ -1299,6 +1373,56 @@ _OVERRIDE_CLEANERS = {
 }
 
 
+class Provenance(NamedTuple):
+    """Who wrote a machine curation, and in which revertible batch."""
+
+    source: str
+    batch: str
+
+
+def _record_provenance(conn, product_id, field, value, previous, provenance,
+                       *, holds=_UNSET) -> None:
+    """Upsert the one live machine claim on ``(product_id, field)``.
+
+    If a machine claim already stands and the field still holds its value, the
+    new claim inherits *its* ``previous``: the state worth restoring is the one
+    from before any machine touched the field, not the earlier batch's output.
+
+    ``holds`` is what the field holds right now, in the claim's ``value``
+    encoding, when that differs from ``previous``'s — an attach stores ``value``
+    as the bare id but ``previous`` as a JSON id+lock pair, so comparing the two
+    never matched and a second batch's revert restored the first batch's
+    attachment, locked and unclaimed, i.e. permanent.
+    """
+    existing = conn.execute(
+        "SELECT value, previous FROM curation_provenance "
+        "WHERE product_id = ? AND field = ?",
+        (product_id, field),
+    ).fetchone()
+    now = previous if holds is _UNSET else holds
+    if existing is not None and existing[0] == now:
+        previous = existing[1]
+    conn.execute(
+        "INSERT INTO curation_provenance "
+        "(product_id, field, value, previous, source, batch, written_at) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?) "
+        "ON CONFLICT (product_id, field) DO UPDATE SET value = excluded.value, "
+        "previous = excluded.previous, source = excluded.source, "
+        "batch = excluded.batch, written_at = excluded.written_at",
+        (product_id, field, value, previous, provenance.source,
+         provenance.batch, _utc(datetime.now(timezone.utc))),
+    )
+
+
+def _clear_provenance(conn, product_id, fields) -> None:
+    """A human wrote these fields: the machine claim on them is void."""
+    conn.execute(
+        "DELETE FROM curation_provenance WHERE product_id = ? AND field IN "
+        f"({', '.join('?' * len(fields))})",
+        (product_id, *fields),
+    )
+
+
 def set_overrides(
     conn,
     product_id: int,
@@ -1308,8 +1432,15 @@ def set_overrides(
     language=_UNSET,
     product_key=_UNSET,
     lines=None,
+    provenance: "Provenance | None" = None,
 ) -> int | None:
     """Write a human's corrections onto one listing, then regroup it.
+
+    ``provenance`` marks the write as **machine-written** (an LLM-proposed
+    override): a ``curation_provenance`` row per field records the value, the
+    value it replaced and the batch, so :func:`revert_batch` can undo it. Left
+    ``None`` - every human caller - the write *clears* any machine provenance
+    on those fields: the human now owns them.
 
     Returns the canonical id the product ends up in, or ``None`` if it is still
     a singleton — which is the answer the review screen renders, and the reason
@@ -1359,6 +1490,27 @@ def set_overrides(
         ).fetchone() is None:
             raise ValueError(f"no product with id {product_id}")
         if assignments:
+            current = conn.execute(
+                f"SELECT {', '.join(assignments)} FROM products WHERE id = ?",
+                (product_id,),
+            ).fetchone()
+            if provenance is not None:
+                for column, before in zip(assignments, current):
+                    _record_provenance(
+                        conn, product_id, column, assignments[column], before,
+                        provenance,
+                    )
+            else:
+                # Only the fields the human actually *changed* become theirs.
+                # The review form re-sends all four overrides on every save, so
+                # clearing every field it names would void a machine claim the
+                # curator never touched — and make that batch unrevertable.
+                changed = tuple(
+                    column for column, before in zip(assignments, current)
+                    if assignments[column] != before
+                )
+                if changed:
+                    _clear_provenance(conn, product_id, changed)
             columns = ", ".join(f"{name} = ?" for name in assignments)
             conn.execute(
                 f"UPDATE products SET {columns} WHERE id = ?",
@@ -1372,7 +1524,10 @@ def set_overrides(
     return target
 
 
-def attach_canonical(conn, product_id: int, canonical_id, lines=None) -> int | None:
+def attach_canonical(
+    conn, product_id: int, canonical_id, lines=None,
+    provenance: Provenance | None = None,
+) -> int | None:
     """Put one listing in a group by hand — or hand it back to the derivation.
 
     The manual counterpart of :func:`map_canonical`, and the escape hatch for
@@ -1392,6 +1547,11 @@ def attach_canonical(conn, product_id: int, canonical_id, lines=None) -> int | N
     The target is resolved through its tombstone chain first, so attaching to a
     group that was merged away lands on the keeper rather than on a row nothing
     reads.
+
+    ``provenance`` marks a **machine** attachment: a ``canonical_id`` row in
+    ``curation_provenance`` keeps the id and lock it replaced, for
+    :func:`revert_batch`. Any call without it (a human's attach, or the ``None``
+    undo) clears that claim.
     """
     conn.execute("BEGIN IMMEDIATE")
     try:
@@ -1412,16 +1572,110 @@ def attach_canonical(conn, product_id: int, canonical_id, lines=None) -> int | N
             ).fetchone() is None:
                 raise ValueError(f"no canonical product with id {canonical_id}")
             target = resolve_canonical(conn, canonical_id)
+            if provenance is not None:
+                before = conn.execute(
+                    "SELECT canonical_id, canonical_locked FROM products "
+                    "WHERE id = ?", (product_id,),
+                ).fetchone()
+                _record_provenance(
+                    conn, product_id, "canonical_id", str(target),
+                    json.dumps({"canonical_id": before[0], "locked": before[1]}),
+                    provenance,
+                    # A machine attach always locks, so an unlocked row cannot
+                    # still be holding an earlier machine claim's value.
+                    holds=str(before[0]) if before[1] else None,
+                )
             conn.execute(
                 "UPDATE products SET canonical_id = ?, canonical_locked = 1 "
                 "WHERE id = ?",
                 (target, product_id),
             )
+        if provenance is None:
+            _clear_provenance(conn, product_id, ("canonical_id",))
     except Exception:
         conn.execute("ROLLBACK")
         raise
     conn.execute("COMMIT")
     return target
+
+
+def revert_batch(conn, batch: str) -> dict:
+    """Take back everything one machine batch wrote. Returns a report dict.
+
+    For each ``curation_provenance`` row of ``batch``: if the field **still
+    holds the machine's value**, restore ``previous``; if anything else is there
+    (a human or another writer got to it since) leave it alone. Either way the
+    provenance row is deleted - the claim is spent. A ``canonical_id`` row
+    restores the id *and* the lock it replaced, so a listing a human had locked
+    before the machine attached it goes back to that lock rather than to none.
+
+    One ``BEGIN IMMEDIATE`` transaction; idempotent (a second call finds no
+    rows). It does **not** regroup - a reverted override changes which group a
+    listing belongs in, so the caller runs :func:`remap` afterwards, exactly as
+    after ``--reclassify`` (the CLI does).
+
+    The report: ``{"batch", "reverted", "left_alone", "by_field": {field:
+    [reverted, left_alone]}, "product_ids": [...reverted...]}``.
+    """
+    report = {"batch": batch, "reverted": 0, "left_alone": 0,
+              "by_field": {}, "product_ids": []}
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        rows = conn.execute(
+            "SELECT id, product_id, field, value, previous "
+            "FROM curation_provenance WHERE batch = ? ORDER BY id", (batch,),
+        ).fetchall()
+        for row_id, product_id, field, value, previous in rows:
+            if field == "canonical_id":
+                current = conn.execute(
+                    "SELECT canonical_id, canonical_locked FROM products "
+                    "WHERE id = ?", (product_id,),
+                ).fetchone()
+                holds = bool(
+                    current is not None and current[1]
+                    and str(current[0]) == value
+                )
+                if holds:
+                    before = json.loads(previous) if previous else {}
+                    conn.execute(
+                        "UPDATE products SET canonical_id = ?, "
+                        "canonical_locked = ? WHERE id = ?",
+                        (before.get("canonical_id"),
+                         int(bool(before.get("locked"))), product_id),
+                    )
+            elif field in _OVERRIDE_COLUMNS:
+                cursor = conn.execute(
+                    f"UPDATE products SET {field} = ? "
+                    f"WHERE id = ? AND {field} IS ?",
+                    (previous, product_id, value),
+                )
+                holds = cursor.rowcount > 0
+            else:  # a field this code does not know: never guess a restore
+                holds = False
+            counts = report["by_field"].setdefault(field, [0, 0])
+            if holds:
+                report["reverted"] += 1
+                counts[0] += 1
+                report["product_ids"].append(product_id)
+            else:
+                report["left_alone"] += 1
+                counts[1] += 1
+            conn.execute("DELETE FROM curation_provenance WHERE id = ?", (row_id,))
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise
+    conn.execute("COMMIT")
+    return report
+
+
+def provenance_report(conn) -> list[tuple[str, str, str, int]]:
+    """Live machine claims as ``(batch, source, field, count)`` rows."""
+    return [
+        tuple(r) for r in conn.execute(
+            "SELECT batch, source, field, COUNT(*) FROM curation_provenance "
+            "GROUP BY batch, source, field ORDER BY batch, field"
+        ).fetchall()
+    ]
 
 
 # --- the discovery board's memory --------------------------------------------
@@ -1529,7 +1783,7 @@ def remap(conn, lines=None, batch: int = 500) -> tuple[int, int, int]:
         if row["canonical_locked"]:
             grouped += row["canonical_id"] is not None
             continue
-        key = canonical_key(row)
+        key = canonical_key(row, lines)
         if key is None:
             target = None
         else:
@@ -1935,6 +2189,18 @@ def main(argv=None) -> int:
         help="regroup every unlocked product under its canonical product",
     )
     parser.add_argument(
+        "--revert-batch",
+        metavar="NAME",
+        default=None,
+        help="undo one machine-curation batch (fields a human has since "
+        "touched are left alone), then regroup",
+    )
+    parser.add_argument(
+        "--provenance-report",
+        action="store_true",
+        help="print the live machine-written curation, counted per batch",
+    )
+    parser.add_argument(
         "--backup",
         action="store_true",
         help="write a dated copy into --backup-dir and prune old ones",
@@ -2011,6 +2277,27 @@ def main(argv=None) -> int:
             f"{observations} new observation(s)"
         )
 
+    if args.revert_batch:
+        with connect(path) as conn:
+            result = revert_batch(conn, args.revert_batch)
+        detail = ", ".join(
+            f"{field}: {done} reverted/{kept} kept"
+            for field, (done, kept) in sorted(result["by_field"].items())
+        )
+        print(
+            f"Reverted batch {args.revert_batch!r}: {result['reverted']} "
+            f"restored, {result['left_alone']} left alone"
+            + (f" ({detail})" if detail else "")
+        )
+
+    if args.provenance_report:
+        with connect(path) as conn:
+            claims = provenance_report(conn)
+        for batch_name, source, field, count in claims:
+            print(f"{batch_name}\t{source}\t{field}\t{count}")
+        if not claims:
+            print("No machine-written curation on record.")
+
     if args.reclassify:
         registry = args.sets or getattr(config, "SETS_REGISTRY_PATH", None)
         if registry is None:
@@ -2052,7 +2339,8 @@ def main(argv=None) -> int:
             # the grouping quietly a version behind the classification.
             print("Run --remap to regroup the rows whose classification moved.")
 
-    if args.remap:
+    # A reverted batch moves rows between groups, so it always regroups.
+    if args.remap or args.revert_batch:
         lines = _lines_registry(args.products, config)
         with connect(path) as conn:
             seen, grouped, changed = remap(conn, lines)
@@ -2070,7 +2358,8 @@ def main(argv=None) -> int:
             f"{groups} canonical product(s), {spread} of them at >1 shop"
         )
 
-    if args.backup or args.backfill or args.reclassify or args.remap:
+    if (args.backup or args.backfill or args.reclassify or args.remap
+            or args.revert_batch or args.provenance_report):
         return 0
 
     with connect(path) as conn:

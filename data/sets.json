@@ -69,7 +69,11 @@
       "code": "EB06",
       "code_aliases": [],
       "regional_codes": {},
-      "names": {},
+      "names": {
+        "en": [
+          "east blue"
+        ]
+      },
       "year": 2026
     },
     {
@@ -325,8 +329,39 @@
       "code": "OP18",
       "code_aliases": [],
       "regional_codes": {},
-      "names": {},
+      "names": {
+        "en": [
+          "the dominance of god"
+        ],
+        "fr": [
+          "la domination de dieu"
+        ]
+      },
       "year": 2026
+    },
+    {
+      "game": "one_piece",
+      "code": "OP19",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "come in world"
+        ]
+      },
+      "year": 2027
+    },
+    {
+      "game": "one_piece",
+      "code": "PEB01",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "the drawing of your dreams"
+        ]
+      },
+      "year": 2027
     },
     {
       "game": "one_piece",
@@ -653,6 +688,184 @@
       "year": null
     },
     {
+      "game": "one_piece",
+      "code": "ST37",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": 2026
+    },
+    {
+      "game": "one_piece",
+      "code": "ST38",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": 2026
+    },
+    {
+      "game": "pokemon",
+      "code": "CBB01C",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "cn",
+      "names": {},
+      "year": 2025
+    },
+    {
+      "game": "pokemon",
+      "code": "CBB02C",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "cn",
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "pokemon",
+      "code": "CBB03C",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "cn",
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "pokemon",
+      "code": "CBB04C",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "cn",
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "pokemon",
+      "code": "CBB05C",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "cn",
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "pokemon",
+      "code": "CBB06C",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "cn",
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "pokemon",
+      "code": "CBB07C",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "cn",
+      "names": {},
+      "year": 2026
+    },
+    {
+      "game": "pokemon",
+      "code": "CSV01C",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "cn",
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "pokemon",
+      "code": "CSV02C",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "cn",
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "pokemon",
+      "code": "CSV03C",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "cn",
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "pokemon",
+      "code": "CSV04C",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "cn",
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "pokemon",
+      "code": "CSV05C",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "cn",
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "pokemon",
+      "code": "CSV06C",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "cn",
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "pokemon",
+      "code": "CSV07C",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "cn",
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "pokemon",
+      "code": "CSV08C",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "cn",
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "pokemon",
+      "code": "CSV09.5C",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "cn",
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "pokemon",
+      "code": "CSV09C",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "cn",
+      "names": {},
+      "year": null
+    },
+    {
+      "game": "pokemon",
+      "code": "CSV10C",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "cn",
+      "names": {},
+      "year": null
+    },
+    {
       "game": "pokemon",
       "code": "EB01",
       "code_aliases": [
@@ -865,7 +1078,11 @@
       "code_aliases": [
         "SWSH10.5"
       ],
-      "regional_codes": {},
+      "regional_codes": {
+        "jp": [
+          "S10b"
+        ]
+      },
       "names": {
         "en": [
           "pokemon go"
@@ -969,6 +1186,9 @@
         ],
         "fr": [
           "flammes obsidiennes"
+        ],
+        "jp": [
+          "ruler of the black flame"
         ]
       },
       "year": 2023
@@ -979,8 +1199,16 @@
       "code_aliases": [
         "SV03.5"
       ],
-      "regional_codes": {},
-      "names": {},
+      "regional_codes": {
+        "jp": [
+          "SV2a"
+        ]
+      },
+      "names": {
+        "jp": [
+          "pokemon card 151"
+        ]
+      },
       "year": 2023
     },
     {
@@ -1006,13 +1234,20 @@
       "code_aliases": [
         "SV04.5"
       ],
-      "regional_codes": {},
+      "regional_codes": {
+        "jp": [
+          "SV4a"
+        ]
+      },
       "names": {
         "en": [
           "paldean fates"
         ],
         "fr": [
           "destinees de paldea"
+        ],
+        "jp": [
+          "shiny treasure"
         ]
       },
       "year": 2024
@@ -1047,6 +1282,9 @@
         ],
         "fr": [
           "mascarade crepusculaire"
+        ],
+        "jp": [
+          "mask of change"
         ]
       },
       "year": 2024
@@ -1057,13 +1295,20 @@
       "code_aliases": [
         "SV06.5"
       ],
-      "regional_codes": {},
+      "regional_codes": {
+        "jp": [
+          "SV6a"
+        ]
+      },
       "names": {
         "en": [
           "shrouded fable"
         ],
         "fr": [
           "fable nebuleuse"
+        ],
+        "jp": [
+          "night wanderer"
         ]
       },
       "year": 2024
@@ -1098,6 +1343,9 @@
         ],
         "fr": [
           "etincelles deferlantes"
+        ],
+        "jp": [
+          "super electric breaker"
         ]
       },
       "year": 2024
@@ -1108,7 +1356,11 @@
       "code_aliases": [
         "SV08.5"
       ],
-      "regional_codes": {},
+      "regional_codes": {
+        "jp": [
+          "SV8a"
+        ]
+      },
       "names": {
         "en": [
           "prismatic evolutions"
@@ -1116,6 +1368,10 @@
         "fr": [
           "evolutions prismatiques",
           "evolution prismatique"
+        ],
+        "jp": [
+          "terastal fest",
+          "terastal festival"
         ]
       },
       "year": 2025
@@ -1134,6 +1390,9 @@
         "fr": [
           "aventures ensemble",
           "aventure ensemble"
+        ],
+        "jp": [
+          "battle partners"
         ]
       },
       "year": 2025
@@ -1151,6 +1410,9 @@
         ],
         "fr": [
           "rivalites destinees"
+        ],
+        "jp": [
+          "glory of team rocket"
         ]
       },
       "year": 2025
@@ -1204,7 +1466,34 @@
       "code": "M01",
       "code_aliases": [],
       "regional_codes": {},
+      "region": "jp",
       "names": {},
+      "year": 2025
+    },
+    {
+      "game": "pokemon",
+      "code": "M01L",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "mega brave"
+        ]
+      },
+      "year": 2025
+    },
+    {
+      "game": "pokemon",
+      "code": "M01S",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "mega symphonia"
+        ]
+      },
       "year": 2025
     },
     {
@@ -1212,6 +1501,7 @@
       "code": "M02",
       "code_aliases": [],
       "regional_codes": {},
+      "region": "jp",
       "names": {
         "jp": [
           "inferno x"
@@ -1221,10 +1511,27 @@
     },
     {
       "game": "pokemon",
+      "code": "M02A",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "mega dream ex"
+        ]
+      },
+      "year": 2025
+    },
+    {
+      "game": "pokemon",
       "code": "M03",
       "code_aliases": [],
       "regional_codes": {},
+      "region": "jp",
       "names": {
+        "en": [
+          "nihil zero"
+        ],
         "jp": [
           "munikis zero"
         ]
@@ -1236,6 +1543,7 @@
       "code": "M04",
       "code_aliases": [],
       "regional_codes": {},
+      "region": "jp",
       "names": {
         "jp": [
           "ninja spinner"
@@ -1248,6 +1556,7 @@
       "code": "M05",
       "code_aliases": [],
       "regional_codes": {},
+      "region": "jp",
       "names": {
         "jp": [
           "abyss eye"
@@ -1260,9 +1569,24 @@
       "code": "M06",
       "code_aliases": [],
       "regional_codes": {},
+      "region": "jp",
       "names": {
         "jp": [
           "storm emeralda"
+        ]
+      },
+      "year": 2026
+    },
+    {
+      "game": "pokemon",
+      "code": "M07",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "aura seeker",
+          "hadou seeker"
         ]
       },
       "year": 2026
@@ -1286,6 +1610,9 @@
       "code_aliases": [],
       "regional_codes": {},
       "names": {
+        "en": [
+          "phantasmal flames"
+        ],
         "fr": [
           "flammes fantasmagoriques"
         ]
@@ -1298,6 +1625,9 @@
       "code_aliases": [],
       "regional_codes": {},
       "names": {
+        "en": [
+          "ascended heroes"
+        ],
         "fr": [
           "heros transcendants"
         ]
@@ -1310,6 +1640,9 @@
       "code_aliases": [],
       "regional_codes": {},
       "names": {
+        "en": [
+          "perfect order"
+        ],
         "fr": [
           "equilibre parfait"
         ]
@@ -1322,6 +1655,9 @@
       "code_aliases": [],
       "regional_codes": {},
       "names": {
+        "en": [
+          "chaos rising"
+        ],
         "fr": [
           "chaos ascendant"
         ]
@@ -1335,7 +1671,7 @@
       "regional_codes": {},
       "names": {
         "en": [
-          "black night"
+          "pitch black"
         ],
         "fr": [
           "nuit noire"
@@ -1347,7 +1683,11 @@
       "game": "pokemon",
       "code": "ME05.5",
       "code_aliases": [],
-      "regional_codes": {},
+      "regional_codes": {
+        "jp": [
+          "M6A"
+        ]
+      },
       "names": {
         "en": [
           "30th celebration"
@@ -1357,6 +1697,967 @@
         ]
       },
       "year": 2026
+    },
+    {
+      "game": "pokemon",
+      "code": "ME06",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "delta reign",
+          "reign delta"
+        ],
+        "fr": [
+          "regne delta"
+        ]
+      },
+      "year": 2026
+    },
+    {
+      "game": "pokemon",
+      "code": "ME07",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "flowing fists"
+        ]
+      },
+      "year": 2027
+    },
+    {
+      "game": "pokemon",
+      "code": "S01A",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "vmax rising"
+        ]
+      },
+      "year": 2020
+    },
+    {
+      "game": "pokemon",
+      "code": "S01H",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {},
+      "year": 2019
+    },
+    {
+      "game": "pokemon",
+      "code": "S01W",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {},
+      "year": 2019
+    },
+    {
+      "game": "pokemon",
+      "code": "S02",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "rebellion crash"
+        ]
+      },
+      "year": 2020
+    },
+    {
+      "game": "pokemon",
+      "code": "S02A",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "explosive walker"
+        ]
+      },
+      "year": 2020
+    },
+    {
+      "game": "pokemon",
+      "code": "S03",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "infinity zone"
+        ]
+      },
+      "year": 2020
+    },
+    {
+      "game": "pokemon",
+      "code": "S03A",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "legendary heartbeat"
+        ]
+      },
+      "year": 2020
+    },
+    {
+      "game": "pokemon",
+      "code": "S04",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "amazing volt tackle"
+        ]
+      },
+      "year": 2020
+    },
+    {
+      "game": "pokemon",
+      "code": "S04A",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "shiny star v"
+        ]
+      },
+      "year": 2020
+    },
+    {
+      "game": "pokemon",
+      "code": "S05A",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "peerless fighters"
+        ]
+      },
+      "year": 2021
+    },
+    {
+      "game": "pokemon",
+      "code": "S05I",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "single strike master"
+        ]
+      },
+      "year": 2021
+    },
+    {
+      "game": "pokemon",
+      "code": "S05R",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "rapid strike master"
+        ]
+      },
+      "year": 2021
+    },
+    {
+      "game": "pokemon",
+      "code": "S06A",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "eevee heroes"
+        ]
+      },
+      "year": 2021
+    },
+    {
+      "game": "pokemon",
+      "code": "S06H",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "silver lance"
+        ]
+      },
+      "year": 2021
+    },
+    {
+      "game": "pokemon",
+      "code": "S06K",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "jet black spirit"
+        ]
+      },
+      "year": 2021
+    },
+    {
+      "game": "pokemon",
+      "code": "S07D",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "skyscraping perfection"
+        ]
+      },
+      "year": 2021
+    },
+    {
+      "game": "pokemon",
+      "code": "S07R",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "blue sky stream"
+        ]
+      },
+      "year": 2021
+    },
+    {
+      "game": "pokemon",
+      "code": "S08",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "fusion arts"
+        ]
+      },
+      "year": 2021
+    },
+    {
+      "game": "pokemon",
+      "code": "S08A",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "25th anniversary collection"
+        ]
+      },
+      "year": 2021
+    },
+    {
+      "game": "pokemon",
+      "code": "S08B",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "vmax climax"
+        ]
+      },
+      "year": 2021
+    },
+    {
+      "game": "pokemon",
+      "code": "S09",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "star birth"
+        ]
+      },
+      "year": 2022
+    },
+    {
+      "game": "pokemon",
+      "code": "S09A",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "battle region"
+        ]
+      },
+      "year": 2022
+    },
+    {
+      "game": "pokemon",
+      "code": "S10A",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "dark phantasma"
+        ]
+      },
+      "year": 2022
+    },
+    {
+      "game": "pokemon",
+      "code": "S10D",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "time gazer"
+        ]
+      },
+      "year": 2022
+    },
+    {
+      "game": "pokemon",
+      "code": "S10P",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "space juggler"
+        ]
+      },
+      "year": 2022
+    },
+    {
+      "game": "pokemon",
+      "code": "S11",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "lost abyss"
+        ]
+      },
+      "year": 2022
+    },
+    {
+      "game": "pokemon",
+      "code": "S11A",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "incandescent arcana"
+        ]
+      },
+      "year": 2022
+    },
+    {
+      "game": "pokemon",
+      "code": "S12",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "paradigm trigger"
+        ]
+      },
+      "year": 2022
+    },
+    {
+      "game": "pokemon",
+      "code": "S12A",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "vstar universe"
+        ]
+      },
+      "year": 2022
+    },
+    {
+      "game": "pokemon",
+      "code": "SL01",
+      "code_aliases": [
+        "SM01"
+      ],
+      "regional_codes": {},
+      "names": {},
+      "year": 2017
+    },
+    {
+      "game": "pokemon",
+      "code": "SL02",
+      "code_aliases": [
+        "SM02"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "guardians rising"
+        ],
+        "fr": [
+          "gardiens ascendants"
+        ]
+      },
+      "year": 2017
+    },
+    {
+      "game": "pokemon",
+      "code": "SL03",
+      "code_aliases": [
+        "SM03"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "burning shadows"
+        ],
+        "fr": [
+          "ombres ardentes"
+        ]
+      },
+      "year": 2017
+    },
+    {
+      "game": "pokemon",
+      "code": "SL03.5",
+      "code_aliases": [
+        "SM03.5"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "shining legends"
+        ],
+        "fr": [
+          "legendes brillantes"
+        ]
+      },
+      "year": 2017
+    },
+    {
+      "game": "pokemon",
+      "code": "SL04",
+      "code_aliases": [
+        "SM04"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "crimson invasion"
+        ],
+        "fr": [
+          "invasion carmin"
+        ]
+      },
+      "year": 2017
+    },
+    {
+      "game": "pokemon",
+      "code": "SL05",
+      "code_aliases": [
+        "SM05"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "ultra prism"
+        ],
+        "fr": [
+          "ultra prisme"
+        ]
+      },
+      "year": 2018
+    },
+    {
+      "game": "pokemon",
+      "code": "SL06",
+      "code_aliases": [
+        "SM06"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "forbidden light"
+        ],
+        "fr": [
+          "lumiere interdite"
+        ]
+      },
+      "year": 2018
+    },
+    {
+      "game": "pokemon",
+      "code": "SL07",
+      "code_aliases": [
+        "SM07"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "celestial storm"
+        ],
+        "fr": [
+          "tempete celeste"
+        ]
+      },
+      "year": 2018
+    },
+    {
+      "game": "pokemon",
+      "code": "SL07.5",
+      "code_aliases": [
+        "SM07.5"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "dragon majesty"
+        ],
+        "fr": [
+          "majeste des dragons"
+        ]
+      },
+      "year": 2018
+    },
+    {
+      "game": "pokemon",
+      "code": "SL08",
+      "code_aliases": [
+        "SM08"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "lost thunder"
+        ],
+        "fr": [
+          "tonnerre perdu"
+        ]
+      },
+      "year": 2018
+    },
+    {
+      "game": "pokemon",
+      "code": "SL09",
+      "code_aliases": [
+        "SM09"
+      ],
+      "regional_codes": {},
+      "names": {
+        "fr": [
+          "duo de choc"
+        ]
+      },
+      "year": 2019
+    },
+    {
+      "game": "pokemon",
+      "code": "SL10",
+      "code_aliases": [
+        "SM10"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "unbroken bonds"
+        ],
+        "fr": [
+          "alliance infaillible"
+        ]
+      },
+      "year": 2019
+    },
+    {
+      "game": "pokemon",
+      "code": "SL11",
+      "code_aliases": [
+        "SM11"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "unified minds"
+        ],
+        "fr": [
+          "harmonie des esprits"
+        ]
+      },
+      "year": 2019
+    },
+    {
+      "game": "pokemon",
+      "code": "SL11.5",
+      "code_aliases": [
+        "SM11.5"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "hidden fates"
+        ],
+        "fr": [
+          "destinees occultes"
+        ]
+      },
+      "year": 2019
+    },
+    {
+      "game": "pokemon",
+      "code": "SL12",
+      "code_aliases": [
+        "SM12"
+      ],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "cosmic eclipse"
+        ],
+        "fr": [
+          "eclipse cosmique"
+        ]
+      },
+      "year": 2019
+    },
+    {
+      "game": "pokemon",
+      "code": "SV01A",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "triplet beat"
+        ]
+      },
+      "year": 2023
+    },
+    {
+      "game": "pokemon",
+      "code": "SV01S",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {},
+      "year": 2023
+    },
+    {
+      "game": "pokemon",
+      "code": "SV01V",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {},
+      "year": 2023
+    },
+    {
+      "game": "pokemon",
+      "code": "SV02D",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "clay burst"
+        ]
+      },
+      "year": 2023
+    },
+    {
+      "game": "pokemon",
+      "code": "SV02P",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "snow hazard"
+        ]
+      },
+      "year": 2023
+    },
+    {
+      "game": "pokemon",
+      "code": "SV03A",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "raging surf"
+        ]
+      },
+      "year": 2023
+    },
+    {
+      "game": "pokemon",
+      "code": "SV04K",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "ancient roar"
+        ]
+      },
+      "year": 2023
+    },
+    {
+      "game": "pokemon",
+      "code": "SV04M",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "future flash"
+        ]
+      },
+      "year": 2023
+    },
+    {
+      "game": "pokemon",
+      "code": "SV05A",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "crimson haze"
+        ]
+      },
+      "year": 2024
+    },
+    {
+      "game": "pokemon",
+      "code": "SV05K",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "wild force"
+        ]
+      },
+      "year": 2024
+    },
+    {
+      "game": "pokemon",
+      "code": "SV05M",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "cyber judge"
+        ]
+      },
+      "year": 2024
+    },
+    {
+      "game": "pokemon",
+      "code": "SV07A",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "paradise dragona"
+        ]
+      },
+      "year": 2024
+    },
+    {
+      "game": "pokemon",
+      "code": "SV09A",
+      "code_aliases": [],
+      "regional_codes": {},
+      "region": "jp",
+      "names": {
+        "en": [
+          "heat wave arena",
+          "hot wind arena"
+        ]
+      },
+      "year": 2025
+    },
+    {
+      "game": "pokemon",
+      "code": "XY01",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": 2014
+    },
+    {
+      "game": "pokemon",
+      "code": "XY02",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "flashfire"
+        ]
+      },
+      "year": 2014
+    },
+    {
+      "game": "pokemon",
+      "code": "XY03",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "furious fists"
+        ],
+        "fr": [
+          "poings furieux"
+        ]
+      },
+      "year": 2014
+    },
+    {
+      "game": "pokemon",
+      "code": "XY04",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "phantom forces"
+        ],
+        "fr": [
+          "vigueur spectrale"
+        ]
+      },
+      "year": 2014
+    },
+    {
+      "game": "pokemon",
+      "code": "XY05",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "primal clash"
+        ],
+        "fr": [
+          "primo choc"
+        ]
+      },
+      "year": 2015
+    },
+    {
+      "game": "pokemon",
+      "code": "XY06",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "roaring skies"
+        ],
+        "fr": [
+          "ciel rugissant"
+        ]
+      },
+      "year": 2015
+    },
+    {
+      "game": "pokemon",
+      "code": "XY07",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "ancient origins"
+        ],
+        "fr": [
+          "origines antiques"
+        ]
+      },
+      "year": 2015
+    },
+    {
+      "game": "pokemon",
+      "code": "XY08",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "fr": [
+          "impulsion turbo"
+        ]
+      },
+      "year": 2015
+    },
+    {
+      "game": "pokemon",
+      "code": "XY09",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "fr": [
+          "rupture turbo"
+        ]
+      },
+      "year": 2016
+    },
+    {
+      "game": "pokemon",
+      "code": "XY10",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "fates collide"
+        ],
+        "fr": [
+          "impact des destins"
+        ]
+      },
+      "year": 2016
+    },
+    {
+      "game": "pokemon",
+      "code": "XY11",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {
+        "en": [
+          "steam siege"
+        ],
+        "fr": [
+          "offensive vapeur"
+        ]
+      },
+      "year": 2016
+    },
+    {
+      "game": "pokemon",
+      "code": "XY12",
+      "code_aliases": [],
+      "regional_codes": {},
+      "names": {},
+      "year": 2016
     }
   ]
 }

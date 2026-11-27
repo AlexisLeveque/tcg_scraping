@@ -816,18 +816,34 @@ SQL_UNGROUPABLE = _sql_literals(sorted(history._UNGROUPABLE_TYPES))
 #: :data:`scraper.history._LINE_UNGROUPABLE_TYPES` for the same reason.
 SQL_LINE_UNGROUPABLE = _sql_literals(sorted(history._LINE_UNGROUPABLE_TYPES))
 
+#: Listings the queue never asks a human about: the owner's scope is sealed
+#: product, so merchandise, accessories and single cards are not curated, and a
+#: lot (two different products sold together) is *correctly* a singleton --
+#: ``canonical_key`` refuses it for good, so queueing it implied a fix that does
+#: not exist. Still scraped, still alerting, still in the price history.
+OUT_OF_SCOPE_TYPES = ("accessory", "merch", "single")
+SQL_OUT_OF_SCOPE = _sql_literals(list(OUT_OF_SCOPE_TYPES))
+
 #: What a queued listing needs from a human, named by the **first** thing that
 #: is missing — in the order :func:`scraper.history.canonical_key` checks them,
 #: so the motif is literally the test that refused the row. Fixing it is not
 #: always enough (a listing can fail two of these), which is why the row stays
 #: in the queue until it actually leaves the population.
 REVIEW_MOTIFS = (
-    "lot", "langue_supposee", "ligne_auto", "sans_code", "sans_type",
-    "ingroupable", "confiance_faible", "a_verifier",
+    "lot", "hors_perimetre", "langue_supposee", "ligne_auto", "sans_code",
+    "sans_type", "ingroupable", "confiance_faible", "a_verifier",
 )
+
+#: The motifs of the rows :data:`SQL_IN_SCOPE` keeps off the default queue.
+#: They are still reachable — by their chip — because the classifier's own
+#: mistakes land here too (a sealed box typed ``merch``, a false lot), and the
+#: queue row is the only screen that offers an override or a hand attachment.
+#: Hidden by default, never unreachable.
+OUT_OF_SCOPE_MOTIFS = frozenset({"lot", "hors_perimetre"})
 
 REVIEW_MOTIF_LABELS = {
     "lot": "lot de produits différents",
+    "hors_perimetre": "hors périmètre (goodies, accessoire, carte)",
     "langue_supposee": "langue supposée",
     "ligne_auto": "ligne reconnue, à confirmer",
     "sans_code": "extension inconnue",
@@ -863,8 +879,9 @@ REVIEW_MOTIF_LABELS = {
 SQL_REVIEW_MOTIF = f"""
 CASE
   WHEN p.is_lot = 1 THEN 'lot'
+  WHEN COALESCE({SQL_PRODUCT_TYPE}, '') IN {SQL_OUT_OF_SCOPE} THEN 'hors_perimetre'
   WHEN {SQL_LANGUAGE_CONFIDENCE} = 'low' THEN 'langue_supposee'
-  WHEN {SQL_PRODUCT_KEY} IS NOT NULL
+  WHEN {SQL_PRODUCT_KEY} IS NOT NULL AND p.canonical_id IS NULL
        AND {SQL_PRODUCT_TYPE} IN {SQL_LINE_UNGROUPABLE} THEN 'ingroupable'
   WHEN {SQL_PRODUCT_KEY} IS NOT NULL THEN 'ligne_auto'
   WHEN {SQL_SET_CODE} IS NULL THEN 'sans_code'
@@ -919,12 +936,21 @@ END
 #: to the queue the moment they were dealt with, since the reason they were
 #: ungroupable is still true and always will be.
 SQL_REVIEW_QUEUE = f"""
-p.canonical_locked = 0 AND (
+p.canonical_locked = 0
+AND (
   p.canonical_id IS NULL
   OR (p.confidence = 'low' AND NULLIF(p.set_code_override, '') IS NULL
       AND NULLIF(p.product_key_override, '') IS NULL)
   OR {SQL_LANGUAGE_CONFIDENCE} = 'low'
 )
+"""
+
+#: The default view's scope (see :data:`SQL_OUT_OF_SCOPE`). Applied unless the
+#: reader picked one of :data:`OUT_OF_SCOPE_MOTIFS`, which is how those rows
+#: stay reachable.
+SQL_IN_SCOPE = f"""
+p.is_lot = 0
+AND COALESCE({SQL_PRODUCT_TYPE}, '') NOT IN {SQL_OUT_OF_SCOPE}
 """
 
 REVIEW_SORTS = {
@@ -949,10 +975,24 @@ REVIEW_SORT_LABELS = {
 REVIEW_PER_PAGE = 50
 
 
-def _review_filters(filters) -> tuple[list[str], list]:
-    """The queue's own WHERE clauses. Same whitelisting rules as everywhere else."""
+def _review_filters(filters, *, scoped=True) -> tuple[list[str], list]:
+    """The queue's own WHERE clauses. Same whitelisting rules as everywhere else.
+
+    ``scoped`` applies :data:`SQL_IN_SCOPE` unless the motif filter asks for an
+    out-of-scope motif; the chip counts pass ``scoped=False`` so the two hidden
+    chips can say how many rows they would show.
+    """
     where, params = [SQL_REVIEW_QUEUE], []
-    if filters.get("motif") in REVIEW_MOTIFS:
+    motif = filters.get("motif")
+    # The type dropdown is built over the whole population (review_options), so
+    # choosing one of the out-of-scope types is asking for those rows too —
+    # scoping them away would make an offered option a dead end.
+    asked_out_of_scope = (
+        motif in OUT_OF_SCOPE_MOTIFS or filters.get("type") in OUT_OF_SCOPE_TYPES
+    )
+    if scoped and not asked_out_of_scope:
+        where.append(SQL_IN_SCOPE)
+    if motif in REVIEW_MOTIFS:
         where.append(f"{SQL_REVIEW_MOTIF} = ?")
         params.append(filters["motif"])
     if filters.get("game"):
@@ -1019,7 +1059,10 @@ def review_motif_counts(conn, filters=None) -> dict:
     """
     filters = dict(filters or {})
     filters.pop("motif", None)
-    where, params = _review_filters(filters)
+    # Unscoped: every out-of-scope row carries one of the two hidden motifs, so
+    # the in-scope chips count exactly what they did, and the hidden ones count
+    # what a click on them would show.
+    where, params = _review_filters(filters, scoped=False)
     rows = conn.execute(
         f"SELECT {SQL_REVIEW_MOTIF} AS motif, COUNT(*) FROM products p "
         f"WHERE {' AND '.join(where)} GROUP BY motif",

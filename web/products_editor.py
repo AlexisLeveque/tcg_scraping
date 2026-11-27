@@ -59,7 +59,11 @@ GAMES = ("pokemon", "one_piece")
 #: file byte for byte — the property the "the owner commits this by hand"
 #: workflow rests on, exactly as in :mod:`web.sets_editor`.
 LINE_KEYS = ("game", "id", "display_name", "aliases", "codes",
-             "ordinal", "bare_ordinal", "variant", "variants")
+             "ordinal", "bare_ordinal", "variant", "variants", "type")
+#: Keys that are written only when the entry carries them (``type`` is declared
+#: by the few lines that are one physical object; the rest omit it, and writing
+#: ``"type": null`` into every entry would rewrite lines nobody touched).
+OPTIONAL_LINE_KEYS = frozenset({"type"})
 VARIANT_KEYS = ("id", "display_name", "aliases", "ordinal")
 
 #: What may go in an ``ordinal`` field. Mirrors
@@ -122,6 +126,8 @@ def dumps(payload: dict) -> str:
     for entry in payload.get("lines", []):
         written = {}
         for key in LINE_KEYS:
+            if key in OPTIONAL_LINE_KEYS and entry.get(key) is None:
+                continue
             value = entry.get(key)
             if key == "variants":
                 value = [
@@ -256,6 +262,16 @@ def _clean_requirement(value, *, field: str) -> str:
     return text
 
 
+def clean_type(value):
+    """A declared product type, or ``None`` for "this line has no single type"."""
+    text = str(value or "").strip().lower()
+    if not text:
+        return None
+    if text not in {kind.value for kind in classify.ProductType}:
+        raise RegistryError(f"type de produit inconnu : {value!r}")
+    return text
+
+
 def clean_code(value) -> str:
     text = str(value or "").strip().upper()
     if not _CODE_RE.match(text):
@@ -332,7 +348,7 @@ def _refuse_taken(payload, game, alias, *, entry=None):
 
 
 def add_line(payload: dict, *, game, line_id, display_name, alias, aliases="",
-             ordinal="none", bare_ordinal=False, codes="") -> dict:
+             ordinal="none", bare_ordinal=False, codes="", type=None) -> dict:
     """Add a new product line. Returns the entry it created.
 
     ``alias`` is the one that pays and is required: a line with an id and no
@@ -374,6 +390,9 @@ def add_line(payload: dict, *, game, line_id, display_name, alias, aliases="",
         "variant": "none",
         "variants": [],
     }
+    declared = clean_type(type)
+    if declared is not None:
+        entry["type"] = declared
     payload.setdefault("lines", []).append(entry)
     return entry
 
