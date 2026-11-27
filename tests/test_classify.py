@@ -954,6 +954,15 @@ BOOSTER_BOX_CASES = [
     # 15 is a full display for Chinese Pokémon only: untagged and with no
     # Chinese-only set to imply the language, it stays a booster box…
     ("Pokémon – Boîte de 15 Boosters - Dark Crystal Blaze", "pokemon", T.BOOSTER_BOX),
+    # 30 is a full display only in a JP/KR box, 20 only in a PRB one, and a
+    # "lot de N boosters" is loose packs whatever N is.
+    ("Lot de 30 boosters EV04 Pokemon Francais", "pokemon", T.BOOSTER_BOX),
+    ("Boîte de 30 boosters EV04 Pokémon FR", "pokemon", T.BOOSTER_BOX),
+    ("Pokémon – Boîte de 30 boosters japonais – SV8 – Superelectric Breaker",
+     "pokemon", T.DISPLAY),
+    ("One Piece OP-02 Boîte de 20 boosters FR", "one_piece", T.BOOSTER_BOX),
+    ("Boite de 20 Boosters - PRB02 \"The Best\" Vol.2 - One Piece CG - FR",
+     "one_piece", T.DISPLAY),
     # A retailer's own re-sleeving is not the manufacturer's display.
     ("Pack de 20 Boosters OP-02 Premium – Sous Sleeves Scellés", "one_piece", T.BOOSTER_BOX),
     # Several boxes together are not one display (and not a promotion).
@@ -999,6 +1008,24 @@ def _region_index(tmp_path):
          "regional_codes": {}, "names": {"fr": ["extension intl"]}, "year": 2026},
     ]}), encoding="utf-8")
     return classify.load_registry(path)
+
+
+@pytest.mark.parametrize("region", ["JP", "ja", "fr", ""])
+def test_a_region_outside_the_known_families_is_refused_at_load(tmp_path, region):
+    """The value becomes a stored language, so a typo must not load. An empty
+    value is the absence of a region, not a typo, and loads."""
+    import json
+
+    path = tmp_path / "sets.json"
+    path.write_text(json.dumps({"version": 1, "sets": [
+        {"game": "pokemon", "code": "M99", "code_aliases": [], "region": region,
+         "regional_codes": {}, "names": {}, "year": 2026},
+    ]}), encoding="utf-8")
+    if not region:
+        classify.load_registry(path)
+        return
+    with pytest.raises(ValueError, match="region"):
+        classify.load_registry(path)
 
 
 REGION_CASES = [
@@ -1058,6 +1085,8 @@ MERCH_CASES = [
     ("Pokémon ! Collection Poster Premium ME02.5 Héros Transcendants Méga Gardevoir "
      "Français !", T.OTHER),
     ("Ascended Heroes - Poster Collection - SPANISH", T.OTHER),
+    # French word order puts a qualifier and a preposition in between.
+    ("Collection Premium avec Figurine Mega Dracaufeu ex", T.OTHER),
     # A spelled-out booster count marks a product that holds boosters.
     ("Tech Sticker 3 Boosters Foudre Noire", T.BOOSTER),
     # Card-play accessories keep their own type.

@@ -1380,19 +1380,27 @@ class Provenance(NamedTuple):
     batch: str
 
 
-def _record_provenance(conn, product_id, field, value, previous, provenance) -> None:
+def _record_provenance(conn, product_id, field, value, previous, provenance,
+                       *, holds=_UNSET) -> None:
     """Upsert the one live machine claim on ``(product_id, field)``.
 
     If a machine claim already stands and the field still holds its value, the
     new claim inherits *its* ``previous``: the state worth restoring is the one
     from before any machine touched the field, not the earlier batch's output.
+
+    ``holds`` is what the field holds right now, in the claim's ``value``
+    encoding, when that differs from ``previous``'s — an attach stores ``value``
+    as the bare id but ``previous`` as a JSON id+lock pair, so comparing the two
+    never matched and a second batch's revert restored the first batch's
+    attachment, locked and unclaimed, i.e. permanent.
     """
     existing = conn.execute(
         "SELECT value, previous FROM curation_provenance "
         "WHERE product_id = ? AND field = ?",
         (product_id, field),
     ).fetchone()
-    if existing is not None and existing[0] == previous:
+    now = previous if holds is _UNSET else holds
+    if existing is not None and existing[0] == now:
         previous = existing[1]
     conn.execute(
         "INSERT INTO curation_provenance "
@@ -1482,18 +1490,27 @@ def set_overrides(
         ).fetchone() is None:
             raise ValueError(f"no product with id {product_id}")
         if assignments:
+            current = conn.execute(
+                f"SELECT {', '.join(assignments)} FROM products WHERE id = ?",
+                (product_id,),
+            ).fetchone()
             if provenance is not None:
-                current = conn.execute(
-                    f"SELECT {', '.join(assignments)} FROM products WHERE id = ?",
-                    (product_id,),
-                ).fetchone()
                 for column, before in zip(assignments, current):
                     _record_provenance(
                         conn, product_id, column, assignments[column], before,
                         provenance,
                     )
             else:
-                _clear_provenance(conn, product_id, tuple(assignments))
+                # Only the fields the human actually *changed* become theirs.
+                # The review form re-sends all four overrides on every save, so
+                # clearing every field it names would void a machine claim the
+                # curator never touched — and make that batch unrevertable.
+                changed = tuple(
+                    column for column, before in zip(assignments, current)
+                    if assignments[column] != before
+                )
+                if changed:
+                    _clear_provenance(conn, product_id, changed)
             columns = ", ".join(f"{name} = ?" for name in assignments)
             conn.execute(
                 f"UPDATE products SET {columns} WHERE id = ?",
@@ -1564,6 +1581,9 @@ def attach_canonical(
                     conn, product_id, "canonical_id", str(target),
                     json.dumps({"canonical_id": before[0], "locked": before[1]}),
                     provenance,
+                    # A machine attach always locks, so an unlocked row cannot
+                    # still be holding an earlier machine claim's value.
+                    holds=str(before[0]) if before[1] else None,
                 )
             conn.execute(
                 "UPDATE products SET canonical_id = ?, canonical_locked = 1 "

@@ -475,11 +475,50 @@ def test_the_queue_lists_what_could_not_be_grouped(client, db):
         assert f'id="ligne-{db.ids[key]}"' not in response.text
 
 
-def test_out_of_scope_rows_are_never_queued(client, db):
+def test_out_of_scope_rows_are_not_in_the_default_queue(client, db):
     """A lot, merchandise, an accessory and a single card ask nobody for a code."""
     text = client.get("/admin/verifier").text
     for key in ("lot", "merch", "accessoire", "carte"):
         assert f'id="ligne-{db.ids[key]}"' not in text
+
+
+def test_out_of_scope_rows_stay_reachable_by_their_chip(client, db):
+    """Hidden by default, never unreachable: a sealed box the classifier typed
+    ``merch`` or a false lot can only be fixed from its queue row."""
+    default = client.get("/admin/verifier").text
+    assert "motif=hors_perimetre" in default and "motif=lot" in default
+    hidden = client.get("/admin/verifier?motif=hors_perimetre").text
+    for key in ("merch", "accessoire", "carte"):
+        assert f'id="ligne-{db.ids[key]}"' in hidden
+    assert f'id="ligne-{db.ids["sans_code"]}"' not in hidden
+    lots = client.get("/admin/verifier?motif=lot").text
+    assert f'id="ligne-{db.ids["lot"]}"' in lots
+    # A type picked from the dropdown is a request for those rows too.
+    assert f'id="ligne-{db.ids["merch"]}"' in client.get("/admin/verifier?type=merch").text
+
+
+def test_a_grouped_typed_line_row_is_not_called_ungroupable(db):
+    """A line that declares ``"type": "tin"`` groups its tins; the chip must
+    follow ``canonical_key`` and say "ligne reconnue", not "type jamais
+    regroupé" — overriding the type to fix that false chip would un-group it."""
+    conn = open_db(db)
+    try:
+        group = conn.execute(
+            "SELECT canonical_id FROM products WHERE id = ?", (db.ids["alpha_me05"],)
+        ).fetchone()[0]
+        conn.execute(
+            "UPDATE products SET product_key = 'OP-TIN-PACK-SET#01', "
+            "product_type = 'tin', cls_language = 'en', confidence = 'low', "
+            "canonical_id = ? WHERE id = ?", (group, db.ids["sans_code"]))
+        conn.commit()
+        assert queries.review_row(conn, db.ids["sans_code"])["motif"] == "ligne_auto"
+        # The same row *not* grouped is refused by its type, and says so.
+        conn.execute("UPDATE products SET canonical_id = NULL WHERE id = ?",
+                     (db.ids["sans_code"],))
+        conn.commit()
+        assert queries.review_row(conn, db.ids["sans_code"])["motif"] == "ingroupable"
+    finally:
+        conn.close()
 
 
 def test_each_row_says_why_it_is_here(client, db):

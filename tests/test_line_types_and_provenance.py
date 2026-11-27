@@ -290,6 +290,45 @@ def test_attach_provenance_and_revert(db):
         ).fetchone()) == (cid, 1)
 
 
+def test_a_human_save_that_resends_an_unchanged_field_keeps_the_machine_claim(db):
+    """The review form re-sends all four overrides on every save: fixing only
+    the language must not make the machine's set code the curator's."""
+    with history.connect(db) as conn:
+        pid = _pid(conn, "1")
+        history.set_overrides(conn, pid, set_code="OP05", provenance=PROV)
+        history.set_overrides(conn, pid, set_code="OP05", language="fr")  # human
+        assert [c[1] for c in _claims(conn)] == ["set_code_override"]
+        assert history.revert_batch(conn, "b1")["reverted"] == 1
+        assert _override(conn, pid) is None
+        assert _override(conn, pid, "language_override") == "fr"
+
+
+def test_a_second_machine_attach_reverts_to_the_pre_machine_state(db):
+    """b2 re-attaching what b1 attached must inherit b1's ``previous``: reverting
+    b2 then returns the listing to where it was before any machine touched it,
+    not to b1's choice, locked and unclaimed."""
+    with history.connect(db) as conn:
+        pid = _pid(conn, "1")
+        for code in ("OP05", "OP06"):
+            conn.execute(
+                "INSERT INTO canonical_products (game, set_code, product_type, "
+                "language, display_name, created_by) "
+                f"VALUES ('one_piece','{code}','display','en','{code}','auto')")
+        conn.commit()
+        first, second = [r[0] for r in conn.execute(
+            "SELECT id FROM canonical_products ORDER BY id")]
+        before = tuple(conn.execute(
+            "SELECT canonical_id, canonical_locked FROM products WHERE id = ?", (pid,)
+        ).fetchone())
+        history.attach_canonical(conn, pid, first, provenance=PROV)
+        history.attach_canonical(conn, pid, second, provenance=Provenance("llm", "b2"))
+        history.revert_batch(conn, "b2")
+        assert tuple(conn.execute(
+            "SELECT canonical_id, canonical_locked FROM products WHERE id = ?", (pid,)
+        ).fetchone()) == before
+        assert _claims(conn) == []
+
+
 def test_revert_batch_cli_reverts_then_remaps(db, tmp_path, capsys):
     with history.connect(db) as conn:
         history.set_overrides(conn, _pid(conn, "1"), set_code="OP05",

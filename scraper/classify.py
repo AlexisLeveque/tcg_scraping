@@ -236,6 +236,12 @@ class SetIndex:
     entry_region: dict[str, dict[str, str]] | None = None
 
 
+#: The language families a set entry's ``region`` may name. Three of the
+#: language codes :func:`extract_language` produces — the ones with printings
+#: of their own codes; a typo here would otherwise become a stored language.
+REGIONS = ("jp", "cn", "kr")
+
+
 def load_registry(path) -> SetIndex:
     """Read ``data/sets.json`` and build the lookup tables.
 
@@ -265,6 +271,13 @@ def load_registry(path) -> SetIndex:
             # and silently letting the later one overwrite it would hide it.
             game_codes.setdefault(_normalise_registry_code(spelling), canonical)
         if entry.get("region"):
+            # Refused loudly: the value becomes a stored language, and a typo
+            # ("JP", "ja") would found canonical groups under a language no
+            # other listing shares, silently.
+            if entry["region"] not in REGIONS:
+                raise ValueError(
+                    f"{game} {canonical}: region {entry['region']!r} is not one of {REGIONS}"
+                )
             entry_region.setdefault(game, {})[canonical] = entry["region"]
         for lang, family in entry.get("regional_codes", {}).items():
             for spelling in family:
@@ -503,7 +516,10 @@ _MERCH_PATTERNS = tuple(_type_pattern(noun) for noun in _MERCH_NOUNS)
 # thing sold. Only the nouns that really are sealed-collection qualifiers carry
 # the guard; "Re-Ment ... Collection 4" is still a figure.
 _COLLECTION_QUALIFIED = frozenset({"poster", "figurine", "figure", "sticker", "pin's", "pins"})
-_COLLECTION_BEFORE_RE = re.compile(r"\bcollection\W+(?:\w+\W+)?$")
+# Up to three words in between: French word order puts the qualifier and a
+# preposition there ("Collection Premium avec Figurine Mega Dracaufeu ex"), and
+# one word only typed that sealed premium collection as merch.
+_COLLECTION_BEFORE_RE = re.compile(r"\bcollection\W+(?:\w+\W+){0,3}$")
 _COLLECTION_AFTER_RE = re.compile(r"^s?\W+(?:\w+\W+)?collection\b")
 
 
@@ -757,13 +773,30 @@ def _demote_bare_booster(kind: ProductType, explicit_count: int | None) -> Produ
 # stay BOOSTER_BOX. Chinese displays are sold at 15/18/20 (the corpus types 62
 # CN displays at those counts and 37 CN boxes the same way), so those sizes
 # count for CN Pokemon only. A case never gets here: CASE outranks both.
+#
+# The secondary sizes are scoped, and that is load-bearing: 30 is a full
+# display only in a JP/KR box and 20 only in a PRB one. Applied game-wide, a
+# French "Lot de 30 boosters EV04" and a "Pack de 20 boosters OP-02" read as
+# displays and priced the real 36/24-booster display groups with a bundle of
+# loose packs.
 _FULL_DISPLAY_SIZES: dict[str, frozenset[int]] = {
-    "pokemon": frozenset({36, 30}),
-    "one_piece": frozenset({24, 20}),
+    "pokemon": frozenset({36}),
+    "one_piece": frozenset({24}),
 }
-_FULL_DISPLAY_SIZES_CN: dict[str, frozenset[int]] = {
-    "pokemon": frozenset({15, 18, 20}),
+#: (game, language) -> extra full-display sizes for that printing.
+_FULL_DISPLAY_SIZES_BY_LANGUAGE: dict[tuple[str, str], frozenset[int]] = {
+    ("pokemon", "jp"): frozenset({30}),
+    ("pokemon", "kr"): frozenset({30}),
+    ("pokemon", "cn"): frozenset({15, 18, 20}),
 }
+#: (game, set-code prefix) -> extra full-display sizes for that product family.
+_FULL_DISPLAY_SIZES_BY_SET: dict[tuple[str, str], frozenset[int]] = {
+    ("one_piece", "PRB"): frozenset({20}),
+}
+
+# "Lot de 30 boosters" is a bundle of loose packs a shop put together, whatever
+# the count: never the manufacturer's sealed display.
+_LOOSE_LOT_RE = re.compile(r"\blots?\s+de\s+\d+\s+boosters?\b")
 
 
 # Boosters a retailer re-sleeved or re-blistered are not the manufacturer's
@@ -774,16 +807,20 @@ _REPACKED_RE = re.compile(r"\bsous\s+(?:sleeves?|blisters?)\b|\bsleeved\b")
 
 def _promote_full_booster_box(
     kind: ProductType, explicit_count: int | None, game: str | None,
-    language: str | None, text_norm: str = "",
+    language: str | None, text_norm: str = "", set_code: str | None = None,
 ) -> ProductType:
     """BOOSTER_BOX -> DISPLAY when the title names no count or a full-display one."""
     if kind is not ProductType.BOOSTER_BOX or _REPACKED_RE.search(text_norm):
         return kind
+    if _LOOSE_LOT_RE.search(text_norm):
+        return kind
     sizes = _FULL_DISPLAY_SIZES.get(game or "")
     if sizes is None:
         return kind
-    if language == "cn":
-        sizes = sizes | _FULL_DISPLAY_SIZES_CN.get(game or "", frozenset())
+    sizes = sizes | _FULL_DISPLAY_SIZES_BY_LANGUAGE.get((game, language or ""), frozenset())
+    for (size_game, prefix), extra in _FULL_DISPLAY_SIZES_BY_SET.items():
+        if size_game == game and set_code and set_code.startswith(prefix):
+            sizes = sizes | extra
     if explicit_count is None or explicit_count in sizes:
         return ProductType.DISPLAY
     return kind
@@ -1038,7 +1075,7 @@ def classify(product_like, index: SetIndex) -> Classification:
     # only the fallback (Korean shops reuse JP codes and tag "KO"/"Coreen").
     language = extract_language(name, category) or implied_language
     product_type = _promote_full_booster_box(
-        product_type, explicit_count, _game_key(game), language, name_norm
+        product_type, explicit_count, _game_key(game), language, name_norm, set_code
     )
     return Classification(
         set_code=set_code,
