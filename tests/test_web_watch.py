@@ -126,7 +126,9 @@ def test_watch_adds_creates_channel_and_replies_privately(app, key):
     assert body["type"] == 4 and data["flags"] == 64
     assert data["content"].startswith("✅ **Phantom Forces Booster Box** ajouté à ta liste (1/2).")
     assert "#prix-alex" in data["content"]
-    assert [f["name"] for f in data["embeds"][0]["fields"]] == ["Tendance", "Plus bas", "Prix moyen"]
+    card = data["embeds"][0]["description"]
+    assert "**200,00 €**" in card and "24h" not in card  # nothing to compare yet
+    assert "-# Tendance 220,00 € · Moy. 210,00 €" in card
 
     ctx = app.state.watch
     assert ctx.bot.channels == [{"id": "c1", "guild": GUILD, "name": "prix-alex", "parent": "cat"}]

@@ -4,7 +4,8 @@ Any member of the Discord server can ``/watch`` a Cardmarket product (sealed or
 single). The first watch creates a channel for that member (``#prix-<name>``,
 public for now), and every day, when :mod:`scraper.cardmarket` archives a new
 price guide, the member's channel gets **one message** with a compact card per
-watched product: trend price, 24 h and 7-day change, low price, 30-day average.
+watched product: its name (linked to Cardmarket), the low price with the trend's
+24h / 7-day / 30-day change, and the trend and average in small print.
 
 Three halves, deliberately split along the project's usual seam:
 
@@ -15,7 +16,7 @@ Three halves, deliberately split along the project's usual seam:
 * **The market** is read straight from the raw archive
   (``state/cardmarket/<day>/*.json.xz``) — the newest product lists for names,
   the newest price guide per game for prices, and the price guides of exactly
-  one and seven days earlier for the changes. Nothing is parsed into a table:
+  one, seven and thirty days earlier for the changes. Nothing is parsed into a table:
   the archive is the record, and this is just one more reader of it.
 * **The two writers** are the slash commands (:mod:`web.watch`, served by the
   website because it is the one process with a public URL) and the daily post
@@ -39,7 +40,6 @@ from contextlib import closing
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import quote_plus
 
 from . import cardmarket
 
@@ -61,33 +61,12 @@ EMBEDS_PER_MESSAGE = 10
 #: Discord's hard limit of autocomplete choices.
 MAX_CHOICES = 25
 
-GAME_LABELS = {"pokemon": "Pokémon", "one_piece": "One Piece"}
 #: Cardmarket's own URL segment per game.
 CM_GAME_PATH = {"pokemon": "Pokemon", "one_piece": "OnePiece"}
 
 COLOR_UP = 0x2ECC71
 COLOR_DOWN = 0xE74C3C
 COLOR_FLAT = 0x95A5A6
-
-#: Cardmarket's category names, shortened and in French for the card subtitle.
-#: Anything not listed shows with the game prefix stripped.
-CATEGORY_LABELS = {
-    "Single": "Carte",
-    "Booster": "Booster",
-    "Booster Boxes": "Display",
-    "Display": "Display",
-    "Elite Trainer Boxes": "ETB",
-    "Box Set": "Coffret",
-    "Tins": "Tin",
-    "Blisters": "Blister",
-    "Theme Decks": "Deck",
-    "Preconstructed Decks": "Deck",
-    "Trainer Kits": "Kit dresseur",
-    "Coins": "Pièce",
-    "Lot": "Lot",
-    "Lots": "Lot",
-    "Promo Products": "Promo",
-}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS members (
@@ -479,45 +458,26 @@ def pct_change(now: float | None, before: float | None) -> float | None:
 
 
 def format_change(pct: float | None) -> str:
+    """``+1,9%`` / ``−1,9%`` / ``0,0%`` — a plain sign: arrows were noise,
+    and Discord cannot colour an embed's text the way the owner wanted
+    (coloured dots and an ANSI block were both tried, 2026-11-28)."""
     if pct is None:
         return "—"
     rounded = round(pct, 1)
     if rounded > 0:
-        return f"▲ +{rounded:.1f} %".replace(".", ",")
+        return f"+{rounded:.1f}%".replace(".", ",")
     if rounded < 0:
-        return f"▼ −{abs(rounded):.1f} %".replace(".", ",")
-    return "= 0,0 %"
-
-
-def category_label(item: Item) -> str:
-    raw = item.category
-    for prefix in ("Pokémon ", "One Piece "):
-        if raw.startswith(prefix):
-            raw = raw[len(prefix):]
-            break
-    return CATEGORY_LABELS.get(raw, raw)
+        return f"−{abs(rounded):.1f}%".replace(".", ",")
+    return "0,0%"
 
 
 def cardmarket_url(item: Item) -> str:
-    """A Cardmarket search for the product's name. The archive has no product
-    slug, and Cardmarket's product URLs are slugs, so a search is the one link
-    that is right by construction. A single's ``[attacks]`` are dropped: they
-    are this file's disambiguation, not words Cardmarket searches on."""
-    name = re.sub(r"\s*\[[^\]]*\]", "", item.name).strip() or item.name
+    """The product's Cardmarket page. The archive has no slug, but Cardmarket
+    resolves ``Products?idProduct=`` to the product itself (checked by the
+    owner in a browser, 2026-11-28) — exact even where several printings
+    share one name, which a name search could not tell apart."""
     game = CM_GAME_PATH.get(item.game, "Pokemon")
-    return (
-        f"https://www.cardmarket.com/fr/{game}/Products/Search"
-        f"?searchString={quote_plus(name)}"
-    )
-
-
-def subtitle(item: Item | None) -> str:
-    if item is None:
-        return "Produit absent du catalogue Cardmarket"
-    parts = [GAME_LABELS.get(item.game, item.game), category_label(item)]
-    if item.single and item.expansion:
-        parts.append(item.expansion)
-    return " · ".join(p for p in parts if p)
+    return f"https://www.cardmarket.com/fr/{game}/Products?idProduct={item.id}"
 
 
 def build_card(
@@ -527,13 +487,23 @@ def build_card(
     *,
     trend_1d: float | None = None,
     trend_7d: float | None = None,
+    trend_30d: float | None = None,
     changes: bool = True,
 ) -> dict:
-    """One product's embed. ``changes=False`` drops the 24 h / 7 j fields (the
-    instant reply to ``/watch``, where there is nothing to compare yet)."""
+    """One product's embed, in at most three lines (owner, 2026-11-28: the
+    field grid made 50 products a wall). Description only — a title, fields
+    or a footer each cost a line and Discord's bigger padding:
+
+    1. the name, bold, linked to the product on Cardmarket — nothing else
+       (game, type, set and id were judged noise);
+    2. the lowest price, bold, then the trend's 24h / 7j / 30j change;
+    3. in small grey subtext: the trend and the average.
+
+    A figure Cardmarket does not have is left out rather than printed as a
+    dash. ``changes=False`` drops the changes (the instant reply to
+    ``/watch``, where there is nothing to compare yet)."""
     trend = price.trend if price else None
     ch1 = pct_change(trend, trend_1d)
-    ch7 = pct_change(trend, trend_7d)
     if ch1 is not None and round(ch1, 1) > 0:
         color = COLOR_UP
     elif ch1 is not None and round(ch1, 1) < 0:
@@ -541,37 +511,64 @@ def build_card(
     else:
         color = COLOR_FLAT
 
-    description = subtitle(item)
-    if price is None:
-        description += "\nPas de prix Cardmarket pour ce produit aujourd'hui."
+    # A single's ``[attacks]`` would close the masked link early: parentheses.
+    raw = item.name.replace("[", "(").replace("]", ")") if item else f"Produit Cardmarket #{id_product}"
+    name = short_escaped(raw, NAME_CHARS)
+    lines = [f"**[{name}]({cardmarket_url(item)})**" if item is not None else f"**{name}**"]
 
-    fields = [{"name": "Tendance", "value": f"**{format_eur(trend)}**", "inline": True}]
-    if changes:
-        fields += [
-            {"name": "24 h", "value": format_change(ch1), "inline": True},
-            {"name": "7 j", "value": format_change(ch7), "inline": True},
-        ]
-    # Cardmarket publishes avg7/avg30 for singles only — measured 2026-11-27,
-    # all 6,034 sealed rows carry None — so a sealed card shows the plain
-    # average sale price in that slot rather than a dash every day.
-    if price is not None and price.avg30 is None:
-        average = {"name": "Prix moyen", "value": format_eur(price.avg), "inline": True}
-    else:
-        average = {"name": "Moy. 30 j", "value": format_eur(price.avg30 if price else None), "inline": True}
-    fields += [
-        {"name": "Plus bas", "value": format_eur(price.low if price else None), "inline": True},
-        average,
-    ]
-    embed = {
-        "title": (item.name if item else f"Produit Cardmarket #{id_product}")[:256],
-        "description": description,
-        "color": color,
-        "fields": fields,
-        "footer": {"text": f"Cardmarket #{id_product}"},
-    }
-    if item is not None:
-        embed["url"] = cardmarket_url(item)
-    return embed
+    main, small = [], []
+    if price is not None:
+        if price.low is not None:
+            main.append(f"**{format_eur(price.low)}**")
+        if changes:
+            moves = []
+            for label, before in (("24h", trend_1d), ("7j", trend_7d), ("30j", trend_30d)):
+                pct = pct_change(trend, before)
+                if pct is not None:
+                    moves.append(f"{label}: {format_change(pct)}")
+            if moves:
+                main.append(" — ".join(moves))
+        if trend is not None:
+            small.append(f"Tendance {format_eur(trend)}")
+        # Cardmarket publishes avg7/avg30 for singles only — measured
+        # 2026-11-27, all 6,034 sealed rows carry None — so a sealed card
+        # shows the plain average sale price instead.
+        if price.avg30 is not None:
+            small.append(f"Moy. 30 j {format_eur(price.avg30)}")
+        elif price.avg is not None:
+            small.append(f"Moy. {format_eur(price.avg)}")
+    if main:
+        lines.append(" · ".join(main))
+    elif not small:
+        lines.append("Pas de prix Cardmarket aujourd'hui")
+    if item is None:
+        # Dropped from Cardmarket's product lists: say so, or a nameless
+        # "#id" card with prices reads as a glitch.
+        small.insert(0, "Absent du catalogue Cardmarket")
+    if small:
+        lines.append("-# " + " · ".join(small))
+    return {"description": "\n".join(lines), "color": color}
+
+
+#: Longest product name a card prints, so a card stays three lines on a
+#: phone (the longest Cardmarket names run past 120 characters).
+NAME_CHARS = 90
+
+
+def short_escaped(text: str, limit: int) -> str:
+    """``text`` markdown-escaped and cut to ``limit`` characters (``…``
+    included), never between a backslash and the character it escapes."""
+    full = escape_markdown(text)
+    if len(full) <= limit:
+        return full
+    out, size = [], 0
+    for ch in text:
+        piece = escape_markdown(ch)
+        if size + len(piece) > limit - 1:
+            break
+        out.append(piece)
+        size += len(piece)
+    return "".join(out) + "…"
 
 
 def build_messages(day: date, cards: list[dict]) -> list[dict]:
@@ -724,7 +721,7 @@ class DispatchReport:
 
 
 class _Trends:
-    """Day-1 and day-7 trend lookups, loaded once per (game, day) per run."""
+    """Day-1, day-7 and day-30 trend lookups, loaded once per (game, day) per run."""
 
     def __init__(self, state_dir, market: Market, games: dict[str, int]):
         self.state_dir = state_dir
@@ -757,6 +754,7 @@ def member_cards(market: Market, ids: list[int], trends: _Trends) -> list[dict]:
                 market.price(pid),
                 trend_1d=trends.before(item, 1),
                 trend_7d=trends.before(item, 7),
+                trend_30d=trends.before(item, 30),
             )
         )
     return cards

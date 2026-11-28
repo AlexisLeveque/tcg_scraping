@@ -490,15 +490,4 @@ WATCHLIST_NAME_CHARS = 60
 
 
 def _short_escaped(name: str) -> str:
-    """``name`` markdown-escaped and cut to :data:`WATCHLIST_NAME_CHARS`
-    characters, never between a backslash and the character it escapes."""
-    out, size = [], 0
-    for ch in name:
-        piece = watch.escape_markdown(ch)
-        if size + len(piece) > WATCHLIST_NAME_CHARS - 1 and size + len(piece) < len(
-            watch.escape_markdown(name)
-        ):
-            return "".join(out) + "…"
-        out.append(piece)
-        size += len(piece)
-    return "".join(out)
+    return watch.short_escaped(name, WATCHLIST_NAME_CHARS)
