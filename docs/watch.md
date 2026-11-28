@@ -18,26 +18,38 @@ Replies are ephemeral (only the caller sees them); the member's channel is the p
 
 ## The daily card
 
+Three lines per product (owner's layout, 2026-11-28 — the first field-grid card made 50
+products a wall):
+
 ```
-📈 Prix Cardmarket du 27/11/2026 — 3 produits suivis
-┃ Ascended Heroes Booster Bundle            (link: Cardmarket search)
-┃ Pokémon · Booster
-┃ Tendance 65,82 € · 24 h ▲ +0,8 % · 7 j ▲ +1,4 %
-┃ Plus bas 59,00 € · Prix moyen 63,10 €
-┃ Cardmarket #860578
+📈 Prix Cardmarket du 28/11/2026 — 3 produits suivis
+┃ **Miss Buckingham Stussy (EB05-006)**          (link: the Cardmarket product page)
+┃ **103,00 €** · 24h: −1,9% — 7j: −8,4% — 30j: +5,0%
+┃ Tendance 109,70 € · Moy. 30 j 124,01 €           (small grey subtext)
 ```
 
-- **Tendance** is Cardmarket's `trend`; **24 h / 7 j** compare it with the archived price
-  guides of exactly one and seven days before (blank when that day is not archived). The
-  card's colour follows the 24 h move (green up, red down, grey flat/unknown).
-- **Moy. 30 j** is `avg30` — but Cardmarket publishes `avg7`/`avg30` **for singles only**
-  (all 6,034 sealed rows carry `null`, measured 2026-11-27), so a sealed card shows
-  **Prix moyen** (`avg`, the current average sale price) in that slot instead.
+- **The name only** — game, type, set and id were judged noise. It links to
+  `cardmarket.com/fr/<Game>/Products?idProduct=<id>`, which Cardmarket resolves to the
+  product itself (checked by the owner in a browser; this box gets a Cloudflare
+  challenge, so it cannot check it). Exact even where printings share a name — the
+  archive's names often drop Cardmarket's `(V.1)` — which a name search could not tell
+  apart.
+- **The bold price is `low`**, Cardmarket's lowest listing. **24h / 7j / 30j** are the
+  move of `trend` against the archived guides of exactly 1, 7 and 30 days before: the
+  steadier figure, since `low` jumps with one cheap listing. Plain signs, no arrows or
+  colour — Discord cannot colour an embed's text (coloured dots and an ANSI block were
+  tried and rejected). The colour bar still follows the 24h move.
+- **Subtext:** `Tendance` (`trend`), then **Moy. 30 j** (`avg30`) — but Cardmarket
+  publishes `avg7`/`avg30` **for singles only** (all 6,034 sealed rows carry `null`,
+  measured 2026-11-27), so a sealed card shows **Moy.** (`avg`, the current average sale
+  price) instead.
+- **A figure Cardmarket lacks is left out**, never printed as a dash: no 30j for a product
+  under 30 days old, no change when that day is not archived.
+- Names past 90 characters (counted after markdown escaping, so a name full of `*`/`_`
+  is cut sooner) are shortened with `…`; a single's `[attacks]` show in parentheses (a `]`
+  would close the link).
 - Cardmarket's price guide is **language-agnostic**: one figure per product across all
   languages and conditions, so a FR display and an EN display are the same product here.
-- The link is a Cardmarket **search** for the name: the archive carries no product slug,
-  and Cardmarket's product URLs are slugs, so a search is the only link that is right by
-  construction.
 - More than 10 products split across several messages (Discord's limit of 10 embeds), spaced 1.2 s apart to stay under the per-channel rate limit (a 429 is never retried). `/watchlist` uses two cards past 25 products, names escaped and shortened to fit Discord's 6,000-character total.
 
 ## How it runs

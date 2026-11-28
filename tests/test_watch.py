@@ -64,6 +64,8 @@ def state(tmp_path):
            [_guide(101, 200.0), _guide(100, 5.0)], date(2026, 11, 26))
     _store(tmp_path, "price_guide_6", "priceGuides",
            [_guide(101, 250.0)], date(2026, 11, 20))
+    _store(tmp_path, "price_guide_6", "priceGuides",
+           [_guide(101, 176.0)], date(2026, 10, 28))
     _store(tmp_path, "price_guide_18", "priceGuides", [_guide(300, 90.0)], DAY)
     return tmp_path
 
@@ -141,39 +143,63 @@ def test_search_by_id_and_empty_query(state):
 def test_format_helpers():
     assert watch.format_eur(1234.5) == "1 234,50 €"
     assert watch.format_eur(None) == "—"
-    assert watch.format_change(watch.pct_change(110, 100)) == "▲ +10,0 %"
-    assert watch.format_change(watch.pct_change(90, 100)) == "▼ −10,0 %"
-    assert watch.format_change(watch.pct_change(100, 100)) == "= 0,0 %"
+    assert watch.format_change(watch.pct_change(110, 100)) == "+10,0%"
+    assert watch.format_change(watch.pct_change(90, 100)) == "−10,0%"
+    assert watch.format_change(watch.pct_change(100, 100)) == "0,0%"
     assert watch.pct_change(100, None) is None and watch.pct_change(100, 0) is None
 
 
 def test_card_for_sealed_uses_plain_average(state):
     market = watch.load_market(state)
-    card = watch.build_card(101, market.item(101), market.price(101), trend_1d=200.0, trend_7d=250.0)
-    fields = {f["name"]: f["value"] for f in card["fields"]}
-    assert card["title"] == "Phantom Forces Booster Box"
-    assert card["description"] == "Pokémon · Display"
-    assert card["color"] == watch.COLOR_UP
-    assert fields == {
-        "Tendance": "**220,00 €**", "24 h": "▲ +10,0 %", "7 j": "▼ −12,0 %",
-        "Plus bas": "200,00 €", "Prix moyen": "210,00 €",
+    card = watch.build_card(101, market.item(101), market.price(101),
+                            trend_1d=200.0, trend_7d=250.0, trend_30d=176.0)
+    assert card == {
+        "description": (
+            "**[Phantom Forces Booster Box]"
+            "(https://www.cardmarket.com/fr/Pokemon/Products?idProduct=101)**\n"
+            "**200,00 €** · 24h: +10,0% — 7j: −12,0% — 30j: +25,0%\n"
+            "-# Tendance 220,00 € · Moy. 210,00 €"
+        ),
+        "color": watch.COLOR_UP,
     }
-    assert card["url"].startswith("https://www.cardmarket.com/fr/Pokemon/Products/Search?searchString=Phantom+Forces")
 
 
-def test_card_for_single_shows_set_and_30_day_average(state):
+def test_card_leaves_out_what_cardmarket_lacks(state):
+    """A change with no past price, and a missing low, are dropped rather
+    than printed as a dash; a single shows its 30-day average."""
     market = watch.load_market(state)
-    card = watch.build_card(200, market.item(200), market.price(200), changes=False)
-    names = [f["name"] for f in card["fields"]]
-    assert names == ["Tendance", "Plus bas", "Moy. 30 j"]
-    assert card["description"] == "Pokémon · Carte · Phantom Forces"
-    assert "Dark+Corridor" not in card["url"]  # attacks are not search words
+    card = watch.build_card(200, market.item(200), market.price(200), trend_7d=12.0)
+    head, line, small = card["description"].split("\n")
+    assert head == "**[Gengar EX (Dark Corridor)](https://www.cardmarket.com/fr/Pokemon/Products?idProduct=200)**"
+    assert line == "**10,00 €** · 7j: 0,0%"
+    assert small == "-# Tendance 12,00 € · Moy. 30 j 11,50 €"
+    assert card["color"] == watch.COLOR_FLAT
+
+    no_low = watch.Price(low=None, avg=None, trend=9.0, avg7=None, avg30=None)
+    assert watch.build_card(200, market.item(200), no_low, changes=False)["description"].endswith(
+        ")**\n-# Tendance 9,00 €"
+    )
+
+
+def test_card_escapes_and_shortens_names():
+    item = watch.Item(id=7, name="*Promo* " + "x" * 200, game="one_piece", category="One Piece Single",
+                      expansion="", single=True, added="")
+    head = watch.build_card(7, item, None)["description"].split("\n")[0]
+    label = head[len("**["): head.index("](")]
+    assert label.startswith("\\*Promo\\* ") and label.endswith("…")
+    assert len(label) == watch.NAME_CHARS
+    assert "OnePiece/Products?idProduct=7" in head
 
 
 def test_card_for_unknown_product():
     card = watch.build_card(42, None, None)
-    assert card["title"] == "Produit Cardmarket #42" and "url" not in card
-    assert "Pas de prix" in card["description"]
+    assert card["description"] == (
+        "**Produit Cardmarket #42**\nPas de prix Cardmarket aujourd'hui\n-# Absent du catalogue Cardmarket"
+    )
+    priced = watch.build_card(42, None, watch.Price(low=3.0, avg=None, trend=4.0, avg7=None, avg30=None))
+    assert priced["description"] == (
+        "**Produit Cardmarket #42**\n**3,00 €**\n-# Absent du catalogue Cardmarket · Tendance 4,00 €"
+    )
 
 
 def test_messages_split_by_ten():
@@ -246,9 +272,9 @@ def test_dispatch_creates_channel_posts_once_per_day(state, conn):
     welcome, daily = bot.posts
     assert "<@1>" in welcome[1]["content"]
     cards = daily[1]["embeds"]
-    assert [c["title"] for c in cards] == ["Phantom Forces Booster Box", "Produit Cardmarket #999"]
-    fields = {f["name"]: f["value"] for f in cards[0]["fields"]}
-    assert fields["24 h"] == "▲ +10,0 %" and fields["7 j"] == "▼ −12,0 %"
+    assert cards[0]["description"].startswith("**[Phantom Forces Booster Box](")
+    assert "**200,00 €** · 24h: +10,0% — 7j: −12,0% — 30j: +25,0%" in cards[0]["description"]
+    assert cards[1]["description"].startswith("**Produit Cardmarket #999**")
     assert watch.get_member(conn, "1")["last_posted_day"] == DAY.isoformat()
 
     again = watch.dispatch_daily(conn, market, bot, state_dir=state)
@@ -294,8 +320,9 @@ def test_run_daily_end_to_end(state):
     report = watch.run_daily(cfg, bot=bot)
     assert report.posted == ["A"]
     card = _daily_posts(bot)[0][1]["embeds"][0]
-    assert card["title"] == "Romance Dawn Booster Box"
-    assert card["url"].startswith("https://www.cardmarket.com/fr/OnePiece/")
+    assert card["description"].startswith(
+        "**[Romance Dawn Booster Box](https://www.cardmarket.com/fr/OnePiece/Products?idProduct=300)**"
+    )
 
 
 def test_a_fresh_claim_blocks_a_second_creator(conn):
