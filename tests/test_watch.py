@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 from contextlib import closing
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -189,6 +189,39 @@ def test_card_escapes_and_shortens_names():
     assert label.startswith("\\*Promo\\* ") and label.endswith("…")
     assert len(label) == watch.NAME_CHARS
     assert "OnePiece/Products?idProduct=7" in head
+
+
+def test_short_term_change_falls_back_over_a_skipped_day(tmp_path):
+    """Cardmarket published no guide dated 2026-11-28: the next day's card
+    compares with the newest archived guide and labels the real gap."""
+    _store(tmp_path, "products_nonsingles_6", "products", NONSINGLES_6, DAY)
+    _store(tmp_path, "price_guide_6", "priceGuides", [_guide(101, 250.0)], DAY - timedelta(days=7))
+    _store(tmp_path, "price_guide_6", "priceGuides", [_guide(101, 180.0, low=170.0)], DAY)
+    market = watch.load_market(tmp_path)
+
+    # Only a guide 7 days back: past MAX_GAP_DAYS, so no short-term change.
+    assert watch._Trends(tmp_path, market, {"pokemon": 6}).previous(market.item(101)) == (None, 1)
+
+    _store(tmp_path, "price_guide_6", "priceGuides", [_guide(101, 200.0)], DAY - timedelta(days=2))
+    trends = watch._Trends(tmp_path, market, {"pokemon": 6})
+    assert trends.previous(market.item(101)) == (200.0, 2)
+    card = watch.member_cards(market, [101], trends)[0]
+    assert "**170,00 €** · 48h: −10,0% — 7j: −28,0%" in card["description"]
+    assert card["color"] == watch.COLOR_DOWN
+
+    # A product absent from the newest earlier guide falls back past it.
+    _store(tmp_path, "price_guide_6", "priceGuides", [_guide(100, 5.0)], DAY - timedelta(days=1))
+    trends = watch._Trends(tmp_path, market, {"pokemon": 6})
+    assert trends.previous(market.item(101)) == (200.0, 2)
+
+    # A damaged guide stops the search rather than pass for a skipped day.
+    path = watch.cardmarket.snapshot_path(tmp_path, DAY - timedelta(days=1), "price_guide_6")
+    path.write_bytes(b"not xz")
+    assert watch._Trends(tmp_path, market, {"pokemon": 6}).previous(market.item(101)) == (None, 1)
+
+
+def test_gap_label():
+    assert [watch.gap_label(d) for d in (1, 2, 3, 6)] == ["24h", "48h", "3j", "6j"]
 
 
 def test_card_for_unknown_product():

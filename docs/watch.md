@@ -35,10 +35,18 @@ products a wall):
   archive's names often drop Cardmarket's `(V.1)` — which a name search could not tell
   apart.
 - **The bold price is `low`**, Cardmarket's lowest listing. **24h / 7j / 30j** are the
-  move of `trend` against the archived guides of exactly 1, 7 and 30 days before: the
+  move of `trend` against the previous archived guide (normally 1 day back — see the
+  skipped-day bullet below) and those of exactly 7 and 30 days before: the
   steadier figure, since `low` jumps with one cheap listing. Plain signs, no arrows or
   colour — Discord cannot colour an embed's text (coloured dots and an ANSI block were
-  tried and rejected). The colour bar still follows the 24h move.
+  tried and rejected). The colour bar follows the short-term move.
+- **Cardmarket skips days** — no guide is dated 2026-11-28 (the 27th's stayed current
+  until the 29th at 02:46). The short-term change then compares with the newest archived
+  guide up to 6 days back, per product, and says so: `48h: −2,0%`, then `3j`…`6j`
+  (`_Trends.previous`, owner's choice 2026-11-29), rather than leave the move — and the
+  colour bar — blank. A guide that is archived but unreadable stops the fallback (no
+  short-term move) instead of passing for a skipped day. 7j and 30j stay
+  exact-day: a missing day there leaves them out.
 - **Subtext:** `Tendance` (`trend`), then **Moy. 30 j** (`avg30`) — but Cardmarket
   publishes `avg7`/`avg30` **for singles only** (all 6,034 sealed rows carry `null`,
   measured 2026-11-27), so a sealed card shows **Moy.** (`avg`, the current average sale
