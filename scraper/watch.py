@@ -486,6 +486,7 @@ def build_card(
     price: Price | None,
     *,
     trend_1d: float | None = None,
+    gap_days: int = 1,
     trend_7d: float | None = None,
     trend_30d: float | None = None,
     changes: bool = True,
@@ -496,12 +497,16 @@ def build_card(
 
     1. the name, bold, linked to the product on Cardmarket — nothing else
        (game, type, set and id were judged noise);
-    2. the lowest price, bold, then the trend's 24h / 7j / 30j change;
+    2. the lowest price, bold, then the trend's short-term (``24h``, or
+       ``48h`` / ``3j``… after a skipped day), 7j and 30j change;
     3. in small grey subtext: the trend and the average.
 
-    A figure Cardmarket does not have is left out rather than printed as a
-    dash. ``changes=False`` drops the changes (the instant reply to
-    ``/watch``, where there is nothing to compare yet)."""
+    ``trend_1d`` is the previous price guide's trend, ``gap_days`` old: 1
+    normally, more when Cardmarket skipped a day (none dated 2026-11-28), and
+    the label says so rather than leave the short-term move, and the colour
+    bar that follows it, blank. A figure Cardmarket does not have is left out
+    rather than printed as a dash. ``changes=False`` drops the changes (the
+    instant reply to ``/watch``, where there is nothing to compare yet)."""
     trend = price.trend if price else None
     ch1 = pct_change(trend, trend_1d)
     if ch1 is not None and round(ch1, 1) > 0:
@@ -522,7 +527,7 @@ def build_card(
             main.append(f"**{format_eur(price.low)}**")
         if changes:
             moves = []
-            for label, before in (("24h", trend_1d), ("7j", trend_7d), ("30j", trend_30d)):
+            for label, before in ((gap_label(gap_days), trend_1d), ("7j", trend_7d), ("30j", trend_30d)):
                 pct = pct_change(trend, before)
                 if pct is not None:
                     moves.append(f"{label}: {format_change(pct)}")
@@ -548,6 +553,11 @@ def build_card(
     if small:
         lines.append("-# " + " · ".join(small))
     return {"description": "\n".join(lines), "color": color}
+
+
+def gap_label(days: int) -> str:
+    """``24h`` / ``48h``, then ``3j``… — "144h" beside "7j" would read as a glitch."""
+    return f"{24 * days}h" if days <= 2 else f"{days}j"
 
 
 #: Longest product name a card prints, so a card stays three lines on a
@@ -721,7 +731,7 @@ class DispatchReport:
 
 
 class _Trends:
-    """Day-1, day-7 and day-30 trend lookups, loaded once per (game, day) per run."""
+    """Previous-guide, day-7 and day-30 trend lookups, loaded once per (game, day) per run."""
 
     def __init__(self, state_dir, market: Market, games: dict[str, int]):
         self.state_dir = state_dir
@@ -742,17 +752,49 @@ class _Trends:
         table = self._on(item.game, self.market.price_days[item.game] - timedelta(days=days))
         return table.get(item.id) if table else None
 
+    def previous(self, item: Item | None) -> tuple[float | None, int]:
+        """The trend in the newest archived guide before today's, and how many
+        days back it is. Cardmarket sometimes skips a day (no guide dated
+        2026-11-28), so day-1 alone would leave the short-term move blank.
+        Looks back at most :data:`MAX_GAP_DAYS`, short of the 7-day figure,
+        and per product: one with no trend in a guide falls back past it.
+
+        Only an *absent* day is skipped. A guide that is there but unreadable
+        (truncated ``.xz``) stops the search — falling back over it would pass
+        a damaged archive off as Cardmarket skipping a day."""
+        if item is None or item.game not in self.market.price_days:
+            return None, 1
+        today = self.market.price_days[item.game]
+        gid = self.games.get(item.game)
+        for gap in range(1, MAX_GAP_DAYS + 1):
+            day = today - timedelta(days=gap)
+            table = self._on(item.game, day)
+            if table is None:
+                if gid and cardmarket.snapshot_path(self.state_dir, day, f"price_guide_{gid}").exists():
+                    return None, 1
+                continue
+            if item.id in table:
+                return table[item.id], gap
+        return None, 1
+
+
+#: How far back the short-term change looks for a guide when Cardmarket skipped
+#: days — under 7, so it never repeats the 7-day figure.
+MAX_GAP_DAYS = 6
+
 
 def member_cards(market: Market, ids: list[int], trends: _Trends) -> list[dict]:
     cards = []
     for pid in ids:
         item = market.item(pid)
+        previous, gap = trends.previous(item)
         cards.append(
             build_card(
                 pid,
                 item,
                 market.price(pid),
-                trend_1d=trends.before(item, 1),
+                trend_1d=previous,
+                gap_days=gap,
                 trend_7d=trends.before(item, 7),
                 trend_30d=trends.before(item, 30),
             )
