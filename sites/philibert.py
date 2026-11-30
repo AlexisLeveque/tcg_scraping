@@ -79,8 +79,9 @@ class Philibert(BaseScraper):
         Stops as soon as the current page is the last one, rather than fetching
         one extra page to confirm an empty result — this keeps the run at the
         budgeted 4 requests (3 Pokémon pages + 1 One Piece page) instead of 6.
-        The paginator's own "next" link carries ``aria-disabled="true"`` on the
-        last page (absent otherwise).
+        The paginator's own "next" control carries ``aria-disabled="true"`` on
+        the last page (absent otherwise) — rendered as an ``<a>`` until
+        2026-11-30, a ``<span>`` since.
 
         Strict, because of ``absence_means_unavailable``: a page with no
         product cards (other than a first page that is recognisably the shop's
@@ -113,7 +114,10 @@ class Philibert(BaseScraper):
                 if product is not None:
                     yield product
 
-            next_link = soup.select_one("a.paginator-item__next")
+            # Any tag, not just <a>: since 2026-11-30 the disabled "next" on
+            # the last page is a <span aria-disabled="true"> (it was an <a>
+            # before), and an a-only selector read that as no paginator.
+            next_link = soup.select_one(".paginator-item.paginator-item__next")
             if next_link is None:
                 raise ValueError(
                     f"philibert: no paginator on page {page} of {url} — cannot "
