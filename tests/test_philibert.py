@@ -134,6 +134,34 @@ def test_fetch_reads_every_page_to_the_disabled_next_link():
     assert len(products) == 48 + 48 + 4 + 17
 
 
+def _disabled_next_as_span(filename: str) -> str:
+    """A last page with the post-2026-11-30 markup: the disabled "next" is a <span>."""
+    soup = Philibert(http=None).soup(
+        (FIXTURES / filename).read_text(encoding="utf-8")
+    )
+    link = soup.select_one("a.paginator-item__next")
+    assert link.get("aria-disabled") == "true"
+    link.name = "span"
+    del link["href"]
+    return str(soup)
+
+
+def test_fetch_reads_a_disabled_next_rendered_as_a_span():
+    """Live 2026-11-30: the last page's disabled "next" became a <span>.
+
+    The a-only selector read that as a missing paginator and failed the
+    site every run from 10:20 on.
+    """
+    scraper = _scraper_serving({
+        "/fr/212-pokemon?p=3": _disabled_next_as_span("philibert_pokemon_p3.html"),
+        "/fr/15860-one-piece-le-jeu-de-cartes?p=1": _disabled_next_as_span(
+            "philibert_one_piece.html"
+        ),
+    })
+    products = list(scraper.fetch())
+    assert len(products) == 48 + 48 + 4 + 17
+
+
 def test_fetch_raises_on_a_page_without_product_cards():
     """A 200 interstitial on page 2 must not end the listing at page 1.
 
