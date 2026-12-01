@@ -92,13 +92,52 @@ def _page(ids, next_href=None):
     return f"<html><head>{nxt}</head><body>{arts}</body></html>"
 
 
+FULL = list(range(1, 101))  # a page served at the requested size
+
+
 def test_fetch_follows_next_then_stops():
     # the shop's own rel=next omits the page size; it must be carried over
     p2 = BASE + "/59-cartes-pokemon?page=2&resultsPerPage=100"
     nxt = BASE + "/59-cartes-pokemon?page=2#js-product-list"
-    s = Ludifolie(http=StubHttp({LISTING: _page([1, 2], nxt), p2: _page([3])}))
-    assert [p.id for p in s.fetch()] == ["1", "2", "3"]
+    s = Ludifolie(http=StubHttp({LISTING: _page(FULL, nxt), p2: _page([101])}))
+    assert [p.id for p in s.fetch()] == [str(i) for i in range(1, 102)]
     assert s.http.urls == [LISTING, p2]
+
+
+def test_page_size_redirected_away_follows_the_shops_own_links():
+    # 2026-11-30: page 1's ?resultsPerPage=100 is 302'd to the bare category
+    # (24 a page) while ?page=2&resultsPerPage=100 is honoured -- forcing the
+    # size onto the next link skipped 25-100 and hit an empty page (80 total).
+    cat = BASE + "/59-cartes-pokemon"
+    s = Ludifolie(http=StubHttp({
+        LISTING: _page(range(1, 25), cat + "?page=2"),
+        cat + "?page=2": _page(range(25, 49), cat + "?page=3"),
+        cat + "?page=3": _page(range(49, 73), cat + "?page=4"),
+        cat + "?page=4": _page(range(73, 81)),
+        cat + "?page=2&resultsPerPage=100": _page([]),
+    }))
+    assert [p.id for p in s.fetch()] == [str(i) for i in range(1, 81)]
+    assert s.http.urls == [LISTING] + [cat + f"?page={n}" for n in (2, 3, 4)]
+
+
+def test_shop_links_drop_their_fragment():
+    cat = BASE + "/59-cartes-pokemon"
+    s = Ludifolie(http=StubHttp({
+        LISTING: _page(range(1, 25), cat + "?page=2#js-product-list"),
+        cat + "?page=2": _page(range(25, 30)),
+    }))
+    assert len(list(s.fetch())) == 29
+    assert s.http.urls[-1] == cat + "?page=2"
+
+
+def test_page_size_dropped_on_a_later_page_raises():
+    # the reverse case: page 1 honours 100, page 2 is served at 24 and only
+    # repeats page 1 -- products past 100 would vanish while the run reads green
+    p2 = BASE + "/59-cartes-pokemon?page=2&resultsPerPage=100"
+    nxt = BASE + "/59-cartes-pokemon?page=2"
+    s = Ludifolie(http=StubHttp({LISTING: _page(FULL, nxt), p2: _page(range(25, 49))}))
+    with pytest.raises(RuntimeError, match="page size was dropped"):
+        list(s.fetch())
 
 
 def test_fetch_stops_when_page_adds_nothing_new(caplog):
@@ -111,8 +150,9 @@ def test_fetch_stops_when_page_adds_nothing_new(caplog):
 def test_wrong_page_size_in_next_link_is_overridden():
     p2 = BASE + "/59-cartes-pokemon?page=2&resultsPerPage=100"
     nxt = BASE + "/59-cartes-pokemon?page=2&resultsPerPage=24"
-    s = Ludifolie(http=StubHttp({LISTING: _page([1], nxt), p2: _page([2])}))
-    assert [p.id for p in s.fetch()] == ["1", "2"]
+    s = Ludifolie(http=StubHttp({LISTING: _page(FULL, nxt), p2: _page([101])}))
+    assert [p.id for p in s.fetch()][-1] == "101"
+    assert s.http.urls == [LISTING, p2]
 
 
 def test_tiles_outside_the_product_list_are_ignored():
