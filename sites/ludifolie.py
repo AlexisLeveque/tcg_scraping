@@ -1,13 +1,22 @@
 """Ludifolie scraper (PrestaShop, server-rendered HTML).
 
-One listing, the shop's whole Pokémon category (it stocks no One Piece), fetched
-100 a page. The shop honours ``resultsPerPage=200`` too (one request instead of
-two), but oversized page sizes are what got gentlemen_du_jeu (99999) and
-blazingtail (300) blocked, so the smaller, ordinary value is kept on purpose at
-the cost of one extra request. The page is followed through ``link[rel=next]``
-until there is none, or a page adds no new id (logged: it means the pagination
-stopped carrying the page size). Sold-out products stay listed with their price,
-so absence is not a signal.
+One listing, the shop's whole Pokémon category (it stocks no One Piece), asked
+for 100 a page. Oversized page sizes are what got gentlemen_du_jeu (99999) and
+blazingtail (300) blocked, so the ordinary value is kept on purpose. The page is
+followed through ``link[rel=next]`` until there is none, or a page adds no new
+id (logged — or raised while the size is being forced, since that means it was
+dropped mid-listing and the rest is unread). Sold-out products stay listed with their price, so absence is not a
+signal.
+
+The page size is only *asked* for. Since 2026-11-30 the shop answers page 1's
+``?resultsPerPage=100`` with a 302 to the bare category (24 a page) while still
+honouring it on ``?page=2``; forcing 100 onto that next link skipped products
+25–100 and landed past the end of the 80-product catalogue ("Aucun produit
+disponible"), failing every run. So the size is forced onto the next link only
+while the shop keeps it: a page that has a next link but fewer than
+``PAGE_SIZE`` tiles proves it was dropped, and from then on the shop's own links
+are followed as given (4 requests for 80 products instead of 1; back to 1 by
+itself if the shop stops redirecting).
 
 Only tiles inside the product list (``#js-product-list``) are read, so a
 best-sellers or cross-sell module elsewhere on the page cannot leak another
@@ -43,8 +52,9 @@ PAGE_SIZE = 100
 LISTING = f"/59-cartes-pokemon?resultsPerPage={PAGE_SIZE}"
 CATEGORY = "Pokémon"
 
-# 2 pages today; a runaway guard, not a target.
-MAX_PAGES = 5
+# 1 page at 100, 4 at the shop's default 24 (80 products, 2026-12); a runaway
+# guard, not a target.
+MAX_PAGES = 15
 
 _AVAILABILITY = {
     "ludi-availability--preorder": Availability.PREORDER,
@@ -72,6 +82,7 @@ class Ludifolie(BaseScraper):
     def fetch(self) -> Iterable[Product]:
         seen: set[str] = set()
         url = self.absolute(LISTING)
+        force_page_size = True
         for _ in range(MAX_PAGES):
             soup = self.soup(self.get(url))
             scope = soup.select_one("#js-product-list") or soup
@@ -90,17 +101,33 @@ class Ludifolie(BaseScraper):
                 fresh += 1
                 yield product
             if fresh == 0:
+                if force_page_size:
+                    # Page 1 was served at PAGE_SIZE, yet this page repeats it:
+                    # the shop dropped the size *here* (e.g. redirected page 2
+                    # to 24 a page), so everything past page 1 is unread.
+                    # Returning would pass a partial catalogue off as healthy.
+                    raise RuntimeError(
+                        f"ludifolie: {url} repeats already-read products at "
+                        f"{PAGE_SIZE} a page; the page size was dropped mid-listing"
+                    )
                 logger.warning(
-                    "[%s] %s added no new product; stopping (did the next link "
-                    "lose the page size?)", self.name, url,
+                    "[%s] %s added no new product; stopping (the shop's own next "
+                    "link loops back)", self.name, url,
                 )
                 return
             nxt = soup.select_one("link[rel=next]")
             if nxt is None or not nxt.get("href"):
                 return
-            # The shop's rel=next drops the page size, which would resume at
-            # 24 a page and re-read page 1's tail: set it on the query.
-            url = _with_page_size(self.absolute(nxt["href"]))
+            # A short page that still has a next link was not served at
+            # PAGE_SIZE (the shop redirected the size away): only its own links
+            # walk it consistently, so stop forcing the size for good.
+            if len(blocks) < PAGE_SIZE:
+                force_page_size = False
+            # Fragment dropped either way (never sent; keeps logged URLs alike).
+            href = urlunsplit(urlsplit(self.absolute(nxt["href"]))._replace(fragment=""))
+            # When the size *was* honoured, the shop's rel=next still drops it,
+            # which would resume at 24 a page and re-read page 1's tail.
+            url = _with_page_size(href) if force_page_size else href
         logger.warning(
             "[%s] hit the %d-page cap on %s; listing may be truncated",
             self.name, MAX_PAGES, self.absolute(LISTING),
