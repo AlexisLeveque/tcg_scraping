@@ -17,8 +17,9 @@ Sites are scraped **concurrently** — `config.MAX_CONCURRENT_SITES` (8) worker 
 `runner._scrape_all` — so a run costs what its **slowest single site** costs, not the sum.
 Sites are *started* slowest-first (`runner._dispatch_order`, fed by `state/.timings.json`),
 with never-run and last-run-failed sites dispatched first since we have no usable estimate
-for them. Consequence: **`play-in` alone is the run's wall time**; if a run ever needs to be
-faster, that is the only lever. Timings are a scheduling hint only — a missing or stale one
+for them. The run's wall time is the slowest single site **or** the Shopify group queue
+(`2 s × total Shopify requests`, see below), whichever is longer — with ~39 Shopify sites
+it is the queue. Timings are a scheduling hint only — a missing or stale one
 costs seconds, never correctness. `MAX_CONCURRENT_SITES = 1` restores the serial run.
 
 This changes nothing about the load a retailer sees: `RATE_LIMIT_DELAY` is still enforced

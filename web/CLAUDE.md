@@ -112,9 +112,8 @@ change is here.
   callback, logout, health, and `/discord/interactions` — see the `/watch` bullet below). Fails *closed*, which is why it is a middleware and not a
   per-route dependency: a path with no route at all is refused too, so a route added
   next month is protected because it is on this app rather than because someone
-  remembered. That is the opposite shape from the middleware this file's earlier
-  version argued against — one that *adds* protection by matching `/admin` stops
-  matching when a route moves; one that *removes* it for four named paths cannot.
+  remembered. A middleware that *adds* protection by matching `/admin` stops matching
+  when a route moves; one that *removes* it for four named paths cannot.
   `/static` is gated with everything else, which is why `connexion.html` carries its
   own CSS. Unconfigured (no `WEB_DISCORD_CLIENT_ID`) the app is the open LAN site it
   always was — and `WEB_REQUIRE_AUTH=1` turns that state into a refusal to start, which,
