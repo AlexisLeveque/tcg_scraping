@@ -52,8 +52,9 @@ Be polite and minimal: a handful of requests, never a crawl.
    JS-rendered — look for a JSON/XHR API (search the HTML for `/api/`, `.json`,
    `__NEXT_DATA__`, GraphQL, or `application/ld+json` blocks). A clean JSON API is
    *preferable* to HTML scraping; document the endpoint, params, and response shape.
-   Flag clearly if the page needs a headless browser (the framework currently uses
-   `requests` only — call this out as a risk/decision for the user).
+   Flag clearly if the page needs a headless browser: the framework supports it
+   (`scraper/render.py`, used by play-in) but it is a heavy rung — record it in the spec
+   as the rung that worked, per the bypass ladder under "Rules".
 
 3. **Find the product container** — the repeating element that wraps one product
    (like `div.block_produit` on UltraJeux). Then find, **within one block**, the
@@ -107,7 +108,7 @@ Be polite and minimal: a handful of requests, never a crawl.
 
 7. **Validate your selectors.** Don't trust them by eye — prove they work against the
    saved fixture using the project venv:
-   `.venv/bin/python -c "from bs4 import BeautifulSoup; s=BeautifulSoup(open('fixtures/<name>.html').read(),'html.parser'); blocks=s.select('<container>'); print(len(blocks)); b=blocks[0]; print(b.select_one('<name-sel>').get_text(strip=True))"`
+   `.venv/bin/python -c "from bs4 import BeautifulSoup; s=BeautifulSoup(open('fixtures/<name>.html','rb').read(),'html.parser'); blocks=s.select('<container>'); print(len(blocks)); b=blocks[0]; print(b.select_one('<name-sel>').get_text(strip=True))"`
    Iterate until each field extracts correctly. Report the real extracted sample values.
 
 ## Output

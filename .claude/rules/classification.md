@@ -35,7 +35,7 @@ _Moved verbatim from the root `CLAUDE.md`._
     string (a catalogue-wide reformat is not a price move); `price_eur` itself is computed
     **at write time** and never recomputed from newer rates. It walks the `{**carried,
     **snapshots}` mapping the runner persists, so it inherits `absence_means_unavailable`'s
-    forced-OUT_OF_STOCK for free. Write-only for now — nothing reads it, and a failure is
+    forced-OUT_OF_STOCK for free. `web/` reads it, read-only; a write failure is
     logged and never fails a scrape. `python -m scraper.history --backfill` seeds it
     (idempotently) from the existing state files. Since schema v2 each product row also
     carries its **classification** (see below) plus three `*_override` columns a human
@@ -153,12 +153,11 @@ no `ADD COLUMN IF NOT EXISTS`), which is exactly what `_migrate`'s re-read of
 `user_version` under the write lock exists for; do not make those ALTERs "tolerant".
 
 Measured on the live 11,237-row catalogue (2026-08-21): **44.9% high, 6.9% medium, 48.2%
-low**. Known gaps, all of them NULL rather than wrong: the SL / XY / SM / JP-S families are
-not seeded, and a JP set that reuses an international number is mis-mapped (`SV7 Stella
-Miracle` reads as EV07 "Couronne Stellaire") — the one systematic *error* in the set index,
-and the reason to keep the confidence column honest.
+low** (before the regional registry below). A JP set that reuses an international number
+is mis-mapped (`SV7 Stella Miracle` reads as EV07 "Couronne Stellaire") — the one
+systematic *error* in the set index, and the reason to keep the confidence column honest.
 
-**The regional registry (2026-11-27).** Those families are now seeded: the JP Scarlet &
+**The regional registry.** Seeded beyond the international sets: the JP Scarlet &
 Violet, Sword & Shield and Mega sets, the Chinese `CSV*C` / `CBB*C` sets, Soleil et Lune
 (with the English `SM*` as `code_aliases`) and XY — 96 entries, taking 3,476 rows from no
 set to one (measured on a copy of the 26,947-row catalogue, 0 rows moved). Two encodings,
@@ -382,9 +381,7 @@ trusting a number off this table — none of it is the grouping key being wrong:
   94,90 € item. Only 4 of 24 coffret groups were trustworthy (median spread 3.43×, 83% at
   or above 2×), so all 318 of those rows go to the Phase 5 review queue instead: a missing
   group costs a human one click, a wrong one corrupts every comparison silently.
-  Re-admitting `coffret` needs `COFFRET` **split into finer types** (mini-tin / pokébox /
-  premium collection) in a later phase, not a finer key.
-  **The split (classifier v8, 2026-11-27).** `coffret` is now the residual of six kinds —
+  **The split (classifier v8).** `coffret` is the residual of six kinds —
   `poster_collection`, `pokebox`, `premium_collection`, `pin_collection`,
   `illustration_collection`, `ex_box` (`classify.COFFRET_FAMILY`; precedence in
   `ProductType`: below ETB / CASE / UPC / DISPLAY / the packs, above `coffret`). Measured

@@ -61,7 +61,7 @@ Two layers — keep them separate.
     for a site whose CDN fingerprints the *TLS handshake* and refuses urllib3
     before reading a single header. Set `impersonate = "chrome"` on the class and
     that site alone is fetched via `curl_cffi` with a real browser fingerprint.
-    Used by `gentlemen_du_jeu`, `philibert`, `lecoindesbarons`, and **every Shopify site** (enforced
+    Used by `gentlemen_du_jeu`, `philibert`, `lecoindesbarons`, `uchotaku`, and **every Shopify site** (enforced
     by `tests/test_throttle_groups.py`) — most of the catalogue, which is why
     `curl_cffi` lives in `requirements.txt` rather than an optional file
     (2026-07-28). `render.py` stays optional: only `play-in` needs it, and it
@@ -117,7 +117,8 @@ Two layers — keep them separate.
     standalone product line it names, from its title. Detail: `.claude/rules/classification.md`.
   - `runner.py` — orchestrates fetch → filter → diff → notify → save. **Per-site
     exceptions are caught**, so one broken site never kills the run. Sites are scraped
-    **in parallel** (`config.MAX_CONCURRENT_SITES` threads) — see "Parallel runs" below.
+    **in parallel** (`config.MAX_CONCURRENT_SITES` threads) — see "Parallel runs" in
+    `.claude/rules/cadence.md`.
 - **`web/` — the read-only price-insight website** (bar the quarantined `/admin`
   and `/collection` screens, which are the only things that write). Not part of a scrape: a cron run
   imports none of it, and it imports `scraper.history` / `scraper.classify` /
@@ -222,8 +223,7 @@ every `pytest` / `--dry-run` fails until you link it. First command after enteri
 - **Operational alarm** — `DISCORD_WEBHOOK_ALARM` (optional) is a *separate* channel for
   when the scraper itself breaks (a site's `fetch()` errors, or the whole run crashes),
   not product alerts. Dispatched from `scraper/alarm.py`; **debounced** via
-  `config.ALARM_MIN_FAILING_HOURS` (default **6h**, since 2026-10-04; it was "2 failed
-  runs in a row" before) — a site must have failed *continuously*, with no successful run
+  `config.ALARM_MIN_FAILING_HOURS` (default **6h**) — a site must have failed *continuously*, with no successful run
   in between, for that long before it alarms, so an outage that fixes itself within the
   afternoon stays silent (no failure alert, and no "rétabli" either). Time, not a run
   count, so a sparse site (`philibert`, `pokecop`) is held to the same bar. The status
@@ -386,10 +386,9 @@ keyword hit. If the evidence isn't available, say that instead of concluding.
   full coverage. As a yardstick, a lean Shopify JSON-API site costs ~4 requests/run while
   a paginated HTML site can cost 25–35; a site should stay around ~1 req/s against its own
   host. Prefer a JSON API over HTML and request the max page size — the `/new-scraper`
-  skill and the "Request efficiency" rules `site-recon` bakes into every spec carry the
-  rest. Note this is about the retailer's load, *not* the run's wall time — sites run in
-  parallel (see "Parallel runs" above), so a chatty site costs the run nothing unless it
-  becomes the slowest one.
+  skill and the "Request budget" section `site-recon` bakes into every spec carry the
+  rest. This is about the retailer's load first; for a Shopify site it is also the run's
+  wall time, since every Shopify request queues on the shared group clock (above).
 
 ## Repo management
 
@@ -410,9 +409,7 @@ confirmation between steps:
   (Docs/config-only changes skip the pytest + review gates.)
 - **Run `/code-review` on the working diff yourself** — `Skill(skill="code-review",
   args="high")`, with the change still uncommitted. It runs forked in the background:
-  wait for its completion notification, do not poll or re-launch it. (Until 2026-10 the
-  built-in skill was `disable-model-invocation` and this step needed the owner; verified
-  invocable again on Claude Code 2.1.288.)
+  wait for its completion notification, do not poll or re-launch it.
   - **Triage the findings yourself**: fix every finding that is a real defect (a
     `CONFIRMED` one, or a `PLAUSIBLE` one you can reproduce or reason through in the
     code); skip one that is wrong or out of scope, with a one-line reason; fix a cheap
