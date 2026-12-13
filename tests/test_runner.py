@@ -758,6 +758,152 @@ def test_failure_isolation_survives_parallelism(tmp_path, monkeypatch):
     assert {e.product.site for e in result.events} == {"iso_ok1", "iso_ok2"}
 
 
+class _Recorder:
+    """A notifier that records every call: ``calls`` holds, per call, the list
+    of sites whose events it was handed."""
+
+    def __init__(self, streaming: bool, log: list | None = None, name: str = ""):
+        self.streaming = streaming
+        self.calls: list[list[str]] = []
+        self._log = log
+        self._name = name
+
+    def notify(self, events):
+        sites = [e.product.site for e in events]
+        self.calls.append(sites)
+        if self._log is not None:
+            self._log.append((self._name, sites))
+
+
+def test_streaming_notifier_gets_a_fast_site_before_the_slow_one_finishes(
+    tmp_path, monkeypatch
+):
+    """The point of streaming: a fast site's alert must not wait for the slowest.
+
+    The slow site's fetch blocks until the streaming notifier has received the
+    fast site's events, so this can only pass if delivery happens *while* the
+    slow site is still running. Without streaming (or with results collected in
+    dispatch order) the slow site times out and reports an error — no timing
+    luck either way.
+    """
+    delivered = threading.Event()
+
+    class _Signal(_Recorder):
+        def notify(self, events):
+            super().notify(events)
+            if any(e.product.site == "stream_fast" for e in events):
+                delivered.set()
+
+    def _slow():
+        if not delivered.wait(timeout=10):
+            raise RuntimeError("fast site's events were not streamed in time")
+        return [_product("stream_slow")]
+
+    # Slow listed (and, with no timings, dispatched) first: walking the futures
+    # in dispatch order would block on it and deadlock this test.
+    _register_stub("stream_slow", _slow)
+    _register_stub("stream_fast", lambda: [_product("stream_fast")])
+
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(config, "MAX_CONCURRENT_SITES", 4)
+
+    streamer = _Signal(streaming=True)
+    result = run(
+        config, sites=["stream_slow", "stream_fast"], notifiers=[streamer],
+        dry_run=True,
+    )
+
+    assert result.errors == {}
+    assert streamer.calls == [["stream_fast"], ["stream_slow"]]
+    # Streaming is a delivery detail: the run's own output keeps config order.
+    assert [e.product.site for e in result.events] == ["stream_slow", "stream_fast"]
+
+
+def test_each_event_reaches_each_notifier_exactly_once(tmp_path, monkeypatch):
+    """A streaming notifier gets one call per site and nothing at the end; a
+    digest notifier gets the whole run once, after the last site."""
+    names = ["once_a", "once_b", "once_c"]
+    for name in names:
+        _register_stub(name, (lambda n: lambda: [_product(n)])(name))
+
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(config, "MAX_CONCURRENT_SITES", 4)
+
+    streamer = _Recorder(streaming=True)
+    digest = _Recorder(streaming=False)
+    run(config, sites=names, notifiers=[streamer, digest], dry_run=True)
+
+    assert len(streamer.calls) == 3
+    assert sorted(s for call in streamer.calls for s in call) == names
+    assert digest.calls == [names]
+
+
+def test_failing_streaming_notifier_breaks_nothing(tmp_path, monkeypatch):
+    """A notifier raising mid-run (a Discord outage) must cost neither the other
+    notifiers nor the remaining sites — the same isolation the end-of-run loop
+    always had, now applied between sites. A failed site streams an empty list."""
+    _register_stub("nfail_ok1", lambda: [_product("nfail_ok1")])
+    _register_stub("nfail_boom", lambda: (_ for _ in ()).throw(RuntimeError("boom")))
+    _register_stub("nfail_ok2", lambda: [_product("nfail_ok2")])
+
+    class _Broken:
+        streaming = True
+
+        def notify(self, events):
+            raise RuntimeError("discord down")
+
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(config, "MAX_CONCURRENT_SITES", 4)
+
+    names = ["nfail_ok1", "nfail_boom", "nfail_ok2"]
+    streamer = _Recorder(streaming=True)
+    digest = _Recorder(streaming=False)
+    result = run(
+        config, sites=names, notifiers=[_Broken(), streamer, digest], dry_run=True
+    )
+
+    assert result.errors == {"nfail_boom": "boom"}
+    assert sorted(map(tuple, streamer.calls)) == [(), ("nfail_ok1",), ("nfail_ok2",)]
+    assert digest.calls == [["nfail_ok1", "nfail_ok2"]]
+
+
+def test_serial_run_streams_between_sites(tmp_path, monkeypatch):
+    """The serial path (one worker, or ``--site X``) streams too: each site's
+    events go out before the next site is even fetched."""
+    log: list = []
+
+    def _fetch(site: str):
+        def inner():
+            log.append(("fetch", site))
+            return [_product(site)]
+
+        return inner
+
+    names = ["sstream_a", "sstream_b"]
+    for name in names:
+        _register_stub(name, _fetch(name))
+
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(config, "MAX_CONCURRENT_SITES", 1)
+
+    streamer = _Recorder(streaming=True, log=log, name="stream")
+    digest = _Recorder(streaming=False, log=log, name="digest")
+    run(config, sites=names, notifiers=[streamer, digest], dry_run=True)
+
+    assert log == [
+        ("fetch", "sstream_a"),
+        ("stream", ["sstream_a"]),
+        ("fetch", "sstream_b"),
+        ("stream", ["sstream_b"]),
+        ("digest", names),
+    ]
+
+
+def test_discord_notifier_is_a_digest_by_default():
+    assert DiscordNotifier(None).streaming is False
+    assert DiscordNotifier(None, streaming=True).streaming is True
+
+
 def test_slowest_known_site_is_dispatched_first():
     """The run can't end before its slowest site does, so that site must start
     first rather than sit queued behind the quick ones — otherwise its cost is

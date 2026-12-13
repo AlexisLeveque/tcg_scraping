@@ -53,7 +53,9 @@ Two consequences that reach outside this feature: a watchlist keyword **widens t
 gate** in `runner.py` (`is_target(...) or matched_watchlist(...)`), so an item named without
 "pokemon"/"one piece" is still followed; and these two channels send **one message per
 product** (`per_product=True`), because the push notification has to lead with the product
-name — the per-game channels stay grouped.
+name — the per-game channels stay grouped. For the same reason they **stream**
+(`streaming=True`, since 2026-12-13): a site's matches are sent the moment *that site*
+finishes, not after the run's slowest site, which the Shopify queue had made ~5 min.
 
 **A price cap cannot decide identity, so the type half of a rule has to carry its own
 weight.** Each rule pairs a broad type keyword with a cap calibrated for *one* product, so

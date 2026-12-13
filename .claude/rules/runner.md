@@ -63,6 +63,12 @@ along with a restock is kept and rendered, because a reader deciding whether to 
 now needs to know the item came back 10 € dearer than when they last saw it — and hiding
 it leaves a card whose price looks unchanged. This can never *create* an alert: the
 change it rides on was always going to fire.
+**When alerts are sent.** Each site's events are final when that site finishes (the gates
+above all run inside `_run_one`, which also saves its state before returning). The push channels —
+the two 🔥 deal channels and the Amazon invitations, `streaming=True` in `cli.py` — are sent
+right then, from the calling thread, while the other sites keep scraping. The console and
+the two per-game channels are digests: one call after the last site, with the whole run's
+events. Each event reaches each notifier exactly once either way (`Notifier.streaming`).
 **First-run seeding:** a site's first *real* run (no `state/<name>.json` yet) is
 silent — the runner saves the baseline snapshot but emits no events, so a brand-new
 site never floods Discord with its whole catalogue. Only genuine changes on later runs

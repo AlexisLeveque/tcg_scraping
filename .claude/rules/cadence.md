@@ -52,7 +52,11 @@ Rules that keep this safe — worth knowing before touching the runner or writin
 - **Shared mutable state stays on the calling thread.** The throttle bookkeeping
   (`state/.attempts.json`, one file for all sites, read-modify-write) is done serially
   before dispatch, the timings (`state/.timings.json`) are written once after the
-  pool drains, and the notifiers fire once after every worker is done. Per-site
+  pool drains, and every notifier is called from the calling thread only. The grouped
+  digests fire once after every worker is done; the *streaming* push channels
+  (`Notifier.streaming`) fire per site as each one completes — the calling thread collects
+  results with `as_completed`, never in dispatch order, which would block on the
+  slowest-first site and hold every early alert behind it. Per-site
   `state/<name>.json` needs no locking — one writer each, written atomically.
 - **Results are re-assembled in config order**, not completion order *or* dispatch order,
   so events, the status board and the tests never see the scheduling.
