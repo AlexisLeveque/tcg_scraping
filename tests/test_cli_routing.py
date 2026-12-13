@@ -79,3 +79,18 @@ def test_shop_listing_never_reaches_the_invitation_channel(monkeypatch):
         receivers = _receivers(channels, _event("ultrajeux", game))
         assert "TCG Watch • Invitations Amazon" not in receivers
         assert receivers  # still routed to its per-game channel
+
+
+def test_push_channels_stream_and_digests_do_not(monkeypatch):
+    """The per-product push channels are sent per site as each one finishes
+    (speed-to-alert); the grouped per-game digests wait for the end of the run.
+    A digest flipped to streaming would split one message per run into one per
+    site; a push channel flipped back would hold every deal for the slowest site."""
+    channels = _channels(monkeypatch)
+    streaming = {name for name, n in channels.items() if n.streaming}
+    assert streaming == {name for name, n in channels.items() if n.per_product}
+    assert streaming == {
+        "TCG Watch • Pokémon 🔥 Bons plans",
+        "TCG Watch • One Piece 🔥 Bons plans",
+        "TCG Watch • Invitations Amazon",
+    }

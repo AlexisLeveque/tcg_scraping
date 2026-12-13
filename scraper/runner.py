@@ -19,9 +19,17 @@ bounded by its slowest site only achieves that bound if that site starts early.
 Everything touching shared state stays on the calling thread by design: the
 throttle bookkeeping (a read-modify-write of ``state/.attempts.json``) before
 dispatch, the duration bookkeeping (``state/.durations.json``) after it, and the
-notifiers, which must see the whole run's events exactly once. Results are
-re-assembled in config order, so what the CLI, the status channel and the tests
-see depends on neither the dispatch order nor which site finished first.
+notifiers, which must see every event exactly once. Results are re-assembled in
+config order, so what the CLI, the status channel and the tests see depends on
+neither the dispatch order nor which site finished first.
+
+Notifiers come in two kinds (:attr:`Notifier.streaming`). The grouped digests
+are called once, after the last site. The *streaming* ones — the push channels
+you act on, where speed-to-alert is the point — are called per site, the moment
+that site finishes: the calling thread collects results in **completion** order
+and hands each site's events over while the workers carry on scraping. Before
+that, a deal a fast site found in its first seconds sat waiting for the run's
+slowest site (the Shopify queue made that ~5 min).
 """
 
 from __future__ import annotations
@@ -30,9 +38,10 @@ import logging
 import random
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from typing import Callable
 
 from . import alarm, classify, fx, history
 from . import products as product_lines
@@ -605,6 +614,7 @@ def _scrape_all(
     dry_run: bool,
     max_workers: int,
     rates: dict[str, float] | None = None,
+    on_site_done: Callable[[list[Event]], None] | None = None,
 ) -> list[tuple[list[Event], SiteReport]]:
     """Scrape every site, returning results **in the order given**.
 
@@ -612,12 +622,25 @@ def _scrape_all(
     results are put back in the caller's order, so scheduling stays an internal
     detail: events, the status board and the tests never see it.
 
+    ``on_site_done`` is called with each site's events **as soon as that site
+    finishes**, on the calling thread, while the other workers keep scraping —
+    the streaming notifiers' hook (see the module docstring). That is why the
+    results are collected with ``as_completed`` rather than by walking the
+    futures: they are dispatched slowest-first, so walking them in that order
+    would block on the slowest site before looking at any fast one, and every
+    "early" alert would wait for it all the same. The hook must not raise.
+
     Falls back to a plain serial loop for a single site or a single worker, so
     the common ``--site X`` path (and every test that runs one stub scraper)
     keeps the exact call sequence it had before threads existed.
     """
     if max_workers <= 1 or len(scrapers) <= 1:
-        return [_safe_run_one(s, store, config, dry_run, rates) for s in scrapers]
+        serial: list[tuple[list[Event], SiteReport]] = []
+        for s in scrapers:
+            serial.append(_safe_run_one(s, store, config, dry_run, rates))
+            if on_site_done is not None:
+                on_site_done(serial[-1][0])
+        return serial
 
     order = _dispatch_order(scrapers, store.load_timings())
     logger.info(
@@ -629,11 +652,15 @@ def _scrape_all(
         max_workers=max_workers, thread_name_prefix="site"
     ) as pool:
         futures = {
-            i: pool.submit(_safe_run_one, scrapers[i], store, config, dry_run, rates)
+            pool.submit(_safe_run_one, scrapers[i], store, config, dry_run, rates): i
             for i in order
         }
-        for i, future in futures.items():
+        # Completion order, not dispatch order — see the docstring.
+        for future in as_completed(futures):
+            i = futures[future]
             results[i] = future.result()
+            if on_site_done is not None:
+                on_site_done(results[i][0])
     return results
 
 
@@ -741,9 +768,26 @@ def run(
             # currency hiccup can ever cost us a scrape run.
             logger.exception("FX refresh failed — continuing without rates")
 
+    # Streaming notifiers get each site's events as soon as it finishes; the
+    # rest get the whole run's events once, below. A notifier sits in exactly one
+    # of the two lists, so no event reaches a channel twice.
+    # getattr: a notifier is duck-typed — anything with notify() works.
+    streaming = [n for n in (notifiers or []) if getattr(n, "streaming", False)]
+    digest = [n for n in (notifiers or []) if not getattr(n, "streaming", False)]
+
+    def stream(events: list[Event]) -> None:
+        # Runs on this (the calling) thread, between two completed sites — so
+        # sends stay serial, exactly as they were at the end of the run.
+        for notifier in streaming:
+            try:
+                notifier.notify(events)
+            except Exception:
+                logger.exception("Notifier %s failed", type(notifier).__name__)
+
     max_workers = max(1, int(getattr(config, "MAX_CONCURRENT_SITES", 1) or 1))
     for events, report in _scrape_all(
-        scrapers, store, config, dry_run, max_workers, rates
+        scrapers, store, config, dry_run, max_workers, rates,
+        on_site_done=stream if streaming else None,
     ):
         all_events.extend(events)
         # A closed site leaves no timing and no alarm, only a note for the board
@@ -767,8 +811,8 @@ def run(
             {r.site: (None if r.error is not None else r.duration) for r in reports}
         )
 
-    if notifiers:
-        for notifier in notifiers:
+    if digest:
+        for notifier in digest:
             try:
                 notifier.notify(all_events)
             except Exception:

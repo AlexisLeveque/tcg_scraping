@@ -297,6 +297,7 @@ class DiscordNotifier(Notifier):
         username: str = "TCG Watch",
         event_filter: Callable[[Event], bool] | None = None,
         per_product: bool = False,
+        streaming: bool = False,
     ):
         self.webhook_url = webhook_url
         self.username = username
@@ -306,6 +307,9 @@ class DiscordNotifier(Notifier):
         # One message per product, no grouping header — see the module docstring
         # for why the curated deal channels want that and the per-game ones don't.
         self.per_product = per_product
+        # Called per site as each one finishes rather than once at the end of the
+        # run — see Notifier.streaming. Set on the push-notification channels.
+        self.streaming = streaming
 
     def _embed(self, event: Event) -> dict:
         p = event.product

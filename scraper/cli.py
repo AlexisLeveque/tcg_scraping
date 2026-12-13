@@ -111,11 +111,15 @@ def main(argv: list[str] | None = None) -> int:
         # only reaches the lock screen when no grouping header precedes the card.
         # The per-game channels above stay grouped — they're scanned, not reacted
         # to, and are far too high-volume for a message each.
+        # For the same reason they *stream* (streaming=True): each site's matches
+        # are sent the moment that site finishes, not after the run's slowest
+        # site — the per-game digests still go out once, at the end.
         notifiers.append(
             DiscordNotifier(
                 config.DISCORD_WEBHOOK_POKEMON_DEALS,
                 username="TCG Watch • Pokémon 🔥 Bons plans",
                 per_product=True,
+                streaming=True,
                 event_filter=lambda e: e.product.game is Game.POKEMON
                 and not is_invite(e)
                 and not is_implausible_deal(e.product)
@@ -130,6 +134,7 @@ def main(argv: list[str] | None = None) -> int:
                 config.DISCORD_WEBHOOK_ONE_PIECE_DEALS,
                 username="TCG Watch • One Piece 🔥 Bons plans",
                 per_product=True,
+                streaming=True,
                 event_filter=lambda e: e.product.game is Game.ONE_PIECE
                 and not is_invite(e)
                 and not is_implausible_deal(e.product)
@@ -143,12 +148,13 @@ def main(argv: list[str] | None = None) -> int:
         # Amazon invitation channel: the invite-only Amazon listings, and only
         # those (every channel above excludes them). One message per product —
         # an invitation window is acted on from the push notification, like
-        # the deal channels.
+        # the deal channels — and it streams like them, for the same reason.
         notifiers.append(
             DiscordNotifier(
                 config.DISCORD_WEBHOOK_AMAZON_INVITES,
                 username="TCG Watch • Invitations Amazon",
                 per_product=True,
+                streaming=True,
                 event_filter=is_invite,
             )
         )

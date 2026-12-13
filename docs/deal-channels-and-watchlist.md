@@ -34,6 +34,15 @@ embed title leads with the name, so that is what the push shows (verified live,
 per-game channels stay grouped — they are scanned rather than reacted to, and are far
 too high-volume for a message each.
 
+**Sent as each site finishes (deal and invitation channels only, since 2026-12-13).** The
+runner used to call every notifier once, after the run's last site — and the shared Shopify
+queue makes a run last ~5 min, so a deal a fast site found in its first seconds waited
+that long for nothing. These channels now set `streaming=True`: the runner hands them each
+site's events the moment that site completes (`runner._scrape_all`, collected with
+`as_completed` on the calling thread, so sends stay serial). The per-game digests still go
+out once at the end, which is why the same product can now reach the deal channel *before*
+its grouped per-game card.
+
 A request per product also means many more chances to fail, so two guards come with it.
 Each send is wrapped individually: the runner catches notifier exceptions per *notifier*,
 so an unguarded loop would let the first failure drop every product still queued behind
