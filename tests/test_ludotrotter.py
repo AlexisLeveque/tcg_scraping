@@ -1,156 +1,138 @@
 from pathlib import Path
 
 import pytest
+from bs4 import BeautifulSoup
 
-from scraper.classify import extract_language
 from scraper.models import Availability, Game
 from sites.ludotrotter import Ludotrotter
 
-FIXTURE = Path(__file__).resolve().parent.parent / "fixtures" / "ludotrotter.html"
+FIX = Path(__file__).resolve().parent.parent / "fixtures"
 
 
-def _parse_fixture(game=Game.POKEMON, word="Pokémon"):
-    scraper = Ludotrotter(http=None)
-    soup = scraper.soup(FIXTURE.read_bytes())
+def _parse(name, game, word):
+    s = Ludotrotter(http=None)
+    soup = s.soup((FIX / name).read_bytes())
     return [
-        p
-        for block in soup.select("li.product")
-        if (p := scraper._parse_block(block, game, word)) is not None
+        p for b in soup.select("article.product-miniature")
+        if (p := s._parse_block(b, game, word)) is not None
     ]
 
 
-def _by_id(pid):
-    return next(p for p in _parse_fixture() if p.id == pid)
-
-
-def test_parses_all_products_on_page():
-    assert len(_parse_fixture()) == 20
-
-
-def test_announced_preorder_with_price_is_coming_soon():
-    p = _by_id("169876")
-    assert p.name == "Display – ME06 – Règne Delta – FR – Pokémon"
-    assert p.url == "https://ludotrotter.fr/produit/display-me06-regne-delta-fr-pokemon/"
-    assert p.price == "214,00 €"
-    assert p.availability == Availability.COMING_SOON
-    assert p.game == Game.POKEMON
-    # the type term survives, the shelf tags are dropped
-    assert p.category.startswith("Pokémon / ")
-    assert "boite-de-booster-pokemon" in p.category
-    assert "precommande" not in p.category and "nouveaute" not in p.category
-    assert p.language is None  # left to the core, which reads "– FR –"
-    assert extract_language(p.name) == "fr"
-    assert p.image_url and p.image_url.startswith("https://ludotrotter.fr/")
-
-
-def test_no_price_is_none():
-    p = _by_id("169879")
-    assert p.price is None
-    assert p.availability == Availability.COMING_SOON
-
-
-def test_in_stock():
-    p = _by_id("168823")
-    assert p.price == "6,50 €"
+def test_pokemon_listing():
+    products = _parse("ludotrotter.html", Game.POKEMON, "Pokémon")
+    assert len(products) == 12
+    by_id = {p.id: p for p in products}
+    p = by_id["ps514"]
+    assert p.name == "Pokébox - Méga Puissances - FR - Pokémon"
+    assert p.url == "https://ludotrotter.com/514-pokebox-mega-puissances-fr-pokemon.html"
+    assert p.price == "28,00 €"
     assert p.availability == Availability.IN_STOCK
+    assert p.category == "Pokémon" and p.game == Game.POKEMON
+    assert p.image_url.endswith("pokebox-mega-puissances-fr-pokemon.jpg")
+    for pid in ("ps517", "ps520", "ps667"):
+        assert by_id[pid].availability == Availability.OUT_OF_STOCK
+    assert by_id["ps519"].price == "220,00 €"
 
 
-def test_sold_out_despite_instock_class():
-    p = _by_id("159545")
-    assert p.price == "238,00 €"
-    assert p.availability == Availability.OUT_OF_STOCK
+def test_one_piece_listing():
+    products = _parse("ludotrotter_one_piece.html", Game.ONE_PIECE, "One Piece")
+    assert len(products) == 8
+    assert all(p.availability == Availability.IN_STOCK for p in products)
+    assert all(p.game == Game.ONE_PIECE and p.category == "One Piece" for p in products)
+    p = next(p for p in products if p.id == "ps604")
+    assert p.price == "37,00 €"
 
 
-def test_sale_price_takes_ins_amount():
-    assert _by_id("168123").price == "18,00 €"
+def _tile(badge, cart, badge_class="badge", prices="", pid="9"):
+    btn = '<button data-button-action="add-to-cart"></button>' if cart else ""
+    return BeautifulSoup(
+        f'<article class="product-miniature" data-id-product="{pid}">'
+        f'<ul><li class="{badge_class}">{badge}</li></ul>'
+        f'<a class="product-miniature__title" href="/{pid}-x.html">X</a>'
+        f'<div class="product-miniature__prices">{prices}</div>{btn}</article>',
+        "html.parser",
+    ).select_one("article")
 
 
-def test_language_left_to_the_core():
-    for pid in ("139712", "88124"):  # "– EN –" and a trailing "– EN"
-        p = _by_id(pid)
-        assert p.language is None
-        assert extract_language(p.name) == "en"
+def _avail(tile):
+    return Ludotrotter(http=None)._parse_block(tile, Game.POKEMON, "Pokémon").availability
 
 
-def test_one_piece_listing_attribution():
-    products = _parse_fixture(Game.ONE_PIECE, "One Piece")
-    assert products and all(p.game == Game.ONE_PIECE for p in products)
-    assert all(p.category.startswith("One Piece") for p in products)
-    assert Ludotrotter(http=None).fetch  # LISTINGS pairs the right word with the right game
-    from sites.ludotrotter import LISTINGS
-    assert {(g, w) for _, g, w in LISTINGS} == {
-        (Game.POKEMON, "Pokémon"), (Game.ONE_PIECE, "One Piece"),
-    }
+def test_preorder_badge_guess():
+    assert _avail(_tile("Précommande", True)) == Availability.PREORDER
+    assert _avail(_tile("PRECOMMANDE", False)) == Availability.COMING_SOON
+    # Hyphenated / spaced wording, and outside a badge, match too.
+    assert _avail(_tile("Pré-commande", True)) == Availability.PREORDER
+    assert _avail(_tile("Pre commande", False)) == Availability.COMING_SOON
 
 
-def test_preorder_open_when_tagged_and_orderable():
-    scraper = Ludotrotter(http=None)
-    html = (
-        '<li class="product post-1 product_cat-precommandes-generale">'
-        '<a class="button add_to_cart_button">Ajouter au panier</a></li>'
+def test_availability_from_cart_and_sold_out_flag():
+    oos = "badge out_of_stock"
+    assert _avail(_tile("Rupture de stock", False, oos)) == Availability.OUT_OF_STOCK
+    # Cart button on a "Rupture de stock" tile = backorder mode, i.e. a pre-order.
+    assert _avail(_tile("Rupture de stock", True, oos)) == Availability.PREORDER
+    # No cart button and no sold-out flag: a product with combinations, orderable.
+    p = Ludotrotter(http=None)._parse_block(_tile("Neuf", False), Game.POKEMON, "Pokémon")
+    assert p.availability == Availability.IN_STOCK and p.price is None
+
+
+def test_price_takes_the_lowest_displayed_amount():
+    sale = (
+        '<div class="product-miniature__price">220,00\xa0€</div>'
+        '<div class="product-miniature__discount-price">1 199,00 € 199,00\xa0€</div>'
     )
-    li = scraper.soup(html).select_one("li.product")
-    assert scraper._availability(li, li["class"]) == Availability.PREORDER
-    stale = scraper.soup(html.replace("precommandes-generale", "precommande-poke")).select_one("li")
-    assert scraper._availability(stale, stale["class"]) == Availability.IN_STOCK
+    p = Ludotrotter(http=None)._parse_block(_tile("Neuf", True, prices=sale), Game.POKEMON, "Pokémon")
+    assert p.price == "199,00 €"
 
 
-def _page(n_blocks, next_url=None):
-    scraper = Ludotrotter(http=None)
-    soup = scraper.soup(FIXTURE.read_bytes())
-    blocks = soup.select("li.product")[:n_blocks]
-    nav = (
-        f'<nav class="woocommerce-pagination"><a class="next" href="{next_url}">→</a></nav>'
-        if next_url else ""
-    )
-    return "<ul class='products'>" + "".join(str(b) for b in blocks) + "</ul>" + nav
+class _Pages:
+    """Stub HttpClient: serves canned HTML per URL and records the requests."""
+
+    def __init__(self, pages):
+        self.pages, self.urls = pages, []
+
+    def get_text(self, url, **kwargs):
+        self.urls.append(url)
+        return self.pages.get(url, "<html></html>")
 
 
-def test_fetch_follows_next_and_stops_at_last_page():
-    requested = []
-    scraper = Ludotrotter(http=None)
-
-    def fake_get(url):
-        requested.append(url)
-        if url.endswith("page/3/"):
-            return _page(12).encode()  # last page: no next link
-        n = 2 if not url.endswith("page/2/") else 3
-        base = url.split("page/")[0]
-        return _page(12, f"{base}page/{n}/").encode()
-
-    scraper.get = fake_get
-    products = list(scraper.fetch())
-    pk = "https://ludotrotter.fr/categorie-produit/magasin/cartes/pokemon/"
-    assert requested[:3] == [pk, pk + "page/2/", pk + "page/3/"]
-    assert len(requested) == 6
-    assert len({p.id for p in products}) == len(products) == 12 and products
+def _page(ids, counter=None):
+    tiles = "".join(str(_tile("Neuf", True, pid=i)) for i in ids)
+    c = f'<div class="pagination__number">{counter}</div>' if counter else ""
+    return f"<html><body>{tiles}{c}</body></html>"
 
 
-def test_empty_category_fails_the_run():
-    # one game dark must not hide behind the other's products
-    scraper = Ludotrotter(http=None)
-    op = "https://ludotrotter.fr/categorie-produit/magasin/cartes/one-piece/"
-    scraper.get = lambda url: (b"<ul class='products'></ul>" if url == op else _page(12).encode())
-    with pytest.raises(RuntimeError, match="no li.product"):
-        list(scraper.fetch())
+POKE = "https://ludotrotter.com/20-cartes-a-collectionner-pokemon"
+OP = "https://ludotrotter.com/19-cartes-a-collectionner-one-piece-card-game"
 
 
-def test_fetch_raises_on_empty_linked_page():
-    scraper = Ludotrotter(http=None)
-    pk = "https://ludotrotter.fr/categorie-produit/magasin/cartes/pokemon/"
-    scraper.get = lambda url: (
-        _page(12, pk + "page/2/").encode() if url == pk else b"<ul class='products'></ul>"
-    )
-    with pytest.raises(RuntimeError, match="no li.product"):
-        list(scraper.fetch())
+def test_pagination_follows_the_counter():
+    http = _Pages({
+        POKE: _page(range(1, 13), "Affichage 1-12 de 13 article(s)"),
+        POKE + "?page=2": _page([13], "Affichage 13-13 de 13 article(s)"),
+        OP: _page([50], "Affichage 1-1 de 1 article(s)"),
+    })
+    products = list(Ludotrotter(http=http).fetch())
+    assert len(products) == 14
+    assert http.urls == [POKE, POKE + "?page=2", OP]
 
 
-def test_page_cap_logs_instead_of_crashing(monkeypatch, caplog):
-    from sites import ludotrotter
+def test_missing_counter_falls_back_on_page_size():
+    http = _Pages({
+        POKE: _page(range(1, 13)),          # full page, no counter
+        POKE + "?page=2": _page([13]),       # short page ends it
+        OP: _page([50]),
+    })
+    assert len(list(Ludotrotter(http=http).fetch())) == 14
+    assert http.urls == [POKE, POKE + "?page=2", OP]
 
-    monkeypatch.setattr(ludotrotter, "MAX_PAGES", 2)
-    scraper = Ludotrotter(http=None)
-    scraper.get = lambda url: _page(12, url + "page/x/").encode()
-    products = list(scraper._scrape_listing("/cat/", Game.POKEMON, "Pokémon"))
-    assert products
-    assert "hit the 2-page cap" in caplog.text
+
+def test_bare_page_the_counter_promised_raises():
+    http = _Pages({POKE: _page(range(1, 13), "Affichage 1-12 de 14 article(s)")})
+    with pytest.raises(RuntimeError):
+        list(Ludotrotter(http=http).fetch())
+
+
+def test_bare_first_page_raises():
+    with pytest.raises(RuntimeError):
+        list(Ludotrotter(http=_Pages({})).fetch())

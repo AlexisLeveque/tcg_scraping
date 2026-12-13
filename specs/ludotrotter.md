@@ -1,117 +1,98 @@
-# Site spec: ludotrotter
+# Site spec: ludotrotter (REWORK: WooCommerce ludotrotter.fr -> PrestaShop ludotrotter.com)
 
-- **Base URL:** https://ludotrotter.fr (no `www` needed; 200 directly)
+- **Base URL:** https://ludotrotter.com  (ludotrotter.fr now 302s every URL here; set `base_url` to the .com)
 - **Listing URL(s):**
-  - Pokémon: `https://ludotrotter.fr/categorie-produit/magasin/cartes/pokemon/` (69 products)
-  - One Piece: `https://ludotrotter.fr/categorie-produit/magasin/cartes/one-piece/` (32 products)
-- **Platform:** WordPress + WooCommerce (Divi theme, WooCommerce "multishop" plugin; uploads under `/sites/4/`). **NOT Shopify.**
-- **Rendering:** server-rendered HTML (plain `requests` is fine; curl with a Firefox UA returned 200 on every page, no Cloudflare/challenge seen).
-- **WooCommerce Store API is closed:** `/wp-json/wc/store/v1/products` and `/wp-json/wc/v3/products` both answer `401 rest_not_logged_in`. So `scraper/woocommerce.py` (Store API helper) cannot be used; this is an HTML scraper (like `sites/ultrajeux.py`). Sitemap `product-sitemap.xml` exists but has no stock/price, so it is no use.
-- **robots.txt / rate limits:** Yoast robots: `Disallow:` empty for `*` (only wc-logs/uploads/wp-admin disallowed). No rate-limit headers seen; ~25 requests in the recon with 2 s spacing, no 429.
-- **Games covered & how distinguished:** one listing URL per game (category tree `magasin/cartes/<game>/`), so set `game_hint` per URL is possible, but titles also end with `– Pokémon` / `– One Piece Card Game`, so the core's detection works too. The parent category includes its child categories (booster, display, ETB, coffret, precommande, accessoires…), so one parent URL per game is the full covering set. Other games on the shop (Lorcana, Star Wars, Magic, Altered, FaB, Gundam, Yu-Gi-Oh…) are separate category trees; do not fetch.
+  - Pokémon: `https://ludotrotter.com/20-cartes-a-collectionner-pokemon`
+  - One Piece: `https://ludotrotter.com/19-cartes-a-collectionner-one-piece-card-game`
+- **Rendering:** server-rendered HTML (PrestaShop 1.7+/8 theme "ludobird"); a JSON twin of every listing exists (`?from-xhr`, see below).
+- **Bypass rung:** none needed. Cloudflare-fronted but plain browser headers (Firefox UA via curl) got 200 on every request (robots.txt, 2 listings, 2 product pages, JSON route), no challenge. `impersonate` not required (the owner also saw 200 with the project's default requests headers on 2026-12-13). Not probed with curl_cffi: no evidence it is needed.
+- **robots.txt / rate limits:** stock PrestaShop robots, no Crawl-delay. It disallows `*?n=`, `*?order=`, `*?q=` etc. but NOT `?page=` nor `?from-xhr`/`?resultsPerPage`. We use none of the disallowed params.
+- **Games covered & how distinguished:** one category per game (ids 19 and 20); the URL decides the game, so set `game` from the listing. The listing is a leaf in practice (no subcategories seen); titles end with ` - FR - Pokémon` / ` - EN - One Piece Card Game`.
+- **Catalogue size (2026-12-13):** tiny. Pokémon = 12 products (1 page), One Piece = 8 products (1 page). All sealed (Pokébox, Blister, Mini-tin, Display, Coffret, Duopack, Starter Deck, Devil Fruit Collection). No singles seen.
 
 ## Pagination
-- **12 products per page, not changeable.** Tried `?per_page=100` and `?posts_per_page=100`: both ignored (12 returned). No API alternative.
-- Page N: `<listing>/page/N/` (WooCommerce permalink style: `.../pokemon/page/2/`). Default order is "Trié du plus récent au plus ancien" (newest first).
-- Stop condition: `p.woocommerce-result-count` reads `Affichage de 1–12 sur 69 résultats`; total = last number, pages = ceil(total/12) (Pokémon 6, One Piece 3). Or stop when the page has no `li.product`/no `a.next` (`nav.woocommerce-pagination a.next`). Page past the end 404s, so use count math or the next link; also cap pages (e.g. 15).
-- A single-page category prints `2 résultats affichés` (no "sur N") and no pagination nav (e.g. `precommande-poke`), so handle the missing-total case.
+Shop page size is 12 (the fixture shows exactly 12 on page 1 of Pokémon, "Affichage 1-12 de 12 article(s)"). Pattern: `<listing>?page=N`. Verified: `?page=2` on Pokémon returns HTTP 200 with 0 `article.product-miniature` (an out-of-range page is an empty 200, not a 404), so never loop on "empty": stop on the pagination block. Stop condition: read `div.pagination__number` ("Affichage a-b de TOTAL article(s)") and stop when `b >= TOTAL`; equivalently, with the JSON route, `pagination.pages_count` / `pagination.current_page`. Cap the loop (e.g. 5 pages). I did not find the shop's real max for `resultsPerPage`: `?resultsPerPage=48` was accepted (200, same 12 rows, only 12 exist), but it was not proven to raise the page size, and large values are what 403'd gentlemen_du_jeu, so do NOT send it. Today Pokémon sits exactly at 12 = one full page, so the first new Pokémon product will create page 2: the code must follow pagination, not assume one page.
 
 ## Request budget
-- **Listings to fetch per run:** 2 (Pokémon parent category, One Piece parent category), fully paged.
-- **Max page size used:** 12 (the real and only cap; param overrides ignored).
-- **Estimated requests per run:** Pokémon ceil(69/12)=6 + One Piece ceil(32/12)=3 = **9** (no discovery request; the category URLs are hard-coded). Compute pages from the result-count on page 1, then fetch 2..N.
-- **Redundant listings dropped:** the sub-categories (`precommande-poke`, `precommande-op`, `boite-de-booster-*`, `elite-trainer-box`, …) are subsets of the parent, so none are fetched. The global `categorie-produit/precommandes-generale/` feed (168 products / 14 pages, all games mixed) is too fat. `precommande-poke` currently holds only 2 stale ME04 items.
-- **Optional leaner mode (owner decision):** since the order is newest-first and pre-orders/new drops land on page 1, one could fetch only pages 1-2 of each game (4 requests) and the full catalogue less often; but restocks of old items (`BACK_IN_STOCK`, e.g. ME05 boosters on page 1, ME03 display on page 4) live deeper, so 9 requests is recommended and is within budget.
-- **Dedup note:** hard-coded URLs, nothing discovered dynamically. Dedupe products by id across pages anyway (a new product inserted between page fetches shifts items and can duplicate one across page boundaries).
-- Do NOT set `throttle_group = "shopify"` / `impersonate`: not Shopify, and requests with a normal UA works. Default per-host pacing applies.
+- **Listings to fetch per run:** 2 (Pokémon category + One Piece category). No discovery request, no product-page fetches.
+- **Max page size used:** shop default 12 (no safe larger value proven; `resultsPerPage` not used).
+- **Estimated requests per run:** 2 listings x 1 page = **2** (3 once Pokémon passes 12 products; 4 if One Piece also passes 12). Per-host rate limit applies.
+- **Redundant listings dropped:** `/18-cartes-a-collectionner` (parent of all TCGs: would pull every other game), per-product pages (listing HTML already has price + cart button + badges), JSON twin (see below, would double the requests for no extra signal).
+- **Dedup note:** listings are fixed, nothing discovered dynamically. Still dedupe by id across pages (a product inserted mid-run can repeat on a page boundary).
+
+### JSON alternative (`?from-xhr`)
+`GET <listing>?from-xhr` with `Accept: application/json` returns `application/json` (fixture `fixtures/ludotrotter_pokemon.json`): keys `products` (list), `pagination` (`total_items`, `current_page`, `pages_count`), `rendered_products` (the same HTML tiles). Each product has `id_product`, `name`, `url`, `price` ("28,00 €"), `price_amount`, `category_name` ("Pokémon"), `cover.large.url`, and `add_to_cart_url` (a URL when orderable, `null` when "Rupture de stock", verified on ids 517/520/667). It has NO flags/badge and no availability/date field in the listing. Same request count as HTML, larger payload (160 KB vs 255 KB HTML, comparable), and it hides the badge shelf where a pre-order tag would show, so the HTML route is the recommendation. Use JSON only if HTML markup breaks.
 
 ## Product container
-Selector: `li.product` (inside `ul.products`)  (12 per page; fixture holds 20 hand-picked blocks from several pages)
-
-Scope note: the Pokémon/One Piece category trees contain a few non-sealed or accessory items (see Gotchas) but **no singles** were found (101 products reviewed across all 9 pages).
+Selector: `article.product-miniature`  (12 per page in `fixtures/ludotrotter.html` Pokémon; 8 in `fixtures/ludotrotter_one_piece.html`)
 
 ## Field mapping
 | Product field | Selector / rule | Sample value | Notes |
 |---------------|-----------------|--------------|-------|
-| id | `re.search(r'\bpost-(\d+)\b', ' '.join(li['class']))` (equals `a.button[data-product_id]`) | "169876" | stable WP post id; slug in URL also stable |
-| name | `h2.woocommerce-loop-product__title` | "Display – ME06 – Règne Delta – FR – Pokémon" | en-dash separators; includes set code, language, game |
-| url | `a.woocommerce-LoopProduct-link` attr=`href` | "https://ludotrotter.fr/produit/display-me06-regne-delta-fr-pokemon/" | already absolute; use self.absolute() anyway. Note: `li.select_one('a')` first hits the wishlist anchor (no href) – use the class |
-| price | `span.price`: if it has `ins`, take `ins .amount` text, else `.amount` text | "214,00 €" | on sale: `<del>` old + `<ins>` new; take the `ins`. **No price** => `span.price` absent or empty (ME06 Bundle/Tripack/ETB/Booster show no price). Return `None` |
-| release | not in the listing | None | the product page prose has e.g. "arrive le 6 novembre 2026" but fetching per product would blow the budget; leave `None` |
-| availability | derived (below) | COMING_SOON | |
-| image_url | `img.lazyload` attr=`data-src` (fallback `noscript img` attr=`src`); plain `src` is a base64 placeholder | "https://ludotrotter.fr/wp-content/uploads/sites/4/2026/08/PKM-ME06-DSP-FR-250x250.jpg" | strip the `-250x250` size suffix if you want the original (`PKM-ME06-DSP-FR.jpg` exists per JSON-LD) |
-| category | derive from li `product_cat-*` classes, e.g. `boite-de-booster-pokemon`; combine with the game so both game and type are carried (e.g. `"Pokémon / boite-de-booster-pokemon"`) | | category feeds both game detection and pack-count typing; do not drop the game |
+| id | `article["data-id-product"]` -> `f"ps{n}"` | "ps514" | **MUST be prefixed.** Old WooCommerce ids were bare post IDs and can collide with PrestaShop integers in history.db (see replatform-id collision). Also move the old `state/ludotrotter.json` aside (run `--no-notify` reseed) so old and new ids never diff against each other. Alternative: regex `/(\d+)-[^/]+\.html$` on the href gives the same number. |
+| name | `a.product-miniature__title` text (strip) | "Pokébox - Méga Puissances - FR - Pokémon" | language tag is hyphen-delimited, core reads it; do not set `language` |
+| url | `a.product-miniature__title` attr `href` | "https://ludotrotter.com/514-pokebox-mega-puissances-fr-pokemon.html" | already absolute; wrap in `self.absolute()` anyway |
+| price | `div.product-miniature__price` text (strip) | "28,00 €" | has a non-breaking space before `€`: normalise `\xa0` to a plain space. Discount, if any, in `div.product-miniature__discount-price` (empty in fixtures); then the sale price is in `.product-miniature__price` (assumed, not observed). No price wording seen; `None` if empty. |
+| release | none on the tile | None | Only in the title for some ("Duopack - Octobre 2026"); leave `None`. Product page has `availability_date` (null on the two pages fetched). |
+| availability | derived (below) | IN_STOCK | |
+| image_url | `img.product-miniature__image` attr `src` | "https://ludotrotter.com/1161-default_md/pokebox-mega-puissances-fr-pokemon.jpg" | |
+| category | per listing: `"Pokémon"` / `"One Piece"` | "Pokémon" | The tile has no category element. Game word alone satisfies `filters.is_target`; pack-count/type typing reads the title ("Display", "Blister", "Starter Deck"). Set `game` too (`Game.POKEMON` / `Game.ONE_PIECE`). |
 
-Validated with BeautifulSoup against `fixtures/ludotrotter.html` (ids 169876 / 168828 / 168123 / 159545 / 168523 extracted; prices "214,00 €", "20,00 €" (sale `ins`), "18,00 €", "238,00 €", "140,00 €").
+Validated with BeautifulSoup against the fixtures: Pokémon extracted 12 rows (e.g. 519 "Display - ME05 - Nuit Noire - FR - Pokémon" 220,00 €), One Piece 8 rows (e.g. 604 "Deck de Démarrage EX - GEAR 5TH - FR - One Piece Card Game" 37,00 €).
 
 ## Availability mapping
-Signals on each `li.product` (all verified on the 9 live pages):
-- **`div.out-of-stock` ("Hors Stock") inside the product link + button text "Produit épuisé" (`a.button`)** => not orderable.
-- **No `div.out-of-stock` + button text "Ajouter au panier" (`a.button.add_to_cart_button`)** => orderable.
-- **Do NOT trust the `instock`/`outofstock` class on the `li`.** Counter-evidence: 6 live products carry class `instock` but show "Hors Stock" + "Produit épuisé" (e.g. "Display ME02 Flammes Fantasmagoriques", "ETB EV10.5 Foudre Noire", "Display ME01 Mega Evolution"). The button/`div.out-of-stock` is authoritative. (Never saw `onbackorder`.)
-- **Pre-order tell:** the `li` class contains `product_cat-precommandes-generale` (also `-sites-angers` variant). Evidence: all 7 ME06 "Règne Delta" products (released 6 Nov 2026) carry it and the product page says "PRÉCOMMANDE … à partir du 6 novembre 2026". Do not rely on `product_cat-precommande-poke`: it is stale (still on the released ME04 display + booster); the One Piece equivalent is `precommande-op` (none live right now, so unverified: treat `precommandes-generale` or `precommande-op` as pre-order, ignore `precommande-poke`). After release the shop removes the tag (ME05, released, no longer has it).
+Observed states (2026-12-13), all by evidence in the fixtures:
+- Orderable: tile contains `button[data-button-action="add-to-cart"]` ("Ajouter au panier"); 17 of 20 tiles. Product page JSON: `availability:"in_stock"`, schema.org InStock (checked on id 519).
+- Sold out: the tile has an extra `li.badge` "Rupture de stock" in `ul.product-flags` and NO add-to-cart button (ids 517, 520, 667). Product page: `availability_message:"Rupture de stock"`, `availability:"unavailable"`, schema.org OutOfStock (id 517).
+- Every tile also carries `li.badge` "Neuf" (generic, ignore).
 
-Mapping:
-- pre-order tag + `div.out-of-stock` / "Produit épuisé" -> `Availability.COMING_SOON` (announced; all 7 ME06 items today, some without a price)
-- pre-order tag + "Ajouter au panier" -> `Availability.PREORDER` (open). **None observed live yet**, since every ME06 item is currently "Hors Stock"; this transition is inferred from the button, not seen.
-- no pre-order tag + "Ajouter au panier" -> `Availability.IN_STOCK` (e.g. "Booster – ME05 – Nuit Noire", 6,50 €)
-- no pre-order tag + "Produit épuisé"/`div.out-of-stock` -> `Availability.OUT_OF_STOCK`
+Rules:
+- badge text contains "précommande"/"precommande" (case/accents-insensitive) AND add-to-cart button present -> Availability.PREORDER (pre-order open)
+- same badge but no add-to-cart / "Rupture de stock" -> Availability.COMING_SOON (announced, cart closed)
+- add-to-cart button present, no pre-order badge -> Availability.IN_STOCK
+- "Rupture de stock" badge / no add-to-cart button -> Availability.OUT_OF_STOCK
 
-**Orderability signal (state which field decides it):** presence of `a.button.add_to_cart_button` ("Ajouter au panier") versus `div.out-of-stock`/"Produit épuisé". Not the `instock` class, not the price.
+**Orderability signal:** presence of `button[data-button-action="add-to-cart"]` in the tile (JSON twin: `add_to_cart_url` non-null). Not the price.
 
-> ⚠️ **Reserve `PREORDER` for pre-orders you can actually order right now.** A pre-order that's merely announced (shown "Hors Stock" / no "add to cart") is `COMING_SOON`, not `PREORDER`, even when it has a price and the pre-order tag (ME06 Display shows 214,00 € and is still `COMING_SOON`). The engine fires `PREORDER_OPEN` only on `COMING_SOON -> PREORDER`.
+**HONEST GAP: no pre-order existed on the shop at recon time.** I searched both listings' HTML for "précommande"/"pre-commande" and found nothing; no flag other than "Neuf" and "Rupture de stock" appears; the two product pages checked have `availability_date: null` and no pre-order wording. The pre-order tell on this shop is therefore UNKNOWN. The rules above for a "précommande" badge are an educated guess (PrestaShop shows pre-orders as a product flag or an `availability_message` like "Précommande"/"Disponible le ..."), not observed. The implementer should implement it defensively (badge text, plus a case-insensitive "précommande" check on the tile text), and the owner should re-check when a pre-order (for example the next Pokémon set) is listed. If the shop instead flips a pre-order to `availability_date` on the product page only, this scraper would see it as plain IN_STOCK and the listing-only plan would need a product-page fetch for in-stock candidates.
 
-**Sold-out products stay listed** (about 85% of the 101 are "Produit épuisé"), so `absence_means_unavailable` is NOT needed. Caveat: an unreleased item could be sold out because quota is exhausted rather than not yet opened; the listing cannot tell the two apart (both are "Hors Stock" + pre-order tag), and both are non-orderable, so `COMING_SOON` is the right value either way.
+> ⚠️ **Reserve `PREORDER` for pre-orders you can actually order right now.** A pre-order that's merely announced (sold out / no add-to-cart) is `COMING_SOON`, not `PREORDER`, even if it has a price. The engine fires `PREORDER_OPEN` only on `COMING_SOON -> PREORDER`.
 
-## Language of imports
-- Every title carries a language tag in the `– FR –` / `– EN –` form (e.g. "Booster – OP16 – The Time of Battle – EN – One Piece Card Game"). Some older titles have no tag (e.g. "Bundle ME03 (Display + ETB + Tripack) – Équilibre Parfait – Pokémon", "Collection Illustration Premiers Partenaires – Série 2 – Pokémon") and are French products; the core defaults those to French, which is right here.
-- **No JP/KR/CN product exists in the 101 reviewed items.** If the shop adds them the tag will presumably be ` – JP – ` / ` – KR – ` / ` – CN – ` in the title, which `classify.extract_language` reads (uppercase bracket/dash tags). Do not set a blanket `language_hint`. The only "JP" in the data is a deck name ("Yuya Okita – JP Raging Bolt – FR"), so don't regex a bare `JP`.
-- Each product page also has a language badge (`span.attribute-button.langue.français`), not present in the listing, so not usable without per-product requests.
+## Out-of-stock handling
+Sold-out products stay on the listing with the "Rupture de stock" badge (3 of 20 today). So the shop does NOT hide them: do NOT set `absence_means_unavailable`; a disappearance is just carried (normal merge).
 
 ## Implementation notes / gotchas
-- **Not all items are sealed TCG**, but no singles: a few oddities in the parent category: "Pokémon – Trading Carte Game Classic – EN" (450 € game-box), "One Piece Card Game – Deck Box – Luffy" (accessory, 10 €), Championship decks, Lorcana-style "Lot"/"Bundle"/"Case (x6 Displays)" multi-product lots (e.g. "Lot – Display + ETB + Tripack", 290 €; "Case (x6 Displays)", 1250 €). Yield them all; the core classifies. `accessoires-*` sub-categories are included in the parent listing, nothing to exclude; plugin must not re-implement `is_target`.
-- Some names are duplicated across distinct products (two "Display ME01 Mega Evolution – FR – Pokémon" with different ids/prices: 232 € and 235 €), so the id must be the post id, never the name.
-- A product with a price hidden: bundle/tripack/ETB/booster of ME06 render no `span.price` => `price=None`.
-- Prices are French format ("1250,00 €" without thousand separator; "214,00 €").
-- Multi-shop plugin: product pages show "Disponibilité en Boutique : Angers : Hors Stock". Listing reflects the web shop only.
-- Wishlist plugin injects an `<a>` before the product link inside the `li`; use the specific class selectors.
-- `li.product` classes contain `first`/`last` row markers; ignore.
-- Encoding UTF-8; en-dash `–` (U+2013) used as separator in names.
+- Replatform: bump `base_url` to https://ludotrotter.com, rewrite `fetch()` entirely (the old file's `li.product`, `a.next`, `product_cat-*` classes are all gone). Keep `name = "ludotrotter"`. Prefix ids `ps`; set aside the old state file to avoid a NEW-event flood and the id collision (silent reseed, `--no-notify`).
+- Page 2 beyond the end is an empty 200: guard with the pagination text, and raise `RuntimeError` if page 1 of a listing has zero `article.product-miniature` (block page / markup change), as the old scraper did.
+- The tile prices include `\xa0`; the tile's JSON price is also `"28,00 €"` with the same NBSP.
+- Same HTML twice per tile for the link (image link and title link); use only `a.product-miniature__title`.
+- The old scraper's `ludotrotter.fr` WooCommerce category/pre-order classes no longer exist.
 
 ## Suggested skeleton
 ```python
 @register
 class Ludotrotter(BaseScraper):
     name = "ludotrotter"
-    base_url = "https://ludotrotter.fr"
-    LISTINGS = [
-        "/categorie-produit/magasin/cartes/pokemon/",
-        "/categorie-produit/magasin/cartes/one-piece/",
-    ]
-    PREORDER_CATS = ("product_cat-precommandes-generale", "product_cat-precommande-op")
-
+    base_url = "https://ludotrotter.com"
+    LISTINGS = [("/20-cartes-a-collectionner-pokemon", Game.POKEMON, "Pokémon"),
+                ("/19-cartes-a-collectionner-one-piece-card-game", Game.ONE_PIECE, "One Piece")]
     def fetch(self):
         seen = set()
-        for path in self.LISTINGS:
-            soup = self.soup(self.get(self.absolute(path)))
-            total = parse result-count ("sur N résultats") or len(blocks); pages = min(ceil(total/12), 15)
-            for page in range(1, pages + 1):
-                if page > 1:
-                    soup = self.soup(self.get(self.absolute(f"{path}page/{page}/")))
-                for li in soup.select("li.product"):
-                    pid = re.search(r"\bpost-(\d+)\b", " ".join(li["class"]))
-                    if not pid or pid.group(1) in seen: continue
-                    ... name/url/price(ins or amount)/image(data-src)/category
-                    orderable = li.select_one("a.add_to_cart_button") and not li.select_one("div.out-of-stock")
-                    preorder = any(c in li["class"] for c in PREORDER_CATS)
-                    avail = (PREORDER if orderable else COMING_SOON) if preorder else (IN_STOCK if orderable else OUT_OF_STOCK)
-                    yield Product(...)
+        for path, game, word in LISTINGS:
+            for page in range(1, MAX_PAGES + 1):
+                url = self.absolute(path) + (f"?page={page}" if page > 1 else "")
+                soup = self.soup(self.get(url))
+                blocks = soup.select("article.product-miniature")
+                if not blocks and page == 1: raise RuntimeError(...)
+                for b in blocks: parse -> Product(id=f"ps{b['data-id-product']}", ...)
+                # stop: "Affichage a-b de T article(s)" in div.pagination__number, b >= T
 ```
 
 ## Ready-to-go checklist for the implementation agent
-- [ ] Add "ludotrotter" to SITES in config.py
-- [ ] Write sites/ludotrotter.py per field mapping above (plain `requests`; no `impersonate`, no `throttle_group`)
-- [ ] Add tests/test_ludotrotter.py asserting parse of fixtures/ludotrotter.html (20 blocks: ME06 Display -> COMING_SOON with price 214,00 €; ME06 Booster -> COMING_SOON price None; ME05 Booster -> IN_STOCK 6,50 €; ME04 Tripack sale -> price 18,00 €; ME02 Display (`instock` class but Hors Stock) -> OUT_OF_STOCK; OP16 Booster FR -> OUT_OF_STOCK no price)
-- [ ] Verify: `.venv/bin/python run.py --site ludotrotter --dry-run`; tracked count should be ~101 (69 Pokémon + 32 One Piece)
-- [ ] Confirm pre-order states are split: announced/not-yet-orderable -> COMING_SOON, open/orderable -> PREORDER (so the COMING_SOON -> PREORDER flip fires PREORDER_OPEN)
-- [ ] Confirm the per-run request count is 9 (6 Pokémon pages + 3 One Piece pages), no duplicates
+- [ ] "ludotrotter" is already in SITES in config.py (rework: nothing to add, check for any `.fr` reference in config/docs)
+- [ ] Rewrite sites/ludotrotter.py per field mapping above (ids prefixed `ps`, base_url .com)
+- [ ] Rewrite tests/test_ludotrotter.py against fixtures/ludotrotter.html (12 products, ids ps517/ps520/ps667 OUT_OF_STOCK, ps514 IN_STOCK 28,00 €) and fixtures/ludotrotter_one_piece.html (8 products, all IN_STOCK, game One Piece); add a synthetic tile test for the guessed pre-order badge
+- [ ] Verify: `.venv/bin/python run.py --site ludotrotter --dry-run` (expect 20 products, tracked count matches)
+- [ ] Set aside old `state/ludotrotter.json` and reseed silently (`--no-notify`) before merging
+- [ ] Pre-order states split: announced/cart closed -> COMING_SOON, open -> PREORDER (tell unverified, see gap)
+- [ ] Per-run requests = 2 (plus 1 per extra full page); no `resultsPerPage`, no `?n=`/`?order=`
