@@ -1021,14 +1021,15 @@ review queue that has rows in it.
 
 ## Hosting it on the public internet (Tailscale Funnel)
 
-The box is the host. `tailscaled` publishes it as **`https://prix.taile65c14.ts.net`**
+The box is the host. `tailscaled` publishes it as **`https://prix.<tailnet>.ts.net`**
 and proxies to the app on the loopback; there is no second machine, no image and no
-mirror. Retired on 2026-09-01, along with `Dockerfile`, `fly.toml`, `.dockerignore`
+mirror. (`<tailnet>` stands for the tailnet's DNS name; the real hostname is kept out
+of the repo and lives only in the box's `.env`, as `WEB_BASE_URL`.) Retired on 2026-09-01, along with `Dockerfile`, `fly.toml`, `.dockerignore`
 and `scripts/deploy-to-fly.sh`.
 
 ```
 $ tailscale serve status
-https://prix.taile65c14.ts.net (Funnel on)
+https://prix.<tailnet>.ts.net (Funnel on)
 |-- / proxy http://127.0.0.1:8321
 ```
 
@@ -1050,7 +1051,7 @@ published with no authentication at all.
 
 1. **The gate, in the box's `.env`** — `WEB_DISCORD_CLIENT_ID`,
    `WEB_DISCORD_CLIENT_SECRET`, `WEB_SESSION_SECRET`, `WEB_REQUIRE_AUTH=1`,
-   `WEB_BASE_URL=https://prix.taile65c14.ts.net`, and `WEB_ADMIN_DISCORD_IDS`
+   `WEB_BASE_URL=https://prix.<tailnet>.ts.net`, and `WEB_ADMIN_DISCORD_IDS`
    with your own Discord id. `WEB_REQUIRE_AUTH=1` makes a missing one of these a
    refusal to start; `WEB_BASE_URL` is what marks the session cookie `Secure`.
    Neither `HISTORY_DB_PATH` nor `WEB_ADMIN_ENABLED` belongs here — see
@@ -1064,7 +1065,7 @@ published with no authentication at all.
 4. **Open it** — `tailscale funnel --bg 8321`. This publishes a *public* DNS
    record for the node; it is the step that makes the box reachable from outside
    the tailnet.
-5. **Register the redirect URI** — `https://prix.taile65c14.ts.net/connexion/discord`
+5. **Register the redirect URI** — `https://prix.<tailnet>.ts.net/connexion/discord`
    in the Discord application, OAuth2 → Redirects. It must match `WEB_BASE_URL`
    byte for byte or the login fails with an unregistered-redirect error.
 
@@ -1073,11 +1074,11 @@ published with no authentication at all.
 Both cost an evening during the switch, and neither shows up as an error.
 
 - **Testing from inside the tailnet proves nothing.** MagicDNS resolves
-  `prix.taile65c14.ts.net` to the node's `100.x` address for every device on the
+  `prix.<tailnet>.ts.net` to the node's `100.x` address for every device on the
   tailnet, so `curl` from the box — or from a phone that is on the tailnet — takes
   the private path and answers 200 whether or not the Funnel works at all. Test
   from a device that is *off* the tailnet (mobile data with the VPN disabled), or
-  ask a public resolver directly: `dig @1.1.1.1 prix.taile65c14.ts.net` must come
+  ask a public resolver directly: `dig @1.1.1.1 prix.<tailnet>.ts.net` must come
   back with an A record. NOERROR with `ANSWER: 0` means the funnel is not
   published, whatever the local checks say.
 - **Discord's two credentials have confusable shapes.** The OAuth2 **client

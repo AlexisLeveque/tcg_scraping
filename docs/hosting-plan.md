@@ -409,7 +409,7 @@ dupliquer une source d'identité qu'on a déjà.
 
 Chaque étape laisse un site qui marche ; à aucun moment il n'y a de trou.
 **Bascule terminée le 2026-09-01** — le site public est
-`https://prix.taile65c14.ts.net`, servi par la boîte via Tailscale Funnel.
+`https://prix.<tailnet>.ts.net`, servi par la boîte via Tailscale Funnel.
 
 1. ~~**Choisir la route** (§5)~~ — **route A** (Funnel), pour n'attendre aucun délai.
 2. ~~**`admin_guard` + liste blanche** (§2)~~ — **fait** (2026-08-31), et

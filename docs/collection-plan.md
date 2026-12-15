@@ -376,7 +376,7 @@ qu'on veut d'un inventaire qu'on ouvre en boutique, le téléphone à la main.
 
 La réponse retenue ne choisit pas entre les options : elle supprime la
 contrainte. **Le site a quitté fly.io et est servi depuis la boîte via un tunnel
-sortant** — Tailscale Funnel, sur `https://prix.taile65c14.ts.net` : aucun port
+sortant** — Tailscale Funnel, sur `https://prix.<tailnet>.ts.net` : aucun port
 ouvert sur la box, l'IP de la maison jamais publiée. Il n'y a plus qu'un seul
 hôte, il lit la base vivante, et `/admin` y est monté. Trois conséquences pour ce
 document :
