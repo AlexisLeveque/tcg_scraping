@@ -27,7 +27,7 @@ change is here.
   `cp`: WAL means a plain copy can be torn); a nightly cron line is in `docs/web.md`.
 - **The site runs in one place, and it is the box.** Over the live database, with
   `/admin`, published to the public internet by a **Tailscale Funnel**
-  (`https://prix.taile65c14.ts.net` → `127.0.0.1:8321`). It ran on fly.io as well
+  (`https://prix.<tailnet>.ts.net` → `127.0.0.1:8321`). It ran on fly.io as well
   until 2026-09-01, over a mirror rebuilt nightly and with the review screens off;
   that host is retired and `Dockerfile`, `fly.toml`, `.dockerignore` and
   `scripts/deploy-to-fly.sh` are gone with it. Consequences worth knowing: there is
