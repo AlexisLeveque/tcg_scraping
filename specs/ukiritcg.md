@@ -1,80 +1,86 @@
-# Site spec: ukiritcg
+# Site spec: ukiritcg (REBUILD: WooCommerce -> Shopify)
 
-- **Base URL:** https://www.ukiritcg.com
-- **Listing URL(s):** `https://www.ukiritcg.com/wp-json/wc/store/v1/products?per_page={page_size}&page={page}&orderby=id&order=asc` (whole shop, one page)
-- **Rendering:** JSON API (WooCommerce Store API, public, no auth). Rung: plain `requests` with browser headers worked (HTTP/2 200, no challenge). No impersonate needed.
-- **robots.txt / rate limits:** WP default + Yoast; only wc-logs / uploads / wp-admin disallowed. No crawl-delay. API not restricted.
-- **Games covered & how distinguished:** Pokémon only (no One Piece product anywhere in the 65, grep for "one piece" = 0). Mix of FR, JP (`JP`, `JPN`, set codes SV*/M1*), CN (`CN`, `VERSION CHINOISE`) sealed, plus singles/graded. Shop categories: `Pokemon français` (11), `Pokemon chinois` (12), `Nouvel arrivage` (20), `Cartes` (18), `Cartes à l'unité` (16), `Cartes gradées` (2). **Category terms do not identify the game or even sealed** (about 20 sealed displays have `categories: []`), so do NOT query by category (misses uncategorised products).
+- **Base URL:** https://ukiritcg.com  (`www.` 301s to the apex; use the apex)
+- **Listing URL(s):** `https://ukiritcg.com/products.json?limit=250&page=1` (whole shop)
+- **Rendering:** JSON API (Shopify storefront `products.json`, public). Rung: `curl_cffi` `impersonate="chrome"` (project convention for every Shopify site).
+- **robots.txt / rate limits:** `Allow: /`, no crawl-delay, no Disallow on products.json. It carries Shopify's boilerplate "agent instructions" comments; nothing there binds us. **Observed:** a first plain-curl hit (Firefox UA) to `/products.json` got `HTTP 429 local_rate_limited` right after a robots.txt fetch (2 s apart). After a 45 s pause, `curl_cffi` chrome got 200 (38 KB). Keep the Shopify group clock; never retry a 429 inline.
+- **Games covered & how distinguished:** Pokémon AND One Piece now (the old WooCommerce shop was Pokémon-only). Tags `jeu-pokemon` / `jeu-one-piece`; `vendor` is `Pokémon` / `One Piece` (one gift product has vendor `UKIRI TCG`, no `jeu-` tag). Titles for Pokémon sealed often omit the word "Pokémon" ("Display Règne Delta (ME06) – Français"), so `game_hint` must NOT be a blanket Pokémon any more: derive the game from the `jeu-*` tag (fallback vendor) and put it in `category`.
+
+The old WooCommerce fixture is **replaced** by `fixtures/ukiritcg.json` (raw Shopify `products.json` response, 20 products, captured 2026-12-18). The old Store API (`/wp-json/wc/store/v1/products`) is dead (404 since 2026-12-12).
 
 ## Pagination
-`X-WP-Total: 65`, `X-WP-TotalPages: 1` at per_page=100 (the cap). Use `woocommerce.iter_products` (stops on the first short page): page 2 is never requested.
+`limit=250` is Shopify's cap; the shop has 20 products, so page 1 is short and `shopify.iter_collection_products(self)` (root, no handle) stops without requesting page 2.
 
 ## Request budget
-- **Listings to fetch per run:** 1 (all products, no category filter).
-- **Max page size used:** `per_page=100` (Store API cap; 65 products fit).
-- **Estimated requests per run:** 1 listing x 1 page = **1**.
-- **Redundant listings dropped:** per-category / per-game queries (would miss uncategorised sealed items and add requests).
+- **Listings to fetch per run:** 1 (root `/products.json`, whole catalogue).
+- **Max page size used:** `limit=250` (Shopify cap; 20 products returned).
+- **Estimated requests per run:** 1 listing x 1 page = **1**. Costs 2 s on the Shopify group clock.
+- **Redundant listings dropped:** per-collection / per-game collections (`pokemon`, `one-piece`, `nouveautes`...) would only duplicate the root feed; singles are filterable in-feed (below), so no collection is needed.
 - **Dedup note:** no discovered URLs.
-- Use `_fields` = `woocommerce.FIELDS` (keeps `images` whole). Payload is small (65 products).
+- Watch growth: if the catalogue passes 250 products the loop paginates by itself (still ~2 requests).
 
 ## Product container
-JSON array of objects, 65 per page in `fixtures/ukiritcg.json` (full unfiltered response, includes description etc.; the scraper should request `_fields=FIELDS`).
+JSON object `{"products": [...]}`; 20 products in `fixtures/ukiritcg.json`. Use `scraper/shopify.py` helpers, `impersonate = "chrome"`, `throttle_group = "shopify"`.
 
 ## Field mapping
 | Product field | Selector / rule | Sample value | Notes |
 |---------------|-----------------|--------------|-------|
-| id | `str(item["id"])` | "1226" | use Store API id unchanged (lock detection relies on it) |
-| name | `html.unescape(item["name"])` | "Display – Pokémon – Tempête argentée – EB12 – Français" | names contain `&#8211;` entities |
-| url | `item["permalink"]` | https://www.ukiritcg.com/... | absolute already |
-| price | `prices.price` minor units -> `woocommerce.format_price` | "349,90 €" (`34990`, `currency_minor_unit` 2, EUR) | single-currency EUR. Variable products ("Select options": 1284, 1275, 1017, 1010, 886) return the **lowest** variant price (7990 = 79,90; price_html shows 79,90–86,90 = no-shrink/shrink). Acceptable; never a "no price" case seen |
-| release | none | None | no structured release date. Descriptions only have prose like "sortie en avril 2025" on JP/CN SEO text (6 products), not reliable; skip |
+| id | `str(p["id"])` (via `parse_common_fields`) | "10994104762696" | 14-digit Shopify ids; cannot collide with the old Woo ids (1226, 1430...). A prefix is NOT needed; recommend none. But old `state/ukiritcg.json` holds Woo ids that will never reappear: reseed silently (`--no-notify`) before enabling, and expect history.db to treat the new rows as new products (old ones just stop updating). |
+| name | `p["title"]` | "Display Aura Seeker (M7) – Japonais" | |
+| url | `https://ukiritcg.com/products/<handle>` | | via `parse_common_fields` |
+| price | `variants[].price` -> `cheapest_orderable_price(variants)` | "59.99" | every product currently has exactly 1 variant ("Default Title"), but use the helper, never variants[0] by hand. Format as `"59,99 €"` per other Shopify plugins. |
+| release | none structured | None | `body_html` prose only ("sortie en France le 6 novembre 2026", "sortie au Japon le 27 novembre 2026"); unreliable, skip |
 | availability | see below | | |
-| image_url | `item["images"][0]["src"]` | https://www.ukiritcg.com/wp-content/uploads/2025/09/PIXEL-60.png | |
-| category | build `"Pokémon " + type` from the name (game MUST be in it) | "Pokémon Display" | Shop category terms are unreliable; derive type from title tokens (Display, Booster, Blister, Tripack, Coffret, Art Set, Classeur...) |
+| image_url | `images[0].src` | | via helper |
+| category | `"<Game> <product_type>"` e.g. `"Pokémon Display"`, `"One Piece Booster"` | | game from tag `jeu-pokemon`/`jeu-one-piece`, type from `product_type` (or `type-*` tag). Must include the game (`filters.is_target` + pack-count typing read it) |
+| language | tags `langue-francais` / `langue-japonais` | | set `Product.language` ("fr"/"jp"); also in titles ("– Japonais") |
+
+## Singles / non-sealed exclusion
+Product types seen (counts): Display 4, Coffret 4, Pack promo 2, Blister 2, Booster 2, Produit collector 2 (Livrets), Bundle 1, Cadeau 1, Set de cartes 1, **Carte à l'unité 1**. Singles carry `product_type == "Carte à l'unité"`, tag `type-carte-a-l-unite`, tag `collection-cartes-a-l-unite` (e.g. "Carte promo Monkey D. Luffy (ST29-001) – Japonais", id 10905896255816). Rule: drop when `product_type` is "Carte à l'unité" or tag `type-carte-a-l-unite` is present (robust to a missing/renamed type); a graded-slab type likely mirrors it (collection `carte-pokemon-gradee` exists, 0 products now; tag name unknown — also drop tags matching `*gradee*`, and keep `filters.is_card_product(title)` as a backstop, as in japondemande). "Set de cartes" (promo card pack of 3) and "Cadeau" ("Booster aléatoire offert", 5,90 €, vendor UKIRI TCG, no game tag) are not singles; the gift item will have no game; the core decides (consider dropping `product_type == "Cadeau"`, it is a free-gift line item, not a release).
+Counts: total 20 / singles 1 / sealed-ish 19 (Pokémon 9 incl. 1 per vendor; One Piece 10 incl. the 1 single).  Per game after dropping the single and gift: Pokémon 9, One Piece 8 + 1 set-de-cartes.
 
 ## Availability mapping
-Observed state combos over 65 products: `(is_in_stock True, backorder False, "Add to cart")` 41; `(False, False, "Read more")` 19 (all "Out of stock"); `(True, False, "Select options")` 5 (variable, in stock). `is_on_backorder` is False everywhere.
-- `is_in_stock: false` -> Availability.OUT_OF_STOCK
-- `is_in_stock: true` -> Availability.IN_STOCK
-- No pre-order signal exists in the structured data: no backorder flag, no "Précommande" button text, no pre-order category/tag (tags are empty). -> never emit COMING_SOON/PREORDER from the API.
+No pre-order signal exists in the payload. Evidence: 0 tags contain "precommande/preorder"; `product_type` has no pre-order value; no `collection` for pre-orders (`/collections.json`: pokemon, one-piece, nouveautes, display-*, booster-*, coffret-*, cartes-*, ...); no title prefix; no "précommande" wording in any `body_html` (bodies only say "sortie ... le <date>", all dates in the past or the Japan release of 27 Nov 2026, already out); `variants` expose no `inventory_policy`/`inventory_quantity` on this endpoint. Variant `available`: 17 products True, 3 False.
+- any variant `available: true` -> Availability.IN_STOCK
+- all variants `available: false` -> Availability.OUT_OF_STOCK (Display Règne Delta ME06 10977766867272, Display OP-18 10905926140232, Tripack 30e Anniversaire 10989869105480)
+- COMING_SOON / PREORDER: never emitted. Stock-only site; PREORDER_OPEN cannot be detected. If the shop starts using a tag/collection for pre-orders, revisit (re-run recon).
 
-**Orderability signal:** `is_in_stock` (plus `add_to_cart.text` "Add to cart"/"Select options" vs "Read more").
+**Orderability signal:** `any(v["available"] for v in variants)`.
 
-**Pre-order wording:** only ONE product has it: id 1401 "Mid-Autumn Moon Festival Gift Box – Pokemon Chinois Simplifié" has a description starting "Précommande 🎑 Coffret Pokémon – Fête de la Lune 2025", yet it is `is_in_stock: true`, "Add to cart", 22 in stock. It is **not boilerplate** (0 other products, no footer; homepage HTML has no "précommande"/"pre-order" either) and it is **already stale** (a 2025 event still labelled pré-commande while plainly orderable). Do not key on it (would need the heavy `description` field too); with sellable stock it is IN_STOCK. Treat this shop as a stock-only site: the PREORDER_OPEN flip cannot be detected; IN_STOCK/BACK_IN_STOCK events only.
-
-> Reserve `PREORDER` for orderable pre-orders: nothing here qualifies, so none emitted.
+> Reserve `PREORDER` for pre-orders you can actually order now; nothing on this shop qualifies today, so none is emitted.
 
 ## Implementation notes / gotchas
-- **Sold-out items are kept** (19 of 65 returned with `is_in_stock:false`), so do NOT set `absence_means_unavailable`. Use `strict=False`, but `allow_empty=False` is sensible (catalogue never empty).
-- **Scope: sealed only.** Drop singles/graded: items whose categories include `Cartes à l'unité` or `Cartes gradées`, or `filters.is_card_product(name)` (titles like "Meloetta (mBD 022)", "Absol (s12a 191)", "dracaufeu sv2a collect aura 9.5", "Carte Pokemon PSL ..."). Careful: category `Cartes` alone also holds sealed-ish "BOOSTER SCELLE PROMO MCDO 2025" (1312) and "MASTER SET AR COMPLET..." (1270, a card set) – use `Cartes à l'unité`/`gradées` + `is_card_product`, accept those two borderline. Accessories ("Classeur gempack 2", "CARD FILE") pass through; core typing handles them.
-- **Game attribution:** many titles lack "Pokémon" ("BLISTER MEGA EVOLUTION", "BOOSTER 151C VOLUME 3 – CN", "DISPLAY TERASTAL FESTIVAL – JP SV8A"); the whole shop is Pokémon, so set `game_hint = Game.POKEMON` if the base supports it, and put "Pokémon" in `category` (e.g. `"Pokémon Display"`) so `filters.is_target` does not drop 40% of the catalogue. Verify tracked count ≈ number of sealed items (~45) in the dry run.
-- **Language:** titles carry `JP`/`JPN`/`CN`/`VERSION CHINOISE`/`Français`/`FR`; shop category `Pokemon chinois`/`Pokemon français` is partial. Set `language` per-product when the Product field exists: CN if name has `CN`/`chinois` or category "Pokemon chinois", JP if `JP`/`JPN`, else leave default. Un-tagged SV-code displays like "DISPLAY POKÉMON STELLAR MIRACLE – SV7" are Japanese (SV code); consider JP for titles with bare SV*/M1*/SM* codes and no FR/EV marker.
-- Variable products: min price only; fine.
-- Password-protected handled by `iter_products`.
+- **Sold-out products are kept** (3 of 20 listed with `available:false`), so do NOT set `absence_means_unavailable`.
+- Multi-variant: none today (all 20 are single "Default Title"); still use `any(available)` + `cheapest_orderable_price`.
+- `game_hint`: remove the old `Game.POKEMON` blanket hint; the shop is now two-game. Yield the gift product's game as unknown (no hint) rather than Pokémon.
+- Titles may carry non-ASCII dashes ("–") and accents; no HTML entities seen in this JSON.
+- Replace the whole WooCommerce plugin: drop `woocommerce` imports, `_SINGLE_SLUGS`, the Woo `_category` title-regex type guessing (product_type now gives the type), keep `_language`'s approach or just use the `langue-*` tag.
+- `base_url` -> `https://ukiritcg.com`; update `config.SITES` throttle test expectations (`impersonate="chrome"`, `throttle_group="shopify"` are enforced by `tests/test_throttle_groups.py`). Likely a 10-15 min `SITE_MIN_INTERVAL` is NOT needed at 1 request, but owner's call.
+- Old `tests/test_ukiritcg.py` asserts the Woo fixture (65 items, ids 1226/1430): rewrite for the Shopify fixture (20 items, singles dropped, 10994104762696 IN_STOCK "59,99 €", 10977766867272 OUT_OF_STOCK "199,99 €").
 
 ## Suggested skeleton
 ```python
 @register
 class UkiriTCG(BaseScraper):
-    name = "ukiritcg"; base_url = "https://www.ukiritcg.com"
-    game_hint = Game.POKEMON
-    impersonate = None  # plain requests is fine
-    LIST_URL = base_url + "/wp-json/wc/store/v1/products?_fields=" + woocommerce.FIELDS + \
-        "&orderby=id&order=asc&per_page={page_size}&page={page}"
+    name = "ukiritcg"; base_url = "https://ukiritcg.com"
+    impersonate = "chrome"; throttle_group = "shopify"
     def fetch(self):
-        for item in woocommerce.iter_products(self, self.LIST_URL, allow_empty=False):
-            cats = {c["name"] for c in item["categories"]}
-            name = html.unescape(item["name"])
-            if cats & {"Cartes à l'unité", "Cartes gradées"} or filters.is_card_product(name): continue
-            f = woocommerce.parse_common_fields(item)  # id, name, url, price, image
-            avail = IN_STOCK if item["is_in_stock"] else OUT_OF_STOCK
-            yield Product(..., category=f"Pokémon {type_from_name(name)}", availability=avail)
+        for p in iter_collection_products(self):          # root /products.json, limit 250
+            tags = set(p.get("tags") or [])
+            if p.get("product_type") in ("Carte à l'unité", "Cadeau") or "type-carte-a-l-unite" in tags: continue
+            f = parse_common_fields(p, self.base_url)
+            if f is None: continue
+            game = "One Piece" if "jeu-one-piece" in tags else "Pokémon" if "jeu-pokemon" in tags else ""
+            avail = IN_STOCK if any(v.get("available") for v in p["variants"]) else OUT_OF_STOCK
+            yield Product(id=f.id, name=f.name, url=f.url, price=<cheapest_orderable_price formatted>,
+                          availability=avail, image_url=f.image_url,
+                          category=f"{game} {p['product_type']}".strip(), language=<from langue-* tag>)
 ```
 
 ## Ready-to-go checklist for the implementation agent
-- [ ] Add "ukiritcg" to SITES in config.py
-- [ ] Write sites/ukiritcg.py per field mapping above
-- [ ] Add tests/test_ukiritcg.py asserting parse of fixtures/ukiritcg.json (65 items, singles dropped, 1226 -> OUT_OF_STOCK "349,90 €", 1430 IN_STOCK "434,90 €")
-- [ ] Verify: `.venv/bin/python run.py --site ukiritcg --dry-run`
-- [ ] Pre-order split: not applicable (no pre-order signal; stock-only)
-- [ ] Confirm 1 request per run; no absence_means_unavailable; tracked count ~ sealed count
+- [ ] "ukiritcg" already in SITES; keep it, but silent-reseed (`--no-notify`) before merge (state holds old Woo ids)
+- [ ] Rewrite sites/ukiritcg.py per the mapping above
+- [ ] Rewrite tests/test_ukiritcg.py against fixtures/ukiritcg.json
+- [ ] Verify: `.venv/bin/python run.py --site ukiritcg --dry-run` (expect ~17 tracked of 20, both games)
+- [ ] Pre-order split: not applicable (no signal; stock-only)
+- [ ] Confirm exactly 1 request per run, no absence_means_unavailable
