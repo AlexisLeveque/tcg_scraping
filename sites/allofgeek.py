@@ -16,6 +16,16 @@ Pre-order tell: the name starts with ``Précommande`` or the product is in the
 ever. On release the shop renames and re-categorises, which is what fires
 ``RELEASED``; the name is therefore kept exactly as the shop writes it.
 The release date is a ``Date de sortie: dd/mm/yyyy`` line in ``short_description``.
+
+**Shop on pause** (first seen 2026-12-19): the owner can take the whole store
+offline — every page then answers **503** with a « Boutique en pause » notice
+and WordPress stops answering, so the Store API is Apache's bare **404**. That
+404 alone proves nothing (a replatform looks the same), so only then is the
+homepage read, once, and only the pause page turns the run into
+``SiteClosed`` (🔒 on the board, no alarm). Anything else re-raises the 404.
+The probe is fetched with ``impersonate="chrome"`` because that transport
+does not retry: on ``requests``, urllib3 retries a 503 three times and then
+raises ``RetryError`` without the body we need to read.
 """
 
 from __future__ import annotations
@@ -23,7 +33,9 @@ from __future__ import annotations
 import html
 import re
 
-from scraper.base import BaseScraper
+import requests
+
+from scraper.base import BaseScraper, SiteClosed
 from scraper.classify import extract_language
 from scraper.dates_fr import FRENCH_DATE_RE, NUMERIC_DATE_RE
 from scraper.filters import normalize
@@ -65,6 +77,9 @@ _BLOCK_TAG_RE = re.compile(
     r"</?(?:p|br|div|li|ul|ol|h[1-6]|tr|td|th|table)\b[^>]*>", re.I
 )
 _TAG_RE = re.compile(r"<[^>]+>")
+# The maintenance notice served, with a 503, on every page while the shop is
+# shut ("Boutique en pause · On prépare les nouveautés !").
+_PAUSE_RE = re.compile(r"boutique\s+en\s+pause", re.I)
 
 
 @register
@@ -74,12 +89,38 @@ class Allofgeek(BaseScraper):
     # Multi-game shop: no game_hint.
 
     def fetch(self):
-        for item in iter_products(
-            self, LIST_URL, strict=True, allow_empty=False, what="all"
-        ):
+        try:
+            # list(): the request runs only once the generator is consumed.
+            items = list(
+                iter_products(self, LIST_URL, strict=True, allow_empty=False, what="all")
+            )
+        except requests.HTTPError as exc:
+            if getattr(exc.response, "status_code", None) == 404 and self._paused():
+                raise SiteClosed(
+                    f"{self.name}: boutique en pause (HTTP 503 « Boutique en pause »)"
+                ) from exc
+            raise
+        for item in items:
             product = self._parse_item(item)
             if product is not None:
                 yield product
+
+    def _paused(self) -> bool:
+        """True only if the homepage is the owner's 503 pause notice (see module doc).
+
+        One request, on the curl_cffi transport (no retries, keeps the body).
+        Any other outcome — a 200, another status, a network error — is False,
+        so the caller re-raises the API's 404 and the site alarms as broken.
+        """
+        try:
+            self.get(self.base_url + "/", impersonate="chrome")
+        except Exception as exc:  # curl_cffi HTTPError, or any transport failure
+            resp = getattr(exc, "response", None)
+            return (
+                getattr(resp, "status_code", None) == 503
+                and bool(_PAUSE_RE.search(getattr(resp, "text", "") or ""))
+            )
+        return False
 
     def _parse_item(self, item: dict) -> Product | None:
         f = parse_common_fields(item, self)
