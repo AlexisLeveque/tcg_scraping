@@ -1,84 +1,61 @@
-"""allofgeek.store scraper — WooCommerce Store API.
+"""allofgeek.store scraper — catalogue inlined in the homepage.
 
-All of Geek is a Belgian WordPress/WooCommerce shop (Pokémon, One Piece, Magic,
-Yu-Gi-Oh, Lorcana, board games…). Plain browser headers are enough; not Shopify,
-so no ``throttle_group``.
+All of Geek is a Belgian shop (Pokémon, One Piece, Magic, Yu-Gi-Oh, Lorcana,
+Kayou…). On 2026-12-22 it left WooCommerce for a custom PHP storefront:
+``/wp-json/`` is gone and the homepage carries the whole catalogue as a
+``const data=[...]`` array, from which the browser builds every grid and filter.
+See ``specs/allofgeek.md``.
 
-One request per run: the **whole** catalogue (~84 products, one page of 100,
-``strict``), no category filter — the pre-orders sit in a ``precommandes``
-category that names no game, and a category query never returns uncategorised
-products. The game is attributed per product (`_game_label`) so the core's
-keyword gate can see it. Sold-out products stay listed, so **no**
-``absence_means_unavailable``.
+One request per run (``GET /``), no pagination. Plain browser headers would get
+the page; no ``throttle_group``. The cart endpoints (``/?pulse22``,
+``/?test=panier``) are writes and are never called.
 
-Pre-order tell: the name starts with ``Précommande`` or the product is in the
-``precommandes`` category — never the slug, which keeps ``precommande-`` for
-ever. On release the shop renames and re-categorises, which is what fires
-``RELEASED``; the name is therefore kept exactly as the shop writes it.
-The release date is a ``Date de sortie: dd/mm/yyyy`` line in ``short_description``.
+The new shop kept the WooCommerce post ids, so the ids stay bare integers and
+dedup / price history carry over. There are no product pages: the URL is the
+homepage with a ``#produit-<id>`` fragment, only there to keep URLs distinct.
 
-**Shop on pause** (first seen 2026-12-19): the owner can take the whole store
-offline — every page then answers **503** with a « Boutique en pause » notice
-and WordPress stops answering, so the Store API is Apache's bare **404**. That
-404 alone proves nothing (a replatform looks the same), so only then is the
-homepage read, once, and only the pause page turns the run into
-``SiteClosed`` (🔒 on the board, no alarm). Anything else re-raises the 404.
-The probe is fetched with ``impersonate="chrome"`` because that transport
-does not retry: on ``requests``, urllib3 retries a 503 three times and then
-raises ``RetryError`` without the body we need to read.
+Sold-out items can stay listed but also get removed, hence
+``absence_means_unavailable`` — which is only safe because a bad payload
+**raises** rather than yielding a partial catalogue.
+
+Availability is the ``pre`` flag (or a ``Précommande`` name prefix — the flag is
+the main tell, most pre-orders carry no prefix) crossed with ``stock``.
+
+**Shop on pause**: the owner can take the store offline, answering 503 with a
+« Boutique en pause » notice (seen on the old platform, 2026-12-19); that one
+answer is ``SiteClosed`` (🔒 on the board, no alarm). How the new platform
+pauses is not yet seen, so a 200 page with that notice and no catalogue is
+``SiteClosed`` too; a page with neither still raises. The page is fetched with
+``impersonate="chrome"`` because that transport does not retry: on ``requests``,
+urllib3 retries a 503 three times and then raises ``RetryError`` without the
+body we need to read.
 """
 
 from __future__ import annotations
 
-import html
+import json
 import re
-
-import requests
+from collections.abc import Iterable
 
 from scraper.base import BaseScraper, SiteClosed
 from scraper.classify import extract_language
-from scraper.dates_fr import FRENCH_DATE_RE, NUMERIC_DATE_RE
 from scraper.filters import normalize
 from scraper.models import Availability, Product
 from scraper.registry import register
-from scraper.woocommerce import FIELDS, iter_products, parse_common_fields
 
-LIST_URL = (
-    "https://www.allofgeek.store/wp-json/wc/store/v1/products"
-    "?orderby=id&order=asc&per_page={page_size}&page={page}"
-    f"&_fields={FIELDS},short_description"
+_DATA_MARKER = "const data="
+# Without any of these an item cannot be identified or graded.
+_REQUIRED_KEYS = ("i", "name", "stock", "pre")
+
+# Not sealed cards, yet some are filed under "Pokémon" (the Switch games), so
+# the core cannot tell them apart.
+_SKIP_CATEGORY = "accessoires"
+_SKIP_NAME_RE = re.compile(
+    r"\b(?:nintendo|switch|console|cartouche|yahtzee|monopoly|dobble|boxbreak|"
+    r"assurance|pca|psa)\b"
 )
-
-# Not sealed Pokémon / One Piece product: video & board games, accessories,
-# plush, live-stream spots, graded singles.
-_SKIP_SLUGS = {"jeux", "accessoires", "pop-peluche", "live", "pca"}
-# Slugs of the other games sold here: never relabel those from a stray title word.
-_OTHER_GAME_SLUGS = {"magic", "yugioh", "lorcana", "altered", "star-w"}
-
-# Explicit game words win over set codes: "EB" is Pokémon's Épée & Bouclier
-# *and* One Piece's Extra Booster, so a bare EB code decides nothing.
-_POKEMON_WORD_RE = re.compile(r"\bpokemon\b|\bmega[- ]?evolution\b")
-_ONE_PIECE_WORD_RE = re.compile(r"\bone piece\b")
-_POKEMON_CODE_RE = re.compile(r"(?:^|\W)(?:me|ev|sv)\s?-?\d")
-_ONE_PIECE_CODE_RE = re.compile(r"(?:^|\W)(?:op|prb|st)\s?-?\d")
-# Another game named in a pre-order's title: no default label.
-_OTHER_GAME_RE = re.compile(
-    r"\b(?:lorcana|magic|yu-?gi-?oh|altered|star wars|riftbound|dragon ball|"
-    r"digimon|naruto)\b"
-)
-# "Précommande –", "Precommande", "Pré-commande", after accent-folding.
-_PREORDER_PREFIX_RE = re.compile(r"^\W*(?:\w+\s+[-–]\s+)?pre-?commande\b")
-_INSURANCE_RE = re.compile(r"\bassurance\b")
-
-_DATE_SHAPES = "|".join(r.pattern[1:-1] for r in (NUMERIC_DATE_RE, FRENCH_DATE_RE))
-_RELEASE_RE = re.compile(rf"Date de sortie\s*:\s*((?:{_DATE_SHAPES}))(?!\d)", re.I)
-# Block tags separate words; inline ones ("<strong>10</strong>er") must not.
-_BLOCK_TAG_RE = re.compile(
-    r"</?(?:p|br|div|li|ul|ol|h[1-6]|tr|td|th|table)\b[^>]*>", re.I
-)
-_TAG_RE = re.compile(r"<[^>]+>")
-# The maintenance notice served, with a 503, on every page while the shop is
-# shut ("Boutique en pause · On prépare les nouveautés !").
+_PREORDER_PREFIX_RE = re.compile(r"^\W*pre-?commande\b")
+_RELEASE_RE = re.compile(r"Date de sortie\s*:?\s*(\d{1,2}/\d{1,2}/\d{4})(?!\d)", re.I)
 _PAUSE_RE = re.compile(r"boutique\s+en\s+pause", re.I)
 
 
@@ -86,111 +63,92 @@ _PAUSE_RE = re.compile(r"boutique\s+en\s+pause", re.I)
 class Allofgeek(BaseScraper):
     name = "allofgeek"
     base_url = "https://www.allofgeek.store"
+    # For the pause page, not for any anti-bot reason (see module docstring).
+    impersonate = "chrome"
+    absence_means_unavailable = True
     # Multi-game shop: no game_hint.
 
-    def fetch(self):
-        try:
-            # list(): the request runs only once the generator is consumed.
-            items = list(
-                iter_products(self, LIST_URL, strict=True, allow_empty=False, what="all")
-            )
-        except requests.HTTPError as exc:
-            if getattr(exc.response, "status_code", None) == 404 and self._paused():
-                raise SiteClosed(
-                    f"{self.name}: boutique en pause (HTTP 503 « Boutique en pause »)"
-                ) from exc
-            raise
-        for item in items:
+    def fetch(self) -> Iterable[Product]:
+        for item in _catalogue(self._homepage()):
             product = self._parse_item(item)
             if product is not None:
                 yield product
 
-    def _paused(self) -> bool:
-        """True only if the homepage is the owner's 503 pause notice (see module doc).
+    def _homepage(self) -> str:
+        # Local import, so a box without curl_cffi fails this site only (see
+        # sites/hakucards.py).
+        from curl_cffi.requests.exceptions import HTTPError as CurlHTTPError
 
-        One request, on the curl_cffi transport (no retries, keeps the body).
-        Any other outcome — a 200, another status, a network error — is False,
-        so the caller re-raises the API's 404 and the site alarms as broken.
-        """
         try:
-            self.get(self.base_url + "/", impersonate="chrome")
-        except Exception as exc:  # curl_cffi HTTPError, or any transport failure
-            resp = getattr(exc, "response", None)
-            return (
-                getattr(resp, "status_code", None) == 503
-                and bool(_PAUSE_RE.search(getattr(resp, "text", "") or ""))
-            )
-        return False
+            return self.get(self.base_url + "/")
+        except CurlHTTPError as exc:
+            resp = exc.response
+            if getattr(resp, "status_code", None) == 503 and _PAUSE_RE.search(
+                resp.text or ""
+            ):
+                raise SiteClosed(
+                    f"{self.name}: boutique en pause (HTTP 503 « Boutique en pause »)"
+                ) from exc
+            raise
 
     def _parse_item(self, item: dict) -> Product | None:
-        f = parse_common_fields(item, self)
-        if f is None:
-            return None
-        # A scope-out category drops a product only when no game category says
-        # it is TCG stock: the shop multi-tags (the insurance item carries ten).
-        if f.slugs & _SKIP_SLUGS and not f.slugs & {"pokemon", "onepiece"}:
-            return None
-        name = " ".join(f.name.split())
+        pid = str(item["i"])
+        name = " ".join(item["name"].split())
+        category = item.get("cat") or ""
         text = normalize(name)
-        if _INSURANCE_RE.search(text):
-            return None  # shipping insurance carrying every category
-        pre = bool(_PREORDER_PREFIX_RE.search(text)) or "precommandes" in f.slugs
-        label = _game_label(f.slugs, text, pre)
-        already = label and normalize(label) in normalize(f.category or "")
-        category = f"{label}, {f.category}" if label and not already else f.category
+        if normalize(category) == _SKIP_CATEGORY or _SKIP_NAME_RE.search(text):
+            return None
+        pre = bool(item["pre"]) or bool(_PREORDER_PREFIX_RE.search(text))
+        release = _RELEASE_RE.search(item.get("desc") or "")
+        image = item.get("img")
         return Product(
-            id=f.id,
+            id=pid,
             name=name,
-            url=f.url,
-            price=f.price,
-            release=_release(item.get("short_description") or ""),
-            availability=_availability(item, pre),
-            image_url=f.image_url,
+            url=f"{self.base_url}/#produit-{pid}",
+            price=_price(item.get("price")),
+            release=release.group(1) if release else None,
+            availability=_availability(bool(item["stock"]), pre),
+            image_url=self.absolute(image) if image else None,
             category=category,
             language=extract_language(name),
         )
 
 
-def _release(short_description: str) -> str | None:
-    text = _BLOCK_TAG_RE.sub(" ", short_description)
-    text = html.unescape(_TAG_RE.sub("", text)).replace("\xa0", " ")
-    m = _RELEASE_RE.search(text)
-    return " ".join(m.group(1).split()) if m else None
+def _catalogue(page: str) -> list[dict]:
+    """The inlined catalogue array. Raises ``ValueError`` on anything unexpected
+    (``SiteClosed`` for a pause notice served in place of the catalogue).
 
-
-def _availability(item: dict, pre: bool) -> Availability:
-    """Pre-order marker first, then stock: ``is_in_stock`` says whether it is open.
-
-    A backorder is a pre-order too, as at the other WooCommerce shops.
+    All or nothing: with ``absence_means_unavailable``, a partial list would
+    rewrite every missing product as sold out. An empty list is returned as is,
+    for the runner's empty-catalogue guard to judge.
     """
-    in_stock = bool(item.get("is_in_stock"))
-    if pre or item.get("is_on_backorder"):
+    start = page.find(_DATA_MARKER)
+    if start < 0:
+        # The owner's pause notice may come with a 200 rather than the old
+        # platform's 503: no catalogue *and* the notice is a closure, not a break.
+        if _PAUSE_RE.search(page):
+            raise SiteClosed("allofgeek: boutique en pause (« Boutique en pause »)")
+        raise ValueError(f"allofgeek: no '{_DATA_MARKER}' on the homepage")
+    # raw_decode, not a regex: names and descriptions are free text.
+    data, _ = json.JSONDecoder().raw_decode(page, start + len(_DATA_MARKER))
+    if not isinstance(data, list):
+        raise ValueError("allofgeek: the catalogue is not a list")
+    for item in data:
+        if not isinstance(item, dict) or any(
+            item.get(key) in (None, "") for key in _REQUIRED_KEYS
+        ):
+            raise ValueError(f"allofgeek: unexpected catalogue item: {item!r:.200}")
+    return data
+
+
+def _price(cents: object) -> str | None:
+    """``price`` is the unit price in cents (``lotUnit`` is a quantity discount)."""
+    if not isinstance(cents, int) or cents <= 0:
+        return None
+    return f"{cents / 100:.2f}".replace(".", ",") + " €"
+
+
+def _availability(in_stock: bool, pre: bool) -> Availability:
+    if pre:
         return Availability.PREORDER if in_stock else Availability.COMING_SOON
     return Availability.IN_STOCK if in_stock else Availability.OUT_OF_STOCK
-
-
-def _game_label(slugs: set[str], text: str, pre: bool = False) -> str | None:
-    """Game from the category slug, else from the (normalised) title.
-
-    Pre-orders sit in ``precommandes`` and carry no game category, so a
-    pre-order that names neither a game nor a known code ("Coffret Dresseur
-    d'Élite – Flammes Obsidiennes") defaults to Pokémon unless another game is
-    named: an untracked hot pre-order is the failure this site exists to avoid.
-    """
-    if "onepiece" in slugs:
-        return "One Piece"
-    if "pokemon" in slugs:
-        return "Pokémon"
-    if slugs & _OTHER_GAME_SLUGS:
-        return None
-    if _ONE_PIECE_WORD_RE.search(text):
-        return "One Piece"
-    if _POKEMON_WORD_RE.search(text):
-        return "Pokémon"
-    if _ONE_PIECE_CODE_RE.search(text):
-        return "One Piece"
-    if _POKEMON_CODE_RE.search(text):
-        return "Pokémon"
-    if pre and not _OTHER_GAME_RE.search(text):
-        return "Pokémon"
-    return None
