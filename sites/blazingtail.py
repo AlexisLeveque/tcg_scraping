@@ -14,10 +14,11 @@ were stuck ``in_stock`` — and its restock can never alert; and displays that
 never passed through it (OP17 JP, EV02, ME03, CSV1-3C, SV7, SV5M) were never
 tracked at all. Catching the restock of a sold-out item *is* the job.
 
-Every listing keeps the shop's own page size (32) — the origin started
-answering 403 to ``resultsPerPage=300`` on ~2026-09-07 — and the URL shape
-already in use, so the only thing that changes is the category id. ~24
-requests/run (was 1), most of them the 8 pages of old boosters/blisters.
+**One request per listing, never a ``page=`` parameter.** Since 2026-12-26
+~21:05 Cloudflare challenges every URL carrying ``page=`` (``page=1``
+included), whatever the client, while the same listing without it answers 200.
+The page size therefore has to hold the whole listing: 96 does (the largest,
+coffrets, has 76), and 100 is refused — see ``_page_size``. 12 requests/run.
 Single cards and portfolios are dropped on title tokens (:func:`is_excluded`).
 """
 
@@ -54,7 +55,7 @@ class BlazingTail(BaseScraper):
     name = "blazingtail"
     base_url = "https://www.blazingtail.fr"
 
-    # ``(game label, url, page cap)``. The curated "Nouveautés et
+    # ``(game label, url, page size)``. The curated "Nouveautés et
     # Précommandes" feed first: it mixes games, so it carries no label and the
     # title decides. The per-type sealed categories after it, each labelled
     # with its game, so attribution does not hang on the shop putting the game
@@ -66,41 +67,37 @@ class BlazingTail(BaseScraper):
     # **21,598 products**, almost all Japanese single cards. The shop lists
     # in-stock products first, and the handful of in-stock sealed JP items
     # (SV7, SV5M, SV6A… displays on 2026-10-03) sit on page 1, ahead of the
-    # sold-out singles — so that page, and only that page, is read. The cost
+    # sold-out singles — so its first 32, and only those, are read. The cost
     # is known and accepted: a JP sealed item that sells out sinks among the
     # singles and stops being seen (its last snapshot is carried), so its
     # sell-out and a later restock are not observed. Still strictly better
     # than not seeing it orderable at all.
     _base = "https://www.blazingtail.fr"
+    # Do not raise it: the shop refuses 100 (2026-12-27) as it did 300
+    # (2026-09-07), which failed every run for 3.5 days — see spec "Pagination".
+    _page_size = 96
     _listings: tuple[tuple[str, str, int], ...] = (
-        ("", f"{_base}/2060-nouveautes", 10),
-        ("Pokémon", f"{_base}/1318-booster-pokemon", 10),
-        ("Pokémon", f"{_base}/1319-etb-pokemon", 10),
-        ("Pokémon", f"{_base}/1320-tripack-pokemon", 10),
-        ("Pokémon", f"{_base}/1321-display-pokemon", 10),
-        ("Pokémon", f"{_base}/1323-upc-pokemon", 10),
-        ("Pokémon", f"{_base}/1324-coffret-pokemon", 10),
-        ("Pokémon", f"{_base}/1344-pokebox-pokemon", 10),
-        ("Pokémon", f"{_base}/1325-cartes-pokemon-japonaises", 1),
-        ("Pokémon", f"{_base}/1326-cartes-pokemon-chinoises", 10),
-        ("", f"{_base}/1337-deck", 10),
-        ("One Piece", f"{_base}/2059-display-one-piece", 10),
+        ("", f"{_base}/2060-nouveautes", _page_size),
+        ("Pokémon", f"{_base}/1318-booster-pokemon", _page_size),
+        ("Pokémon", f"{_base}/1319-etb-pokemon", _page_size),
+        ("Pokémon", f"{_base}/1320-tripack-pokemon", _page_size),
+        ("Pokémon", f"{_base}/1321-display-pokemon", _page_size),
+        ("Pokémon", f"{_base}/1323-upc-pokemon", _page_size),
+        ("Pokémon", f"{_base}/1324-coffret-pokemon", _page_size),
+        ("Pokémon", f"{_base}/1344-pokebox-pokemon", _page_size),
+        ("Pokémon", f"{_base}/1325-cartes-pokemon-japonaises", 32),
+        ("Pokémon", f"{_base}/1326-cartes-pokemon-chinoises", _page_size),
+        ("", f"{_base}/1337-deck", _page_size),
+        ("One Piece", f"{_base}/2059-display-one-piece", _page_size),
     )
-    # The shop's own default page size. Do not raise it: since ~2026-09-07 the
-    # origin answers 403 to ``resultsPerPage=300`` (it accepts 12/36 and the bare
-    # URL), which failed every run for 3.5 days — see spec "Pagination".
-    _page_size = 32
-    # The page cap above bounds each listing's loop, so a runaway pagination
-    # must not spin requests. 10 × 32 is ~6× the largest sealed category
-    # (display, 47 items).
 
     def fetch(self) -> Iterable[Product]:
         # One entry per id, the *last* listing's copy winning — the same rule
         # the runner applies — so a product that is both new and in its
         # category keeps the category's game label.
         products: dict[str, Product] = {}
-        for game, list_url, max_pages in self._listings:
-            for product in self._scrape_listing(list_url, max_pages):
+        for game, list_url, size in self._listings:
+            for product in self._scrape_listing(list_url, size):
                 if is_excluded(product.name):
                     continue
                 if game:
@@ -108,39 +105,30 @@ class BlazingTail(BaseScraper):
                 products[product.id] = product
         yield from products.values()
 
-    def _scrape_listing(self, list_url: str, max_pages: int) -> Iterable[Product]:
-        seen: set[str] = set()
-        for page in range(1, max_pages + 1):
-            body = self.get(
-                f"{list_url}?resultsPerPage={self._page_size}&page={page}"
-            )
-            soup = self.soup(body)
-
-            blocks = soup.select("article.product-miniature")
-            if not blocks:
-                return
-
-            full_names = self._full_names(soup)
-            new = 0
-            for block in blocks:
-                product = self._parse_block(block, full_names)
-                if product is None or product.id in seen:
-                    continue
-                seen.add(product.id)
-                new += 1
+    def _scrape_listing(self, list_url: str, size: int) -> Iterable[Product]:
+        soup = self.soup(self.get(f"{list_url}?resultsPerPage={size}"))
+        blocks = soup.select("article.product-miniature")
+        full_names = self._full_names(soup) if blocks else {}
+        for block in blocks:
+            product = self._parse_block(block, full_names)
+            if product is not None:
                 yield product
 
-            # A page that isn't full is the last one. A page that adds nothing
-            # new is the shop answering an out-of-range page with the last one
-            # again; stop there rather than re-request it until the page cap.
-            if len(blocks) < self._page_size or new == 0:
-                return
-        if max_pages > 1:  # a one-page listing is capped by design
+        # There is no page 2 to ask for, so a cut-off listing must be loud. The
+        # shop's own total is what tells: it also catches a page size the shop
+        # stopped honouring. In-stock products come first, so what is cut off is
+        # sold-out stock, whose restock would go unseen. A listing read below
+        # ``_page_size`` is partial by design.
+        total_tag = soup.select_one("div.total-products")
+        digits = re.search(r"\d+", total_tag.get_text()) if total_tag else None
+        truncated = int(digits[0]) > len(blocks) if digits else len(blocks) >= size
+        if size == self._page_size and truncated:
             logger.warning(
-                "[%s] hit max_pages=%d on %s - listing may be truncated",
+                "[%s] %s shows %d of %s products - listing may be truncated",
                 self.name,
-                max_pages,
                 list_url,
+                len(blocks),
+                digits[0] if digits else "?",
             )
 
     def _full_names(self, soup) -> dict[str, str]:
