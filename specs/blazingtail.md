@@ -33,6 +33,17 @@
 
 ## Pagination
 
+**Current (2026-12-27) — everything below this paragraph is history.** Since
+2026-12-26 ~21:05 Cloudflare answers a JS challenge (403, `cf-mitigated: challenge`) to
+**any URL carrying `page=`**, `page=1` included, to `requests` and to a Chrome TLS
+fingerprint alike; the same listings without it return 200 from the same box. So the
+scraper sends **one request per listing, `?resultsPerPage=96`, no `page`** (32 for the
+~27,000-product `1325` Japanese category, whose first items only are wanted). Tested on
+`1324-coffret-pokemon` (76 products, the largest): 96 → 200 with all 76; 100 → 403.
+In-stock items are listed first. A listing showing fewer products than its own
+"Il y a N produits" total logs a truncation warning.
+12 requests/run.
+
 Query params (standard PrestaShop 1.7 theme): `?resultsPerPage=N&page=M`.
 - `resultsPerPage` confirmed to work up to at least **1000** (tested `300` and `1000`
   against multiple categories, including the 49-product `1324-coffret-pokemon` category —

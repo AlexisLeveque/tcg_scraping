@@ -1,4 +1,5 @@
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 from bs4 import BeautifulSoup
 
@@ -230,51 +231,43 @@ def _listing(ids) -> str:
     )
 
 
-def _fetch_with(pages):
-    """Run fetch() over the Nouveautés listing alone against
-    ``pages(page_number) -> html``; return (products, urls)."""
+def _fetch_with(body):
+    """Run fetch() over the Nouveautés listing alone, answered with ``body``;
+    return (products, urls)."""
     scraper = BlazingTail(http=None)
     scraper._listings = BlazingTail._listings[:1]
     urls: list[str] = []
 
     def fake_get(url):
         urls.append(url)
-        return pages(int(url.rsplit("page=", 1)[1]))
+        return body
 
     scraper.get = fake_get
     return list(scraper.fetch()), urls
 
 
-def test_short_page_is_the_last_one():
-    """The live listing (~16 items) fits one page of 32: exactly one request."""
-    products, urls = _fetch_with(lambda page: FIXTURE.read_text(encoding="utf-8"))
-    assert len(urls) == 1
-    assert "resultsPerPage=32&page=1" in urls[0]
+def test_a_listing_costs_one_request(caplog):
+    products, urls = _fetch_with(FIXTURE.read_text(encoding="utf-8"))
+    assert urls == ["https://www.blazingtail.fr/2060-nouveautes?resultsPerPage=96"]
     # 16 on the page, less two single cards and two portfolios.
     assert len(products) == 12
+    assert "listing may be truncated" not in caplog.text
 
 
-def test_repeated_full_page_stops_instead_of_looping():
-    """An out-of-range page answered with the last page again must end the loop."""
-    full = _listing(range(1, BlazingTail._page_size + 1))
-    products, urls = _fetch_with(lambda page: full)
-    assert len(urls) == 2  # page 2 brought nothing new
-    assert len(products) == BlazingTail._page_size
-    assert len({p.id for p in products}) == len(products)
-
-
-def test_page_cap_bounds_a_runaway_listing(caplog):
-    """Endless full pages of fresh ids stop at the cap, loudly."""
+def test_a_full_page_warns_that_the_listing_may_be_truncated(caplog):
+    """There is no page 2 to ask for, so outgrowing the page must be loud."""
     size = BlazingTail._page_size
+    products, urls = _fetch_with(_listing(range(1, size + 1)))
+    assert len(urls) == 1
+    assert len(products) == size
+    assert "listing may be truncated" in caplog.text
 
-    def pages(page):
-        return _listing(range(page * 1000, page * 1000 + size))
 
-    products, urls = _fetch_with(pages)
-    cap = BlazingTail._listings[0][2]
-    assert len(urls) == cap
-    assert len(products) == cap * size
-    assert "hit max_pages" in caplog.text
+def test_a_page_size_the_shop_ignores_warns(caplog):
+    """32 tiles of an announced 47: short of 96, yet not the whole listing."""
+    products, _ = _fetch_with(DISPLAY_POKEMON.read_text(encoding="utf-8"))
+    assert len(products) == 32
+    assert "shows 32 of 47 products - listing may be truncated" in caplog.text
 
 
 def test_no_price_maps_to_coming_soon():
@@ -316,9 +309,8 @@ def _fetch_catalogue():
 
     def fake_get(url):
         urls.append(url)
-        page = int(url.rsplit("page=", 1)[1])
         slug = url.split("/")[3].split("?")[0]
-        if page == 1 and slug in routes:
+        if slug in routes:
             return routes[slug].read_text(encoding="utf-8")
         return ""
 
@@ -330,11 +322,17 @@ def test_fetch_reads_every_sealed_category():
     """Before 2026-10-03 only Nouveautés was read, so a product that left it
     froze in its last state and older displays were never tracked."""
     _, urls = _fetch_catalogue()
-    for _, list_url, _ in BlazingTail._listings:
-        assert f"{list_url}?resultsPerPage=32&page=1" in urls
-    # The full display page asks for page 2; every request keeps the safe size.
-    assert any("1321-display-pokemon?resultsPerPage=32&page=2" in u for u in urls)
-    assert all("resultsPerPage=32&" in u for u in urls)
+    assert [u.split("?")[0] for u in urls] == [l[1] for l in BlazingTail._listings]
+
+
+def test_no_request_carries_a_page_parameter_or_a_refused_size():
+    """Cloudflare challenges any ``page=`` (2026-12-26) and the shop refuses
+    ``resultsPerPage=100`` and up: either one 403s the whole site."""
+    _, urls = _fetch_catalogue()
+    for url in urls:
+        query = parse_qs(urlsplit(url).query)
+        assert set(query) == {"resultsPerPage"}
+        assert int(query["resultsPerPage"][0]) <= 96
 
 
 def test_displays_outside_nouveautes_are_fetched():
@@ -368,9 +366,9 @@ def test_a_title_without_the_game_is_tracked_through_its_category():
     assert not is_target(product, config.KEYWORDS, config.EXCLUDE_KEYWORDS)
 
     scraper._listings = (
-        ("Pokémon", "https://www.blazingtail.fr/1326-cartes-pokemon-chinoises", 10),
+        ("Pokémon", "https://www.blazingtail.fr/1326-cartes-pokemon-chinoises", 96),
     )
-    scraper.get = lambda url: str(soup) if url.endswith("page=1") else ""
+    scraper.get = lambda url: str(soup)
     (product,) = list(scraper.fetch())
     assert product.category == "Display Pokémon"
     assert is_target(product, config.KEYWORDS, config.EXCLUDE_KEYWORDS)
@@ -388,7 +386,7 @@ def test_japanese_category_reads_its_first_page_only(caplog):
     scraper = BlazingTail(http=None)
     scraper._listings = tuple(l for l in BlazingTail._listings if "1325-" in l[1])
     urls: list[str] = []
-    full = _listing(range(1, BlazingTail._page_size + 1))
+    full = _listing(range(1, 33))
 
     def fake_get(url):
         urls.append(url)
@@ -396,8 +394,10 @@ def test_japanese_category_reads_its_first_page_only(caplog):
 
     scraper.get = fake_get
     list(scraper.fetch())
-    assert len(urls) == 1
-    assert "hit max_pages" not in caplog.text
+    assert urls == [
+        "https://www.blazingtail.fr/1325-cartes-pokemon-japonaises?resultsPerPage=32"
+    ]
+    assert "listing may be truncated" not in caplog.text
 
 
 def test_single_cards_and_portfolios_are_dropped():
