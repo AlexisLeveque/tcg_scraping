@@ -1,13 +1,17 @@
 # Site spec: boostrclub
 
-- **Base URL:** https://www.boostrclub.com
+- **Base URL:** https://boostrclub.com (**not** `www.`: since the shop's DNS move of
+  2026-12-28 its zone has no `www` record, NXDOMAIN at the authoritative servers. The
+  same move left a stale DNSSEC `DS` at the registrar, so *validating* resolvers
+  (1.1.1.1, 8.8.8.8) answer SERVFAIL for the whole domain; the box's own resolver does
+  not validate and is unaffected. If the bare domain stops resolving too, look there.)
 - **Listing URL(s):** JSON API — Shopify's built-in `products.json` endpoint per
   collection:
-  - `https://www.boostrclub.com/collections/pokemon/products.json?limit=250`
-  - `https://www.boostrclub.com/collections/one-piece-card-game/products.json?limit=250`
+  - `https://boostrclub.com/collections/pokemon/products.json?limit=250`
+  - `https://boostrclub.com/collections/one-piece-card-game/products.json?limit=250`
 - **Rendering:** JSON API (standard Shopify storefront — every collection exposes a
   public, unauthenticated `products.json`; no headless browser needed).
-- **robots.txt / rate limits:** `https://www.boostrclub.com/robots.txt` is a standard
+- **robots.txt / rate limits:** `https://boostrclub.com/robots.txt` is a standard
   Shopify robots file. It disallows `/cart`, `/checkout`, `/account`, `/recommendations/
   products`, `/collections/*sort_by*`, filter/pagination "crawl trap" params, etc. —
   none of that applies to the plain `products.json` request used here. No explicit rate
@@ -69,7 +73,7 @@ request the scraper should make).
 |---------------|-----------------|--------------|-------|
 | id            | `str(product["id"])` | `"10493911335251"` | Shopify's numeric product id — stable & unique site-wide. |
 | name          | `product["title"]` | `"Pokémon - Bundle ME2.5 - Héros Transcendants [FR]"` | Already includes the language tag `[FR]`/`[EN]`/`[CN]` etc. in-title. |
-| url           | `f"{base_url}/products/{product['handle']}"` | `https://www.boostrclub.com/products/pokemon-bundle-me2-5-heros-transcendants` | Use `self.absolute("/products/" + handle)`. |
+| url           | `f"{base_url}/products/{product['handle']}"` | `https://boostrclub.com/products/pokemon-bundle-me2-5-heros-transcendants` | Use `self.absolute("/products/" + handle)`. |
 | price         | `variants[0]["price"]` (string) formatted as `f"{price} €"` | `"49.90 €"` | Every product in both fixtures has a non-null variant price (no "coming soon, no price" placeholder was observed on this site — even not-yet-orderable items show a real price; see Availability mapping, orderability is **not** derived from price). |
 | release       | regex `Sortie\s*:\s*([^<]+)` against `product["body_html"]` | `"24 avril 2026"` | AI-generated marketing description; the "Sortie : …" line is present on most sealed-product listings but **absent** on accessories (Ultra Pro binders, protectors, etc.) — treat missing as `None`. Format varies: `"DD mois YYYY"`, bare `"YYYY"` (year only, no day/month), or `"–"` (dash, meaning no release date at all / accessory). |
 | availability  | derived from `variants[0]["available"]` (bool) + parsed release date vs. today | `Availability.OUT_OF_STOCK` | See mapping below — this is the whole point of the site (see warning below). |
@@ -202,7 +206,7 @@ def _parse_release(text: str | None) -> date | None:
 @register
 class BoostrClub(BaseScraper):
     name = "boostrclub"
-    base_url = "https://www.boostrclub.com"
+    base_url = "https://boostrclub.com"
 
     # (collection handle, Game) — one request per game per run.
     _LISTINGS = [

@@ -53,7 +53,9 @@ def _parse_release(text: str | None) -> date | None:
 @register
 class BoostrClub(BaseScraper):
     name = "boostrclub"
-    base_url = "https://www.boostrclub.com"
+    # Bare domain, not ``www``: the shop moved its DNS on 2026-12-28 and the new
+    # zone has no ``www`` record at all, so that name fails to resolve.
+    base_url = "https://boostrclub.com"
     # Shopify rate-limits per client IP across every store — see CLAUDE.md.
     throttle_group = "shopify"
     # Fetched with a real browser TLS handshake: measured 2026-07-28, the same

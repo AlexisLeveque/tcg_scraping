@@ -103,20 +103,20 @@ def _scrape(pages):
 
 def test_pagination_stops_at_advertised_count():
     pages = {
-        OP: (FIX / "antretemps_op.html").read_bytes(),
+        OP + "?numPage=1": (FIX / "antretemps_op.html").read_bytes(),
         OP + "?numPage=2": (FIX / "antretemps_op_p2.html").read_bytes(),
     }
     products, calls = _scrape(pages)
     assert len(products) == 96 == len({p.id for p in products})
-    assert calls == [OP, OP + "?numPage=2"]
+    assert calls == [OP + "?numPage=1", OP + "?numPage=2"]
 
 
 def test_ignored_numpage_fails_loudly():
     page1 = (FIX / "antretemps_op.html").read_bytes()
     with pytest.raises(RuntimeError, match="60 of 96"):
-        _scrape({OP: page1, OP + "?numPage=2": page1})
+        _scrape({OP + "?numPage=1": page1, OP + "?numPage=2": page1})
 
 
 def test_empty_listing_fails_loudly():
     with pytest.raises(RuntimeError, match="no products"):
-        _scrape({OP: b"<html><body></body></html>"})
+        _scrape({OP + "?numPage=1": b"<html><body></body></html>"})

@@ -72,6 +72,10 @@ class BlazingTail(BaseScraper):
     # singles and stops being seen (its last snapshot is carried), so its
     # sell-out and a later restock are not observed. Still strictly better
     # than not seeing it orderable at all.
+    #
+    # ``1326-cartes-pokemon-chinoises`` went the same way (13,776 products on
+    # 2026-12-29: 19 in-stock sealed items first, then only sold-out singles),
+    # so only its first items are read too, at the same known cost.
     _base = "https://www.blazingtail.fr"
     # Do not raise it: the shop refuses 100 (2026-12-27) as it did 300
     # (2026-09-07), which failed every run for 3.5 days — see spec "Pagination".
@@ -91,6 +95,13 @@ class BlazingTail(BaseScraper):
         ("One Piece", f"{_base}/2059-display-one-piece", _page_size),
     )
 
+    # Listings cut off by design (see above): what is beyond the cut is sold-out
+    # singles, so they warn only if the cut falls among in-stock products.
+    _partial: frozenset[str] = frozenset({
+        f"{_base}/1325-cartes-pokemon-japonaises",
+        f"{_base}/1326-cartes-pokemon-chinoises",
+    })
+
     def fetch(self) -> Iterable[Product]:
         # One entry per id, the *last* listing's copy winning — the same rule
         # the runner applies — so a product that is both new and in its
@@ -109,6 +120,7 @@ class BlazingTail(BaseScraper):
         soup = self.soup(self.get(f"{list_url}?resultsPerPage={size}"))
         blocks = soup.select("article.product-miniature")
         full_names = self._full_names(soup) if blocks else {}
+        product = None
         for block in blocks:
             product = self._parse_block(block, full_names)
             if product is not None:
@@ -117,12 +129,17 @@ class BlazingTail(BaseScraper):
         # There is no page 2 to ask for, so a cut-off listing must be loud. The
         # shop's own total is what tells: it also catches a page size the shop
         # stopped honouring. In-stock products come first, so what is cut off is
-        # sold-out stock, whose restock would go unseen. A listing read below
-        # ``_page_size`` is partial by design.
+        # sold-out stock, whose restock would go unseen. A ``_partial``
+        # listing is always cut off: there, only an in-stock last product (the
+        # cut hides orderable stock) is worth a warning.
         total_tag = soup.select_one("div.total-products")
         digits = re.search(r"\d+", total_tag.get_text()) if total_tag else None
         truncated = int(digits[0]) > len(blocks) if digits else len(blocks) >= size
-        if size == self._page_size and truncated:
+        if list_url in self._partial:
+            truncated = truncated and (
+                product is None or product.availability != Availability.OUT_OF_STOCK
+            )
+        if truncated:
             logger.warning(
                 "[%s] %s shows %d of %s products - listing may be truncated",
                 self.name,
