@@ -41,7 +41,9 @@ scraper sends **one request per listing, `?resultsPerPage=96`, no `page`** (32 f
 ~27,000-product `1325` Japanese category, whose first items only are wanted). Tested on
 `1324-coffret-pokemon` (76 products, the largest): 96 → 200 with all 76; 100 → 403.
 In-stock items are listed first. A listing showing fewer products than its own
-"Il y a N produits" total logs a truncation warning.
+"Il y a N produits" total logs a truncation warning;
+`1325` and `1326` (Chinese, 13,776 products on 2026-12-29, 19 of them in stock) are always
+cut among sold-out singles, so they warn only if the last product read is not sold out.
 12 requests/run.
 
 Query params (standard PrestaShop 1.7 theme): `?resultsPerPage=N&page=M`.

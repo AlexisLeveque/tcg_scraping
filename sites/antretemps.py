@@ -53,7 +53,9 @@ class Antretemps(BaseScraper):
         seen: set[str] = set()
         total: int | None = None
         for page in range(1, MAX_PAGES + 1):
-            url = list_url if page == 1 else f"{list_url}?numPage={page}"
+            # Page 1 is asked for explicitly: on 2026-12-29 all 25 of the day's
+            # 429s hit the bare listing URLs, none a ``numPage`` one.
+            url = f"{list_url}?numPage={page}"
             soup = self.soup(self.get(url))
             blocks = soup.select("div.product_box")
             if page == 1 and not blocks:

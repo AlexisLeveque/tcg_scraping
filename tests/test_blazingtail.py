@@ -1,6 +1,7 @@
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+import pytest
 from bs4 import BeautifulSoup
 
 from scraper.filters import is_french_product
@@ -380,13 +381,25 @@ def test_json_ld_names_are_unescaped():
     assert "D'Azur" in op14.name and "&#039;" not in op14.name
 
 
-def test_japanese_category_reads_its_first_page_only(caplog):
-    """1325 holds ~21,600 products, nearly all single cards: in-stock sealed
-    items lead page 1, and nothing past it is worth a request."""
+@pytest.mark.parametrize(
+    "slug, size",
+    [("1325-cartes-pokemon-japonaises", 32), ("1326-cartes-pokemon-chinoises", 96)],
+)
+@pytest.mark.parametrize("last_in_stock", [False, True])
+def test_singles_heavy_categories_read_their_first_items_only(
+    slug, size, last_in_stock, caplog
+):
+    """1325 and 1326 hold 10,000+ products, nearly all single cards: in-stock
+    sealed items lead page 1, so being cut off there is by design — unless
+    the cut falls among in-stock items, which would then go unseen."""
     scraper = BlazingTail(http=None)
-    scraper._listings = tuple(l for l in BlazingTail._listings if "1325-" in l[1])
+    scraper._listings = tuple(l for l in BlazingTail._listings if slug in l[1])
     urls: list[str] = []
-    full = _listing(range(1, 33))
+    full = _listing(range(1, size + 1))
+    if not last_in_stock:
+        head, tail = full.rsplit("</article>", 1)
+        badge = '<ul class="product-flags"><li class="out_of_stock">Rupture</li></ul>'
+        full = f"{head}{badge}</article>{tail}"
 
     def fake_get(url):
         urls.append(url)
@@ -394,10 +407,8 @@ def test_japanese_category_reads_its_first_page_only(caplog):
 
     scraper.get = fake_get
     list(scraper.fetch())
-    assert urls == [
-        "https://www.blazingtail.fr/1325-cartes-pokemon-japonaises?resultsPerPage=32"
-    ]
-    assert "listing may be truncated" not in caplog.text
+    assert urls == [f"https://www.blazingtail.fr/{slug}?resultsPerPage={size}"]
+    assert ("listing may be truncated" in caplog.text) is last_in_stock
 
 
 def test_single_cards_and_portfolios_are_dropped():

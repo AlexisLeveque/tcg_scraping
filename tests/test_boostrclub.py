@@ -43,7 +43,7 @@ def test_not_available_past_release_is_out_of_stock():
     p = next(p for p in _parse_pokemon() if p.id == "10493911335251")
     assert p.name == "Pokémon - Bundle ME2.5 - Héros Transcendants [FR]"
     assert p.url == (
-        "https://www.boostrclub.com/products/pokemon-bundle-me2-5-heros-transcendants"
+        "https://boostrclub.com/products/pokemon-bundle-me2-5-heros-transcendants"
     )
     assert p.price == "49.90 €"
     assert p.release == "24 avril 2026"

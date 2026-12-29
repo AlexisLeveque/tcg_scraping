@@ -8,8 +8,10 @@
 - **robots.txt / rate limits:** no crawl-delay. Disallows only admin/include/caisse/... and `*?add_filters=*`, `*/?filtres=*`, `?preview=`. `?numPage=N` is not disallowed. **No anti-bot wall**: a plain browser-UA request returned 200 on every request (rung 1, headers only; no impersonate/headless/hashcash needed).
 - **Games covered & how distinguished:** one category page per game, so `game_hint` can be set per listing. The Pokemon category also holds accessories (playmats, binders, sleeves, portfolios); yield them and let the core filter/type by title. No singles seen (all items are sealed or accessories).
 
+- **429s (2026-12-29):** 25 runs failed that day, every one on a *bare* listing URL (9 Pokemon, 16 One Piece), none on a `?numPage=N` URL, though those are 6 of the 8 requests. So page 1 is requested as `?numPage=1` (verified: same 60 products). Not yet proven to end them; if they persist or reach `numPage` URLs, it is volume: use `config.SITE_MIN_INTERVAL`.
+
 ## Pagination
-`<listing>?numPage=N` (page 1 = bare URL). **60 products per page**, fixed (no page-size param found). Each page returns only its own 60 blocks (the counter text says cumulative "120 articles sur 339", but the blocks are the next 60).
+`<listing>?numPage=N` (page 1 = `?numPage=1`; the bare URL serves the same page but gets 429s). **60 products per page**, fixed (no page-size param found). Each page returns only its own 60 blocks (the counter text says cumulative "120 articles sur 339", but the blocks are the next 60).
 Stop condition: read `span.total-products-count` (e.g. `339`) and fetch `ceil(total/60)` pages; also stop on a page with 0 blocks. Do not use the "Voir plus d'articles" button (`.jq-pagination`) as a stop signal: it is **still present on the last page** (Pokemon p6 has 39 blocks and still shows it) and page 7 returns 200 with 0 blocks.
 Verified: OP p1=60, p2=36 (96 total); Pokemon p1=60, p2=60, p6=39, p7=0.
 
@@ -77,7 +79,7 @@ class Antretemps(BaseScraper):
         for path, cat in self.LISTINGS:
             seen, page, total = set(), 1, None
             while True:
-                url = self.absolute(path) + ("" if page == 1 else f"?numPage={page}")
+                url = self.absolute(path) + f"?numPage={page}"
                 soup = self.soup(self.get(url).content)          # bytes
                 blocks = soup.select("div.product_box")
                 total = total or int(soup.select_one(".total-products-count").get_text())
