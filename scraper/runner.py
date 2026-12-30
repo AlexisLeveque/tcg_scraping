@@ -41,6 +41,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Callable
 
 from . import alarm, classify, fx, history
@@ -54,6 +55,7 @@ from .http import HttpClient
 from .models import Availability, Game, is_unorderable
 from .notify.base import Notifier
 from .registry import get_enabled
+from .shopify_challenge import CACHE_FILENAME as CLEARANCE_FILENAME
 from .state import SiteTiming, StateStore
 from .watchlist import matched_watchlist
 
@@ -677,6 +679,10 @@ def run(
         retries=config.RETRIES,
         rate_limit_delay=config.RATE_LIMIT_DELAY,
         group_delays=getattr(config, "THROTTLE_GROUP_DELAY", None),
+        # A dry run writes nothing under state/, these passes included.
+        clearance_path=(
+            None if dry_run else Path(config.STATE_DIR) / CLEARANCE_FILENAME
+        ),
     )
     store = StateStore(config.STATE_DIR)
     site_names = sites if sites is not None else config.SITES

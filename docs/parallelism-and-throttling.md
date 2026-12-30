@@ -106,3 +106,15 @@ paginated site look faster than it is). Time spent queued behind *peers* is not 
 site, and the number feeds `state/.timings.json` and the slowest-first scheduler — counting
 it would let `vcollect` (~0.2s of real fetching) record tens of seconds and get dispatched
 ahead of `play-in`, the exact inversion that scheduler exists to prevent.
+
+## The 2026-12-30 Shopify challenge
+
+From 01:44 on 2026-12-30, Shopify answered `products.json` with a 403 "Verify your browser"
+page: 24 shops within two minutes, 37 of 38 by 11:00. ironshop, the only one read through
+HTML pages, was never challenged. Unlike the July 429s this is a proof-of-work, so
+`scraper/shopify_challenge.py` solves it (owner's call, 2026-12-30).
+
+Whether our volume caused it is unproven but likely: up to ~145 Shopify requests per run,
+288 runs a day. **Solving it does not lower that volume.** If Shopify escalates (harder
+proof-of-work, required behaviour signals, 429s, an IP ban), the answer is fewer requests:
+wider `SITE_MIN_INTERVAL` bands, or HTML pages for the key shops. Not a better solver.

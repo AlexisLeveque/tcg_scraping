@@ -23,13 +23,15 @@ from __future__ import annotations
 import json
 import threading
 import time
+from pathlib import Path
+from typing import NoReturn
 from urllib.parse import urlsplit
 
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
-from scraper import hashcash
+from scraper import hashcash, shopify_challenge
 
 DEFAULT_USER_AGENT = (
     "Mozilla/5.0 (X11; Linux x86_64; rv:143.0) Gecko/20100101 Firefox/143.0"
@@ -91,6 +93,7 @@ class HttpClient:
         rate_limit_delay: float = 1.0,
         group_delays: dict[str, float] | None = None,
         user_agent: str = DEFAULT_USER_AGENT,
+        clearance_path: Path | None = None,
     ):
         self.timeout = timeout
         self.rate_limit_delay = rate_limit_delay
@@ -99,6 +102,13 @@ class HttpClient:
         self.group_delays = dict(group_delays or {})
         self.user_agent = user_agent
         self.retries = retries
+
+        self._clearances = shopify_challenge.ClearanceStore(clearance_path)
+        # Solved Shopify challenges refused in a row this run. A few of them
+        # mean the challenge changed: answering on every other shop would only
+        # add load to a provider already pushing back.
+        self._refusals = 0
+        self._refusals_lock = threading.Lock()
 
         self._local = threading.local()
         self._hosts_lock = threading.Lock()
@@ -259,7 +269,9 @@ class HttpClient:
         # `profile`, and curl_cffi already sends that browser's own header set.
         # Layering DEFAULT_HEADERS (a Firefox set) over a Chrome fingerprint
         # would recreate the incongruence this exists to avoid.
-        return curl_requests.Session(impersonate=profile)
+        session = curl_requests.Session(impersonate=profile)
+        self._clearances.load_into(session)
+        return session
 
     def _impersonate_session(self, profile: str):
         """This thread's curl_cffi session for ``profile`` (see `session`)."""
@@ -283,7 +295,9 @@ class HttpClient:
 
         A hashcash proof-of-work interstitial (:mod:`scraper.hashcash`) is
         solved transparently, once per call: the pass cookie then lives in this
-        thread's session, so a site's later pages go straight through.
+        thread's session, so a site's later pages go straight through. Shopify's
+        challenge (:mod:`scraper.shopify_challenge`) gets the same treatment, and
+        its pass is also kept for the next runs.
         """
         self._throttle(url, throttle_group)
         kwargs.setdefault("timeout", self.timeout)
@@ -295,6 +309,14 @@ class HttpClient:
             resp = session.get(url, **kwargs)
             if hashcash.is_challenge(resp):
                 raise hashcash.HashcashError(f"still challenged after solving: {url}")
+        elif shopify_challenge.is_challenge(resp):
+            self._pass_shopify(session, url, resp, throttle_group, kwargs["timeout"])
+            self._throttle(url, throttle_group)
+            resp = session.get(url, **kwargs)
+            if shopify_challenge.is_challenge(resp):
+                self._refused(f"still challenged after solving: {url}")
+            with self._refusals_lock:
+                self._refusals = 0
         resp.raise_for_status()
         return resp
 
@@ -325,6 +347,50 @@ class HttpClient:
             raise hashcash.HashcashError(
                 f"challenge answer refused ({answer.status_code}) for {url}"
             )
+
+    def _pass_shopify(self, session, url: str, resp, throttle_group, timeout) -> None:
+        """Answer Shopify's challenge and keep the pass cookie it sets.
+
+        One extra request (the POST) plus the retried GET. Unlike hashcash, the
+        POST queues on the group clock too: the passes lapse together, so many
+        shops may answer in one run, all at the same provider.
+        """
+        with self._refusals_lock:
+            if self._refusals >= shopify_challenge.MAX_REFUSALS:
+                raise shopify_challenge.ShopifyChallengeError(
+                    f"Shopify challenge not answered ({self._refusals} refusals "
+                    f"in a row): {url}"
+                )
+        # The shop may have redirected (www or not): answer where it asked.
+        page_url = str(getattr(resp, "url", "") or url)
+        challenge = shopify_challenge.parse(resp.text)
+        target = shopify_challenge.submit_url(page_url, challenge.target)
+        started = time.monotonic()
+        solution = shopify_challenge.solve(challenge)
+        elapsed = time.monotonic() - started
+        if elapsed < shopify_challenge.MIN_DELAY:
+            time.sleep(shopify_challenge.MIN_DELAY - elapsed)
+        self._throttle(page_url, throttle_group)
+        shopify_challenge.drop_passes(session, page_url)
+        parts = urlsplit(page_url)
+        answer = session.post(
+            target,
+            data=shopify_challenge.submit_data(
+                challenge, solution, round(elapsed * 1000)
+            ),
+            headers={"Origin": f"{parts.scheme}://{parts.netloc}", "Referer": page_url},
+            # The redirect is the page itself, which the caller fetches at the
+            # normal pace.
+            allow_redirects=False,
+            timeout=timeout,
+        )
+        if answer.status_code >= 400 or not self._clearances.save_from(session, page_url):
+            self._refused(f"challenge answer refused ({answer.status_code}) for {url}")
+
+    def _refused(self, message: str) -> NoReturn:
+        with self._refusals_lock:
+            self._refusals += 1
+        raise shopify_challenge.ShopifyChallengeError(message)
 
     def get_text(self, url: str, **kwargs) -> str:
         return response_text(self.get(url, **kwargs))
