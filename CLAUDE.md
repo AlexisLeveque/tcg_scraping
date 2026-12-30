@@ -81,6 +81,13 @@ Two layers — keep them separate.
     /__challenge`, retry the GET with the one-hour `_hcp` pass cookie. Costs 2 extra
     requests per run; a second challenge after solving raises `HashcashError` (alarm),
     never a loop. The bottom rung of "Scraping philosophy", in code.
+  - `shopify_challenge.py` — solver for **Shopify's "Verify your browser" page** (403 on
+    `products.json`, fleet-wide since 2026-12-30). Same transparent, once-per-call flow in
+    `HttpClient.get`: solve the SHA-256 proof-of-work, POST, retry. The pass cookie lasts
+    15 minutes and is kept in `state/.shopify_clearance.json`, so a shop costs 2 extra
+    requests about one run in three. We never send the optional `human_signals`: do not
+    invent them. After 3 refused answers in a row a run stops answering. Background:
+    `docs/parallelism-and-throttling.md`.
   - `shopify.py` / `woocommerce.py` — **per-platform helpers**, for the two families
     most sites belong to. Both own the same two things: the guarded pagination loop
     (page cap, non-JSON guard, non-array guard — so a WAF page or a runaway endpoint
